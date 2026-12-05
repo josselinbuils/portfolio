@@ -1,5 +1,6 @@
 import { type FunctionComponent } from 'preact';
-import { useContext, useRef } from 'preact/hooks';
+import { use } from 'preact/compat';
+import { useRef } from 'preact/hooks';
 
 import { createDragAndDropHandler } from '@/platform/utils/createDragAndDropHandler';
 
@@ -8,7 +9,7 @@ import { ProgressBar } from './ProgressBar';
 import classes from './SeekBar.module.css';
 
 export const SeekBar: FunctionComponent = () => {
-  const { audioController, audioState } = useContext(AudioContext);
+  const { audioController, audioState } = use(AudioContext);
   const progressBarRef = useRef<HTMLDivElement>(null);
 
   if (audioController === undefined || audioState === undefined) {
