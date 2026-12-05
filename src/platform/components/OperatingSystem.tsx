@@ -26,17 +26,20 @@ export const OperatingSystem: FunctionComponent<OperatingSystemProps> = ({
 }) => {
   if (defaultApp !== undefined && !initialised) {
     const { appDescriptor, windowComponent } = defaultApp;
-    windowManager.openApp(appDescriptor, undefined, windowComponent);
-    // eslint-disable-next-line react-hooks/globals
+    void windowManager.openApp(appDescriptor, undefined, windowComponent);
+    // oxlint-disable-next-line react-hooks/globals
     initialised = true;
   }
 
   useEffect(() => {
     if (lazyApp !== undefined) {
-      const descriptor = getAppDescriptors()[lazyApp.toLowerCase()];
+      const appDescriptors = getAppDescriptors();
+      const appName = lazyApp.toLowerCase();
 
-      if (descriptor !== undefined) {
-        windowManager.openApp(descriptor, { startMaximized: true });
+      if (Object.hasOwn(appDescriptors, appName)) {
+        void windowManager.openApp(appDescriptors[appName], {
+          startMaximized: true,
+        });
       }
     }
   }, [lazyApp]);

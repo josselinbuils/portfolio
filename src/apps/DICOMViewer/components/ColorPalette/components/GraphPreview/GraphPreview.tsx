@@ -19,11 +19,11 @@ export type GraphPreviewProps = {
   activeLUTComponentID: string | undefined;
   className?: string;
   lutComponents: LUTComponent[];
-  onLUTComponentDrag(
+  onLUTComponentDrag: (
     downEvent: MouseEvent,
     previewWidth: number,
     componentId: string,
-  ): void;
+  ) => void;
 };
 
 export const GraphPreview: FunctionComponent<GraphPreviewProps> = ({
@@ -91,7 +91,7 @@ export const GraphPreview: FunctionComponent<GraphPreviewProps> = ({
                 lastY,
                 x,
                 y,
-                `rgb(${color})`,
+                `rgb(${color.join(',')})`,
                 id === hoveredLUTComponentID || id === activeLUTComponentID,
               );
             }

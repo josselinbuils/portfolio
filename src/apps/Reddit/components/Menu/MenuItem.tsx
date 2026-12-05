@@ -10,7 +10,7 @@ import classes from './MenuItem.module.css';
 
 export type MenuItemProps = {
   activeSubreddit: string;
-  onClickSubreddit(subreddit: string): void;
+  onClickSubreddit: (subreddit: string) => void;
   subreddit: string;
 };
 

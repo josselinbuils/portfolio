@@ -67,6 +67,8 @@ const compilerOptions: CompilerOptions = {
   esModuleInterop: true,
   jsx: JsxEmit.React,
   lib: ['dom', 'es2015'],
+  // User code is evaluated as a classic script
+  // eslint-disable-next-line @typescript-eslint/no-deprecated
   module: ModuleKind.None,
   moduleResolution: ModuleResolutionKind.NodeNext,
   skipDefaultLibCheck: true,
@@ -198,7 +200,7 @@ onmessage = ({
     }
 
     default:
-      console.error(`Unknown action: ${action}.`);
+      console.error(`Unknown action: ${action as string}.`);
       break;
   }
 };
@@ -267,7 +269,7 @@ function getTypeScriptLanguageService(code: string): TypeScriptLanguageService {
     [dummyFilename]: code,
   };
   return createTypeScriptLanguageService({
-    fileExists: (filename) => files[filename] !== undefined,
+    fileExists: (filename) => Object.hasOwn(files, filename),
     getCompilationSettings: () => compilerOptions,
     getCurrentDirectory: () => '/',
     getDefaultLibFileName: () => '/lib.es2015.d.ts',
@@ -280,7 +282,10 @@ function getTypeScriptLanguageService(code: string): TypeScriptLanguageService {
         : undefined;
     },
     getScriptVersion: () => '0',
-    readFile: (filename) => files[filename],
+    readFile: (filename) =>
+      Object.hasOwn(files, filename) ? files[filename] : undefined,
+    // Required by the TypeScript API, not a hook
+    // eslint-disable-next-line @eslint-react/no-unnecessary-use-prefix
     useCaseSensitiveFileNames: () => true,
   });
 }

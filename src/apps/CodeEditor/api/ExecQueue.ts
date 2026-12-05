@@ -8,7 +8,7 @@ export class ExecQueue {
 
   enqueue(task: Task): void {
     if (!this.busy) {
-      this.exec(task);
+      void this.exec(task);
     } else {
       this.tasks.push(task);
     }

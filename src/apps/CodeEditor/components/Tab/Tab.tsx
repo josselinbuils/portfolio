@@ -1,12 +1,12 @@
 import { faFileCode } from '@fortawesome/free-solid-svg-icons/faFileCode';
 import cn from 'classnames';
-import { type FunctionComponent, type JSX } from 'preact';
+import { type FunctionComponent, type HTMLAttributes } from 'preact';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
 
 import classes from './Tab.module.css';
 
-export type TabProps = JSX.HTMLAttributes<HTMLButtonElement> & {
+export type TabProps = HTMLAttributes<HTMLButtonElement> & {
   className?: string;
   selected: boolean;
 };

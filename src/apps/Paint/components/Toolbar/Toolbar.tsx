@@ -24,15 +24,15 @@ import classes from './Toolbar.module.css';
 export type ToolbarProps = {
   canRedo: boolean;
   canUndo: boolean;
-  onClear(): void;
-  onOpenImage(): void;
-  onRedo(): void;
-  onResetZoom(): void;
-  onSaveImage(): void;
-  onSetTool(t: Tool): void;
-  onUndo(): void;
-  onZoomIn(): void;
-  onZoomOut(): void;
+  onClear: () => void;
+  onOpenImage: () => void;
+  onRedo: () => void;
+  onResetZoom: () => void;
+  onSaveImage: () => void;
+  onSetTool: (t: Tool) => void;
+  onUndo: () => void;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
   tool: Tool;
   zoom: number;
 };
@@ -181,7 +181,7 @@ export const Toolbar: FunctionComponent<ToolbarProps> = ({
                 aria-hidden="true"
                 className={classes.widthPreview}
                 style={{
-                  height: Math.max(1, Math.min(lineWidth, 14)) + 'px',
+                  height: `${Math.max(1, Math.min(lineWidth, 14))}px`,
                 }}
               />
               <FontAwesomeIcon icon={faCaretDown} />
@@ -420,7 +420,7 @@ export const Toolbar: FunctionComponent<ToolbarProps> = ({
                   aria-hidden="true"
                   className={classes.bar}
                   style={{
-                    height: Math.max(1, Math.min(widthPreset, 14)) + 'px',
+                    height: `${Math.max(1, Math.min(widthPreset, 14))}px`,
                   }}
                 />
               </button>

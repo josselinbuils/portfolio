@@ -30,10 +30,10 @@ export function useAutoCompletion({
   language: SupportedLanguage;
   lineIndent: number;
   menuClassName: string;
-  onCompletion(completion: Completion): void;
+  onCompletion: (completion: Completion) => void;
   textAreaElement: HTMLTextAreaElement | null;
 }): {
-  complete(): void;
+  complete: () => Promise<void>;
   hasCompletionItems: boolean;
   menuElement: JSX.Element | null;
 } {
@@ -62,7 +62,7 @@ export function useAutoCompletion({
       Promise.resolve(languageService.getCompletions(code, cursorOffset)),
     );
 
-    completionsPromise.then((completions) => {
+    void completionsPromise.then((completions) => {
       if (completions === undefined) {
         hideMenu();
         return;
@@ -133,7 +133,7 @@ export function useAutoCompletion({
     if (completions === undefined) {
       return;
     }
-    const completionItem = completions.items[activeIndexRef.current];
+    const completionItem = completions.items.at(activeIndexRef.current);
 
     if (completionItem !== undefined) {
       const { cursorOffsetInValue, value } = completionItem;

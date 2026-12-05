@@ -24,6 +24,9 @@ export const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
         className={cn(classes.tooltip, classes[relativePosition], className)}
         ref={ref}
         style={{
+          // CSSProperties is a plain object, only typed as iterable as it
+          // mirrors CSSStyleDeclaration
+          // eslint-disable-next-line @typescript-eslint/no-misused-spread
           ...style,
           left: `${x / ROOT_FONT_SIZE_PX}rem`,
           top: `${y / ROOT_FONT_SIZE_PX}rem`,

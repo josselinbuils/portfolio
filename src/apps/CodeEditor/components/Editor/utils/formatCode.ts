@@ -1,4 +1,4 @@
-import { type BuiltInParserName, type Plugin } from 'prettier';
+import { type Plugin } from 'prettier';
 
 import { type PartialRecord } from '@/platform/interfaces/PartialRecord';
 
@@ -8,12 +8,12 @@ import { createSelection } from '../../../utils/createSelection';
 
 type Parser = {
   name: string;
-  parserFactory(): Promise<{ default: Plugin }>[];
+  parserFactory: () => Promise<{ default: Plugin }>[];
 };
 
 const babelParserFactory = () => [
   import('prettier/plugins/babel'),
-  import('prettier/plugins/estree' as any),
+  import('prettier/plugins/estree'),
 ];
 
 const htmlParserFactory = () => [import('prettier/plugins/html')];
@@ -93,7 +93,7 @@ export async function formatCode(
 
   const result = await formatWithCursor(code, {
     cursorOffset,
-    parser: name as BuiltInParserName,
+    parser: name,
     plugins,
     singleQuote: true,
   });

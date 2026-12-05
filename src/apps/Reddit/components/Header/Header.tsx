@@ -7,7 +7,7 @@ import classes from './Header.module.css';
 
 export type HeaderProps = {
   filter: RedditFilter;
-  onClickFilter(filter: RedditFilter): void;
+  onClickFilter: (filter: RedditFilter) => void;
   subreddit: string;
 };
 

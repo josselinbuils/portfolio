@@ -111,8 +111,8 @@ function openText(
   });
 
   textarea.addEventListener('input', () => {
-    textarea.style.width = Math.max(60, textarea.scrollWidth + 8) + 'px';
-    textarea.style.height = Math.max(20, textarea.scrollHeight + 4) + 'px';
+    textarea.style.width = `${Math.max(60, textarea.scrollWidth + 8)}px`;
+    textarea.style.height = `${Math.max(20, textarea.scrollHeight + 4)}px`;
   });
 
   viewportElement.appendChild(textarea);

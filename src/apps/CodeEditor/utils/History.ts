@@ -29,7 +29,7 @@ export class History {
     const { code, selection } = currentState;
     const newDiffs = getDiffs(code, newState.code);
     const firstNewDiff = newDiffs[0];
-    let lastStoredState: HistoryEntry;
+    let lastStoredState: HistoryEntry | undefined;
     let lastStoredSelection: Selection;
 
     if (index < entries.length - 1) {
@@ -38,11 +38,11 @@ export class History {
       if (entries.length >= HISTORY_SIZE_LIMIT) {
         entries.splice(0, entries.length - HISTORY_SIZE_LIMIT + 1);
       }
-      lastStoredState = entries[entries.length - 1];
+      lastStoredState = entries.at(-1);
       lastStoredSelection = lastStoredState?.selection ?? createSelection(0);
 
       if (
-        entries.length > 0 &&
+        lastStoredState !== undefined &&
         newDiffs.length === 1 &&
         lastStoredState.diffs.length > 0
       ) {
@@ -64,7 +64,7 @@ export class History {
       }
     }
 
-    lastStoredState = entries[entries.length - 1];
+    lastStoredState = entries.at(-1);
     lastStoredSelection = lastStoredState?.selection ?? createSelection(0);
 
     if (
@@ -105,18 +105,15 @@ export class History {
     const { entries, index } = this.state;
 
     if (index > -1) {
-      if (entries[index] === undefined) {
-        console.debug(
-          JSON.stringify({ entries, index, state: entries[index] }),
-        );
+      const entry = entries.at(index);
+
+      if (entry === undefined) {
+        console.debug(JSON.stringify({ entries, index, state: entry }));
         throw new Error('Inconsistent history state');
       }
 
       const newIndex = index - 1;
-      const prevCode = entries[index].diffs.reduceRight(
-        revertDiff,
-        currentCode,
-      );
+      const prevCode = entry.diffs.reduceRight(revertDiff, currentCode);
       const prevSelection =
         newIndex >= 0 ? entries[newIndex].selection : createSelection(0);
 

@@ -25,7 +25,7 @@ export class WebGPUVolumeRenderer implements Renderer {
   private unsubscribeToViewportUpdates?: () => void;
 
   constructor(private canvas: HTMLCanvasElement) {
-    if (!navigator.gpu) {
+    if (!('gpu' in navigator)) {
       throw new Error('WebGPU not supported on this browser.');
     }
   }
@@ -248,7 +248,7 @@ export class WebGPUVolumeRenderer implements Renderer {
           GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
         ),
         this.createBufferResource(
-          new Float32Array(this.lut?.table.flat() ?? []),
+          new Float32Array(this.lut.table.flat()),
           GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
         ),
         this.createBufferResource(
@@ -446,13 +446,13 @@ function align(input: (number | number[])[]): number[] {
   for (const entry of input) {
     if (typeof entry === 'number') {
       aligned.push(entry);
-    } else if (entry?.length === 3) {
+    } else if (entry.length === 3) {
       while (aligned.length % 4 > 0) {
         aligned.push(0);
       }
       aligned.push(...entry);
     } else {
-      throw new Error(`Unmanaged entry type: ${entry}.`);
+      throw new Error(`Unmanaged entry type: ${entry.join(',')}.`);
     }
   }
   while (aligned.length % 4 > 0) {

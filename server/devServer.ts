@@ -6,7 +6,7 @@ import { startServer } from './startServer';
 
 const PUBLIC_PATH = path.join(process.cwd(), PUBLIC_DIR);
 
-(async () => {
+void (async () => {
   const { createServer: createViteServer } = await import('vite');
 
   const viteDevServer = await createViteServer({

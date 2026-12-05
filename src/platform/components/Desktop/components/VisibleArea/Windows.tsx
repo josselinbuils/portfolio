@@ -28,10 +28,10 @@ export const Windows: FunctionComponent<WindowsProps> = ({
           <WindowComponent
             id={id}
             key={id}
-            onClose={windowManager.closeWindow}
-            onMinimise={windowManager.hideWindow}
-            onSelect={windowManager.selectWindow}
-            onUnselect={windowManager.unselectWindow}
+            onClose={(windowId) => windowManager.closeWindow(windowId)}
+            onMinimise={(windowId) => windowManager.hideWindow(windowId)}
+            onSelect={(windowId) => windowManager.selectWindow(windowId)}
+            onUnselect={(windowId) => windowManager.unselectWindow(windowId)}
             visibleAreaSize={visibleAreaSize}
             {...forwardedProps}
           />

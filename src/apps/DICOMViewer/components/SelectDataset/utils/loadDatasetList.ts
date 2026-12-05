@@ -4,5 +4,5 @@ import { type DatasetDescriptor } from '../../../interfaces/DatasetDescriptor';
 
 export async function loadDatasetList(): Promise<DatasetDescriptor[]> {
   const response = await fetch(`${getBaseURL()}/api/DICOMViewer/list`);
-  return response.json();
+  return (await response.json()) as DatasetDescriptor[];
 }

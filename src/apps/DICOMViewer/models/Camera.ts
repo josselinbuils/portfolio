@@ -26,7 +26,7 @@ export class Camera extends Renderable implements CoordinateSpace {
   private basis?: number[][];
   private direction?: number[];
 
-  constructor(config: any) {
+  constructor(config: Partial<Camera>) {
     super();
     super.fillProperties(config);
     super.checkMandatoryFieldsPresence(MANDATORY_FIELDS);

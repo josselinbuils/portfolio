@@ -15,7 +15,7 @@ const REDDIT_URL = 'https://www.reddit.com';
 
 export type PostProps = RedditPost & {
   currentSubreddit: string;
-  onClickSubreddit(subreddit: string): void;
+  onClickSubreddit: (subreddit: string) => void;
   outdated: boolean;
 };
 
@@ -47,7 +47,7 @@ export const Post: FunctionComponent<PostProps> = ({
   };
 
   return (
-    // eslint-disable-next-line jsx-a11y/click-events-have-key-events
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events
     <div
       className={cn(classes.post, { [classes.outdated]: outdated })}
       onClick={clickHandler}

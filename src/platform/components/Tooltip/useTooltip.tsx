@@ -7,8 +7,8 @@ import { useDynamicRef } from '@/platform/hooks/useDynamicRef';
 import { Tooltip, type TooltipProps } from './Tooltip';
 
 export function useTooltip(initialTooltipProps: Partial<TooltipProps>): {
-  hideTooltip(): unknown;
-  showTooltip(props: Partial<TooltipProps>): unknown;
+  hideTooltip: () => unknown;
+  showTooltip: (props: Partial<TooltipProps>) => unknown;
   tooltipElement: JSX.Element | null;
   tooltipRef: RefObject<HTMLDivElement>;
 } {

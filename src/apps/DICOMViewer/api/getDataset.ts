@@ -6,7 +6,7 @@ import { HTTP_NOT_FOUND } from '@/platform/api/constants';
 
 import { DATASETS_PATH, MAX_AGE } from './constants';
 
-export async function getDataset(req: Request, res: Response): Promise<void> {
+export function getDataset(req: Request, res: Response): void {
   const { dataset } = req.params;
   const assetPath = path.join(DATASETS_PATH, dataset as string);
 

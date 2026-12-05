@@ -19,7 +19,7 @@ const baseLUTComponents = [
 ] as LUTComponent[];
 
 export type ColorPaletteProps = {
-  onLUTComponentsUpdate(lutComponents: LUTComponent[] | undefined): void;
+  onLUTComponentsUpdate: (lutComponents: LUTComponent[] | undefined) => void;
   viewport: undefined | Viewport;
 };
 
@@ -130,7 +130,7 @@ export const ColorPalette: FunctionComponent<ColorPaletteProps> = ({
       throw new Error('Unable to find target LUT component');
     }
 
-    (targetLUTComponent as LUTComponent).color = color;
+    targetLUTComponent.color = color;
     setLUTComponents(lutComponents.slice());
   }
 

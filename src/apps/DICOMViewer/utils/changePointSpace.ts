@@ -23,9 +23,9 @@ function getWorldTransformationMatrix(space: CoordinateSpace): {
 } {
   const basis = space.getWorldBasis();
   const origin = space.getWorldOrigin();
-  const cacheKey = `${basis}${origin}`;
+  const cacheKey = `${basis.join()}${origin.join()}`;
 
-  if (cache[cacheKey] === undefined) {
+  if (!Object.hasOwn(cache, cacheKey)) {
     // Translation
     const translationVector = V(M3(basis).mulVec(origin)).neg();
 

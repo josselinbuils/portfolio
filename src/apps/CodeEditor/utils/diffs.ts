@@ -4,11 +4,13 @@ import { spliceString } from './spliceString';
 
 const MAX_DIFFS = 10000;
 
-export enum DiffType {
-  Deletion = -1,
-  NoDiff = 0,
-  Addition = 1,
-}
+// Plain object rather than an enum so that it compares with diff-match-patch
+// operations
+export const DiffType = {
+  Addition: 1,
+  Deletion: -1,
+  NoDiff: 0,
+} as const;
 
 /** [type, start, diff] */
 export type Diff = [number, number, string];

@@ -31,9 +31,13 @@ export async function openAsPng(
   const svg = await renderSvg(code, highlightedCode, SCALE);
   const dataUrl = await convertSvg(svg, 'image/png');
 
-  window
-    .open()
-    ?.document.write(
-      `<iframe allowfullscreen src="${dataUrl}" style="border:0; height:100%; width:100%;"></iframe>`,
-    );
+  const newDocument = window.open()?.document;
+
+  if (newDocument !== undefined) {
+    const iframe = newDocument.createElement('iframe');
+    iframe.allowFullscreen = true;
+    iframe.src = dataUrl;
+    iframe.style.cssText = 'border:0; height:100%; width:100%;';
+    newDocument.body.appendChild(iframe);
+  }
 }

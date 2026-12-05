@@ -9,7 +9,8 @@ const priorities = [] as number[];
  * Allows listening keyboard events.
  */
 export function useKeyMap(
-  keyMap: Record<string, (event: KeyboardEvent) => unknown | false>,
+  // A handler can return false to keep the default behaviour of the event
+  keyMap: Record<string, (event: KeyboardEvent) => unknown>,
   active = true,
   priority = 1,
 ): void {

@@ -1,4 +1,4 @@
-import { type FunctionComponent, type JSX } from 'preact';
+import { type FunctionComponent } from 'preact';
 
 import { makeKeysHumanReadable, normaliseKeys } from '@/platform/utils/keys';
 
@@ -10,22 +10,17 @@ export type ShortcutProps = {
 
 export const Shortcut: FunctionComponent<ShortcutProps> = ({ keys }) => (
   <>
-    {keys
-      .map<JSX.Element>((key) => (
-        <kbd className={classes.key} key={key}>
-          {makeKeysHumanReadable(normaliseKeys(key))}
-        </kbd>
-      ))
-      .reduce(
-        (prev, curr, index) =>
-          [
-            prev,
-
-            <span className={classes.plus} key={`plus-${index}`}>
+    {keys.flatMap((key, index) => [
+      ...(index > 0
+        ? [
+            <span className={classes.plus} key={`plus-${key}`}>
               +
             </span>,
-            curr,
-          ] as any,
-      )}
+          ]
+        : []),
+      <kbd className={classes.key} key={key}>
+        {makeKeysHumanReadable(normaliseKeys(key))}
+      </kbd>,
+    ])}
   </>
 );

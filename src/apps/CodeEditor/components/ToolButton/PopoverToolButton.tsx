@@ -32,17 +32,14 @@ export const PopoverToolButton: FunctionComponent<PopoverToolButtonProps> = ({
           className,
         )}
         onClick={() => {
-          if (menu) {
-            const { right: x, y } = buttonRef.current!.getBoundingClientRect();
+          const { right: x, y } = buttonRef.current!.getBoundingClientRect();
 
-            showMenu({
-              ...menu,
-              className: cn(classes.menu, menu.className),
-              position: { x, y },
-            });
-          }
+          showMenu({
+            ...menu,
+            className: cn(classes.menu, menu.className),
+            position: { x, y },
+          });
         }}
-        {...forwardedProps}
         ref={buttonRef}
       />
       {!!menuPosition &&

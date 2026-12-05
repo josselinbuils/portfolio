@@ -15,7 +15,7 @@ import { UserQuery } from './executors/UserQuery';
 import classes from './Terminal.module.css';
 
 const executors: Record<string, () => Promise<AsyncExecutor | Executor>> = {
-  about: async () => About,
+  about: () => Promise.resolve(About),
   bm: async () =>
     (await import('./executors/BuildManager/BuildManager')).BuildManager,
   help: async () => (await import('./executors/Help/Help')).Help,
@@ -50,7 +50,7 @@ const Terminal: WindowComponent = ({
   const [userInput, setUserInput] = useState('');
   const executorIdRef = useRef(initialExecutions.length - 1);
   const terminalRef = useRef<HTMLDivElement>(null);
-  const lastExec = executions[executions.length - 1];
+  const lastExec = executions.at(-1);
   const query = lastExec?.query;
   const waiting = lastExec?.inProgress === true;
 
@@ -104,7 +104,7 @@ const Terminal: WindowComponent = ({
 
   async function cancel(): Promise<void> {
     if (waiting) {
-      // eslint-disable-next-line react-hooks/immutability
+      // oxlint-disable-next-line react-hooks/immutability
       lastExec.inProgress = false;
 
       if (query) {
@@ -138,7 +138,7 @@ const Terminal: WindowComponent = ({
         query.str,
         formatAnswer(str, query.hideAnswer),
       ]);
-      // eslint-disable-next-line react-hooks/immutability
+      // oxlint-disable-next-line react-hooks/immutability
       delete lastExec.query;
 
       executionManager.set((execs) => {
@@ -157,7 +157,7 @@ const Terminal: WindowComponent = ({
     if (command.length > 0) {
       let executor: AsyncExecutor | Executor | undefined;
 
-      if (executors[command] !== undefined) {
+      if (Object.hasOwn(executors, command)) {
         executor = await executors[command](); // Has to be done before any state change
       }
 
@@ -281,12 +281,12 @@ const Terminal: WindowComponent = ({
         break;
 
       case 'Enter':
-        exec(userInput);
+        void exec(userInput);
         break;
 
       case 'Tab':
         if (!query && userInput.length > 0) {
-          suggest(userInput).then((suggestedUserInput) => {
+          void suggest(userInput).then((suggestedUserInput) => {
             if (suggestedUserInput !== undefined) {
               setUserInput(suggestedUserInput);
               setCaretIndex(suggestedUserInput.length);
@@ -312,11 +312,11 @@ const Terminal: WindowComponent = ({
       return 'clear';
     }
 
-    if (executors[command] === undefined && args.length === 1) {
+    if (!Object.hasOwn(executors, command) && args.length === 1) {
       return Object.keys(executors).find((c) => c.startsWith(command));
     }
 
-    if (executors[command] !== undefined && args.length === 2) {
+    if (Object.hasOwn(executors, command) && args.length === 2) {
       const executor = await executors[command]();
       const suggestedArg = executor.suggest?.(args[1]);
 
@@ -377,7 +377,7 @@ const Terminal: WindowComponent = ({
               left: `${getCaretOffset()}ch`,
             }}
           >
-            {userInput.substr(caretIndex, 1)}
+            {userInput.slice(caretIndex, caretIndex + 1)}
           </span>
         </div>
       </div>
@@ -393,14 +393,14 @@ type Execution = {
   id: number;
   inProgress?: boolean;
   query?: {
-    callback(userInput: string): void;
+    callback: (userInput: string) => void;
     hideAnswer: boolean;
     str: string;
   };
-  queryUserHandler?(
+  queryUserHandler?: (
     query: string,
     callback: (userInput: string) => void,
     hideAnswer?: boolean,
-  ): void;
-  releaseHandler?(error: Error | undefined): void;
+  ) => void;
+  releaseHandler?: (error: Error | undefined) => void;
 };

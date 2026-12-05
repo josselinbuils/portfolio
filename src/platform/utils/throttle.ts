@@ -1,18 +1,18 @@
-export function throttle(
-  func: (...args: any[]) => any,
+export function throttle<Args extends unknown[]>(
+  func: (...args: Args) => unknown,
   delayMs: number,
-): (...args: any[]) => any {
+): (...args: Args) => void {
   let lastCallTime = Date.now();
-  let lastArgs: any[];
+  let lastArgs: Args;
   let timeout: number | undefined;
 
-  function call(this: any): any {
+  function call(): void {
     lastCallTime = Date.now();
     timeout = undefined;
-    func.apply(this, lastArgs);
+    func(...lastArgs);
   }
 
-  return function throttled(...args: any[]): any {
+  return (...args: Args): void => {
     const now = Date.now();
 
     lastArgs = args;

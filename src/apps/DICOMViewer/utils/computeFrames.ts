@@ -54,7 +54,7 @@ export function computeFrames(dicomFrames: DicomFrame[]): Frame[] {
     delete frame.pixelData;
 
     return new Frame({
-      ...JSON.parse(JSON.stringify(frame)),
+      ...(JSON.parse(JSON.stringify(frame)) as Record<string, unknown>),
       dicom,
       dimensionsMm,
       id,
@@ -147,7 +147,7 @@ function normalizePixelData(frame: DicomFrame): Int16Array {
     pixelRepresentation,
   );
   const rawPixelData = frame.pixelData;
-  let typedPixelData: ArrayBufferView;
+  let typedPixelData: Int8Array | Int16Array | Uint8Array | Uint16Array;
 
   // Casts pixel data to the right type
   switch (dicomImageFormat) {
@@ -185,5 +185,5 @@ function normalizePixelData(frame: DicomFrame): Int16Array {
 
   return typedPixelData instanceof Int16Array
     ? typedPixelData
-    : new Int16Array(typedPixelData as any);
+    : new Int16Array(typedPixelData);
 }

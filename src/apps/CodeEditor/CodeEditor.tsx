@@ -10,11 +10,11 @@ import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAweso
 import { useMenu } from '@/platform/components/Menu/useMenu';
 import { Window } from '@/platform/components/Window/Window';
 import { type WindowComponent } from '@/platform/components/Window/WindowComponent';
-import { useDragAndDrop } from '@/platform/hooks/useDragAndDrop';
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
 import { useList } from '@/platform/hooks/useList';
 import { useMemState } from '@/platform/hooks/useMemState';
 import { cancelable } from '@/platform/utils/cancelable';
+import { createDragAndDropHandler } from '@/platform/utils/createDragAndDropHandler';
 
 import classes from './CodeEditor.module.css';
 import { Console } from './components/Console/Console';
@@ -53,7 +53,7 @@ const CodeEditor: WindowComponent = ({
   const [consoleHeight, setConsoleHeight] = useState('35%');
   const { menuElement, showMenu } = useMenu();
   const consoleElementRef = useRef<HTMLDivElement>(null);
-  const resizeStartHandler = useDragAndDrop(onResizeStart);
+  const resizeStartHandler = createDragAndDropHandler(onResizeStart);
 
   const activeFile = files.find(
     ({ name }) => name === activeFilename,
@@ -64,8 +64,8 @@ const CodeEditor: WindowComponent = ({
     title: label,
   }));
 
-  // eslint-disable-next-line react-hooks/immutability
   useEffect(() => {
+    // oxlint-disable-next-line react-hooks/immutability
     activeFile.content = code;
     fileSaver.saveFiles(files);
   }, [activeFile, code, files, activeFile.shared]);
@@ -75,7 +75,7 @@ const CodeEditor: WindowComponent = ({
     const [transpilePromise, cancelTranspilePromise] = cancelable(
       Promise.resolve(languageService.transpile(code)),
     );
-    transpilePromise.then(setCodeToExec);
+    void transpilePromise.then(setCodeToExec);
     return cancelTranspilePromise;
   }, [activeFile.language, code]);
 
@@ -154,7 +154,7 @@ const CodeEditor: WindowComponent = ({
       const newHeightPercent = consoleStartHeightPercent * (1 + deltaHeight);
       const newHeightBounded = Math.min(Math.max(newHeightPercent, 0), 100);
 
-      return setConsoleHeight(`${Math.round(newHeightBounded * 100) / 100}%`);
+      setConsoleHeight(`${Math.round(newHeightBounded * 100) / 100}%`);
     };
   }
 

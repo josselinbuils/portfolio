@@ -3,13 +3,13 @@ import { areFloatEquals } from '../areFloatEquals';
 export class Vector extends Array<number> {
   constructor(...args: number[] | number[][]) {
     if (Array.isArray(args[0])) {
-      args = args[0] as number[];
+      args = args[0];
     }
     super(...(args as number[]));
     Object.setPrototypeOf(this, Vector.prototype);
   }
 
-  add(vector: number[]): Vector {
+  add(vector: number[]): this {
     this[0] += vector[0];
     this[1] += vector[1];
     this[2] += vector[2];
@@ -49,14 +49,14 @@ export class Vector extends Array<number> {
     return vector.every((value, index) => areFloatEquals(value, this[index]));
   }
 
-  mul(vector: number[]): Vector {
+  mul(vector: number[]): this {
     this[0] *= vector[0];
     this[1] *= vector[1];
     this[2] *= vector[2];
     return this;
   }
 
-  neg(): Vector {
+  neg(): this {
     return this.scale(-1);
   }
 
@@ -64,25 +64,25 @@ export class Vector extends Array<number> {
     return Math.sqrt(this[0] * this[0] + this[1] * this[1] + this[2] * this[2]);
   }
 
-  normalize(): Vector {
+  normalize(): this {
     return this.scale(1 / this.norm());
   }
 
-  scale(factor: number): Vector {
+  scale(factor: number): this {
     this[0] *= factor;
     this[1] *= factor;
     this[2] *= factor;
     return this;
   }
 
-  smooth(): Vector {
+  smooth(): this {
     this[0] = Math.round(this[0] * 1e8) / 1e8;
     this[1] = Math.round(this[1] * 1e8) / 1e8;
     this[2] = Math.round(this[2] * 1e8) / 1e8;
     return this;
   }
 
-  sub(vector: number[]): Vector {
+  sub(vector: number[]): this {
     this[0] -= vector[0];
     this[1] -= vector[1];
     this[2] -= vector[2];

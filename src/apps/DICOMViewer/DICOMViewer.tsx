@@ -126,7 +126,7 @@ const DICOMViewer: WindowComponent = ({
   const setLutComponents = useCallback(
     (lutComponents: LUTComponent[] | undefined) => {
       if (viewport !== undefined) {
-        // eslint-disable-next-line react-hooks/immutability
+        // oxlint-disable-next-line react-hooks/immutability
         viewport.lutComponents = lutComponents;
       }
     },
@@ -170,8 +170,7 @@ const DICOMViewer: WindowComponent = ({
             viewport={viewport}
           />
           {rendererType === 'JavaScript' ||
-          (rendererType === 'WebGPU' &&
-            !['bones', 'skin', 'tissues'].includes(viewport.viewType)) ? (
+          !['bones', 'skin', 'tissues'].includes(viewport.viewType) ? (
             <Suspense fallback={null}>
               <ColorPalette
                 onLUTComponentsUpdate={setLutComponents}
@@ -236,7 +235,10 @@ const DICOMViewer: WindowComponent = ({
           }
 
           case 'windowing': {
-            const { windowCenter, windowWidth } = additionalArgs[0];
+            const { windowCenter, windowWidth } = additionalArgs[0] as {
+              windowCenter: number;
+              windowWidth: number;
+            };
 
             setAnnotations((previousAnnotations) => ({
               ...previousAnnotations,
@@ -247,7 +249,7 @@ const DICOMViewer: WindowComponent = ({
           }
 
           case 'zoom': {
-            const { zoom } = additionalArgs[0];
+            const { zoom } = additionalArgs[0] as { zoom: number };
 
             setAnnotations((previousAnnotations) => ({
               ...previousAnnotations,
@@ -267,7 +269,7 @@ const DICOMViewer: WindowComponent = ({
       },
     );
     if (viewport !== undefined && toolApplied) {
-      // eslint-disable-next-line react-hooks/immutability
+      // oxlint-disable-next-line react-hooks/immutability
       viewport.draft = true;
     }
   }
@@ -275,9 +277,6 @@ const DICOMViewer: WindowComponent = ({
   function switchViewType(viewType: ViewType): void {
     if (dataset === undefined) {
       throw new Error('Dataset undefined');
-    }
-    if (rendererType === undefined) {
-      throw new Error('Renderer type undefined');
     }
     setViewport(Viewport.create(dataset, viewType, rendererType));
   }

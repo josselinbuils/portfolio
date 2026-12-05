@@ -19,8 +19,8 @@ export class WSClient {
     }
   }
 
-  getState<State>(pluginName: string): State | undefined {
-    return this.state[pluginName] as State;
+  getState(pluginName: string): unknown {
+    return this.state[pluginName];
   }
 
   setState(pluginName: string, state: unknown): void {

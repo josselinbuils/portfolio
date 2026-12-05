@@ -4,7 +4,8 @@ import { type FunctionComponent } from 'preact';
 import { type CursorPosition } from '../../interfaces/CursorPosition';
 import classes from './StatusBar.module.css';
 
-const DEBUG = true;
+// Debug toggle, widened to boolean so that its check is not seen as dead code
+const DEBUG = true as boolean;
 
 export type StatusBarProps = {
   className?: string;

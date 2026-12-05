@@ -7,10 +7,10 @@ import { type Window, type WindowProps } from './Window';
 export type InjectedWindowProps = Partial<WindowProps> & {
   active: boolean;
   id: number;
-  onClose(id: number): void;
-  onMinimise(id: number): void;
-  onSelect(id: number): void;
-  onUnselect(id: number): void;
+  onClose: (id: number) => void;
+  onMinimise: (id: number) => void;
+  onSelect: (id: number) => void;
+  onUnselect: (id: number) => void;
   visibleAreaSize: Size | undefined;
   windowRef: RefObject<Window>;
   zIndex: number;

@@ -2,3 +2,4 @@
 node_modules
 public
 persistentState.json
+pnpm-lock.yaml

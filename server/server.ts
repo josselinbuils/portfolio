@@ -1,5 +1,5 @@
 import express from 'express';
-import { glob } from 'glob';
+import { glob } from 'node:fs/promises';
 import path from 'node:path';
 
 import {
@@ -16,12 +16,12 @@ const DIST_ASSETS_PATH = path.join(process.cwd(), DIST_ASSETS_DIR);
 const DIST_PATH = path.join(process.cwd(), DIST_DIR);
 const PUBLIC_PATH = path.join(process.cwd(), PUBLIC_DIR);
 
-startServer(async (router) => {
+void startServer(async (router) => {
   const options = { maxAge: ASSETS_MAX_AGE_MS };
 
-  const pagePaths = await glob('**/*.html', {
-    cwd: path.join(process.cwd(), 'dist'),
-  });
+  const pagePaths = await Array.fromAsync(
+    glob('**/*.html', { cwd: DIST_PATH }),
+  );
 
   for (const pagePath of pagePaths) {
     const route = `/${pagePath.replace(/\.html$/, '').replace(/index$/, '')}`;

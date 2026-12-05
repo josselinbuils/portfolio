@@ -27,14 +27,9 @@ const COMMANDS = [
 
 export const BashError: Executor = ({ args }) => {
   const command = args[0];
-  let errorMessage = args[1];
-
-  if (errorMessage === undefined) {
-    errorMessage =
-      COMMANDS.indexOf(command) !== -1
-        ? 'Permission denied'
-        : 'command not found';
-  }
+  const errorMessage =
+    args.at(1) ??
+    (COMMANDS.includes(command) ? 'Permission denied' : 'command not found');
 
   return (
     <p className={classes.error}>

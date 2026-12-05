@@ -20,7 +20,7 @@ export class Dataset extends Model implements CoordinateSpace {
   // Shared properties (needed in both 2D/3D)
   voxelSpacing!: number[];
 
-  constructor(config: any) {
+  constructor(config: Partial<Dataset>) {
     super();
     super.fillProperties(config);
     super.checkMandatoryFieldsPresence(MANDATORY_FIELDS);

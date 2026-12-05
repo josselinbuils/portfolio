@@ -4,7 +4,7 @@ import express, {
   type Response,
   type Router,
 } from 'express';
-import { glob } from 'glob';
+import { glob } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 
@@ -50,16 +50,20 @@ export async function startServer(
     next();
   });
 
-  const apiFiles = await glob(`${SOURCE_DIR}/**/*${API_EXTENSION}`);
+  const apiFiles = await Array.fromAsync(
+    glob(`${SOURCE_DIR}/**/*${API_EXTENSION}`),
+  );
 
   await Promise.all(
     apiFiles.map(async (apiFile) => {
-      const { default: registerAPI } = await import(
+      const { default: registerAPI } = (await import(
         path.join(process.cwd(), apiFile)
-      );
+      )) as {
+        default: (router: Router, server: http.Server) => Promise<void> | void;
+      };
       const apiRouter = express.Router();
       const apiName = path.basename(apiFile, API_EXTENSION);
-      registerAPI(apiRouter, httpServer);
+      await registerAPI(apiRouter, httpServer);
       mainRouter.use(`${API_URL_PATH}/${apiName}`, apiRouter);
     }),
   );
@@ -70,7 +74,7 @@ export async function startServer(
 
   mainRouter.use(
     // next is required even if not used
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    // oxlint-disable-next-line @typescript-eslint/no-unused-vars
     (error: Error, req: Request, res: Response, next: NextFunction) => {
       Logger.error(error.stack as string);
       res.status(HTTP_INTERNAL_ERROR).end();

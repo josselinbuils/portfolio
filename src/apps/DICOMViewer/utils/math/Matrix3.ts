@@ -11,7 +11,7 @@ export class Matrix3 extends Array<number[]> {
     );
   }
 
-  mulMat(matrix: number[][]): Matrix3 {
+  mulMat(matrix: number[][]): this {
     const [[a, b, c], [d, e, f], [g, h, i]] = this;
 
     const [[j, k, l], [m, n, o], [p, q, r]] = matrix;
@@ -49,7 +49,7 @@ export class Matrix3 extends Array<number[]> {
     ];
   }
 
-  transpose(): Matrix3 {
+  transpose(): this {
     const [[a, b, c], [d, e, f], [g, h, i]] = this;
 
     this[0] = [a, d, g];

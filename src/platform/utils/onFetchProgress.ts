@@ -34,14 +34,12 @@ export function onFetchProgress(
                   controller.close();
                   return;
                 }
-                if (value !== undefined) {
-                  loadedBytes += value.byteLength;
-                  onProgressThrottled(loadedBytes / totalBytes);
-                  controller.enqueue(value);
-                }
+                loadedBytes += value.byteLength;
+                onProgressThrottled(loadedBytes / totalBytes);
+                controller.enqueue(value);
                 read();
               })
-              .catch((error) => controller.error(error));
+              .catch((error: unknown) => controller.error(error));
           }
           read();
         },

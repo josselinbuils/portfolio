@@ -4,7 +4,7 @@ import { type AppDescriptor } from '@/platform/interfaces/AppDescriptor';
 import { type WindowInstance } from '@/platform/services/windowManager/WindowInstance';
 
 export type ActionTaskDescriptor = {
-  action(): unknown;
+  action: () => unknown;
   description: string;
   icon: IconDefinition;
   iconScale?: number;

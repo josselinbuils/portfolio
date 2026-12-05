@@ -1,8 +1,8 @@
 import { MouseButton } from '../constants';
 import { type EventHandler } from '../interfaces/EventHandler';
-import { noop } from '../utils/noop';
+import { noop } from './noop';
 
-export function useDragAndDrop(
+export function createDragAndDropHandler(
   downHandler: (downEvent: PointerEvent) => EventHandler<'pointermove'> | void,
   upHandler: EventHandler<'pointerup'> = noop,
 ): (downEvent: PointerEvent) => void {

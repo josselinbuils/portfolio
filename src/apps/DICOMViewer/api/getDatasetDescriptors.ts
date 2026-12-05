@@ -20,7 +20,7 @@ export async function getDatasetDescriptors(): Promise<DatasetDescriptor[]> {
   Logger.info(`Loads datasets from ${DATASETS_PATH}`);
 
   try {
-    return Promise.all(
+    return await Promise.all(
       (await fs.readdir(DATASETS_PATH))
         .filter(
           (fileName) => !fileName.startsWith('.') && !fileName.endsWith('.gz'),
@@ -37,8 +37,10 @@ export async function getDatasetDescriptors(): Promise<DatasetDescriptor[]> {
           return { is3D, name, previewURL, url };
         }),
     );
-  } catch (error: any) {
-    Logger.error(`Unable to compute datasets descriptors: ${error.stack}`);
+  } catch (error) {
+    Logger.error(
+      `Unable to compute datasets descriptors: ${(error as Error).stack}`,
+    );
     return [];
   }
 }
@@ -46,11 +48,11 @@ export async function getDatasetDescriptors(): Promise<DatasetDescriptor[]> {
 async function is3DDataset(fileName: string): Promise<boolean> {
   try {
     const { buffer } = await fs.readFile(path.join(DATASETS_PATH, fileName));
-    const content = buffer as ArrayBuffer;
-    const files = /\.tar$/.test(fileName)
+    const content = buffer;
+    const files = fileName.endsWith('.tar')
       ? untar(content)
       : [{ content, name: fileName }];
-    const frames = computeFrames(await decodeFrames(files));
+    const frames = computeFrames(decodeFrames(files));
     return isVolume(frames);
   } catch (error) {
     throw extendError(

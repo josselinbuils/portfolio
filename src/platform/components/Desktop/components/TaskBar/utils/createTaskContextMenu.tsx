@@ -10,11 +10,11 @@ import { windowManager } from '@/platform/services/windowManager/windowManager';
 
 import classes from '../Task.module.css';
 import { type TaskDescriptor } from '../TaskDescriptor';
-import { isAppTaskDescriptor } from '../utils/isAppTaskDescriptor';
+import { isAppTaskDescriptor } from './isAppTaskDescriptor';
 
 const BORDER_RADIUS_MARGIN_PX = 6;
 
-export function useTaskContextMenu(
+export function createTaskContextMenu(
   taskDescriptor: TaskDescriptor,
   taskRef: RefObject<HTMLElement>,
 ): () => MenuDescriptor | undefined {
@@ -31,7 +31,7 @@ export function useTaskContextMenu(
     const { right: x, y } = taskRef.current.getBoundingClientRect();
     const items: MenuItemDescriptor[] = [
       {
-        onClick: () => windowManager.openApp(taskDescriptor),
+        onClick: () => void windowManager.openApp(taskDescriptor),
         title: (
           <>
             <div className={classes.contextMenuIcon}>

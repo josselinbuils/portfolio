@@ -14,9 +14,9 @@ const PINNED_ACTION_TASK_DESCRIPTORS = [
   {
     async action() {
       if (!document.fullscreenElement) {
-        await document.documentElement?.requestFullscreen();
+        await document.documentElement.requestFullscreen();
       } else {
-        await document?.exitFullscreen();
+        await document.exitFullscreen();
       }
     },
     description: 'Maximize or unmaximize the app.',

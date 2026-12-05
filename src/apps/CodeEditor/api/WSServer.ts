@@ -1,4 +1,3 @@
-import { glob } from 'glob';
 import fs from 'node:fs/promises';
 import { type IncomingMessage } from 'node:http';
 import path from 'node:path';
@@ -16,11 +15,11 @@ const PERSISTENT_STATE_FILE_PATH = path.join(
 );
 
 export type WSPlugin = {
-  loadPersistentState?(state: any): unknown;
+  loadPersistentState?: (state: any) => unknown;
   name: string;
-  onWSClientClose?(wsClient: WSClient): unknown;
-  onWSClientOpen?(wsClient: WSClient): unknown;
-  reduce(wsClient: WSClient, action: Action<any>): unknown;
+  onWSClientClose?: (wsClient: WSClient) => unknown;
+  onWSClientOpen?: (wsClient: WSClient) => unknown;
+  reduce: (wsClient: WSClient, action: Action<any>) => unknown;
 };
 
 export class WSServer {
@@ -52,12 +51,15 @@ export class WSServer {
   }
 
   async init() {
-    const pluginPaths = await glob('src/apps/CodeEditor/**/*.wsPlugin.ts', {
-      absolute: true,
-    });
+    const pluginPaths = await Array.fromAsync(
+      fs.glob('src/apps/CodeEditor/**/*.wsPlugin.ts'),
+      (pluginPath) => path.resolve(pluginPath),
+    );
     this.plugins = await Promise.all(
       pluginPaths.map(async (pluginPath) => {
-        const { default: Plugin } = await import(pluginPath);
+        const { default: Plugin } = (await import(pluginPath)) as {
+          default: new (wsServer: WSServer) => WSPlugin;
+        };
         return new Plugin(this);
       }),
     );
@@ -98,13 +100,16 @@ export class WSServer {
       ws.on('message', (data) => {
         this.requestQueue.enqueue(() => {
           try {
-            const action = JSON.parse(data.toString()) as Action;
+            const action = JSON.parse(
+              // binaryType is 'nodebuffer' by default
+              (data as Buffer).toString(),
+            ) as Action;
 
             for (const plugin of this.plugins) {
               plugin.reduce(wsClient, action);
             }
-          } catch (error: any) {
-            Logger.error(error.stack);
+          } catch (error) {
+            Logger.error(String((error as Error).stack));
           }
         });
       });
@@ -115,7 +120,7 @@ export class WSServer {
     try {
       const rawState = await fs.readFile(PERSISTENT_STATE_FILE_PATH, 'utf8');
 
-      this.state = JSON.parse(rawState || '{}');
+      this.state = JSON.parse(rawState || '{}') as Record<string, unknown>;
 
       for (const plugin of this.plugins) {
         if (plugin.name in this.state) {
@@ -123,7 +128,7 @@ export class WSServer {
         }
       }
     } catch (error) {
-      if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
         return; // File does not exist
       }
       throw error;

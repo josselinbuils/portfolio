@@ -1,6 +1,5 @@
 import cn from 'classnames';
-import { type FunctionComponent, type JSX } from 'preact';
-import { type ChangeEvent, type TargetedEvent } from 'preact/compat';
+import { type FunctionComponent, type JSX, type TargetedEvent } from 'preact';
 import {
   useCallback,
   useEffect,
@@ -52,8 +51,8 @@ export type EditorProps = {
   activeFile: EditorFile;
   className?: string;
   code: string;
-  onChange(code: string): void;
-  onCursorPositionUpdate(cursorPosition: CursorPosition): void;
+  onChange: (code: string) => void;
+  onCursorPositionUpdate: (cursorPosition: CursorPosition) => void;
 };
 
 export const Editor: FunctionComponent<EditorProps> = ({
@@ -133,7 +132,7 @@ export const Editor: FunctionComponent<EditorProps> = ({
       'Shift+Tab': () => updateState(unindent(code, selection)),
       Tab: () => {
         if (hasCompletionItems) {
-          complete();
+          void complete();
         } else {
           updateState(indent(code, selection));
         }
@@ -167,15 +166,19 @@ export const Editor: FunctionComponent<EditorProps> = ({
     setLintIssues([]);
 
     const languageService = getLanguageService(activeFile.language);
-    const [debouncePromise, cancelDebouncePromise] = cancelable(
+    let debounceTimeoutID: number | undefined;
+    const [lintPromise, cancelLintPromise] = cancelable(
       new Promise<void>((resolve) => {
-        setTimeout(resolve, 100);
-      }),
+        debounceTimeoutID = window.setTimeout(resolve, 100);
+      }).then(() => languageService.lint(code)),
     );
 
-    debouncePromise.then(() => languageService.lint(code)).then(setLintIssues);
+    void lintPromise.then(setLintIssues);
 
-    return cancelDebouncePromise;
+    return () => {
+      window.clearTimeout(debounceTimeoutID);
+      cancelLintPromise();
+    };
   }, [activeFile.language, code]);
 
   useEffect(() => {
@@ -248,7 +251,7 @@ export const Editor: FunctionComponent<EditorProps> = ({
     }
   }
 
-  function handleChange(event: ChangeEvent<HTMLTextAreaElement>): void {
+  function handleChange(event: TargetedEvent<HTMLTextAreaElement>): void {
     const newCode = event.currentTarget.value;
     const newCursorOffset = event.currentTarget.selectionStart;
 
@@ -283,10 +286,9 @@ export const Editor: FunctionComponent<EditorProps> = ({
       window.clearTimeout(tooltipTimeoutRef.current);
     }
 
-    const highlightedElement = (
-      Array.from(
-        codeElementRef.current?.querySelectorAll('[data-offset]') ?? [],
-      ) as HTMLElement[]
+    const highlightedElement = Array.from(
+      codeElementRef.current?.querySelectorAll<HTMLElement>('[data-offset]') ??
+        [],
     )
       .filter((element) => element.firstElementChild === null)
       .find((element) => {
@@ -306,42 +308,46 @@ export const Editor: FunctionComponent<EditorProps> = ({
 
     if (highlightedElement !== undefined) {
       if (!tooltipElement) {
-        tooltipTimeoutRef.current = window.setTimeout(async () => {
-          const { clientX: x } = event;
-          const { bottom: y } = highlightedElement.getBoundingClientRect();
-          const languageService = getLanguageService(activeFile.language);
-          const elementCursorOffset = Number(highlightedElement.dataset.offset);
-          const quickInfo = await languageService.getQuickInfo(
-            code,
-            elementCursorOffset,
-          );
+        tooltipTimeoutRef.current = window.setTimeout(() => {
+          void (async () => {
+            const { clientX: x } = event;
+            const { bottom: y } = highlightedElement.getBoundingClientRect();
+            const languageService = getLanguageService(activeFile.language);
+            const elementCursorOffset = Number(
+              highlightedElement.dataset.offset,
+            );
+            const quickInfo = await languageService.getQuickInfo(
+              code,
+              elementCursorOffset,
+            );
 
-          const elementCursorEndOffset =
-            elementCursorOffset + highlightedElement.innerText.length;
+            const elementCursorEndOffset =
+              elementCursorOffset + highlightedElement.innerText.length;
 
-          const elementIssues = lintIssues.filter(
-            ({ start }) =>
-              start >= elementCursorOffset && start <= elementCursorEndOffset,
-          );
+            const elementIssues = lintIssues.filter(
+              ({ start }) =>
+                start >= elementCursorOffset && start <= elementCursorEndOffset,
+            );
 
-          if (quickInfo !== undefined || elementIssues.length > 0) {
-            showTooltip({
-              position: { x, y },
-              title: (
-                <>
-                  {elementIssues.map((issue) => (
-                    <section
-                      className={classes.infoTooltipIssue}
-                      key={issue.message}
-                    >
-                      {issue.message}
-                    </section>
-                  ))}
-                  {quickInfo}
-                </>
-              ),
-            });
-          }
+            if (quickInfo !== undefined || elementIssues.length > 0) {
+              showTooltip({
+                position: { x, y },
+                title: (
+                  <>
+                    {elementIssues.map((issue) => (
+                      <section
+                        className={classes.infoTooltipIssue}
+                        key={issue.message}
+                      >
+                        {issue.message}
+                      </section>
+                    ))}
+                    {quickInfo}
+                  </>
+                ),
+              });
+            }
+          })();
         }, TOOLTIP_DISPLAY_DELAY_MS);
       }
     } else if (tooltipElement) {
@@ -488,7 +494,6 @@ export const Editor: FunctionComponent<EditorProps> = ({
           }
           onSelect={handleSelect}
           ref={setTextAreaElement}
-          /* eslint-disable-next-line react/no-unknown-property */
           spellcheck={false}
           style={activeFile.shared ? { caretColor: cursorColor } : undefined}
           value={code}

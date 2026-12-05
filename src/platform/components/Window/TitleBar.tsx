@@ -13,10 +13,10 @@ export type TitleBarProps = {
   className: string | undefined;
   frozen: boolean;
   maximized: boolean;
-  onClose(): void;
-  onMinimise(): void;
-  onMoveStart(downEvent: MouseEvent): void;
-  onToggleMaximize(): void;
+  onClose: () => void;
+  onMinimise: () => void;
+  onMoveStart: (downEvent: MouseEvent) => void;
+  onToggleMaximize: () => void;
   showMaximizeButton: boolean;
   title: string;
 };
@@ -78,10 +78,9 @@ export const TitleBar: FunctionComponent<TitleBarProps> = ({
           </button>
         )}
       </div>
-      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
       <h2
         className={classes.title}
-        // eslint-disable-next-line react/no-unknown-property
         onDblClick={onToggleMaximize}
         onMouseDown={onMoveStart}
       >

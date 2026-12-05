@@ -3,13 +3,13 @@ import { type FunctionComponent, type JSX } from 'preact';
 import classes from './MenuItem.module.css';
 
 export type MenuItemDescriptor = {
-  onClick(): void;
+  onClick: () => void;
   title: JSX.Element | string;
 };
 
 export type MenuItemProps = MenuItemDescriptor & {
   active: boolean;
-  onMouseMove(): void;
+  onMouseMove: () => void;
 };
 
 export const MenuItem: FunctionComponent<MenuItemProps> = ({

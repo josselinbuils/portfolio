@@ -113,7 +113,8 @@ function loadFiles(): EditorFile[] {
 
   if (stored !== null) {
     const files = [];
-    const storedFiles = (JSON.parse(stored) as SaveState)?.files || [];
+    const storedFiles =
+      (JSON.parse(stored) as Partial<SaveState> | null)?.files ?? [];
 
     // Reorders the default files if it changed
     for (const file of defaultFiles) {

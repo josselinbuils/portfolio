@@ -22,11 +22,11 @@ export type WindowProps = PropsWithChildren & {
   minHeight: number;
   minimizedTopPosition?: number;
   minWidth: number;
-  onClose(id: number): void;
-  onMinimise(id: number): void;
-  onResize?(size: Size): void;
-  onSelect(id: number): void;
-  onUnselect(id: number): void;
+  onClose: (id: number) => void;
+  onMinimise: (id: number) => void;
+  onResize?: (size: Size) => void;
+  onSelect: (id: number) => void;
+  onUnselect: (id: number) => void;
   resizable?: boolean;
   startMaximized?: boolean;
   title: string;
@@ -36,11 +36,11 @@ export type WindowProps = PropsWithChildren & {
 };
 
 type WindowAnimation = {
-  finished(finishedCallback: () => void): WindowAnimation;
+  finished: (finishedCallback: () => void) => WindowAnimation;
 
-  ready(readyCallback: () => void): WindowAnimation;
+  ready: (readyCallback: () => void) => WindowAnimation;
 
-  start(): void;
+  start: () => void;
 };
 
 type WindowState = {
@@ -84,7 +84,7 @@ export class Window extends Component<WindowProps, WindowState> {
     };
   }
 
-  componentDidMount(): void {
+  override componentDidMount(): void {
     const { keepContentRatio, startMaximized } = this.props;
 
     if (startMaximized) {
@@ -106,7 +106,7 @@ export class Window extends Component<WindowProps, WindowState> {
     }
   }
 
-  componentDidUpdate(prevProps: WindowProps): void {
+  override componentDidUpdate(prevProps: WindowProps): void {
     const { props, state } = this;
 
     if (state.maximized) {
@@ -191,7 +191,7 @@ export class Window extends Component<WindowProps, WindowState> {
     const frozen = isFrozen();
 
     return (
-      // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
       <dialog
         aria-label={`Window: ${title}`}
         className={cn(
@@ -605,11 +605,14 @@ export class Window extends Component<WindowProps, WindowState> {
     }
   }
 
-  private setStyle(key: string, value: any): void {
+  private setStyle(
+    key: 'height' | 'left' | 'top' | 'transform' | 'width',
+    value: string,
+  ): void {
     const windowElement = this.windowRef.current;
 
     if (windowElement !== null) {
-      windowElement.style[key as any] = value;
+      windowElement.style[key] = value;
     }
   }
 
@@ -619,7 +622,7 @@ export class Window extends Component<WindowProps, WindowState> {
     if (
       !windowRef ||
       currentTarget === windowRef ||
-      windowRef?.contains(currentTarget as Node | null)
+      windowRef.contains(currentTarget as Node | null)
     ) {
       return;
     }

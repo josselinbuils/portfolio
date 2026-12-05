@@ -42,7 +42,7 @@ export class AudioController {
       this.timeUpdateListener,
     );
     this.audioElement.pause();
-    this.audioContext.close();
+    void this.audioContext.close();
   }
 
   next = async (): Promise<void> => {
@@ -167,11 +167,13 @@ export class AudioController {
     this.publishState();
   }
 
-  private readonly musicEndListener = async () => {
-    if (!this.repeat) {
-      await this.next();
-    }
-    await this.play();
+  private readonly musicEndListener = (): void => {
+    void (async () => {
+      if (!this.repeat) {
+        await this.next();
+      }
+      await this.play();
+    })();
   };
 
   private publishState(): void {

@@ -8,7 +8,7 @@ import {
 import classes from './Button.module.css';
 
 export type ButtonProps = DetailedHTMLProps<
-  ButtonHTMLAttributes<HTMLButtonElement>,
+  ButtonHTMLAttributes,
   HTMLButtonElement
 > & {
   checked?: boolean;

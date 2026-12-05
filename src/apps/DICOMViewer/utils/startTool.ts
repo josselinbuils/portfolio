@@ -9,7 +9,7 @@ export async function startTool(
   activeLeftTool: MouseTool,
   activeMiddleTool?: MouseTool,
   activeRightTool?: MouseTool,
-  onUpdate?: (tool: MouseTool, ...additionalArgs: any[]) => void,
+  onUpdate?: (tool: MouseTool, ...additionalArgs: unknown[]) => void,
   onEnd?: () => void,
 ): Promise<boolean> {
   downEvent.preventDefault();
@@ -38,8 +38,7 @@ export async function startTool(
     return false;
   }
 
-  const handleToolUpdate = (...args: any[]) =>
-    onUpdate?.(tool as MouseTool, ...args);
+  const handleToolUpdate = (...args: unknown[]) => onUpdate?.(tool, ...args);
 
   let moveListener: (moveEvent: MouseEvent) => void;
 
@@ -81,7 +80,8 @@ export async function startTool(
   window.addEventListener('mousemove', moveListener);
 
   if (
-    [MouseButton.Left, MouseButton.Middle].includes(downEvent.button) ||
+    downEvent.button === MouseButton.Left ||
+    downEvent.button === MouseButton.Middle ||
     isMacOS
   ) {
     const upListener = () => {

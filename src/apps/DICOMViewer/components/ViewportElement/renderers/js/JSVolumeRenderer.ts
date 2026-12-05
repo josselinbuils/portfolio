@@ -1,5 +1,6 @@
 import { type VOILUT } from '@/apps/DICOMViewer/interfaces/VOILUT';
 import { type Dataset } from '@/apps/DICOMViewer/models/Dataset';
+import { type Frame } from '@/apps/DICOMViewer/models/Frame';
 import { type Viewport } from '@/apps/DICOMViewer/models/Viewport';
 import { type Volume } from '@/apps/DICOMViewer/models/Volume';
 import { changePointSpace } from '@/apps/DICOMViewer/utils/changePointSpace';
@@ -48,7 +49,7 @@ export class JSVolumeRenderer implements Renderer {
         vector[1] * orientation[2][1] +
         vector[2] * orientation[2][2],
     );
-    const frame = dataset.frames[index];
+    const frame = dataset.frames[index] as Frame | undefined;
 
     if (frame === undefined || frame.pixelData === undefined) {
       return -Number.MAX_SAFE_INTEGER;
@@ -132,8 +133,6 @@ export class JSVolumeRenderer implements Renderer {
 
   destroy() {
     this.unsubscribeToViewportUpdates?.();
-    delete (this as any).context;
-    delete (this as any).renderingContext;
   }
 
   init(viewport: Viewport) {

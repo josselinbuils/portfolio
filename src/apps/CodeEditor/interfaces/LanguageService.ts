@@ -14,16 +14,16 @@ export type Completions = {
 };
 
 export type LanguageService = {
-  getCompletions(
+  getCompletions: (
     code: string,
     cursorOffset: number,
-  ): Awaitable<Completions | undefined>;
-  getQuickInfo(
+  ) => Awaitable<Completions | undefined>;
+  getQuickInfo: (
     code: string,
     cursorOffset: number,
-  ): Awaitable<JSX.Element | string | undefined>;
-  lint(code: string): Awaitable<LintIssue[]>;
-  transpile(code: string): Awaitable<string>;
+  ) => Awaitable<JSX.Element | string | undefined>;
+  lint: (code: string) => Awaitable<LintIssue[]>;
+  transpile: (code: string) => Awaitable<string>;
 };
 
 export type LintIssue = {

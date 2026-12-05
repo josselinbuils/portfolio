@@ -6,5 +6,5 @@ export function extendError(prefix: string, error: unknown): Error {
   if (typeof error !== 'string') {
     console.error(error);
   }
-  return new Error(`${prefix}: ${error}`);
+  return new Error(`${prefix}: ${String(error)}`);
 }

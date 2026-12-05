@@ -49,7 +49,7 @@ const mouseTools: {
 export type LeftToolbarProps = {
   activeLeftTool: MouseTool;
   activeRightTool: MouseTool;
-  onToolSelected(tool: MouseTool, button: MouseButton): void;
+  onToolSelected: (tool: MouseTool, button: MouseButton) => void;
   viewport: Viewport;
 };
 

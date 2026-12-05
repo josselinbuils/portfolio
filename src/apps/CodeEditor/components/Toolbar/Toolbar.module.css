@@ -7,8 +7,6 @@
   background: var(--ce-bg-primary);
 }
 
-.toolButton {
-  & + & {
-    margin-top: 0.2rem;
-  }
+.toolbar > * + * {
+  margin-top: 0.2rem;
 }
