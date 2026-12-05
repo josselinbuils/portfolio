@@ -17,14 +17,14 @@ const MANDATORY_FIELDS: readonly (keyof Camera)[] = [
 const DEFAULT_VIEWPORT_FIELD_OF_VIEW_FACTOR = 1.2;
 
 export class Camera extends Renderable implements CoordinateSpace {
-  baseFieldOfView!: number; // Volume size along the vertical axis of the camera
-  eyePoint!: number[];
-  fieldOfView!: number;
-  lookPoint!: number[];
-  upVector!: number[];
+  declare baseFieldOfView: number; // Volume size along the vertical axis of the camera
+  declare eyePoint: number[];
+  declare fieldOfView: number;
+  declare lookPoint: number[];
+  declare upVector: number[];
 
-  private basis?: number[][];
-  private direction?: number[];
+  declare private basis?: number[][];
+  declare private direction?: number[];
 
   constructor(config: Partial<Camera>) {
     super();

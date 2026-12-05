@@ -2,10 +2,12 @@ import { Subject } from '@josselinbuils/utils/Subject';
 
 import { Model } from './Model';
 
+// Models declare their fields with `declare`: a field without it would exist,
+// undefined, on every instance, which decorateProperties() would then observe.
 export class Renderable extends Model {
-  onUpdate!: Subject<string>;
+  declare onUpdate: Subject<string>;
 
-  private dirty!: boolean;
+  declare private dirty: boolean;
 
   decorateProperties(): void {
     const self = this;
