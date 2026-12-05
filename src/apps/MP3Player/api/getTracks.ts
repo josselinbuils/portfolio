@@ -1,13 +1,17 @@
 import { type Request } from 'express';
 
 import { config } from '@/platform/api/config';
+import { HTTP_BAD_REQUEST } from '@/platform/api/constants';
+import { HttpError } from '@/platform/api/HttpError';
 
 import { type Music } from '../interfaces/Music';
-import { type JamendoBoost } from './interfaces/JamendoBoost';
-import { type JamendoOrder } from './interfaces/JamendoOrder';
+import { JAMENDO_BOOSTS } from './interfaces/JamendoBoost';
+import { JAMENDO_ORDERS } from './interfaces/JamendoOrder';
 import { type JamendoTrackParameters } from './interfaces/JamendoTrackParameters';
 import { formatTracks } from './utils/formatTracks';
 import { requestJamendoAPI } from './utils/requestJamendoAPI';
+
+const TAG_REGEX = /^[\w-]+$/;
 
 export async function getTracks(req: Request): Promise<Music[]> {
   const { order, tag } = req.query;
@@ -19,12 +23,33 @@ export async function getTracks(req: Request): Promise<Music[]> {
     limit: '50',
   };
 
-  if (tag) {
-    jamendoParameters.tags = tag as string;
-    jamendoParameters.boost = order as JamendoBoost;
-  } else {
-    jamendoParameters.order = order as JamendoOrder;
+  if (tag !== undefined) {
+    if (typeof tag !== 'string' || !TAG_REGEX.test(tag)) {
+      throw new HttpError(HTTP_BAD_REQUEST, 'Invalid tag');
+    }
+    jamendoParameters.tags = tag;
+
+    // Jamendo sorts tag searches with boost, which accepts fewer values
+    if (order !== undefined) {
+      jamendoParameters.boost = parseEnum(order, JAMENDO_BOOSTS, 'order');
+    }
+  } else if (order !== undefined) {
+    jamendoParameters.order = parseEnum(order, JAMENDO_ORDERS, 'order');
   }
 
   return formatTracks(await requestJamendoAPI('/tracks', jamendoParameters));
+}
+
+function parseEnum<T extends string>(
+  value: unknown,
+  allowedValues: readonly T[],
+  name: string,
+): T {
+  if (!allowedValues.includes(value as T)) {
+    throw new HttpError(
+      HTTP_BAD_REQUEST,
+      `Invalid ${name}, expected one of: ${allowedValues.join(', ')}`,
+    );
+  }
+  return value as T;
 }
