@@ -1,0 +1,24 @@
+/* The colours of the volleyball-stats page's header, light then dark */
+.volleyballTitleBar {
+  color: #f2f2f2;
+}
+
+.volleyballWindow {
+  border-color: hsl(from #111 h s calc(l + 5));
+  background: #111;
+}
+
+@media (prefers-color-scheme: dark) {
+  .volleyballWindow {
+    border-color: hsl(from black h s calc(l + 5));
+    background: black;
+  }
+}
+
+.iframe {
+  border: none;
+}
+
+.inactive {
+  pointer-events: none;
+}
