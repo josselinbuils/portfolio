@@ -99,7 +99,10 @@ export function render() {
   return renderToString(
    createElement(
      Document,
-     { entryScriptUrl: '${VIRTUAL_ENTRY_CLIENT_PREFIX}${pageName}' },
+     {
+       entryScriptUrl: '${VIRTUAL_ENTRY_CLIENT_PREFIX}${pageName}',
+       pageName: '${pageName}',
+     },
      createElement(Page, null)
    )
   );

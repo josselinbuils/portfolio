@@ -9,7 +9,7 @@ import classes from './About.module.css';
 
 export const About: Executor = () => (
   <div className={classes.about}>
-    <img alt="me" height={269} src="/assets/me.webp" width={202} />
+    <img alt="Josselin BUILS" height={269} src="/assets/me.webp" width={202} />
     <div className={classes.info}>
       <p className={classes.resume}>
         Hey, I&apos;m Josselin, a full-stack JavaScript developer :)

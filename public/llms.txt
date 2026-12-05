@@ -1,0 +1,29 @@
+# Josselin BUILS
+
+> Josselin BUILS is a French full-stack JavaScript developer. josselinbuils.dev, Josselin's portfolio, is a desktop
+> in the browser, with windows, a taskbar and apps written from scratch in TypeScript (Preact on the client, Express
+> on the server).
+
+## About
+
+- [Curriculum vitae (PDF)](https://josselinbuils.dev/assets/cv.pdf)
+- [LinkedIn](https://www.linkedin.com/in/josselinbuils)
+- [GitHub](https://github.com/josselinbuils)
+- [Blog](https://josselinbuils.dev/blog/): posts about code
+
+## Apps
+
+Each app opens on its own URL, `https://josselinbuils.dev/app/<name>`. They need JavaScript.
+
+- [Terminal](https://josselinbuils.dev/app/Terminal): a command line that introduces Josselin and opens the other apps
+- [CodeEditor](https://josselinbuils.dev/app/CodeEditor): a collaborative code editor with TypeScript type info,
+  Prettier formatting and a console
+- [DICOMViewer](https://josselinbuils.dev/app/DICOMViewer): a medical image viewer with 2D slices, axial, coronal and
+  sagittal reslicing and 3D volume rendering, in WebGPU or JavaScript
+- [MP3Player](https://josselinbuils.dev/app/MP3Player): a royalty-free music player backed by the Jamendo API
+- [Paint](https://josselinbuils.dev/app/Paint): a raster image editor
+- [Reddit](https://josselinbuils.dev/app/Reddit): a Reddit reader
+
+## Optional
+
+- [Source code](https://github.com/josselinbuils/portfolio): MIT license
