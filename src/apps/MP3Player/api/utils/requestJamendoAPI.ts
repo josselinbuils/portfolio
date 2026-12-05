@@ -8,9 +8,12 @@ export async function requestJamendoAPI<T>(
   path: string,
   jamendoParameters: JamendoTrackParameters,
 ): Promise<T[]> {
-  const queryParams = Object.entries(jamendoParameters)
-    .map(([key, value]) => `${key}=${value}`)
-    .join('&');
+  const queryParams = new URLSearchParams(
+    Object.entries(jamendoParameters).map(([key, value]) => [
+      key,
+      String(value),
+    ]),
+  );
 
   const url = `https://api.jamendo.com/v3.0${path}/?${queryParams}`;
 
