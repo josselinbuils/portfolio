@@ -17,8 +17,8 @@ const MANDATORY_FIELDS: readonly (keyof Volume)[] = [
 
 // All vectors are in LPS space
 export class Volume extends Model {
-  center!: number[];
-  corners!: {
+  declare center: number[];
+  declare corners: {
     x0y0z0: number[];
     x0y0z1: number[];
     x0y1z0: number[];
@@ -29,19 +29,19 @@ export class Volume extends Model {
     x1y1z1: number[];
   };
   // mm
-  dimensionsMm!: number[];
+  declare dimensionsMm: number[];
   // Voxels
-  dimensionsVoxels!: number[];
-  displayRatio!: number[];
-  firstVoxelCenter!: number[];
+  declare dimensionsVoxels: number[];
+  declare displayRatio: number[];
+  declare firstVoxelCenter: number[];
   // Unit vectors
-  orientation!: number[][];
+  declare orientation: number[][];
   // Orientation vectors scaled with volume dimensions in mm
-  orientedDimensionsMm!: number[][];
+  declare orientedDimensionsMm: number[][];
   // Orientation vectors scaled with volume dimensions in voxels
-  orientedDimensionsVoxels!: number[][];
+  declare orientedDimensionsVoxels: number[][];
   // mm
-  voxelSpacing!: number[];
+  declare voxelSpacing: number[];
 
   constructor(config: Record<string, any>) {
     super();

@@ -12,13 +12,13 @@ import { type Volume } from './Volume';
 const MANDATORY_FIELDS: readonly (keyof Dataset)[] = ['frames', 'voxelSpacing'];
 
 export class Dataset extends Model implements CoordinateSpace {
-  frames!: Frame[];
-  is3D: boolean;
-  name!: string;
-  volume?: Volume;
+  declare frames: Frame[];
+  declare is3D: boolean;
+  declare name: string;
+  declare volume?: Volume;
 
   // Shared properties (needed in both 2D/3D)
-  voxelSpacing!: number[];
+  declare voxelSpacing: number[];
 
   constructor(config: Partial<Dataset>) {
     super();

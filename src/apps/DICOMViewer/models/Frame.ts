@@ -29,31 +29,31 @@ export class Frame extends Model {
   /**
    * DICOM (filled with computed/default values if necessary)
    */
-  bitsAllocated!: number;
-  bodyMask?: Uint8Array;
-  columns!: number;
+  declare bitsAllocated: number;
+  declare bodyMask?: Uint8Array;
+  declare columns: number;
   /**
    * Computed
    */
-  dicom!: DicomFrame;
-  dimensionsMm!: number[];
+  declare dicom: DicomFrame;
+  declare dimensionsMm: number[];
 
-  id!: string;
-  imageCenter!: number[];
-  imageNormal!: number[];
-  imageOrientation!: number[][];
-  imagePosition!: number[];
-  patientName?: string;
-  photometricInterpretation!: PhotometricInterpretation;
-  pixelData?: Int16Array | Uint8Array;
-  pixelRepresentation!: PixelRepresentation;
-  pixelSpacing!: number[];
+  declare id: string;
+  declare imageCenter: number[];
+  declare imageNormal: number[];
+  declare imageOrientation: number[][];
+  declare imagePosition: number[];
+  declare patientName?: string;
+  declare photometricInterpretation: PhotometricInterpretation;
+  declare pixelData?: Int16Array | Uint8Array;
+  declare pixelRepresentation: PixelRepresentation;
+  declare pixelSpacing: number[];
   rescaleIntercept = 0;
   rescaleSlope = 1;
-  rows!: number;
-  sliceLocation!: number;
-  sopInstanceUID!: string;
-  spacingBetweenSlices!: number;
+  declare rows: number;
+  declare sliceLocation: number;
+  declare sopInstanceUID: string;
+  declare spacingBetweenSlices: number;
   windowCenter = 30;
   windowWidth = 400;
 

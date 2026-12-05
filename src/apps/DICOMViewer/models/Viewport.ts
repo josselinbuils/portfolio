@@ -23,20 +23,20 @@ const SENSITIVE_FIELDS: readonly (keyof Viewport)[] = [
 ];
 
 export class Viewport extends Renderable implements CoordinateSpace {
-  camera!: Camera;
-  dataset!: Dataset;
+  declare camera: Camera;
+  declare dataset: Dataset;
   draft = false;
   height = 0;
   lutComponents?: LUTComponent[] = undefined; // Value needed to be decorated by Renderable
-  rendererType!: RendererType;
-  viewType!: ViewType;
+  declare rendererType: RendererType;
+  declare viewType: ViewType;
   width = 0;
   windowCenter = 30;
   windowWidth = 400;
 
-  private basis?: number[][];
-  private imageZoom?: number;
-  private origin?: number[];
+  declare private basis?: number[][];
+  declare private imageZoom?: number;
+  declare private origin?: number[];
 
   constructor(config: Partial<Viewport>) {
     super();

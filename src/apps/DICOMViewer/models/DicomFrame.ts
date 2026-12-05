@@ -18,23 +18,23 @@ const MANDATORY_FIELDS: readonly (keyof DicomFrame)[] = [
 ];
 
 export class DicomFrame extends Model {
-  bitsAllocated!: number;
-  columns!: number;
-  imageOrientation?: number[][];
-  imagePosition?: number[];
-  patientName?: string;
-  photometricInterpretation!: PhotometricInterpretation;
-  pixelData?: Uint8Array;
-  pixelRepresentation!: PixelRepresentation;
-  pixelSpacing?: number[];
-  rescaleIntercept?: number;
-  rescaleSlope?: number;
-  rows!: number;
-  sliceLocation?: number;
-  sopInstanceUID!: string;
-  spacingBetweenSlices?: number;
-  windowCenter?: number;
-  windowWidth?: number;
+  declare bitsAllocated: number;
+  declare columns: number;
+  declare imageOrientation?: number[][];
+  declare imagePosition?: number[];
+  declare patientName?: string;
+  declare photometricInterpretation: PhotometricInterpretation;
+  declare pixelData?: Uint8Array;
+  declare pixelRepresentation: PixelRepresentation;
+  declare pixelSpacing?: number[];
+  declare rescaleIntercept?: number;
+  declare rescaleSlope?: number;
+  declare rows: number;
+  declare sliceLocation?: number;
+  declare sopInstanceUID: string;
+  declare spacingBetweenSlices?: number;
+  declare windowCenter?: number;
+  declare windowWidth?: number;
 
   constructor(config: object) {
     super();
