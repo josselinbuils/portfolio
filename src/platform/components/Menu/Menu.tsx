@@ -123,7 +123,7 @@ export const Menu: FunctionComponent<MenuProps> = ({
         style={{
           // CSSProperties is a plain object, only typed as iterable as it
           // mirrors CSSStyleDeclaration
-          // eslint-disable-next-line @typescript-eslint/no-misused-spread
+          // oxlint-disable-next-line typescript/no-misused-spread
           ...style,
           left: typeof x === 'string' ? x : `${x / ROOT_FONT_SIZE_PX}rem`,
           top: typeof y === 'string' ? y : `${y / ROOT_FONT_SIZE_PX}rem`,

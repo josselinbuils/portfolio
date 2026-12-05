@@ -77,7 +77,7 @@ export function useToolbar(
       // Refs are created on demand when tools register themselves during
       // render, so they cannot be created with useRef
       /* oxlint-disable react-hooks/immutability */
-      // eslint-disable-next-line @eslint-react/no-create-ref
+      // oxlint-disable-next-line @eslint-react/no-create-ref
       toolRefs[toolId] = createRef();
       /* oxlint-enable react-hooks/immutability */
     }

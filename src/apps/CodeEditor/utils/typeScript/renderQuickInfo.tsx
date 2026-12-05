@@ -35,7 +35,7 @@ function renderMarkdownLinks(input: string): JSX.Element {
         const match = part.match(markdownLinkPartsRegex);
         return match !== null ? (
           // Parts of a static string, never reordered
-          // eslint-disable-next-line @eslint-react/no-array-index-key
+          // oxlint-disable-next-line react/no-array-index-key
           <a href={match[2]} key={index} rel="noreferrer" target="_blank">
             {match[1]}
           </a>

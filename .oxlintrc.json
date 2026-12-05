@@ -1,17 +1,5 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "categories": {
-    "correctness": "error"
-  },
-  "env": {
-    "browser": true,
-    "es2024": true,
-    "node": true
-  },
-  "ignorePatterns": ["dist/**", "public/**"],
-  "options": {
-    "denyWarnings": true
-  },
   "plugins": [
     "eslint",
     "typescript",
@@ -22,19 +10,76 @@
     "promise",
     "vitest"
   ],
+  "jsPlugins": ["eslint-plugin-perfectionist", "@eslint-react/eslint-plugin"],
+  "categories": {
+    "correctness": "error"
+  },
+  "env": {
+    "browser": true,
+    "es2024": true,
+    "node": true
+  },
+  "ignorePatterns": ["dist/**", "public/**"],
+  "options": {
+    "denyWarnings": true,
+    "reportUnusedDisableDirectives": "error",
+    "typeAware": true,
+    "typeCheck": true
+  },
+  "settings": {
+    "react-x": {
+      "importSource": "preact",
+      "version": "19.0.0"
+    }
+  },
   "rules": {
     "eslint/curly": "error",
+    "eslint/no-array-constructor": "error",
+    "eslint/no-case-declarations": "error",
     "eslint/no-duplicate-imports": [
       "error",
       {
         "includeExports": true
       }
     ],
+    "eslint/no-empty": [
+      "error",
+      {
+        "allowEmptyCatch": false
+      }
+    ],
+    "eslint/no-fallthrough": [
+      "error",
+      {
+        "allowEmptyCase": false,
+        "reportUnusedFallthroughComment": false
+      }
+    ],
+    "eslint/no-prototype-builtins": "error",
+    "eslint/no-regex-spaces": "error",
     "eslint/no-shadow": "error",
     "eslint/no-unused-vars": [
       "error",
       {
         "ignoreRestSiblings": true
+      }
+    ],
+    "eslint/no-useless-assignment": "error",
+    "eslint/no-useless-constructor": "error",
+    "eslint/no-var": "error",
+    "eslint/prefer-const": [
+      "error",
+      {
+        "destructuring": "any",
+        "ignoreReadBeforeAssign": false
+      }
+    ],
+    "eslint/prefer-rest-params": "error",
+    "eslint/prefer-spread": "error",
+    "eslint/preserve-caught-error": [
+      "error",
+      {
+        "requireCatchParameter": false
       }
     ],
     "jsx-a11y/control-has-associated-label": "off",
@@ -44,8 +89,22 @@
     "react/globals": "error",
     "react/immutability": "error",
     "react/incompatible-library": "error",
+    "react/jsx-key": "error",
+    "react/jsx-no-comment-textnodes": "error",
+    "react/jsx-no-script-url": "error",
+    "react/no-array-index-key": "error",
+    "react/no-children-prop": "error",
+    "react/no-danger": "error",
+    "react/no-danger-with-children": "error",
     "react/no-did-mount-set-state": "off",
     "react/no-did-update-set-state": "off",
+    "react/no-direct-mutation-state": "error",
+    "react/no-find-dom-node": "error",
+    "react/no-namespace": "error",
+    "react/no-render-return-value": "error",
+    "react/no-unsafe": "error",
+    "react/no-unstable-nested-components": "error",
+    "react/no-will-update-set-state": "error",
     "react/preserve-manual-memoization": "error",
     "react/purity": "error",
     "react/refs": "error",
@@ -55,13 +114,283 @@
     "react/static-components": "error",
     "react/unsupported-syntax": "error",
     "react/use-memo": "error",
+    "react/void-dom-elements-no-children": "error",
     "react/void-use-memo": "error",
+    "typescript/await-thenable": "error",
+    "typescript/ban-ts-comment": [
+      "error",
+      {
+        "minimumDescriptionLength": 10
+      }
+    ],
     "typescript/consistent-type-imports": [
       "error",
       {
         "fixStyle": "inline-type-imports"
       }
     ],
-    "typescript/no-this-alias": "off"
+    "typescript/method-signature-style": ["error", "property"],
+    "typescript/no-array-delete": "error",
+    "typescript/no-base-to-string": "error",
+    "typescript/no-confusing-void-expression": [
+      "error",
+      {
+        "ignoreArrowShorthand": true
+      }
+    ],
+    "typescript/no-deprecated": "error",
+    "typescript/no-duplicate-type-constituents": "error",
+    "typescript/no-dynamic-delete": "error",
+    "typescript/no-empty-object-type": "error",
+    "typescript/no-extraneous-class": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-for-in-array": "error",
+    "typescript/no-generated-empty-object-type": "error",
+    "typescript/no-implied-eval": "error",
+    "typescript/no-meaningless-void-operator": "error",
+    "typescript/no-misused-promises": [
+      "error",
+      {
+        "checksVoidReturn": {
+          "attributes": false
+        }
+      }
+    ],
+    "typescript/no-misused-spread": "error",
+    "typescript/no-mixed-enums": "error",
+    "typescript/no-namespace": "error",
+    "typescript/no-non-null-asserted-nullish-coalescing": "error",
+    "typescript/no-redundant-type-constituents": "error",
+    "typescript/no-require-imports": "error",
+    "typescript/no-this-alias": "off",
+    "typescript/no-unnecessary-boolean-literal-compare": "error",
+    "typescript/no-unnecessary-condition": "error",
+    "typescript/no-unnecessary-template-expression": "error",
+    "typescript/no-unnecessary-type-arguments": "error",
+    "typescript/no-unnecessary-type-assertion": "error",
+    "typescript/no-unnecessary-type-constraint": "error",
+    "typescript/no-unnecessary-type-conversion": "error",
+    "typescript/no-unnecessary-type-parameters": "error",
+    "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-call": "error",
+    "typescript/no-unsafe-class-instance-assignment": "error",
+    "typescript/no-unsafe-enum-assignment": "error",
+    "typescript/no-unsafe-enum-comparison": "error",
+    "typescript/no-unsafe-function-type": "error",
+    "typescript/no-unsafe-member-access": "error",
+    "typescript/no-unsafe-return": "error",
+    "typescript/no-unsafe-unary-minus": "error",
+    "typescript/no-useless-default-assignment": "error",
+    "typescript/only-throw-error": "error",
+    "typescript/prefer-literal-enum-member": "error",
+    "typescript/prefer-promise-reject-errors": "error",
+    "typescript/prefer-reduce-type-parameter": "error",
+    "typescript/prefer-return-this-type": "error",
+    "typescript/related-getter-setter-pairs": "error",
+    "typescript/require-await": "error",
+    "typescript/restrict-plus-operands": [
+      "error",
+      {
+        "allowAny": false,
+        "allowBoolean": false,
+        "allowNullish": false,
+        "allowNumberAndString": false,
+        "allowRegExp": false
+      }
+    ],
+    "typescript/restrict-template-expressions": [
+      "error",
+      {
+        "allowNumber": true
+      }
+    ],
+    "typescript/return-await": ["error", "error-handling-correctness-only"],
+    "typescript/unbound-method": "error",
+    "typescript/unified-signatures": "error",
+    "typescript/use-unknown-in-catch-callback-variable": "error",
+    "@eslint-react/dom-no-flush-sync": "error",
+    "@eslint-react/dom-no-hydrate": "error",
+    "@eslint-react/dom-no-render-return-value": "error",
+    "@eslint-react/dom-no-unsafe-iframe-sandbox": "error",
+    "@eslint-react/dom-no-use-form-state": "error",
+    "@eslint-react/jsx-no-children-prop-with-children": "error",
+    "@eslint-react/jsx-no-leaked-dollar": "error",
+    "@eslint-react/jsx-no-leaked-semicolon": "error",
+    "@eslint-react/naming-convention-context-name": "error",
+    "@eslint-react/naming-convention-id-name": "error",
+    "@eslint-react/naming-convention-ref-name": "error",
+    "@eslint-react/no-access-state-in-setstate": "error",
+    "@eslint-react/no-children-count": "error",
+    "@eslint-react/no-children-for-each": "error",
+    "@eslint-react/no-children-map": "error",
+    "@eslint-react/no-children-only": "error",
+    "@eslint-react/no-children-to-array": "error",
+    "@eslint-react/no-clone-element": "error",
+    "@eslint-react/no-component-will-mount": "error",
+    "@eslint-react/no-component-will-receive-props": "error",
+    "@eslint-react/no-component-will-update": "error",
+    "@eslint-react/no-context-provider": "error",
+    "@eslint-react/no-create-ref": "error",
+    "@eslint-react/no-forward-ref": "error",
+    "@eslint-react/no-nested-lazy-component-declarations": "error",
+    "@eslint-react/no-unnecessary-use-prefix": "error",
+    "@eslint-react/no-unused-class-component-members": "error",
+    "@eslint-react/no-use-context": "error",
+    "@eslint-react/rsc-function-definition": "error",
+    "@eslint-react/use-state": "error",
+    "@eslint-react/web-api-no-leaked-event-listener": "error",
+    "@eslint-react/web-api-no-leaked-fetch": "error",
+    "@eslint-react/web-api-no-leaked-intersection-observer": "error",
+    "@eslint-react/web-api-no-leaked-interval": "error",
+    "@eslint-react/web-api-no-leaked-resize-observer": "error",
+    "@eslint-react/web-api-no-leaked-timeout": "error",
+    "perfectionist/sort-array-includes": [
+      "error",
+      {
+        "type": "natural",
+        "order": "asc"
+      }
+    ],
+    "perfectionist/sort-classes": [
+      "error",
+      {
+        "type": "natural",
+        "order": "asc"
+      }
+    ],
+    "perfectionist/sort-decorators": [
+      "error",
+      {
+        "type": "natural",
+        "order": "asc"
+      }
+    ],
+    "perfectionist/sort-enums": [
+      "error",
+      {
+        "type": "natural",
+        "order": "asc"
+      }
+    ],
+    "perfectionist/sort-export-attributes": [
+      "error",
+      {
+        "type": "natural",
+        "order": "asc"
+      }
+    ],
+    "perfectionist/sort-exports": [
+      "error",
+      {
+        "type": "natural",
+        "order": "asc"
+      }
+    ],
+    "perfectionist/sort-heritage-clauses": [
+      "error",
+      {
+        "type": "natural",
+        "order": "asc"
+      }
+    ],
+    "perfectionist/sort-import-attributes": [
+      "error",
+      {
+        "type": "natural",
+        "order": "asc"
+      }
+    ],
+    "perfectionist/sort-imports": [
+      "error",
+      {
+        "type": "natural",
+        "order": "asc"
+      }
+    ],
+    "perfectionist/sort-interfaces": [
+      "error",
+      {
+        "type": "natural",
+        "order": "asc"
+      }
+    ],
+    "perfectionist/sort-intersection-types": [
+      "error",
+      {
+        "type": "natural",
+        "order": "asc"
+      }
+    ],
+    "perfectionist/sort-jsx-props": [
+      "error",
+      {
+        "type": "natural",
+        "order": "asc"
+      }
+    ],
+    "perfectionist/sort-maps": [
+      "error",
+      {
+        "type": "natural",
+        "order": "asc"
+      }
+    ],
+    "perfectionist/sort-modules": [
+      "error",
+      {
+        "type": "natural",
+        "order": "asc"
+      }
+    ],
+    "perfectionist/sort-named-exports": [
+      "error",
+      {
+        "type": "natural",
+        "order": "asc"
+      }
+    ],
+    "perfectionist/sort-named-imports": [
+      "error",
+      {
+        "type": "natural",
+        "order": "asc"
+      }
+    ],
+    "perfectionist/sort-object-types": [
+      "error",
+      {
+        "type": "natural",
+        "order": "asc"
+      }
+    ],
+    "perfectionist/sort-objects": [
+      "error",
+      {
+        "type": "natural",
+        "order": "asc"
+      }
+    ],
+    "perfectionist/sort-sets": [
+      "error",
+      {
+        "type": "natural",
+        "order": "asc"
+      }
+    ],
+    "perfectionist/sort-switch-case": [
+      "error",
+      {
+        "type": "natural",
+        "order": "asc"
+      }
+    ],
+    "perfectionist/sort-variable-declarations": [
+      "error",
+      {
+        "type": "natural",
+        "order": "asc"
+      }
+    ]
   }
 }

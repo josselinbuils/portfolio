@@ -14,7 +14,6 @@ export const ProgressBar = ({
   ref,
 }: ProgressBarProps) => (
   // The progress bar is also the seek control.
-  // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
   <div
     className={classes.progressBar}
     onPointerDown={onSeekStart}

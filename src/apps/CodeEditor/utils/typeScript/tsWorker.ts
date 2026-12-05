@@ -68,7 +68,7 @@ const compilerOptions: CompilerOptions = {
   jsx: JsxEmit.React,
   lib: ['dom', 'es2015'],
   // User code is evaluated as a classic script
-  // eslint-disable-next-line @typescript-eslint/no-deprecated
+  // oxlint-disable-next-line typescript/no-deprecated
   module: ModuleKind.None,
   moduleResolution: ModuleResolutionKind.NodeNext,
   skipDefaultLibCheck: true,
@@ -285,7 +285,7 @@ function getTypeScriptLanguageService(code: string): TypeScriptLanguageService {
     readFile: (filename) =>
       Object.hasOwn(files, filename) ? files[filename] : undefined,
     // Required by the TypeScript API, not a hook
-    // eslint-disable-next-line @eslint-react/no-unnecessary-use-prefix
+    // oxlint-disable-next-line @eslint-react/no-unnecessary-use-prefix
     useCaseSensitiveFileNames: () => true,
   });
 }

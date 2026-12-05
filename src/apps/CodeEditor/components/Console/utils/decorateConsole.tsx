@@ -31,7 +31,7 @@ export function decorateConsole(logManager: ListManager<Log>): () => void {
         level: LogLevel.Error,
         message: (typeof error === 'object'
           ? JSON.stringify(error)
-          : // eslint-disable-next-line @typescript-eslint/no-base-to-string -- primitives only
+          : // oxlint-disable-next-line typescript/no-base-to-string -- primitives only
             String(error)
         ).split('\n'),
       });
@@ -70,10 +70,10 @@ function prettify(value: unknown, id: string): JSX.Element | string {
         {value.split(/\[\[([^\]]+)]]/).map((part, index) =>
           index % 2 === 0 ? (
             // Parts of a static string, never reordered
-            // eslint-disable-next-line @eslint-react/no-array-index-key
+            // oxlint-disable-next-line react/no-array-index-key
             <span key={`${id}-${index}`}>{part}</span>
           ) : (
-            // eslint-disable-next-line @eslint-react/no-array-index-key
+            // oxlint-disable-next-line react/no-array-index-key
             <Shortcut key={`${id}-${index}`} keys={part.split('+')} />
           ),
         )}
@@ -88,7 +88,7 @@ function prettify(value: unknown, id: string): JSX.Element | string {
         [
         {items.map((item, index) => (
           // Items of a logged array, never reordered
-          // eslint-disable-next-line @eslint-react/no-array-index-key
+          // oxlint-disable-next-line react/no-array-index-key
           <Fragment key={`${id}-${index}`}>
             {index > 0 && ', '}
             {typeof item === 'string' ? replaceLineBreaks(item) : item}
@@ -100,7 +100,7 @@ function prettify(value: unknown, id: string): JSX.Element | string {
   } else if (
     value &&
     // Detects objects that do not override toString()
-    // eslint-disable-next-line @typescript-eslint/no-base-to-string
+    // oxlint-disable-next-line typescript/no-base-to-string
     String(value) === '[object Object]'
   ) {
     prettified = replaceLineBreaks(JSON.stringify(value));

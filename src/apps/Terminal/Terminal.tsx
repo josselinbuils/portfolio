@@ -104,7 +104,6 @@ const Terminal: WindowComponent = ({
 
   async function cancel(): Promise<void> {
     if (waiting) {
-      // oxlint-disable-next-line react-hooks/immutability
       lastExec.inProgress = false;
 
       if (query) {
@@ -138,7 +137,6 @@ const Terminal: WindowComponent = ({
         query.str,
         formatAnswer(str, query.hideAnswer),
       ]);
-      // oxlint-disable-next-line react-hooks/immutability
       delete lastExec.query;
 
       executionManager.set((execs) => {
