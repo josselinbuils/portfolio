@@ -14,19 +14,19 @@ import {
   ScriptTarget,
   transpile,
   type LanguageService as TypeScriptLanguageService,
-} from 'typescript6';
-import dom from 'typescript6/lib/lib.dom.d?raw';
-import libEs5 from 'typescript6/lib/lib.es5.d?raw';
-import libEs2015Collection from 'typescript6/lib/lib.es2015.collection.d?raw';
-import libEs2015Core from 'typescript6/lib/lib.es2015.core.d?raw';
-import libEs2015 from 'typescript6/lib/lib.es2015.d?raw';
-import libEs2015Generator from 'typescript6/lib/lib.es2015.generator.d?raw';
-import libEs2015Iterable from 'typescript6/lib/lib.es2015.iterable.d?raw';
-import libEs2015Promise from 'typescript6/lib/lib.es2015.promise.d?raw';
-import libEs2015Proxy from 'typescript6/lib/lib.es2015.proxy.d?raw';
-import libEs2015Reflect from 'typescript6/lib/lib.es2015.reflect.d?raw';
-import libEs2015Symbol from 'typescript6/lib/lib.es2015.symbol.d?raw';
-import libEs2015SymbolWellKnown from 'typescript6/lib/lib.es2015.symbol.wellknown.d?raw';
+} from 'typescript';
+import dom from 'typescript/lib/lib.dom.d?raw';
+import libEs5 from 'typescript/lib/lib.es5.d?raw';
+import libEs2015Collection from 'typescript/lib/lib.es2015.collection.d?raw';
+import libEs2015Core from 'typescript/lib/lib.es2015.core.d?raw';
+import libEs2015 from 'typescript/lib/lib.es2015.d?raw';
+import libEs2015Generator from 'typescript/lib/lib.es2015.generator.d?raw';
+import libEs2015Iterable from 'typescript/lib/lib.es2015.iterable.d?raw';
+import libEs2015Promise from 'typescript/lib/lib.es2015.promise.d?raw';
+import libEs2015Proxy from 'typescript/lib/lib.es2015.proxy.d?raw';
+import libEs2015Reflect from 'typescript/lib/lib.es2015.reflect.d?raw';
+import libEs2015Symbol from 'typescript/lib/lib.es2015.symbol.d?raw';
+import libEs2015SymbolWellKnown from 'typescript/lib/lib.es2015.symbol.wellknown.d?raw';
 
 import { type PartialRecord } from '@/platform/interfaces/PartialRecord';
 

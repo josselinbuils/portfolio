@@ -11,14 +11,14 @@ COPY package.json ./
 RUN npm install --global "$(node -p "require('./package.json').packageManager")"
 
 FROM base AS build
-COPY .pnpmfile.mjs pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=pnpm,target=/pnpm-store \
     pnpm install --frozen-lockfile --store-dir /pnpm-store
 COPY . .
 RUN pnpm build
 
 FROM base AS prod-deps
-COPY .pnpmfile.mjs pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 # Lifecycle scripts are skipped: "prepare" runs husky, a dev dependency
 RUN --mount=type=cache,id=pnpm,target=/pnpm-store \
     pnpm install --frozen-lockfile --prod --ignore-scripts --store-dir /pnpm-store
