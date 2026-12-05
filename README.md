@@ -1,12 +1,41 @@
 # portfolio
 
-My portfolio :)
+[![CI](https://github.com/josselinbuils/portfolio/actions/workflows/ci.yml/badge.svg)](https://github.com/josselinbuils/portfolio/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[Visit](https://josselinbuils.dev)
+My portfolio, built as a small desktop in the browser: windows you can move, resize, minimize and maximize, a
+taskbar, and a set of apps written from scratch.
 
-![Preview](https://raw.githubusercontent.com/josselinbuils/portfolio/main/preview.jpg)
+**[josselinbuils.dev](https://josselinbuils.dev)**
 
-## Development
+![The portfolio desktop with the Terminal, CodeEditor, DICOMViewer and MP3Player apps open](preview.webp)
+
+## Apps
+
+| App         | What it does                                                                                      |
+| ----------- | ------------------------------------------------------------------------------------------------- |
+| Terminal    | A command line that introduces me, opens the other apps and drives build-manager (builds, logs)   |
+| Blog        | My blog, [josselinbuils.dev/blog](https://josselinbuils.dev/blog)                                 |
+| CodeEditor  | A collaborative editor (WebSocket) with TypeScript type info, Prettier formatting and a console   |
+| DICOMViewer | A medical image viewer: 2D slices, axial/coronal/sagittal reslicing and 3D volume rendering       |
+| MP3Player   | A royalty-free music player backed by the Jamendo API                                             |
+| Paint       | A raster image editor: shapes, pencil, paint bucket, lasso, magic wand, text                      |
+| Reddit      | A Reddit reader for a set of subreddits                                                           |
+| Volleyball  | Volleyball match statistics, [josselinbuils.dev/volleyball](https://josselinbuils.dev/volleyball) |
+
+DICOMViewer renders with WebGPU by default; for browsers without it, a JavaScript renderer can be picked from the
+viewer.
+
+## Stack
+
+- **Client**: [Preact](https://preactjs.com) with [Zustand](https://zustand.docs.pmnd.rs), CSS modules, bundled by
+  [Vite](https://vite.dev)
+- **Server**: [Express](https://expressjs.com) and [ws](https://github.com/websockets/ws), run with
+  [tsx](https://tsx.is); each app exposes its own routes from a `*.api.ts` file
+- **Tooling**: TypeScript, [oxlint](https://oxc.rs/docs/guide/usage/linter) (lint rules and type checking),
+  [Prettier](https://prettier.io), [Vitest](https://vitest.dev)
+
+## Getting started
 
 Requirements: Node.js 26 (see `.nvmrc`) and pnpm (version pinned in `package.json`'s `packageManager`).
 
@@ -14,6 +43,7 @@ Requirements: Node.js 26 (see `.nvmrc`) and pnpm (version pinned in `package.jso
 nvm use
 npm install --global pnpm@12  # Node 26 does not ship corepack
 pnpm install
+pnpm dev                      # http://localhost:3000
 ```
 
 The server reads a `config.json` file at the repository root (validated against
@@ -31,36 +61,48 @@ The server reads a `config.json` file at the repository root (validated against
 }
 ```
 
-The Reddit credentials are those of a "script" app (password grant).
+The Reddit credentials are those of a "script" app (password grant). With placeholder values the desktop still runs;
+only MP3Player and Reddit fail to load their content.
 
-| Command         | Description                                            |
-| --------------- | ------------------------------------------------------ |
-| `pnpm dev`      | Start the development server with Vite HMR             |
-| `pnpm build`    | Build the client into `dist`                           |
-| `pnpm start`    | Start the production server (requires `pnpm build`)    |
-| `pnpm lint`     | Run oxlint (lint rules and type checking)              |
-| `pnpm lint:fix` | Fix what the linters can fix automatically             |
-| `pnpm test`     | Run the Vitest tests once (`pnpm test:watch` to watch) |
-| `pnpm analyse`  | Build and open a bundle size report                    |
+### Commands
+
+| Command           | Description                                         |
+| ----------------- | --------------------------------------------------- |
+| `pnpm dev`        | Start the development server with Vite HMR          |
+| `pnpm build`      | Build the client into `dist`                        |
+| `pnpm start`      | Start the production server (requires `pnpm build`) |
+| `pnpm lint`       | Run oxlint (lint rules and type checking)           |
+| `pnpm lint:fix`   | Fix what the linter can fix automatically           |
+| `pnpm test`       | Run the Vitest tests once                           |
+| `pnpm test:watch` | Run the Vitest tests in watch mode                  |
+| `pnpm analyse`    | Build and open a bundle size report                 |
 
 The server listens on port 3000 by default; set `PORT` to change it.
 
-### Docker
+## Docker
 
 ```sh
 docker build -t portfolio .
 docker run -p 3000:3000 -v "$PWD/config.json:/portfolio/config.json:ro" portfolio
 ```
 
-The CodeEditor app saves shared files to `/portfolio/persistentState.json`. To keep them
-across container restarts, create the file on the host (`echo '{}' > persistentState.json`)
-and bind-mount it too (`-v "$PWD/persistentState.json:/portfolio/persistentState.json"`).
+The CodeEditor app saves shared files to `/portfolio/persistentState.json`. To keep them across container restarts,
+create the file on the host (`echo '{}' > persistentState.json`) and bind-mount it too
+(`-v "$PWD/persistentState.json:/portfolio/persistentState.json"`).
 
-## Contributing
+## DICOM datasets
 
-Group and compress DICOM files:
+The datasets are not in the repository: DICOMViewer lists the files of `public/assets/dicom/datasets`, with as
+preview the image of `public/assets/dicom/previews` whose name contains the dataset's. A dataset is a DICOM file, or a
+`.tar` of DICOM files for a series. When a `.gz` copy sits next to it, the server sends that one gzip-encoded.
 
-```
+To pack a series directory:
+
+```sh
 export DIRNAME=dirname
 COPYFILE_DISABLE=1 tar --exclude='.DS_Store' -cf $DIRNAME.tar $DIRNAME && COPYFILE_DISABLE=1 tar --exclude='.DS_Store' -czf $DIRNAME.tar.gz $DIRNAME
 ```
+
+## License
+
+[MIT](LICENSE)
