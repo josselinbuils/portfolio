@@ -6,6 +6,7 @@ import { PaintDescriptor } from '@/apps/Paint/PaintDescriptor';
 import { RedditDescriptor } from '@/apps/Reddit/RedditDescriptor';
 import { TeraviaDescriptor } from '@/apps/Teravia/TeraviaDescriptor';
 import { TerminalDescriptor } from '@/apps/Terminal/TerminalDescriptor';
+import { VolleyballDescriptor } from '@/apps/Volleyball/VolleyballDescriptor';
 
 export const APP_DESCRIPTORS = [
   TerminalDescriptor,
@@ -16,4 +17,5 @@ export const APP_DESCRIPTORS = [
   PaintDescriptor,
   TeraviaDescriptor,
   RedditDescriptor,
+  VolleyballDescriptor,
 ];
