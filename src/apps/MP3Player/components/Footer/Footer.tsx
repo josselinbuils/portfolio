@@ -51,7 +51,7 @@ export const Footer: FunctionComponent<FooterProps> = ({ className }) => {
           <div className={classes.lcdBottom}>
             <Visualizer
               className={classes.visualizer}
-              peaks={currentMusic?.waveform?.peaks}
+              peaks={currentMusic?.waveform.peaks}
               playing={isPlaying}
               progress={progress}
             />

@@ -36,7 +36,7 @@ export class DicomFrame extends Model {
   windowCenter?: number;
   windowWidth?: number;
 
-  constructor(config: Record<string, any>) {
+  constructor(config: object) {
     super();
     super.fillProperties(config);
     super.checkMandatoryFieldsPresence(MANDATORY_FIELDS);

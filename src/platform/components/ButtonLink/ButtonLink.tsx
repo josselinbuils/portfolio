@@ -3,7 +3,7 @@ import { type ButtonHTMLAttributes, type FunctionComponent } from 'preact';
 
 import classes from './ButtonLink.module.css';
 
-export type ButtonLinkProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+export type ButtonLinkProps = ButtonHTMLAttributes & {
   className?: string;
 };
 

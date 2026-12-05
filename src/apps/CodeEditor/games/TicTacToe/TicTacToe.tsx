@@ -9,6 +9,13 @@ import { Round } from './components/Round';
 import classes from './TicTacToe.module.css';
 import { GameManager, type Grid as GridType } from './utils/GameManager';
 
+declare global {
+  interface Window {
+    // Exposed to the code executed by the user in the editor
+    ticTacToe?: GameManager;
+  }
+}
+
 export const TicTacToe: FunctionComponent = () => {
   const [grid, setGrid] = useState<GridType>();
   const [winnerCases, setWinnerCases] = useState<Position[] | undefined>();
@@ -27,7 +34,7 @@ export const TicTacToe: FunctionComponent = () => {
       setGrid(newGrid);
     });
 
-    (window as any).ticTacToe = gameManager;
+    window.ticTacToe = gameManager;
 
     return gameManager.clean;
   }, []);
@@ -42,6 +49,8 @@ export const TicTacToe: FunctionComponent = () => {
                 return (
                   <Round
                     highlighted={isCaseHighlighted(winnerCases, { x, y })}
+                    // Coordinates identify a cell
+                    // eslint-disable-next-line @eslint-react/no-array-index-key
                     key={`${x}${y}`}
                     position={{ x, y }}
                   />
@@ -50,6 +59,8 @@ export const TicTacToe: FunctionComponent = () => {
                 return (
                   <Cross
                     highlighted={isCaseHighlighted(winnerCases, { x, y })}
+                    // Coordinates identify a cell
+                    // eslint-disable-next-line @eslint-react/no-array-index-key
                     key={`${x}${y}`}
                     position={{ x, y }}
                   />

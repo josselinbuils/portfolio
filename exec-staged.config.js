@@ -1,14 +1,18 @@
-module.exports = [
+const config = [
   {
-    commands: ['eslint'],
+    commands: ['oxlint', 'eslint'],
     regex: /\.(js|tsx?)$/,
   },
   {
-    commands: ['csscomb -tv'],
-    regex: /\.scss$/,
+    commands: ['eslint'],
+    regex: /\.css$/,
   },
   {
     commands: ['prettier --write', 'git add'],
-    regex: /\.(js|json|md|tsx?|scss)$/,
+    regex: /\.(css|js|json|md|tsx?|ya?ml)$/,
   },
 ];
+
+// exec-staged loads its config with require(): this export name makes
+// require(esm) return the array itself instead of the module namespace.
+export { config as 'module.exports' };

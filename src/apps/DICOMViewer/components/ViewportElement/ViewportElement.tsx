@@ -15,10 +15,10 @@ const ANNOTATIONS_REFRESH_DELAY = 500;
 
 export type ViewportElementProps = {
   className?: string;
-  onCanvasMouseDown?(downEvent: MouseEvent): void;
-  onError(message: string): void;
-  onResize?(size: Size): void;
-  onStatsUpdate?(stats: ViewportStats): void;
+  onCanvasMouseDown?: (downEvent: MouseEvent) => void;
+  onError: (message: string) => void;
+  onResize?: (size: Size) => void;
+  onStatsUpdate?: (stats: ViewportStats) => void;
   viewport: Viewport;
 };
 
@@ -39,9 +39,6 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
   const [viewportWidth, viewportHeight] = useElementSize(canvasElementRef);
 
   useEffect(() => {
-    if (!viewport) {
-      return;
-    }
     const canvasElement = canvasElementRef.current as HTMLCanvasElement;
     let renderer: Renderer | undefined;
     let frameDurations: number[] = [];
@@ -55,7 +52,7 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
         await newRenderer.init?.(viewport);
         renderer = newRenderer;
       })
-      .catch((error) => {
+      .catch((error: unknown) => {
         onError(`Unable to instantiate ${viewport.rendererType} renderer.`);
         console.error(error);
       });
@@ -64,7 +61,6 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
       if (
         canvasElementRef.current &&
         renderer &&
-        viewport &&
         viewport.isDirty() &&
         viewport.width > 0 &&
         viewport.height > 0
@@ -87,13 +83,10 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
         }
       }
 
-      requestID = window.requestAnimationFrame(render);
+      requestID = window.requestAnimationFrame(() => void render());
     };
 
     const statsInterval = window.setInterval(() => {
-      if (viewport === undefined) {
-        return;
-      }
       let fps: number;
       let meanRenderDuration: number;
 
@@ -124,7 +117,7 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
       onStatsUpdate?.(stats);
     }, ANNOTATIONS_REFRESH_DELAY);
 
-    render();
+    void render();
 
     return () => {
       cancelAnimationFrame(requestID);
@@ -137,7 +130,7 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
   }, [canvasElementRef, onError, onStatsUpdate, viewport]);
 
   useLayoutEffect(() => {
-    // eslint-disable-next-line react-hooks/immutability
+    // oxlint-disable-next-line react-hooks/immutability
     viewport.height = viewportHeight;
     viewport.width = viewportWidth;
     onResize?.({ height: viewportHeight, width: viewportWidth });

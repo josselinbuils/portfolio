@@ -10,7 +10,7 @@ import { Post } from './Post/Post';
 
 export type PostsProps = {
   filter: RedditFilter;
-  onClickSubreddit(subreddit: string): void;
+  onClickSubreddit: (subreddit: string) => void;
   subreddit: string;
 };
 
@@ -50,9 +50,9 @@ export const Posts: FunctionComponent<PostsProps> = ({
       {currentSubreddit &&
         posts.map((post) => (
           <Post
+            key={post.permalink}
             {...post}
             currentSubreddit={currentSubreddit}
-            key={post.permalink}
             onClickSubreddit={onClickSubreddit}
             outdated={loading}
           />

@@ -59,6 +59,10 @@ export default class SharedFileWsPlugin implements WSPlugin {
   loadPersistentState(persistentState: PersistentState): void {
     Object.entries(persistentState).forEach(
       ([filename, { code, historyState }]) => {
+        // The persisted file may not be shared anymore
+        if (!Object.hasOwn(this.state, filename)) {
+          return;
+        }
         const fileState = this.state[filename];
 
         fileState.code = code;
@@ -69,16 +73,16 @@ export default class SharedFileWsPlugin implements WSPlugin {
   }
 
   onWSClientClose(client: WSClient): void {
-    const clientState = client.getState<ClientState>(this.name);
+    const clientState = this.findClientState(client);
 
-    if (clientState !== undefined && clientState.filename !== undefined) {
+    if (clientState?.filename !== undefined) {
       this.sendCursors(clientState.filename);
     }
   }
 
   onWSClientOpen(client: WSClient): void {
     const colorsUsed = this.wsServer.clients
-      .map((c) => c.getState<ClientState>(this.name)?.cursorColor)
+      .map((c) => this.findClientState(c)?.cursorColor)
       .filter(Boolean);
 
     const cursorColor =
@@ -92,9 +96,13 @@ export default class SharedFileWsPlugin implements WSPlugin {
   }
 
   reduce(wsClient: WSClient, action: Action<any>): void {
-    const [type, payload] = action as Action<SharedFileServerBaseAction>;
+    // The action comes from the network so it cannot be trusted
+    const [type, payload] = action as [
+      type: string,
+      payload?: SharedFileServerBaseAction,
+    ];
 
-    if (!payload || this.state[payload.f] === undefined) {
+    if (!payload || !Object.hasOwn(this.state, payload.f)) {
       return;
     }
 
@@ -200,6 +208,10 @@ export default class SharedFileWsPlugin implements WSPlugin {
     });
   }
 
+  private findClientState(client: WSClient): ClientState | undefined {
+    return client.getState(this.name) as ClientState | undefined;
+  }
+
   private fixCursorOffsets(filename: string): void {
     const clients = this.getWSClients(filename);
     const fileState = this.state[filename];
@@ -213,7 +225,7 @@ export default class SharedFileWsPlugin implements WSPlugin {
   }
 
   private getClientState(client: WSClient): ClientState {
-    const clientState = client.getState<ClientState>(this.name);
+    const clientState = this.findClientState(client);
 
     if (clientState === undefined) {
       throw new Error('Unable to retrieve client state');
@@ -234,7 +246,7 @@ export default class SharedFileWsPlugin implements WSPlugin {
   }
 
   private getWSClients(filename: string): WSClient[] {
-    return (this.wsServer.clients as WSClient[]).filter(
+    return this.wsServer.clients.filter(
       (client) => this.getClientState(client).filename === filename,
     );
   }
@@ -261,7 +273,7 @@ export default class SharedFileWsPlugin implements WSPlugin {
   }
 
   private setClientState(client: WSClient, state: Partial<ClientState>): void {
-    return client.setState(this.name, {
+    client.setState(this.name, {
       ...this.getClientState(client),
       ...state,
     });
@@ -284,9 +296,9 @@ export default class SharedFileWsPlugin implements WSPlugin {
     excludeClient = false,
   ): void {
     const minifiedSelection = minifySelection(selection);
-    const clientState = client.getState<ClientState>(this.name);
+    const clientState = this.findClientState(client);
 
-    if (clientState === undefined || clientState.filename === undefined) {
+    if (clientState?.filename === undefined) {
       return;
     }
 

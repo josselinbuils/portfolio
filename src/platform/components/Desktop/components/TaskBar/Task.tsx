@@ -10,10 +10,10 @@ import { useKeyMap } from '@/platform/hooks/useKeyMap';
 import { windowManager } from '@/platform/services/windowManager/windowManager';
 import { noop } from '@/platform/utils/noop';
 
-import { useTaskContextMenu } from './hooks/useTaskContextMenu';
-import { useTaskRunner } from './hooks/useTaskRunner';
 import classes from './Task.module.css';
 import { type TaskDescriptor } from './TaskDescriptor';
+import { createTaskContextMenu } from './utils/createTaskContextMenu';
+import { createTaskRunner } from './utils/createTaskRunner';
 import { isAppTaskDescriptor } from './utils/isAppTaskDescriptor';
 
 const LOADER_APPARITION_DELAY_MS = 200;
@@ -31,8 +31,11 @@ export const Task = forwardRef<HTMLButtonElement, TaskProps>(
     const taskRef = ref as unknown as RefObject<HTMLButtonElement>;
     const [loading, setLoading] = useState(false);
     const { hideMenu, isMenuDisplayed, menuElement, showMenu } = useMenu();
-    const getTaskMenuDescriptor = useTaskContextMenu(taskDescriptor, taskRef);
-    const run = useTaskRunner(taskDescriptor);
+    const getTaskMenuDescriptor = createTaskContextMenu(
+      taskDescriptor,
+      taskRef,
+    );
+    const run = createTaskRunner(taskDescriptor);
 
     const { description, icon, iconScale = 1, name } = taskDescriptor;
 
@@ -101,7 +104,7 @@ export const Task = forwardRef<HTMLButtonElement, TaskProps>(
               windowInstanceActive && !isMenuDisplayed,
           })}
           onClick={(event) => {
-            runTask();
+            void runTask();
             onClick(event);
           }}
           onContextMenu={(event) => {

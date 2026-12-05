@@ -10,7 +10,7 @@ import classes from './PostDetails.module.css';
 export type PostDetailsProps = {
   author: string;
   currentSubreddit: string;
-  onClickSubreddit(subreddit: string): void;
+  onClickSubreddit: (subreddit: string) => void;
   since: string;
   stickied: boolean;
   subreddit: string;

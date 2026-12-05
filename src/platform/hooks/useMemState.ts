@@ -16,6 +16,6 @@ export function useMemState<S>(
     });
   }, []);
 
-  // eslint-disable-next-line react-hooks/refs
+  // oxlint-disable-next-line react-hooks/refs
   return [value, previousValueRef.current, setValues];
 }

@@ -69,7 +69,7 @@ function computeLineNumbers(
       ) : (
         <span key={lineNumber}>{lineNumber}</span>
       ),
-      ...Array.from({ length: lineHeight - 1 }, (i) => (
+      ...Array.from({ length: lineHeight - 1 }, (_, i) => (
         <span key={`${lineNumber}-empty-${i}`}> </span>
       )),
     );

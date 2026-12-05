@@ -26,7 +26,7 @@ export const Icon: FunctionComponent<IconProps> = ({
     );
 
     setSrc(undefined);
-    srcPromise.then(setSrc);
+    void srcPromise.then(setSrc);
 
     return cancelSrcPromise;
   }, [subreddit]);

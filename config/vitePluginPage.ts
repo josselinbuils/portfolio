@@ -1,4 +1,4 @@
-import { glob } from 'glob';
+import { glob } from 'node:fs/promises';
 import path from 'node:path';
 import { createServer, type Plugin, type ViteDevServer } from 'vite';
 
@@ -7,7 +7,9 @@ export const VIRTUAL_ENTRY_CLIENT_PREFIX = '/virtual:page:entry-client:';
 export const VIRTUAL_ENTRY_PAGE_PREFIX = 'virtual:page:entry-page:';
 export const VIRTUAL_ENTRY_SERVER_PREFIX = 'virtual:page:entry-server:';
 
-const pagesDirPath = path.join(__dirname, '../src/pages');
+type ServerEntry = { render: () => string };
+
+const pagesDirPath = path.join(import.meta.dirname, '../src/pages');
 const documentPath = path.join(pagesDirPath, '_document.tsx');
 
 export function vitePluginPage(): Plugin {
@@ -21,9 +23,9 @@ export function vitePluginPage(): Plugin {
       }
     },
     async config(userConfig) {
-      if (userConfig.build?.rollupOptions?.input !== undefined) {
+      if (userConfig.build?.rolldownOptions?.input !== undefined) {
         throw new Error(
-          'build.rollupOptions.input must not be set by user because it will be done by vite-plugin-page.',
+          'build.rolldownOptions.input must not be set by user because it will be done by vite-plugin-page.',
         );
       }
 
@@ -31,7 +33,7 @@ export function vitePluginPage(): Plugin {
 
       return {
         build: {
-          rollupOptions: {
+          rolldownOptions: {
             input: Object.fromEntries(
               pageNames.map((pageName) => [pageName, `${pageName}.html`]),
             ),
@@ -39,8 +41,8 @@ export function vitePluginPage(): Plugin {
         },
       };
     },
-    async configureServer(server) {
-      server.middlewares.use(async (req, res, next) => {
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
         const { url } = req;
 
         if (!url) {
@@ -55,16 +57,20 @@ export function vitePluginPage(): Plugin {
         );
 
         if (matchingPageName) {
-          const { render } = (await server.ssrLoadModule(
-            `${VIRTUAL_ENTRY_SERVER_PREFIX}${matchingPageName}`,
-          )) as any;
-          res.end(
-            await server.transformIndexHtml?.(
-              req.url!,
-              withDocType(render()),
-              req.originalUrl,
-            ),
-          );
+          (async () => {
+            const { render } = (await server.ssrLoadModule(
+              `${VIRTUAL_ENTRY_SERVER_PREFIX}${matchingPageName}`,
+            )) as ServerEntry;
+            res.end(
+              await server.transformIndexHtml(
+                url,
+                withDocType(render()),
+                req.originalUrl,
+              ),
+            );
+            // Connect middlewares report errors through next()
+            // oxlint-disable-next-line promise/no-callback-in-promise
+          })().catch(next);
         } else {
           next();
         }
@@ -110,9 +116,9 @@ export function render() {
         }
         const viteDevServer = await viteDevServerPromise;
 
-        const { render } = await viteDevServer.ssrLoadModule(
+        const { render } = (await viteDevServer.ssrLoadModule(
           `${VIRTUAL_ENTRY_SERVER_PREFIX}${pageName}`,
-        );
+        )) as ServerEntry;
         return withDocType(render());
       }
     },
@@ -137,9 +143,10 @@ export function render() {
 }
 
 async function listSourcePages() {
-  return (
-    await glob('**/[!_]*.tsx', { cwd: path.join(process.cwd(), 'src/pages') })
-  ).map((filePath) => filePath.replace(/\.tsx$/, ''));
+  const filePaths = await Array.fromAsync(
+    glob('**/[!_]*.tsx', { cwd: pagesDirPath }),
+  );
+  return filePaths.map((filePath) => filePath.replace(/\.tsx$/, ''));
 }
 
 function withDocType(html: string): string {

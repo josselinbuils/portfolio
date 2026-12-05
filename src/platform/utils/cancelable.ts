@@ -12,7 +12,7 @@ export function cancelable<T>(
         resolve(value);
       }
     })
-    .catch((reason) => {
+    .catch((reason: unknown) => {
       if (active) {
         reject(reason);
       }

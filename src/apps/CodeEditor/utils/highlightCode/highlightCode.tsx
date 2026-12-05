@@ -41,14 +41,13 @@ export function highlightCode(
   outputFormat: 'html' | 'react',
   cursorOffset?: number,
 ): JSX.Element | string {
-  if (Prism.languages[language] === undefined) {
+  const grammar = Prism.languages[language] as Prism.Grammar | undefined;
+
+  if (grammar === undefined) {
     return outputFormat === 'html' ? escapeHtml(code) : <>{escapeHtml(code)}</>;
   }
 
-  const elements = processElements(
-    Prism.tokenize(code, Prism.languages[language]),
-    cursorOffset,
-  );
+  const elements = processElements(Prism.tokenize(code, grammar), cursorOffset);
 
   const highlighted = stringify(elements);
   const endWithEmptyLine = highlighted.slice(-1) === '\n';
@@ -64,7 +63,7 @@ function addOffsets(elements: (string | Token)[], offset = 0): void {
     const isToken = typeof element !== 'string';
 
     if (isToken) {
-      (element as any).offset = offset;
+      (element as ProcessedToken).offset = offset;
 
       if (Array.isArray(element.content)) {
         addOffsets(element.content, offset);
@@ -113,7 +112,9 @@ function processElements(
               const nextPart = array[index + 1];
 
               if (part instanceof Token && nextPart instanceof Token) {
-                nextPart.content = `${part.content}${nextPart.content}`;
+                // Both tokens have been created above from a single character
+                nextPart.content =
+                  (part.content as string) + (nextPart.content as string);
                 return undefined;
               }
               return part;
@@ -150,7 +151,7 @@ function processElements(
     const bracketNearCursor = tokens.find(
       (token) =>
         BRACKETS.includes(token.content as string) &&
-        [cursorOffset, cursorOffset - 1].includes((token as any).offset),
+        [cursorOffset, cursorOffset - 1].includes(token.offset),
     );
 
     if (bracketNearCursor !== undefined) {

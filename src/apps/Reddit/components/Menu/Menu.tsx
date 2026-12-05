@@ -6,7 +6,7 @@ import { MenuItem } from './MenuItem';
 
 export type MenuProps = {
   activeSubreddit: string;
-  onClickSubreddit(subreddit: string): void;
+  onClickSubreddit: (subreddit: string) => void;
 };
 
 export const Menu: FunctionComponent<MenuProps> = ({

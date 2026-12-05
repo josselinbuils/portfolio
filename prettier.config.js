@@ -1,4 +1,5 @@
-module.exports = {
+/** @type {import('prettier').Config} */
+export default {
   overrides: [
     {
       files: ['*.frag'],

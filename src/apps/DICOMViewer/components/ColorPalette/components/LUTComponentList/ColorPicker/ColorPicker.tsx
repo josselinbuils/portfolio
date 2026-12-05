@@ -8,14 +8,14 @@ import { rgbToHex } from './utils/rgbToHex';
 
 export type ColorPickerProps = {
   color: number[];
-  onColorChange(color: number[]): void;
+  onColorChange: (color: number[]) => void;
 };
 
 export const ColorPicker: FunctionComponent<ColorPickerProps> = ({
   color,
   onColorChange,
 }) => {
-  const colorChangeHandler = throttle((value) => {
+  const colorChangeHandler = throttle((value: string) => {
     const rgbColor = hexToRGB(value);
 
     if (rgbColor !== undefined) {
@@ -26,7 +26,7 @@ export const ColorPicker: FunctionComponent<ColorPickerProps> = ({
   return (
     <figure
       className={classes.colorPicker}
-      style={{ background: `rgb(${color})` }}
+      style={{ background: `rgb(${color.join(',')})` }}
     >
       <input
         className={classes.colorPicker}

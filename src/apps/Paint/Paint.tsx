@@ -259,8 +259,7 @@ export const Paint: WindowComponent = ({
     }
 
     const toolDescriptor = tools.find(({ name }) => name === currentTool) as
-      | ToolDescriptor
-      | undefined;
+      ToolDescriptor | undefined;
 
     if (!toolDescriptor) {
       throw new Error('Descriptor not found');
@@ -323,6 +322,7 @@ export const Paint: WindowComponent = ({
     if (!viewport) {
       return;
     }
+    const effectAbortController = new AbortController();
 
     function handleWheel(event: WheelEvent) {
       if (!event.ctrlKey && !event.metaKey) {
@@ -460,22 +460,30 @@ export const Paint: WindowComponent = ({
       }
 
       function onMouseUp() {
-        window.removeEventListener('mousemove', onMouseMove);
-        window.removeEventListener('mouseup', onMouseUp);
+        panAbortController.abort();
         setIsPanning(false);
         setPanOffsetStyle(
           `translate(${panOffsetRef.current.x}px, ${panOffsetRef.current.y}px)`,
         );
       }
 
-      window.addEventListener('mousemove', onMouseMove);
-      window.addEventListener('mouseup', onMouseUp);
+      // Listeners are removed on mouse up. If the effect is cleaned up in the
+      // middle of a pan, the pan is ended as if the mouse button was released.
+      const panAbortController = new AbortController();
+      const { signal } = panAbortController;
+
+      window.addEventListener('mousemove', onMouseMove, { signal });
+      window.addEventListener('mouseup', onMouseUp, { signal });
+      effectAbortController.signal.addEventListener('abort', onMouseUp, {
+        signal,
+      });
     }
 
     viewport.addEventListener('wheel', handleWheel, { passive: false });
     viewport.addEventListener('mousedown', handleMiddleMouseDown);
 
     return () => {
+      effectAbortController.abort();
       viewport.removeEventListener('wheel', handleWheel);
       viewport.removeEventListener('mousedown', handleMiddleMouseDown);
     };
@@ -494,8 +502,7 @@ export const Paint: WindowComponent = ({
       Escape: () => {
         const listenerData = createListenerData();
         const descriptor = tools.find(({ name }) => name === currentTool) as
-          | ToolDescriptor
-          | undefined;
+          ToolDescriptor | undefined;
 
         descriptor?.onDeactivate?.(listenerData);
         clearSelection(listenerData.overlayCanvas);

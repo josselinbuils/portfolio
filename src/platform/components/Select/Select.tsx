@@ -9,7 +9,7 @@ import classes from './Select.module.css';
 
 export type SelectProps = PropsWithChildren & {
   className?: string;
-  onChange(value: string): void;
+  onChange: (value: string) => void;
   value: string;
 };
 

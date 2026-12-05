@@ -1,7 +1,7 @@
-import { createRef, type FunctionComponent } from 'preact';
-import { useContext } from 'preact/hooks';
+import { type FunctionComponent } from 'preact';
+import { useContext, useRef } from 'preact/hooks';
 
-import { useDragAndDrop } from '@/platform/hooks/useDragAndDrop';
+import { createDragAndDropHandler } from '@/platform/utils/createDragAndDropHandler';
 
 import { AudioContext } from '../AudioProvider/AudioProvider';
 import { ProgressBar } from './ProgressBar';
@@ -9,8 +9,7 @@ import classes from './SeekBar.module.css';
 
 export const SeekBar: FunctionComponent = () => {
   const { audioController, audioState } = useContext(AudioContext);
-  const progressBarRef = createRef<HTMLDivElement>();
-  const seekStartHandler = useDragAndDrop(onSeekStart);
+  const progressBarRef = useRef<HTMLDivElement>(null);
 
   if (audioController === undefined || audioState === undefined) {
     return null;
@@ -38,7 +37,11 @@ export const SeekBar: FunctionComponent = () => {
   return (
     <div className={classes.seekBar}>
       <ProgressBar
-        onSeekStart={seekStartHandler}
+        onSeekStart={(downEvent) => {
+          // Created on demand as onSeekStart reads a ref, which cannot be
+          // done during render
+          createDragAndDropHandler(onSeekStart)(downEvent);
+        }}
         progress={progress}
         ref={progressBarRef}
       />

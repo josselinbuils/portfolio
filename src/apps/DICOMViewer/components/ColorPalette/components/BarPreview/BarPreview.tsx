@@ -32,7 +32,7 @@ export const BarPreview: FunctionComponent<BarPreviewProps> = ({
       context.moveTo(x, 0);
       context.lineTo(x, canvasHeight - 1);
       context.lineWidth = 2;
-      context.strokeStyle = `rgb(${color})`;
+      context.strokeStyle = `rgb(${color.join(',')})`;
       context.stroke();
     }
 
@@ -41,7 +41,7 @@ export const BarPreview: FunctionComponent<BarPreviewProps> = ({
 
       const lut = loadVOILUT(lutComponents, canvasWidth);
 
-      (lut.table as number[][]).forEach((color, x) => drawLine(x, color));
+      lut.table.forEach((color, x) => drawLine(x, color));
     }
   }, [canvasHeight, canvasWidth, lutComponents]);
 

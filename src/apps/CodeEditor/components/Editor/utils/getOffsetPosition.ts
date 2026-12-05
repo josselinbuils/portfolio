@@ -31,8 +31,7 @@ const properties = [
   'letterSpacing',
   'wordSpacing',
   'tabSize',
-  'MozTabSize',
-];
+] as const satisfies (keyof CSSStyleDeclaration)[];
 
 // Based on https://github.com/component/textarea-caret-position
 export function getOffsetPosition(
@@ -40,73 +39,27 @@ export function getOffsetPosition(
   element: HTMLTextAreaElement,
   cursorOffset: number,
 ): Position<number> {
-  const isBrowser = typeof window !== 'undefined';
-  const isFirefox = isBrowser && (window as any).mozInnerScreenX !== null;
-
-  if (!isBrowser) {
-    throw new Error(
-      'textarea-caret-position#getCaretCoordinates should only be called in a browser',
-    );
-  }
-
   const div = document.createElement('div');
   div.id = 'input-textarea-caret-position-mirror-div';
   document.body.appendChild(div);
 
   const { style } = div;
-  const computed = window.getComputedStyle
-    ? window.getComputedStyle(element)
-    : (element as any).currentStyle;
-  const isInput = element.nodeName === 'INPUT';
+  const computed = window.getComputedStyle(element);
 
   style.whiteSpace = 'pre-wrap';
-  if (!isInput) {
-    style.wordWrap = 'break-word';
-  }
-
+  style.overflowWrap = 'break-word';
   style.position = 'absolute';
   style.visibility = 'hidden';
 
-  properties.forEach((prop) => {
-    if (isInput && prop === 'lineHeight') {
-      if (computed.boxSizing === 'border-box') {
-        const height = parseInt(computed.height, 10);
-        const outerHeight =
-          parseInt(computed.paddingTop, 10) +
-          parseInt(computed.paddingBottom, 10) +
-          parseInt(computed.borderTopWidth, 10) +
-          parseInt(computed.borderBottomWidth, 10);
+  for (const prop of properties) {
+    style[prop] = computed[prop];
+  }
 
-        const targetHeight = outerHeight + parseInt(computed.lineHeight, 10);
-
-        if (height > targetHeight) {
-          style.lineHeight = `${height - outerHeight}px`;
-        } else if (height === targetHeight) {
-          style.lineHeight = computed.lineHeight;
-        } else {
-          style.lineHeight = '0';
-        }
-      } else {
-        style.lineHeight = computed.height;
-      }
-    } else {
-      (style as any)[prop] = computed[prop];
-    }
-  });
-
-  if (isFirefox) {
-    if (element.scrollHeight > parseInt(computed.height, 10)) {
-      style.overflowY = 'scroll';
-    }
-  } else {
-    style.overflow = 'hidden';
+  if (element.scrollHeight > parseInt(computed.height, 10)) {
+    style.overflowY = 'scroll';
   }
 
   div.textContent = code.substring(0, cursorOffset);
-
-  if (isInput) {
-    div.textContent = (div.textContent || '').replace(/\s/g, '\u00a0');
-  }
 
   const span = document.createElement('span');
   span.textContent = code.substring(cursorOffset) || '.';

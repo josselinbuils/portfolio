@@ -5,12 +5,12 @@ import { type Action } from '@/platform/state/interfaces/Action';
 const REOPEN_DELAY_MS = 1000;
 const WS_API_PATHNAME = '/api/CodeEditor/ws';
 
-const clients: { dispatch(action: Action<any>): void; id: number }[] = [];
+const clients: { dispatch: (action: Action<any>) => void; id: number }[] = [];
 let wsConnectedDeferred = new Deferred<void>();
 let clientId = -1;
 let reopenTimeoutID: number | undefined;
 let ws: undefined | WebSocket;
-let wsReadyPromise: Promise<unknown>;
+let wsReadyPromise: Promise<unknown> | undefined;
 
 export async function dispatchToServer(action: Action<any>) {
   await wsConnectedDeferred.promise;
@@ -23,19 +23,19 @@ export function registerClient(
   const id = ++clientId;
 
   clients.push({ dispatch, id });
-  openSocket();
+  void openSocket();
 
   return () => unregisterClient(id);
 }
 
 async function openSocket(): Promise<void> {
-  if (wsReadyPromise === undefined) {
-    wsReadyPromise = fetch(WS_API_PATHNAME);
-  }
+  // Ensures that the WebSocket server is started
+  wsReadyPromise ??= fetch(WS_API_PATHNAME);
   await wsReadyPromise;
 
   const isAlreadyOpen =
-    ws !== undefined && [ws.CONNECTING, ws.OPEN].includes(ws.readyState as any);
+    ws?.readyState === WebSocket.CONNECTING ||
+    ws?.readyState === WebSocket.OPEN;
 
   if (isAlreadyOpen || clients.length === 0) {
     return;
@@ -50,7 +50,10 @@ async function openSocket(): Promise<void> {
     wsConnectedDeferred = new Deferred<void>();
 
     if (clients.length > 0) {
-      reopenTimeoutID = window.setTimeout(openSocket, REOPEN_DELAY_MS);
+      reopenTimeoutID = window.setTimeout(
+        () => void openSocket(),
+        REOPEN_DELAY_MS,
+      );
     }
   };
   ws.onopen = () => {
@@ -58,7 +61,7 @@ async function openSocket(): Promise<void> {
   };
   ws.onmessage = (event) => {
     try {
-      const action = JSON.parse(event.data) as Action;
+      const action = JSON.parse(String(event.data)) as Action;
       clients.forEach(({ dispatch }) => dispatch(action));
     } catch (error) {
       console.error(error);

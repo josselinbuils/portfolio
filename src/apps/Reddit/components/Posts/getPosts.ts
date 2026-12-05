@@ -13,6 +13,6 @@ export async function getPosts(
   const response = await fetch(
     `${getBaseURL()}/api/Reddit/${subreddit}/${filter}`,
   );
-  const posts = await response.json();
+  const posts = (await response.json()) as RedditPost[];
   return { posts, subreddit };
 }

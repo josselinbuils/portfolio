@@ -4,23 +4,26 @@ import path from 'node:path';
 import { visualizer } from 'rollup-plugin-visualizer';
 import { defineConfig } from 'vite';
 
-import { vitePluginPage } from './config/vitePluginPage';
+import { vitePluginPage } from './config/vitePluginPage.ts';
 
 const cssHashMap = new Map<string, string>();
 
 // https://vitejs.dev/config/
 export default defineConfig(({ isSsrBuild }) => ({
   build: {
-    outDir: isSsrBuild ? 'build/server' : 'build',
-    rollupOptions: {
-      onwarn: (log, warn) => {
+    emptyOutDir: true,
+    outDir: isSsrBuild ? 'dist/server' : 'dist',
+    rolldownOptions: {
+      onLog: (level, log, handler) => {
         if (
-          !['perf_hooks', 'Use of eval'].some((entry) =>
+          level === 'warn' &&
+          ['perf_hooks', 'Use of eval'].some((entry) =>
             log.message.includes(entry),
           )
         ) {
-          warn(log);
+          return;
         }
+        handler(level, log);
       },
       output: {
         assetFileNames: 'assets/[name]-[hash:7].[ext]',
@@ -51,8 +54,8 @@ export default defineConfig(({ isSsrBuild }) => ({
   publicDir: false,
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, 'src'),
-      '@/root': __dirname,
+      '@': path.resolve(import.meta.dirname, 'src'),
+      '@/root': import.meta.dirname,
     },
   },
   server: { port: 3000 },

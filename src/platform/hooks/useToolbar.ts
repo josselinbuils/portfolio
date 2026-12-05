@@ -1,4 +1,4 @@
-import { createRef, type JSX, type RefObject } from 'preact';
+import { type AriaRole, createRef, type RefObject } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { useEventListener } from '@/platform/hooks/useEventListener';
@@ -6,9 +6,9 @@ import { useKeyMap } from '@/platform/hooks/useKeyMap';
 
 export type ToolbarProps = {
   className: string | undefined;
-  onBlur(): void;
-  onFocus(): void;
-  role: JSX.AriaRole;
+  onBlur: () => void;
+  onFocus: () => void;
+  role: AriaRole;
 };
 
 export type ToolProps<T extends HTMLElement> = {
@@ -19,8 +19,8 @@ export type ToolProps<T extends HTMLElement> = {
 export function useToolbar(
   orientation: 'horizontal' | 'vertical' = 'horizontal',
 ): {
-  getToolProps<T extends HTMLElement>(toolId: string): ToolProps<T>;
-  isToolActive(toolId: string): boolean;
+  getToolProps: <T extends HTMLElement>(toolId: string) => ToolProps<T>;
+  isToolActive: (toolId: string) => boolean;
   toolbarProps: ToolbarProps;
 } {
   const [focused, setFocused] = useState(false);
@@ -30,14 +30,18 @@ export function useToolbar(
   const isKeyboardFocusRef = useRef(false);
   const isHorizontal = orientation === 'horizontal';
 
-  // eslint-disable-next-line react-hooks/immutability
+  // oxlint-disable-next-line react-hooks/immutability
   toolIds.length = 0;
 
   useEffect(() => {
-    toolRefs[toolIds[activeIndex]]?.current?.focus();
+    const toolId = toolIds.at(activeIndex);
+
+    if (toolId !== undefined && Object.hasOwn(toolRefs, toolId)) {
+      toolRefs[toolId].current?.focus();
+    }
   }, [activeIndex, toolIds, toolRefs]);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (activeIndex >= toolIds.length) {
       setActiveIndex(toolIds.length - 1);
@@ -67,9 +71,13 @@ export function useToolbar(
   });
 
   function addToolId(toolId: string): void {
-    if (toolRefs[toolId] === undefined) {
-      // eslint-disable-next-line react-hooks/immutability
+    if (!Object.hasOwn(toolRefs, toolId)) {
+      // Refs are created on demand when tools register themselves during
+      // render, so they cannot be created with useRef
+      /* oxlint-disable react-hooks/immutability */
+      // eslint-disable-next-line @eslint-react/no-create-ref
       toolRefs[toolId] = createRef();
+      /* oxlint-enable react-hooks/immutability */
     }
     if (!toolIds.includes(toolId)) {
       toolIds.push(toolId);

@@ -31,10 +31,12 @@ function renderMarkdownLinks(input: string): JSX.Element {
 
   return (
     <>
-      {input.split(markdownLinkSplitRegex).map((part) => {
+      {input.split(markdownLinkSplitRegex).map((part, index) => {
         const match = part.match(markdownLinkPartsRegex);
         return match !== null ? (
-          <a href={match[2]} rel="noreferrer" target="_blank">
+          // Parts of a static string, never reordered
+          // eslint-disable-next-line @eslint-react/no-array-index-key
+          <a href={match[2]} key={index} rel="noreferrer" target="_blank">
             {match[1]}
           </a>
         ) : (

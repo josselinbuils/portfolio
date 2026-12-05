@@ -4,7 +4,7 @@ import { useEffect } from 'preact/hooks';
 import { Spinner } from '@/platform/components/Spinner/Spinner';
 
 export type LoaderProps = {
-  onStateChange(loading: boolean): unknown;
+  onStateChange: (loading: boolean) => unknown;
 };
 
 export const Loader: FunctionComponent<LoaderProps> = ({ onStateChange }) => {

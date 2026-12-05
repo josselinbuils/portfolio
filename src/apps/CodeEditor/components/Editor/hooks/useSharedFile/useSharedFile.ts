@@ -20,7 +20,8 @@ import { dispatchToServer, registerClient } from '../../utils/shareState';
 import * as actions from './clientActions';
 import * as serverActions from './serverActions';
 
-const DEBUG = false;
+// Debug toggle, widened to boolean so that its checks are not seen as dead code
+const DEBUG = false as boolean;
 
 const initialState: ClientState = {
   code: '',
@@ -40,13 +41,13 @@ export function useSharedFile({
   selection,
 }: {
   active: boolean;
-  applyClientState(clientState: ClientState): any;
+  applyClientState: (clientState: ClientState) => any;
   code: string;
   filename: string;
   selection: Selection;
 }): {
-  updateClientState(newState: EditableState): void;
-  updateSelection(selection: Selection): void;
+  updateClientState: (newState: EditableState) => void;
+  updateSelection: (selection: Selection) => void;
 } {
   const [clientState, dispatch] = useReducer(reducer, initialState);
   const applyClientStateRef = useDynamicRef(applyClientState);
@@ -76,8 +77,8 @@ export function useSharedFile({
 
   useEffect(() => {
     if (active) {
-      dispatchToServer(serverActions.subscribe.create({ f: filename }));
-      dispatchToServer(
+      void dispatchToServer(serverActions.subscribe.create({ f: filename }));
+      void dispatchToServer(
         serverActions.updateClientSelection.create({
           f: filename,
           s: minifySelection(selectionRef.current),
@@ -87,7 +88,7 @@ export function useSharedFile({
   }, [active, filename, selectionRef]);
 
   useEffect(() => {
-    if (!active || clientState === undefined) {
+    if (!active) {
       return;
     }
     applyClientStateRef.current(clientState);
@@ -137,7 +138,7 @@ export function useSharedFile({
         sh: currentHash,
       });
 
-      dispatchToServer(action);
+      void dispatchToServer(action);
       lastCursorOffsetSentRef.current = newSelection;
       hashToWaitForRef.current = computeHash(applyDiff(clientState.code, diff));
     } else if (
@@ -181,7 +182,7 @@ export function useSharedFile({
         }
         hashToWaitForRef.current = computeHash(newState.code);
         lastCursorOffsetSentRef.current = newState.selection;
-        dispatchToServer(action);
+        void dispatchToServer(action);
       } else {
         if (diffs.length > 1) {
           if (DEBUG) {
@@ -208,7 +209,7 @@ export function useSharedFile({
         (newSelection[0] !== lastCursorOffsetSentRef.current[0] ||
           newSelection[1] !== lastCursorOffsetSentRef.current[1])
       ) {
-        dispatchToServer(
+        void dispatchToServer(
           serverActions.updateClientSelection.create({
             f: filename,
             s: minifySelection(newSelection),

@@ -7,7 +7,7 @@ import { MenuItem } from './MenuItem';
 
 export type MenuProps = {
   activeMusicList: MusicList;
-  onClickMusicList(playlist: MusicList): void;
+  onClickMusicList: (playlist: MusicList) => void;
 };
 
 export const Menu: FunctionComponent<MenuProps> = ({

@@ -77,16 +77,7 @@ function drawShape(
     const r = Math.min(cornerRadius, width / 2, height / 2);
 
     if (r > 0) {
-      if (context.roundRect) {
-        context.roundRect(x, y, width, height, r);
-      } else {
-        context.moveTo(x + r, y);
-        context.arcTo(x + width, y, x + width, y + height, r);
-        context.arcTo(x + width, y + height, x, y + height, r);
-        context.arcTo(x, y + height, x, y, r);
-        context.arcTo(x, y, x + width, y, r);
-        context.closePath();
-      }
+      context.roundRect(x, y, width, height, r);
     } else {
       context.rect(x, y, width, height);
     }

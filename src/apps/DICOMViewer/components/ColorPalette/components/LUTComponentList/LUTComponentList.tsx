@@ -11,9 +11,9 @@ import classes from './LUTComponentList.module.css';
 
 export type LUTComponentListProps = {
   lutComponents: LUTComponent[];
-  onLUTComponentAdd(): void;
-  onLUTComponentColorChange(componentId: string, color: number[]): void;
-  onLUTComponentDelete(componentId: string): void;
+  onLUTComponentAdd: () => void;
+  onLUTComponentColorChange: (componentId: string, color: number[]) => void;
+  onLUTComponentDelete: (componentId: string) => void;
 };
 
 export const LUTComponentList: FunctionComponent<LUTComponentListProps> = ({

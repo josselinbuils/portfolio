@@ -6,17 +6,17 @@ export type AsyncExecutor = FunctionComponent<
   AsyncExecutorProps & ExecutorProps
 > & {
   async: boolean;
-  suggest?(arg: string): string | undefined;
+  suggest?: (arg: string) => string | undefined;
 };
 
 type AsyncExecutorProps = {
   alive: boolean;
-  onQueryUser(
+  onQueryUser: (
     query: string,
     callback: (userInput: string) => void,
     hideAnswer?: boolean,
-  ): void;
-  onRelease(): void;
+  ) => void;
+  onRelease: () => void;
   userInput: string | undefined;
 };
 

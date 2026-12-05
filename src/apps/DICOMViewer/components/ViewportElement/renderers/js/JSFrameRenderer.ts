@@ -27,8 +27,6 @@ export class JSFrameRenderer implements Renderer {
 
   destroy() {
     this.unsubscribeToViewportUpdates?.();
-    delete (this as any).context;
-    delete (this as any).renderingContext;
   }
 
   init(viewport: Viewport) {

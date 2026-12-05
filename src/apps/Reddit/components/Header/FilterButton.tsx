@@ -17,7 +17,7 @@ const labelMap = {
 
 export type FilterButtonProps = {
   filter: RedditFilter;
-  onClick(filter: RedditFilter): void;
+  onClick: (filter: RedditFilter) => void;
 };
 
 export const FilterButton: FunctionComponent<FilterButtonProps> = ({

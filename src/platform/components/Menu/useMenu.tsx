@@ -11,11 +11,11 @@ import { type MenuDescriptor } from './Menu';
 export { type MenuDescriptor, type MenuItemDescriptor };
 
 export type MenuManager = {
-  hideMenu(): void;
+  hideMenu: () => void;
   isMenuDisplayed: boolean;
   menuDescriptor: MenuDescriptor | undefined;
   menuElement: JSX.Element | null;
-  showMenu(descriptor: MenuDescriptor): void;
+  showMenu: (descriptor: MenuDescriptor) => void;
 };
 
 const Menu = lazy(async () => (await import('./Menu')).Menu);

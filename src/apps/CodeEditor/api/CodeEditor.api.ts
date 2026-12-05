@@ -4,17 +4,18 @@ import { type Router } from 'express';
 
 import { WSServer } from './WSServer';
 
-let wsServer: WSServer;
+let wsServer: WSServer | undefined;
 
 export default async (router: Router, httpServer: Server) => {
   if (wsServer === undefined) {
-    wsServer = new WSServer();
+    const server = new WSServer();
+    wsServer = server;
 
-    await wsServer.init();
+    await server.init();
 
     httpServer.on('upgrade', (req) => {
       if (req.url === '/api/CodeEditor/ws') {
-        wsServer.handleUpgrade(req);
+        server.handleUpgrade(req);
       }
     });
   }

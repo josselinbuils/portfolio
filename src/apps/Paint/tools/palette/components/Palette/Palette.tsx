@@ -74,11 +74,11 @@ export const Palette: FunctionComponent<PaletteProps> = ({ status }) => {
         />
       </div>
       <div aria-label="Color palette" className={classes.swatches} role="group">
-        {PRESET_PALETTE.map((color, index) => (
+        {PRESET_PALETTE.map((color) => (
           <button
             aria-label={color}
             className={classes.swatch}
-            key={index}
+            key={color}
             onClick={(event) => {
               if (
                 (event as MouseEvent).shiftKey ||

@@ -5,10 +5,6 @@ export function computeFitZoom(
   canvasWidth: number,
   canvasHeight: number,
 ): number {
-  if (!viewport) {
-    return 1;
-  }
-
   const computedStyle = window.getComputedStyle(viewport);
 
   const availableWidth =

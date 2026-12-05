@@ -30,8 +30,8 @@ const viewTypeLabels: Record<ViewType, string> = {
 export type AnnotationsElementProps = {
   annotations: Annotations;
   availableViewTypes: ViewType[];
-  onRendererTypeSwitch(rendererType: RendererType): void;
-  onViewTypeSwitch(viewType: ViewType): void;
+  onRendererTypeSwitch: (rendererType: RendererType) => void;
+  onViewTypeSwitch: (viewType: ViewType) => void;
 };
 
 export const AnnotationsElement: FunctionComponent<AnnotationsElementProps> = ({

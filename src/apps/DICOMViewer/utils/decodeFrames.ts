@@ -1,39 +1,31 @@
-import dicomParser, { type DataSet } from 'dicom-parser';
+import dicomParser, { type DataSet, type Element } from 'dicom-parser';
 
 import { extendError } from '@/platform/utils/extendError';
 
 import { type File } from '../interfaces/File';
-import {
-  DicomFrame,
-  type PhotometricInterpretation,
-} from '../models/DicomFrame';
+import { DicomFrame } from '../models/DicomFrame';
 
 type Windowing = {
   windowCenter: number;
   windowWidth: number;
 };
 
-export async function decodeFrames(files: File[]): Promise<DicomFrame[]> {
+export function decodeFrames(files: File[]): DicomFrame[] {
   let frames: DicomFrame[];
 
   if (files.length === 1) {
-    frames = await loadInstance(files[0]);
+    frames = loadInstance(files[0]);
   } else if (files.length > 0) {
-    frames = [];
-
-    const instanceFramesList = await Promise.all(
-      files.map((file) => loadInstance(file)),
-    );
-    for (const instanceFrames of instanceFramesList) {
-      frames.push(...instanceFrames);
-    }
+    frames = files.flatMap((file) => loadInstance(file));
 
     frames = frames.every((frame) => frame.sliceLocation !== undefined)
       ? frames.sort((a, b) =>
-          (a as any).sliceLocation > (b as any).sliceLocation ? 1 : -1,
+          (a.sliceLocation as number) > (b.sliceLocation as number) ? 1 : -1,
         )
       : frames.sort((a, b) =>
-          (a as any).imagePosition[2] > (b as any).imagePosition[2] ? 1 : -1,
+          (a.imagePosition as number[])[2] > (b.imagePosition as number[])[2]
+            ? 1
+            : -1,
         );
   } else {
     throw new Error('No file to load');
@@ -43,28 +35,17 @@ export async function decodeFrames(files: File[]): Promise<DicomFrame[]> {
 }
 
 function findWindowingInFunctionalGroup(
-  functionalGroup: any,
+  functionalGroup: Element | undefined,
   index = 0,
 ): undefined | Windowing {
-  if (functionalGroup !== undefined) {
-    const voiLUT = functionalGroup.items[index].dataSet.elements.x00289132;
+  const voiLUT = functionalGroup?.items?.at(index)?.dataSet?.elements.x00289132;
+  const dataset = voiLUT?.items?.at(0)?.dataSet;
+  const windowCenter = dataset?.intString('x00281050');
+  const windowWidth = dataset?.intString('x00281051');
 
-    if (voiLUT !== undefined) {
-      const dataset = voiLUT.items[0].dataSet;
-      const { elements } = dataset;
-
-      if (
-        elements.x00281050 !== undefined &&
-        elements.x00281051 !== undefined
-      ) {
-        return {
-          windowCenter: dataset.intString('x00281050'),
-          windowWidth: dataset.intString('x00281051'),
-        };
-      }
-    }
-  }
-  return undefined;
+  return windowCenter !== undefined && windowWidth !== undefined
+    ? { windowCenter, windowWidth }
+    : undefined;
 }
 
 function floatStringsToArray(
@@ -96,7 +77,7 @@ function floatStringsToArray(
   return undefined;
 }
 
-async function loadInstance(file: File): Promise<DicomFrame[]> {
+function loadInstance(file: File): DicomFrame[] {
   try {
     const dicomData = new Uint8Array(file.content);
     const parsedFile = dicomParser.parseDicom(dicomData);
@@ -104,15 +85,13 @@ async function loadInstance(file: File): Promise<DicomFrame[]> {
     /**
      * DICOM fields
      */
-    const instance: any = {
+    const instance: Record<string, unknown> = {
       bitsAllocated: parsedFile.uint16('x00280100'),
       columns: parsedFile.uint16('x00280011'),
       imageOrientation: floatStringsToArray(parsedFile, 'x00200037', 3),
       imagePosition: floatStringsToArray(parsedFile, 'x00200032'),
       patientName: parsedFile.string('x00100010'),
-      photometricInterpretation: parsedFile.string(
-        'x00280004',
-      ) as PhotometricInterpretation,
+      photometricInterpretation: parsedFile.string('x00280004'),
       pixelRepresentation: parsedFile.uint16('x00280103'),
       pixelSpacing: floatStringsToArray(parsedFile, 'x00280030'),
       rescaleIntercept: parsedFile.intString('x00281052'),
@@ -153,7 +132,10 @@ async function loadInstance(file: File): Promise<DicomFrame[]> {
       }
 
       for (let i = 0; i < numberOfFrames; i++) {
-        const frame = JSON.parse(JSON.stringify(instance));
+        const frame = JSON.parse(JSON.stringify(instance)) as Record<
+          string,
+          unknown
+        >;
         const byteOffset =
           pixelData.byteOffset + frameLength * pixelData.BYTES_PER_ELEMENT * i;
 

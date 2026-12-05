@@ -1,0 +1,14 @@
+# Kept on purpose, as the previous image did: config.json, persistentState.json
+# and public/assets/dicom, which are not in the repository.
+**/node_modules
+.git
+.github
+.husky
+.idea
+dist
+out
+stats.html
+tmp
+tsconfig.tsbuildinfo
+Dockerfile
+.dockerignore

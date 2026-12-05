@@ -1,9 +1,9 @@
 import { windowManager } from '@/platform/services/windowManager/windowManager';
 
 import { type TaskDescriptor } from '../TaskDescriptor';
-import { isAppTaskDescriptor } from '../utils/isAppTaskDescriptor';
+import { isAppTaskDescriptor } from './isAppTaskDescriptor';
 
-export function useTaskRunner(
+export function createTaskRunner(
   taskDescriptor: TaskDescriptor,
 ): () => Promise<void> {
   return async function run(): Promise<void> {

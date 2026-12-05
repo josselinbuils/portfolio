@@ -1,6 +1,5 @@
 .idea
 dist
-build
 config.json
 node_modules
 out

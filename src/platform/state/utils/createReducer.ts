@@ -7,9 +7,10 @@ export function createReducer<State>(
   actionManagers: ActionManager<State, any>[],
 ): Reducer<State, Action<any>> {
   const reducers = Object.fromEntries(
-    actionManagers
-      .filter(({ reduce }) => reduce !== undefined)
-      .map(({ reduce, type }) => [type, reduce]),
+    actionManagers.map(({ reduce, type }) => [type, reduce]),
   );
-  return (state, action) => reducers[action[0]]?.(state, action) ?? state;
+  return (state, action) =>
+    Object.hasOwn(reducers, action[0])
+      ? reducers[action[0]](state, action)
+      : state;
 }

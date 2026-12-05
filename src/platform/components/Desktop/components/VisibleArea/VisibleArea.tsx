@@ -47,7 +47,7 @@ export const VisibleArea: FunctionComponent = () => {
   };
 
   return (
-    // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions
     <div
       className={classes.visibleArea}
       onMouseDown={mouseDownHandler}

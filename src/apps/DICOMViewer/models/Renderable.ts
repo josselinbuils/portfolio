@@ -10,14 +10,16 @@ export class Renderable extends Model {
   decorateProperties(): void {
     const self = this;
 
-    for (const [key, startValue] of Object.entries(this)) {
+    for (const [key, startValue] of Object.entries(
+      this as unknown as Record<string, unknown>,
+    )) {
       let value = startValue;
 
       Object.defineProperty(this, key, {
-        get(): any {
+        get(): unknown {
           return value;
         },
-        set(newValue: any): void {
+        set(newValue: unknown): void {
           if (newValue !== value) {
             value = newValue;
 
@@ -33,10 +35,10 @@ export class Renderable extends Model {
     this.onUpdate = new Subject();
   }
 
-  fillProperties<ChildType>(config: Partial<ChildType>): void {
+  override fillProperties(config: object): void {
     for (const [key, value] of Object.entries(config)) {
       if (value !== undefined) {
-        (this as any)[key] = value;
+        (this as unknown as Record<string, unknown>)[key] = value;
 
         if (isRenderable(value)) {
           value.onUpdate.subscribe(() => this.makeDirty(key));
@@ -66,5 +68,8 @@ export class Renderable extends Model {
 }
 
 function isRenderable(value: unknown): value is Renderable {
-  return (value as Renderable)?.onUpdate !== undefined;
+  // onUpdate is only defined once decorateProperties() has been called
+  return (
+    (value as Partial<Renderable> | null | undefined)?.onUpdate !== undefined
+  );
 }

@@ -9,7 +9,7 @@ import classes from './MenuItem.module.css';
 export type MenuItemProps = {
   activeMusicList: MusicList;
   musicList: MusicList;
-  onClickPlaylist(musicList: MusicList): void;
+  onClickPlaylist: (musicList: MusicList) => void;
 };
 
 export const MenuItem: FunctionComponent<MenuItemProps> = ({

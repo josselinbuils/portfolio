@@ -77,7 +77,7 @@ export const Console = forwardRef<HTMLDivElement, ConsoleProps>(
             title="Clear"
           />
         </Toolbar>
-        {children && (
+        {children !== undefined && (
           <>
             <Suspense fallback={<Loader onStateChange={setLoading} />}>
               {children}

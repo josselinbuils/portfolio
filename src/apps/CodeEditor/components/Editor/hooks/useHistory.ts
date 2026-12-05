@@ -14,12 +14,12 @@ export function useHistory({
   selection,
 }: {
   active: boolean;
-  applyState(state: EditableState): any;
+  applyState: (state: EditableState) => any;
   code: string;
   fileName: string;
   selection: Selection;
 }): {
-  pushState(state: EditableState): void;
+  pushState: (state: EditableState) => void;
 } {
   const historyByFile = useMemo(() => new Map<string, History>(), []);
   const applyStateRef = useDynamicRef(applyState);

@@ -15,7 +15,7 @@ export async function openFile(file?: File): Promise<EditorFile | undefined> {
 
     element.setAttribute('type', 'file');
     element.style.display = 'none';
-    element.addEventListener('change', async (event: Event) => {
+    element.addEventListener('change', (event: Event) => {
       file = (event.currentTarget as HTMLInputElement).files?.[0];
 
       if (file === undefined) {

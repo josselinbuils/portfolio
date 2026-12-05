@@ -9,12 +9,14 @@ import { type Executor } from './Executor';
 export const Open: Executor = ({ args }) => {
   const appDescriptors = useMemo(getAppDescriptors, []);
   const appNames = Object.keys(appDescriptors);
-  const appDescriptor = appDescriptors[args[0]];
+  const appDescriptor = Object.hasOwn(appDescriptors, args[0])
+    ? appDescriptors[args[0]]
+    : undefined;
   const exists = appDescriptor !== undefined;
 
   useEffect(() => {
     if (exists) {
-      windowManager.openApp(appDescriptor);
+      void windowManager.openApp(appDescriptor);
     }
   }, [appDescriptor, exists]);
 

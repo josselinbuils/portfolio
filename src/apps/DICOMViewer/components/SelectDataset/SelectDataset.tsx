@@ -15,8 +15,8 @@ import { loadDatasetList } from './utils/loadDatasetList';
 const WAIT_FOR_FULL_PROGRESS_RING_DELAY_MS = 500;
 
 export type SelectDatasetProps = {
-  onDatasetSelected(dataset: Dataset): void;
-  onError(message: string): void;
+  onDatasetSelected: (dataset: Dataset) => void;
+  onError: (message: string) => void;
 };
 
 export const SelectDataset: FunctionComponent<SelectDatasetProps> = ({
@@ -37,14 +37,14 @@ export const SelectDataset: FunctionComponent<SelectDatasetProps> = ({
     datasetsPromise
       .then(async (descriptors) => {
         await Promise.all(
-          descriptors.map(({ previewURL }) =>
-            previewURL ? preloadImage(previewURL) : undefined,
+          descriptors.flatMap(({ previewURL }) =>
+            previewURL ? [preloadImage(previewURL)] : [],
           ),
         );
         return descriptors;
       })
       .then(setDatasetDescriptors)
-      .catch((error) => {
+      .catch((error: unknown) => {
         onError('Unable to retrieve datasets');
         setLoading(false);
         console.error(error);
@@ -60,6 +60,7 @@ export const SelectDataset: FunctionComponent<SelectDatasetProps> = ({
     setLoading(true);
     setLoadingProgress(0);
 
+    let timeoutID: number | undefined;
     const [framesPromise, cancelFramesPromise] = cancelable(
       import('./utils/loadFrames').then(async ({ loadFrames }) =>
         loadFrames(datasetDescriptor, setLoadingProgress),
@@ -68,20 +69,23 @@ export const SelectDataset: FunctionComponent<SelectDatasetProps> = ({
     framesPromise
       .then((dicomFrames) => {
         // Be sure that 100% will be display on the progress ring
-        setTimeout(() => {
+        timeoutID = window.setTimeout(() => {
           setLoading(false);
           onDatasetSelected(
             Dataset.create(datasetDescriptor.name, dicomFrames),
           );
         }, WAIT_FOR_FULL_PROGRESS_RING_DELAY_MS);
       })
-      .catch((error) => {
+      .catch((error: unknown) => {
         setLoading(false);
         onError('Unable to retrieve frames');
         console.error(error);
       });
 
-    return cancelFramesPromise;
+    return () => {
+      window.clearTimeout(timeoutID);
+      cancelFramesPromise();
+    };
   }, [datasetDescriptor, onDatasetSelected, onError]);
 
   if (loading) {

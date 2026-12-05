@@ -18,7 +18,7 @@ export class WebGPUFrameRenderer implements Renderer {
   private unsubscribeToViewportUpdates?: () => void;
 
   constructor(private canvas: HTMLCanvasElement) {
-    if (!navigator.gpu) {
+    if (!('gpu' in navigator)) {
       throw new Error('WebGPU not supported on this browser.');
     }
   }
@@ -97,7 +97,7 @@ export class WebGPUFrameRenderer implements Renderer {
     });
   }
 
-  async render(viewport: Viewport): Promise<void> {
+  render(viewport: Viewport): void {
     if (
       this.context === undefined ||
       this.device === undefined ||
@@ -147,7 +147,7 @@ export class WebGPUFrameRenderer implements Renderer {
       entries: [
         this.texture.instance.createView(),
         this.createBufferResource(
-          new Float32Array(this.lut?.table.flat() ?? []),
+          new Float32Array(this.lut.table.flat()),
           GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
         ),
         this.createBufferResource(

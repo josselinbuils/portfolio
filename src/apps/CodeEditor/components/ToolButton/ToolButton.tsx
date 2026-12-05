@@ -8,10 +8,7 @@ import { WithTooltip } from '@/platform/components/Tooltip/WithTooltip';
 
 import classes from './ToolButton.module.css';
 
-export type ToolButtonProps = Omit<
-  ButtonHTMLAttributes<HTMLButtonElement>,
-  'icon' | 'title'
-> & {
+export type ToolButtonProps = Omit<ButtonHTMLAttributes, 'icon' | 'title'> & {
   className?: string;
   icon: IconDefinition;
   title: JSX.Element | string;

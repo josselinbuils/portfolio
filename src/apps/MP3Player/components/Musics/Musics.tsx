@@ -42,7 +42,7 @@ export const Musics: FunctionComponent<MusicsProps> = ({
     const [tracksPromise, cancelTracksPromise] = cancelable(
       loadMusics(musicList.jamendoTag, jamendoOrder),
     );
-    tracksPromise.then(setMusics).finally(() => setLoading(false));
+    void tracksPromise.then(setMusics).finally(() => setLoading(false));
 
     return cancelTracksPromise;
   }, [musicList.jamendoTag, jamendoOrder]);

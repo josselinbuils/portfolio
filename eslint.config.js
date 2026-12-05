@@ -1,50 +1,69 @@
 // @ts-check
 
+// Oxlint runs first and handles most rules (see .oxlintrc.json). ESLint only
+// covers what Oxlint cannot: type-aware TypeScript rules, @eslint-react,
+// import sorting and CSS.
+
+import eslintReact from '@eslint-react/eslint-plugin';
 import css from '@eslint/css';
 import js from '@eslint/js';
 import prettier from 'eslint-config-prettier/flat';
-import jsxA11y from 'eslint-plugin-jsx-a11y';
+import oxlint from 'eslint-plugin-oxlint';
 import { configs as perfectionist } from 'eslint-plugin-perfectionist';
-import react from 'eslint-plugin-react';
-import reactHooks from 'eslint-plugin-react-hooks';
 import { defineConfig, globalIgnores } from 'eslint/config';
+import globals from 'globals';
 import { configs as typescript } from 'typescript-eslint';
 
 export default defineConfig([
-  globalIgnores(['build/**/*', 'dist/**/*']),
+  globalIgnores(['dist/**/*', 'public/**/*']),
   {
     extends: [
       js.configs.recommended,
-      typescript.strict,
+      typescript.strictTypeChecked,
       perfectionist['recommended-natural'],
-      react.configs.flat.recommended,
-      react.configs.flat['jsx-runtime'],
-      reactHooks.configs.flat.recommended,
-      jsxA11y.flatConfigs.recommended,
+      eslintReact.configs['recommended-type-checked'],
+      // Hooks rules run in Oxlint, as eslint-plugin-react-hooks ports
+      eslintReact.configs['disable-conflict-eslint-plugin-react-hooks'],
       prettier,
     ],
-    files: ['**/*.js', '**/*.mjs', '**/*.ts', '**/*.tsx'],
+    files: ['**/*.js', '**/*.ts', '**/*.tsx'],
     languageOptions: {
-      globals: {
-        browser: true,
-        module: true,
-        node: true,
+      globals: { ...globals.browser, ...globals.node },
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
       },
     },
     rules: {
+      '@eslint-react/exhaustive-deps': 'off', // Checked by Oxlint
+      '@eslint-react/no-set-state-in-component-did-mount': 'off',
+      '@eslint-react/no-set-state-in-component-did-update': 'off',
+      '@eslint-react/set-state-in-effect': 'off', // Checked by Oxlint
       '@typescript-eslint/consistent-type-imports': [
         'error',
         { fixStyle: 'inline-type-imports' },
       ],
+      '@typescript-eslint/method-signature-style': ['error', 'property'],
+      '@typescript-eslint/no-confusing-void-expression': [
+        'error',
+        { ignoreArrowShorthand: true },
+      ],
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-invalid-void-type': 'off',
+      '@typescript-eslint/no-misused-promises': [
+        'error',
+        { checksVoidReturn: { attributes: false } },
+      ],
       '@typescript-eslint/no-non-null-assertion': 'off',
       '@typescript-eslint/no-this-alias': 'off',
       '@typescript-eslint/no-unused-vars': [
         'error',
         { ignoreRestSiblings: true },
       ],
-      '@typescript-eslint/no-var-requires': 'off', // Applied to js files
+      '@typescript-eslint/restrict-template-expressions': [
+        'error',
+        { allowNumber: true },
+      ],
       curly: 'error',
       'default-param-last': 'off', // False positives
       'no-duplicate-imports': ['error', { includeExports: true }],
@@ -52,27 +71,10 @@ export default defineConfig([
       'no-shadow': 'error',
       'no-useless-constructor': 'off',
       'perfectionist/sort-union-types': 'off', // Put null before types
-      'react-hooks/exhaustive-deps': 'error',
-      'react/function-component-definition': 'off',
-      'react/jsx-no-bind': 'off',
-      'react/no-unused-class-component-methods': 'off', // False positives
-      'react/prop-types': 'off',
-      'react/require-default-props': 'off',
     },
     settings: {
-      'import/parsers': {
-        '@typescript-eslint/parser': ['.ts', '.tsx'],
-      },
-      'import/resolver': {
-        typescript: {},
-      },
-      react: {
-        // See https://github.com/preactjs/eslint-config-preact/blob/master/index.js
-        react: {
-          pragma: 'h',
-          version: '16.0',
-        },
-      },
+      // Preact 10 matches the React 18 API (no ref as prop, use(), etc.)
+      'react-x': { importSource: 'preact', version: '18.3.1' },
     },
   },
   {
@@ -93,4 +95,6 @@ export default defineConfig([
       ],
     },
   },
+  // Must stay last: turns off the rules Oxlint already checks.
+  ...oxlint.buildFromOxlintConfigFile('./.oxlintrc.json'),
 ]);

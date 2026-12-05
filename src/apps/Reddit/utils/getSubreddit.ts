@@ -9,6 +9,6 @@ export async function getSubreddit(
 ): Promise<Subreddit | undefined> {
   if (!subredditsWithoutIcon.includes(subreddit)) {
     const response = await fetch(`${getBaseURL()}/api/Reddit/${subreddit}`);
-    return response.json();
+    return (await response.json()) as Subreddit;
   }
 }

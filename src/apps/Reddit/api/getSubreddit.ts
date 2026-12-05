@@ -1,15 +1,16 @@
 import { type Request } from 'express';
-import { type Subreddit as SnoowrapSubreddit } from 'snoowrap';
 
 import { type Subreddit } from '../interfaces/Subreddit';
-import { getSnoowrapInstance } from './utils/getSnoowrapInstance';
+import { fetchReddit } from './utils/fetchReddit';
+import { type RedditApiSubreddit } from './utils/RedditListing';
 
 export async function getSubreddit(req: Request): Promise<Subreddit> {
-  const subreddit = (await (getSnoowrapInstance()
-    .getSubreddit(req.params.subreddit as string)
-    .fetch() as any)) as SnoowrapSubreddit;
+  const subreddit = encodeURIComponent(req.params.subreddit as string);
+  const { data } = await fetchReddit<{ data: RedditApiSubreddit }>(
+    `/r/${subreddit}/about`,
+  );
 
   return {
-    iconSrc: subreddit.icon_img || undefined,
+    iconSrc: data.icon_img || undefined,
   };
 }

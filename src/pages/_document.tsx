@@ -37,6 +37,7 @@ const Document: FunctionComponent<DocumentProps> = ({
         type="image/png"
       />
       <script
+        // eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml -- static JSON-LD
         dangerouslySetInnerHTML={{
           __html: JSON.stringify({
             '@context': 'http://schema.org/',
