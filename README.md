@@ -49,12 +49,12 @@ The server listens on port 3000 by default; set `PORT` to change it.
 
 ```sh
 docker build -t portfolio .
-docker run -p 3000:3000 -v "$PWD/config.json:/app/config.json:ro" portfolio
+docker run -p 3000:3000 -v "$PWD/config.json:/portfolio/config.json:ro" portfolio
 ```
 
-The CodeEditor app saves shared files to `/app/persistentState.json`. To keep them
+The CodeEditor app saves shared files to `/portfolio/persistentState.json`. To keep them
 across container restarts, create the file on the host (`echo '{}' > persistentState.json`)
-and bind-mount it too (`-v "$PWD/persistentState.json:/app/persistentState.json"`).
+and bind-mount it too (`-v "$PWD/persistentState.json:/portfolio/persistentState.json"`).
 
 ## Contributing
 
