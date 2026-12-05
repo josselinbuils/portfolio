@@ -50,7 +50,7 @@ export const TicTacToe: FunctionComponent = () => {
                   <Round
                     highlighted={isCaseHighlighted(winnerCases, { x, y })}
                     // Coordinates identify a cell
-                    // eslint-disable-next-line @eslint-react/no-array-index-key
+                    // oxlint-disable-next-line react/no-array-index-key
                     key={`${x}${y}`}
                     position={{ x, y }}
                   />
@@ -60,7 +60,7 @@ export const TicTacToe: FunctionComponent = () => {
                   <Cross
                     highlighted={isCaseHighlighted(winnerCases, { x, y })}
                     // Coordinates identify a cell
-                    // eslint-disable-next-line @eslint-react/no-array-index-key
+                    // oxlint-disable-next-line react/no-array-index-key
                     key={`${x}${y}`}
                     position={{ x, y }}
                   />

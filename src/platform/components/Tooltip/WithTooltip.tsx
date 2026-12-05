@@ -27,14 +27,14 @@ export const WithTooltip: FunctionComponent<WithTooltipProps> = ({
 }) => {
   const { hideTooltip, showTooltip, tooltipElement } = useTooltip(tooltipProps);
   // Decorates its single child so that no wrapper element alters the layout
-  // eslint-disable-next-line @eslint-react/no-children-only
+  // oxlint-disable-next-line @eslint-react/no-children-only
   const child = Children.only(children) as VNode<ChildProps>;
 
   if (tooltipElement && child.props.disabled) {
     hideTooltip();
   }
 
-  // eslint-disable-next-line @eslint-react/no-clone-element
+  // oxlint-disable-next-line @eslint-react/no-clone-element
   return cloneElement(child, {
     children: (
       <>

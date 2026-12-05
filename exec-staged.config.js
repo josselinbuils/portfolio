@@ -1,11 +1,7 @@
 const config = [
   {
-    commands: ['oxlint', 'eslint'],
+    commands: ['oxlint'],
     regex: /\.(js|tsx?)$/,
-  },
-  {
-    commands: ['eslint'],
-    regex: /\.css$/,
   },
   {
     commands: ['prettier --write', 'git add'],

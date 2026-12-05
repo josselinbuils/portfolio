@@ -38,7 +38,7 @@ The Reddit credentials are those of a "script" app (password grant).
 | `pnpm dev`      | Start the development server with Vite HMR             |
 | `pnpm build`    | Build the client into `dist`                           |
 | `pnpm start`    | Start the production server (requires `pnpm build`)    |
-| `pnpm lint`     | Run oxlint, ESLint and the TypeScript compiler         |
+| `pnpm lint`     | Run oxlint (lint rules and type checking)              |
 | `pnpm lint:fix` | Fix what the linters can fix automatically             |
 | `pnpm test`     | Run the Vitest tests once (`pnpm test:watch` to watch) |
 | `pnpm analyse`  | Build and open a bundle size report                    |
