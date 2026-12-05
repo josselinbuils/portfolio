@@ -16,7 +16,7 @@ const BORDER_RADIUS_MARGIN_PX = 6;
 
 export function createTaskContextMenu(
   taskDescriptor: TaskDescriptor,
-  taskRef: RefObject<HTMLElement>,
+  taskRef: RefObject<HTMLElement | null>,
 ): () => MenuDescriptor | undefined {
   return function getTaskMenuDescriptor() {
     if (!isAppTaskDescriptor(taskDescriptor)) {

@@ -12,7 +12,7 @@ export type InjectedWindowProps = Partial<WindowProps> & {
   onSelect: (id: number) => void;
   onUnselect: (id: number) => void;
   visibleAreaSize: Size | undefined;
-  windowRef: RefObject<Window>;
+  windowRef: RefObject<Window | null>;
   zIndex: number;
 };
 

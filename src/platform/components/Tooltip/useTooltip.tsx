@@ -10,7 +10,7 @@ export function useTooltip(initialTooltipProps: Partial<TooltipProps>): {
   hideTooltip: () => unknown;
   showTooltip: (props: Partial<TooltipProps>) => unknown;
   tooltipElement: JSX.Element | null;
-  tooltipRef: RefObject<HTMLDivElement>;
+  tooltipRef: RefObject<HTMLDivElement | null>;
 } {
   const tooltipRef = useRef<HTMLDivElement>(null);
   const initialTooltipPropsRef = useDynamicRef(initialTooltipProps);

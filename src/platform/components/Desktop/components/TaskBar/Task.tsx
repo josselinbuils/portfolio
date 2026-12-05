@@ -1,5 +1,5 @@
 import cn from 'classnames';
-import { type HTMLAttributes, type RefObject } from 'preact';
+import { type ButtonHTMLAttributes, type RefObject } from 'preact';
 import { forwardRef } from 'preact/compat';
 import { useEffect, useState } from 'preact/hooks';
 
@@ -18,7 +18,7 @@ import { isAppTaskDescriptor } from './utils/isAppTaskDescriptor';
 
 const LOADER_APPARITION_DELAY_MS = 200;
 
-type TaskProps = HTMLAttributes<HTMLButtonElement> & {
+type TaskProps = ButtonHTMLAttributes & {
   taskButtonActive: boolean;
   taskDescriptor: TaskDescriptor;
 };
@@ -28,7 +28,7 @@ export const Task = forwardRef<HTMLButtonElement, TaskProps>(
     { onClick = noop, taskButtonActive, taskDescriptor, ...forwardedProps },
     ref,
   ) => {
-    const taskRef = ref as unknown as RefObject<HTMLButtonElement>;
+    const taskRef = ref as unknown as RefObject<HTMLButtonElement | null>;
     const [loading, setLoading] = useState(false);
     const { hideMenu, isMenuDisplayed, menuElement, showMenu } = useMenu();
     const getTaskMenuDescriptor = createTaskContextMenu(

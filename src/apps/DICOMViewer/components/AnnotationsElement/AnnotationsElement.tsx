@@ -59,7 +59,7 @@ export const AnnotationsElement: FunctionComponent<AnnotationsElementProps> = ({
   }
 
   function showContextMenu(
-    elementRef: RefObject<HTMLElement>,
+    elementRef: RefObject<HTMLElement | null>,
     items: MenuItemDescriptor[],
     position: 'left' | 'right',
   ): void {

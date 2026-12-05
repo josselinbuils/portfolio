@@ -115,7 +115,7 @@ export const Editor: FunctionComponent<EditorProps> = ({
     className: classes.infoTooltip,
     relativePosition: 'bottom-right',
   });
-  const tooltipTimeoutRef = useRef<number>();
+  const tooltipTimeoutRef = useRef<number | undefined>(undefined);
 
   useKeyMap(
     {

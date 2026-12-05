@@ -13,6 +13,6 @@ export type WindowInstance = Partial<InjectedWindowProps> & {
   id: number;
   minimizedTopPosition?: number;
   windowComponent: WindowComponent;
-  windowRef: RefObject<Window>;
+  windowRef: RefObject<Window | null>;
   zIndex: number;
 };

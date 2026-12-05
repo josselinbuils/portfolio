@@ -55,7 +55,7 @@ export function useSharedFile({
   const codeRef = useDynamicRef(code);
   const selectionRef = useDynamicRef(selection);
   const lastCursorOffsetSentRef = useRef<Selection>([0, 0]);
-  const hashToWaitForRef = useRef<string>();
+  const hashToWaitForRef = useRef<string | undefined>(undefined);
   const updateQueueRef = useRef<Diff[]>([]);
 
   useKeyMap(
