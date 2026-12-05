@@ -4,7 +4,7 @@ My portfolio :)
 
 [Visit](https://josselinbuils.dev)
 
-![Preview](https://raw.githubusercontent.com/josselinbuils/portfolio/master/preview.jpg)
+![Preview](https://raw.githubusercontent.com/josselinbuils/portfolio/main/preview.jpg)
 
 ## Development
 
