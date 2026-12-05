@@ -1,5 +1,5 @@
 import { type JSX } from 'preact';
-import { type QuickInfo, type SymbolDisplayPart } from 'typescript';
+import { type QuickInfo, type SymbolDisplayPart } from 'typescript6';
 
 import { highlightCode } from '@/apps/CodeEditor/utils/highlightCode/highlightCode';
 
