@@ -73,8 +73,8 @@ export default defineConfig([
       'perfectionist/sort-union-types': 'off', // Put null before types
     },
     settings: {
-      // Preact 10 matches the React 18 API (no ref as prop, use(), etc.)
-      'react-x': { importSource: 'preact', version: '18.3.1' },
+      // Preact 11 matches the React 19 API (ref as prop, use(), <Context>)
+      'react-x': { importSource: 'preact', version: '19.0.0' },
     },
   },
   {

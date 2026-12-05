@@ -6,7 +6,7 @@ import { faStepBackward } from '@fortawesome/free-solid-svg-icons/faStepBackward
 import { faStepForward } from '@fortawesome/free-solid-svg-icons/faStepForward';
 import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
-import { useContext } from 'preact/hooks';
+import { use } from 'preact/compat';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
 
@@ -23,7 +23,7 @@ export const Controls: FunctionComponent<ControlsProps> = ({
   className,
   size,
 }) => {
-  const { audioController, audioState } = useContext(AudioContext);
+  const { audioController, audioState } = use(AudioContext);
 
   if (audioController === undefined || audioState === undefined) {
     return null;

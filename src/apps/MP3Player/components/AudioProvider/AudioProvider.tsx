@@ -32,7 +32,5 @@ export const AudioProvider: FunctionComponent<PropsWithChildren> = ({
     [audioController, audioState],
   );
 
-  return (
-    <AudioContext.Provider value={value}>{children}</AudioContext.Provider>
-  );
+  return <AudioContext value={value}>{children}</AudioContext>;
 };

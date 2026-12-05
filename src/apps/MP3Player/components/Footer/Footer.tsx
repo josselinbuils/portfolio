@@ -2,7 +2,7 @@ import { faPause } from '@fortawesome/free-solid-svg-icons/faPause';
 import { faPlay } from '@fortawesome/free-solid-svg-icons/faPlay';
 import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
-import { useContext } from 'preact/hooks';
+import { use } from 'preact/compat';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
 
@@ -19,7 +19,7 @@ export type FooterProps = {
 };
 
 export const Footer: FunctionComponent<FooterProps> = ({ className }) => {
-  const { audioState } = useContext(AudioContext);
+  const { audioState } = use(AudioContext);
 
   if (audioState === undefined) {
     return null;

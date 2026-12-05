@@ -1,7 +1,8 @@
 import { faPlay } from '@fortawesome/free-solid-svg-icons/faPlay';
 import { faTrash } from '@fortawesome/free-solid-svg-icons/faTrash';
 import cn from 'classnames';
-import { forwardRef, type PropsWithChildren, Suspense } from 'preact/compat';
+import { type Ref } from 'preact';
+import { type PropsWithChildren, Suspense } from 'preact/compat';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
@@ -23,70 +24,76 @@ export type ConsoleProps = PropsWithChildren & {
   className?: string;
   codeToExec: string | undefined;
   height: string;
+  ref?: Ref<HTMLDivElement>;
 };
 
-export const Console = forwardRef<HTMLDivElement, ConsoleProps>(
-  ({ active, children, className, codeToExec = '', height }, ref) => {
-    const [logs, logManager] = useList<Log>([]);
-    const [loading, setLoading] = useState(false);
-    const logsElementRef = useRef<HTMLDivElement>(null);
+export const Console = ({
+  active,
+  children,
+  className,
+  codeToExec = '',
+  height,
+  ref,
+}: ConsoleProps) => {
+  const [logs, logManager] = useList<Log>([]);
+  const [loading, setLoading] = useState(false);
+  const logsElementRef = useRef<HTMLDivElement>(null);
 
-    useEffect(() => {
-      if (active) {
-        return decorateConsole(logManager);
-      }
-    }, [active, logManager]);
+  useEffect(() => {
+    if (active) {
+      return decorateConsole(logManager);
+    }
+  }, [active, logManager]);
 
-    useLayoutEffect(() => {
-      const logsElement = logsElementRef.current as HTMLElement;
+  useLayoutEffect(() => {
+    const logsElement = logsElementRef.current as HTMLElement;
 
-      return observeMutations(logsElement, () => {
-        logsElement.scrollTop = logsElement.scrollHeight;
-      });
-    }, []);
+    return observeMutations(logsElement, () => {
+      logsElement.scrollTop = logsElement.scrollHeight;
+    });
+  }, []);
 
-    useKeyMap(
-      {
-        'CtrlCmd+E': () => execCode(codeToExec),
-      },
-      active,
-    );
+  useKeyMap(
+    {
+      'CtrlCmd+E': () => execCode(codeToExec),
+    },
+    active,
+  );
 
-    return (
-      <div
-        className={cn(classes.console, className)}
-        ref={ref}
-        style={{ flexBasis: height }}
-      >
-        <Toolbar className={classes.toolbar}>
-          <ToolButton
-            disabled={!codeToExec}
-            icon={faPlay}
-            onClick={() => execCode(codeToExec)}
-            title={
-              <>
-                Execute&nbsp;
-                <Shortcut keys={['CtrlCmd', 'E']} />
-              </>
-            }
-          />
-          <ToolButton
-            disabled={logs.length === 0}
-            icon={faTrash}
-            onClick={() => logManager.clear()}
-            title="Clear"
-          />
-        </Toolbar>
-        {children !== undefined && (
-          <>
-            <Suspense fallback={<Loader onStateChange={setLoading} />}>
-              {children}
-            </Suspense>
-            {!loading && <div className={classes.separator} />}
-          </>
-        )}
-        <Logs className={classes.logs} logs={logs} ref={logsElementRef} />
-      </div>
-    );
-  },
-);
+  return (
+    <div
+      className={cn(classes.console, className)}
+      ref={ref}
+      style={{ flexBasis: height }}
+    >
+      <Toolbar className={classes.toolbar}>
+        <ToolButton
+          disabled={!codeToExec}
+          icon={faPlay}
+          onClick={() => execCode(codeToExec)}
+          title={
+            <>
+              Execute&nbsp;
+              <Shortcut keys={['CtrlCmd', 'E']} />
+            </>
+          }
+        />
+        <ToolButton
+          disabled={logs.length === 0}
+          icon={faTrash}
+          onClick={() => logManager.clear()}
+          title="Clear"
+        />
+      </Toolbar>
+      {children !== undefined && (
+        <>
+          <Suspense fallback={<Loader onStateChange={setLoading} />}>
+            {children}
+          </Suspense>
+          {!loading && <div className={classes.separator} />}
+        </>
+      )}
+      <Logs className={classes.logs} logs={logs} ref={logsElementRef} />
+    </div>
+  );
+};
