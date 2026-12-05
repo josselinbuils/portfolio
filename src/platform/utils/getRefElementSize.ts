@@ -2,7 +2,9 @@ import { type RefObject } from 'preact';
 
 import { type Size } from '../interfaces/Size';
 
-export function getRefElementSize(elementRef: RefObject<HTMLElement>): Size {
+export function getRefElementSize(
+  elementRef: RefObject<HTMLElement | null>,
+): Size {
   if (elementRef.current === null) {
     throw new Error('Unable to retrieve desktop element');
   }

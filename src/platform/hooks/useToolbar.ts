@@ -12,7 +12,7 @@ export type ToolbarProps = {
 };
 
 export type ToolProps<T extends HTMLElement> = {
-  ref: RefObject<T>;
+  ref: RefObject<T | null>;
   tabIndex: number;
 };
 
@@ -26,7 +26,9 @@ export function useToolbar(
   const [focused, setFocused] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [toolIds] = useState<string[]>([]);
-  const [toolRefs] = useState<Record<string, RefObject<HTMLElement>>>({});
+  const [toolRefs] = useState<Record<string, RefObject<HTMLElement | null>>>(
+    {},
+  );
   const isKeyboardFocusRef = useRef(false);
   const isHorizontal = orientation === 'horizontal';
 
@@ -89,7 +91,7 @@ export function useToolbar(
       addToolId(toolId);
 
       return {
-        ref: toolRefs[toolId] as RefObject<T>,
+        ref: toolRefs[toolId] as RefObject<T | null>,
         tabIndex: toolIds.indexOf(toolId) === activeIndex ? 0 : -1,
       };
     },

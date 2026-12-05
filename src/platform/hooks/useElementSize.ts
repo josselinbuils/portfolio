@@ -1,7 +1,9 @@
 import { type RefObject } from 'preact';
 import { useLayoutEffect, useState } from 'preact/hooks';
 
-export function useElementSize(elementRef: RefObject<HTMLElement>): number[] {
+export function useElementSize(
+  elementRef: RefObject<HTMLElement | null>,
+): number[] {
   const [size, setSize] = useState([0, 0]);
 
   useLayoutEffect(() => {
