@@ -2,6 +2,15 @@ import { Deferred } from '@josselinbuils/utils/Deferred';
 
 import { createGUID } from '@/platform/utils/createGUID';
 
+// A type-only import, otherwise the worker also runs in the page
+import type {
+  GetCompletionsActionHandler,
+  GetQuickInfoActionHandler,
+  LintActionHandler,
+  TranspileActionHandler,
+  WorkerActionHandler,
+} from './tsWorker';
+
 import { type LanguageService } from '../../interfaces/LanguageService';
 import {
   type WorkerAction,
@@ -12,13 +21,6 @@ import {
   type WorkerResponseResult,
 } from './interfaces';
 import { renderQuickInfo } from './renderQuickInfo';
-import {
-  type GetCompletionsActionHandler,
-  type GetQuickInfoActionHandler,
-  type LintActionHandler,
-  type TranspileActionHandler,
-  type WorkerActionHandler,
-} from './tsWorker';
 
 const worker = new Worker(new URL('./tsWorker.ts', import.meta.url), {
   type: 'module',

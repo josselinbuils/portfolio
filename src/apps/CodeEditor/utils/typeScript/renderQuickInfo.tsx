@@ -1,5 +1,7 @@
+// A type-only import, otherwise the page loads the compiler
+import type { QuickInfo, SymbolDisplayPart } from 'typescript';
+
 import { type JSX } from 'preact';
-import { type QuickInfo, type SymbolDisplayPart } from 'typescript';
 
 import { highlightCode } from '@/apps/CodeEditor/utils/highlightCode/highlightCode';
 
