@@ -1,0 +1,57 @@
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 2rem;
+}
+
+.dataset {
+  font-weight: 500;
+  overflow: hidden;
+  min-width: 0;
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  border-radius: var(--dv-radius);
+
+  &:hover .preview {
+    border-color: var(--dv-accent);
+
+    img {
+      transform: scale(1.04);
+    }
+  }
+}
+
+.preview {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  margin-bottom: 0.8rem;
+  border: 0.1rem solid var(--dv-border);
+  border-radius: var(--dv-radius);
+  background: #080808;
+  transition: border-color 140ms ease;
+  aspect-ratio: 1;
+
+  &.thd::after {
+    font-size: 1.1rem;
+    font-weight: 700;
+    line-height: 1;
+    position: absolute;
+    right: 0.8rem;
+    bottom: 0.8rem;
+    padding: 0.4rem;
+    content: '3D';
+    color: var(--dv-bg);
+    border-radius: var(--radius-4);
+    background: var(--dv-accent);
+  }
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    transition: transform 220ms ease;
+    object-fit: cover;
+  }
+}
