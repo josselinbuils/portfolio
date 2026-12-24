@@ -11,7 +11,6 @@ import { getCanvasContext } from '../../utils/getCanvasContext';
 import { getPositionInCanvas } from '../../utils/getPositionInCanvas';
 import { useSelectionStore } from './useSelectionStore';
 import { clearSelection } from './utils/clearSelection';
-import { startAnts } from './utils/startAnts';
 
 export const magicWandDescriptor = {
   description: 'Magic wand',
@@ -69,10 +68,9 @@ function applyMagicWand(
 
   useSelectionStore.setState({
     selection: {
-      boundary: traceBoundary(mask, width, height),
       height: maxY - minY + 1,
-      imageData: null,
       mask,
+      outline: traceBoundary(mask, width, height),
       width: maxX - minX + 1,
       x: minX,
       y: minY,
@@ -175,12 +173,12 @@ function computeColorMatch(
 
 function handleMagicWand(
   event: MouseEvent,
-  { mainCanvas, overlayCanvas }: ToolListenerData,
+  { mainCanvas }: ToolListenerData,
 ): void {
   if (event.button !== MAIN_BUTTON) {
     return;
   }
-  clearSelection(overlayCanvas);
+  clearSelection();
 
   const { x, y } = getPositionInCanvas(event, mainCanvas);
   const { height, width } = mainCanvas;
@@ -192,8 +190,6 @@ function handleMagicWand(
   );
 
   applyMagicWand(imageData, x, y, 1);
-
-  startAnts(overlayCanvas);
 
   const onMouseMove = throttle((moveEvent: MouseEvent) => {
     const pos = getPositionInCanvas(moveEvent, mainCanvas);
@@ -213,15 +209,15 @@ function handleMagicWand(
   window.addEventListener('mouseup', onMouseUp);
 }
 
-// Traces the boundary of a pixel mask into a Path2D using directed pixel edges.
+// Traces the boundary of a pixel mask into an SVG path using directed pixel edges.
 // Each selected pixel contributes clockwise edges on its unshared sides, producing
 // one outer loop per connected region and one inner loop per hole (counter-clockwise).
-// Collinear consecutive edges are merged into a single lineTo (O(corners) calls).
+// Collinear consecutive edges are merged into a single line (O(corners) commands).
 function traceBoundary(
   mask: Uint8Array,
   width: number,
   height: number,
-): Path2D {
+): string {
   // Vertex grid is (width+1) × (height+1). Encode vertex (vx,vy) as vy*(width+1)+vx.
   const stride = width + 1;
   const vertexCount = stride * (height + 1);
@@ -261,7 +257,7 @@ function traceBoundary(
     }
   }
 
-  const path = new Path2D();
+  const path: string[] = [];
   const visited = new Uint8Array(vertexCount);
 
   for (const startKey of edgeStarts) {
@@ -271,7 +267,7 @@ function traceBoundary(
 
     const startX = startKey % stride;
     const startY = Math.floor(startKey / stride);
-    path.moveTo(startX, startY);
+    path.push(`M${startX} ${startY}`);
 
     // Establish the initial direction from startKey to its successor.
     visited[startKey] = 1;
@@ -294,7 +290,7 @@ function traceBoundary(
       // second pixel silently replaces the first pixel's outgoing edge, making
       // the chain never return to startKey.  Close what we have and bail.
       if (nextKey === -1 || (nextKey !== startKey && visited[nextKey])) {
-        path.closePath();
+        path.push('Z');
         break;
       }
 
@@ -303,16 +299,16 @@ function traceBoundary(
       const newDirX = nextX - prevX;
       const newDirY = nextY - prevY;
 
-      // Only emit a lineTo when the direction changes (i.e. at a corner).
-      // Collinear edges are silently skipped, replacing N calls with O(corners).
+      // Only emit a line when the direction changes (i.e. at a corner).
+      // Collinear edges are silently skipped, replacing N commands with O(corners).
       if (newDirX !== dirX || newDirY !== dirY) {
-        path.lineTo(prevX, prevY);
+        path.push(`L${prevX} ${prevY}`);
         dirX = newDirX;
         dirY = newDirY;
       }
 
       if (nextKey === startKey) {
-        path.closePath();
+        path.push('Z');
         break;
       }
 
@@ -322,5 +318,5 @@ function traceBoundary(
     }
   }
 
-  return path;
+  return path.join('');
 }

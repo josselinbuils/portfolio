@@ -9,7 +9,6 @@ import { getCanvasContext } from '../../utils/getCanvasContext';
 import { getPositionInCanvas } from '../../utils/getPositionInCanvas';
 import { useSelectionStore } from './useSelectionStore';
 import { clearSelection } from './utils/clearSelection';
-import { startAnts } from './utils/startAnts';
 
 export const lassoDescriptor = {
   description: 'Lasso select',
@@ -35,12 +34,7 @@ export function deactivateLasso(overlayCanvas: HTMLCanvasElement): void {
   }
   session.removeRubberBand();
   session = null;
-  getCanvasContext(overlayCanvas).clearRect(
-    0,
-    0,
-    overlayCanvas.width,
-    overlayCanvas.height,
-  );
+  drawPreview(overlayCanvas, []);
 }
 
 function drawPreview(
@@ -81,17 +75,13 @@ function finalize(
   mainCanvas: HTMLCanvasElement,
   overlayCanvas: HTMLCanvasElement,
 ): void {
+  drawPreview(overlayCanvas, []);
+
   if (points.length < 3) {
-    clearSelection(overlayCanvas);
     return;
   }
 
-  const boundary = new Path2D();
-  boundary.moveTo(points[0].x, points[0].y);
-  for (let i = 1; i < points.length; i++) {
-    boundary.lineTo(points[i].x, points[i].y);
-  }
-  boundary.closePath();
+  const outline = `M${points.map(({ x, y }) => `${x} ${y}`).join('L')}Z`;
 
   const { height, width } = mainCanvas;
   const offscreen = document.createElement('canvas');
@@ -99,7 +89,7 @@ function finalize(
   offscreen.height = height;
   const offCtx = offscreen.getContext('2d')!;
   offCtx.fillStyle = '#000';
-  offCtx.fill(boundary);
+  offCtx.fill(new Path2D(outline));
 
   const imgData = offCtx.getImageData(0, 0, width, height);
   const mask = new Uint8Array(width * height);
@@ -129,22 +119,19 @@ function finalize(
   }
 
   if (maxX < 0) {
-    clearSelection(overlayCanvas);
     return;
   }
 
   useSelectionStore.setState({
     selection: {
-      boundary,
       height: maxY - minY + 1,
-      imageData: null,
       mask,
+      outline,
       width: maxX - minX + 1,
       x: minX,
       y: minY,
     },
   });
-  startAnts(overlayCanvas);
 }
 
 function handleLasso(
@@ -225,7 +212,7 @@ function handleLasso(
   }
 
   // Start new lasso
-  clearSelection(overlayCanvas);
+  clearSelection();
 
   const points: { x: number; y: number }[] = [pos];
   let freehandMode = false;

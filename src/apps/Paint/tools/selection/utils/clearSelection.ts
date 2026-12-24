@@ -1,12 +1,5 @@
-import { getCanvasContext } from '../../../utils/getCanvasContext';
 import { useSelectionStore } from '../useSelectionStore';
 
-export function clearSelection(overlayCanvas: HTMLCanvasElement): void {
-  getCanvasContext(overlayCanvas).clearRect(
-    0,
-    0,
-    overlayCanvas.width,
-    overlayCanvas.height,
-  );
+export function clearSelection(): void {
   useSelectionStore.setState({ selection: null });
 }

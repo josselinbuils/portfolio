@@ -150,20 +150,8 @@ function handlePaintBucket(
   const activeColor = event.button === MAIN_BUTTON ? strokeColor : fillColor;
 
   if (selection) {
-    context.save();
     context.fillStyle = activeColor;
-
-    if (selection.boundary) {
-      context.fill(selection.boundary, 'nonzero');
-    } else {
-      context.fillRect(
-        selection.x,
-        selection.y,
-        selection.width,
-        selection.height,
-      );
-    }
-    context.restore();
+    context.fill(new Path2D(selection.outline));
     return;
   }
 

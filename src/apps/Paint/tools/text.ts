@@ -31,7 +31,10 @@ export const textDescriptor = {
   onMouseDown: openText,
 } satisfies ToolDescriptor;
 
-function commitText(mainCanvas: HTMLCanvasElement, snapshot: () => void): void {
+export function commitText(
+  mainCanvas: HTMLCanvasElement,
+  snapshot: () => void,
+): void {
   const { input } = useTextStore.getState();
 
   if (!input) {
@@ -44,8 +47,9 @@ function commitText(mainCanvas: HTMLCanvasElement, snapshot: () => void): void {
   const fontFamily = input.dataset.family ?? '';
   const color = input.dataset.color ?? '';
 
-  input.remove();
+  // Removing the focused input fires its blur event, which commits again
   useTextStore.setState({ input: null });
+  input.remove();
 
   if (!text) {
     return;

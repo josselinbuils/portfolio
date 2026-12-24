@@ -3,10 +3,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 
 import { Window } from '@/platform/components/Window/Window';
 import { type WindowComponent } from '@/platform/components/Window/WindowComponent';
+import { useDynamicRef } from '@/platform/hooks/useDynamicRef';
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
 import { download } from '@/platform/utils/download';
 import { throttle } from '@/platform/utils/throttle';
 
+import { SelectionOutline } from './components/SelectionOutline/SelectionOutline';
 import { Toolbar } from './components/Toolbar/Toolbar';
 import {
   CANVAS_HEIGHT,
@@ -15,11 +17,12 @@ import {
   UNDO_MAX,
   ZOOM_LEVELS,
 } from './constants';
+import { isTyping } from './helpers/isTyping';
 import classes from './Paint.module.css';
 import { Palette } from './tools/palette/components/Palette/Palette';
 import { clearSelection } from './tools/selection/utils/clearSelection';
 import { deleteSelection } from './tools/selection/utils/deleteSelection';
-import { selectAll } from './tools/selection/utils/selectAll';
+import { selectRect } from './tools/selection/utils/selectRect';
 import { type Tool, tools } from './tools/tools';
 import {
   type ToolDescriptor,
@@ -59,6 +62,10 @@ export const Paint: WindowComponent = ({
   const viewportInnerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingImageRef = useRef<HTMLImageElement | null>(null);
+  const resetToolRef = useDynamicRef(resetTool);
+  const toolDescriptor = tools.find(
+    ({ name }) => name === currentTool,
+  ) as ToolDescriptor;
 
   function resetPanOffset() {
     panOffsetRef.current = { x: 0, y: 0 };
@@ -80,6 +87,10 @@ export const Paint: WindowComponent = ({
       context.fillRect(0, 0, canvasSize.width, canvasSize.height);
     }
   }, [canvasSize]);
+
+  // Tool sessions and the selection live outside the component. A layout effect
+  // is cleaned up while the canvases are still there.
+  useLayoutEffect(() => () => resetToolRef.current(), [resetToolRef]);
 
   useLayoutEffect(() => {
     if (!viewportRef.current) {
@@ -108,16 +119,18 @@ export const Paint: WindowComponent = ({
       return;
     }
     const canvas = mainRef.current;
-    const context = getCanvasContext(canvas);
-    const { undoStack } = undoRedoState;
+    const imageData = getCanvasContext(canvas).getImageData(
+      0,
+      0,
+      canvas.width,
+      canvas.height,
+    );
 
-    setUndoRedoState({
+    // A tool can hold this function through several renders
+    setUndoRedoState(({ undoStack }) => ({
       redoStack: [],
-      undoStack: [
-        ...undoStack.slice(1 - UNDO_MAX),
-        context.getImageData(0, 0, canvas.width, canvas.height),
-      ],
-    });
+      undoStack: [...undoStack.slice(1 - UNDO_MAX), imageData],
+    }));
   }
 
   function undo() {
@@ -168,12 +181,13 @@ export const Paint: WindowComponent = ({
     }
   }
 
-  function setTool(name: Tool) {
-    const currentDescriptor = tools.find(
-      (tool) => tool.name === currentTool,
-    ) as ToolDescriptor | undefined;
+  function resetTool() {
+    toolDescriptor.onDeactivate?.(createListenerData());
+    clearSelection();
+  }
 
-    currentDescriptor?.onDeactivate?.(createListenerData());
+  function setTool(name: Tool) {
+    toolDescriptor.onDeactivate?.(createListenerData());
     setCurrentTool(name);
   }
 
@@ -191,6 +205,7 @@ export const Paint: WindowComponent = ({
     const img = new Image();
 
     img.onload = () => {
+      resetToolRef.current();
       setUndoRedoState({ redoStack: [], undoStack: [] });
       const fitZoom = computeFitZoom(
         viewportRef.current!,
@@ -228,6 +243,7 @@ export const Paint: WindowComponent = ({
     if (!confirm('Start a new image? Unsaved work will be lost.')) {
       return;
     }
+    resetTool();
     setUndoRedoState({ redoStack: [], undoStack: [] });
     setZoom(1);
     resetPanOffset();
@@ -256,13 +272,6 @@ export const Paint: WindowComponent = ({
 
     if (!mainRef.current || !overlayRef.current) {
       return;
-    }
-
-    const toolDescriptor = tools.find(({ name }) => name === currentTool) as
-      ToolDescriptor | undefined;
-
-    if (!toolDescriptor) {
-      throw new Error('Descriptor not found');
     }
 
     toolDescriptor.onMouseDown(event, createListenerData());
@@ -491,31 +500,22 @@ export const Paint: WindowComponent = ({
 
   useKeyMap(
     {
-      'Backspace,Delete': () => deleteSelection(createListenerData()),
-      'CtrlCmd+A': () => {
-        const { mainCanvas, overlayCanvas } = createListenerData();
-        selectAll(mainCanvas, overlayCanvas);
-      },
+      // In a text field, these keys edit the text
+      'Backspace,Delete': (event) =>
+        !isTyping(event) && deleteSelection(createListenerData()),
+      'CtrlCmd+A': (event) =>
+        !isTyping(event) && selectRect({ ...canvasSize, x: 0, y: 0 }),
       'CtrlCmd+S': saveImage,
-      'CtrlCmd+Y,CtrlCmd+Shift+Z': redo,
-      'CtrlCmd+Z': undo,
-      Escape: () => {
-        const listenerData = createListenerData();
-        const descriptor = tools.find(({ name }) => name === currentTool) as
-          ToolDescriptor | undefined;
-
-        descriptor?.onDeactivate?.(listenerData);
-        clearSelection(listenerData.overlayCanvas);
-      },
+      'CtrlCmd+Y,CtrlCmd+Shift+Z': (event) => !isTyping(event) && redo(),
+      'CtrlCmd+Z': (event) => !isTyping(event) && undo(),
+      Escape: resetTool,
     },
     active,
   );
 
   useKeyMap(
     Object.fromEntries(
-      (
-        tools.find(({ name }) => name === currentTool) as ToolDescriptor
-      ).shortcuts?.map(({ handler, keyStr }) => [
+      toolDescriptor.shortcuts?.map(({ handler, keyStr }) => [
         keyStr,
         (event: KeyboardEvent) => handler(event, createListenerData()),
       ]) ?? [],
@@ -582,6 +582,7 @@ export const Paint: WindowComponent = ({
               ref={overlayRef}
               width={canvasSize.width}
             />
+            <SelectionOutline {...canvasSize} />
           </div>
         </div>
         <Palette status={status} />
