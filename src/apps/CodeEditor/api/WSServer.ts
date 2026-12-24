@@ -13,6 +13,7 @@ const PERSISTENT_STATE_FILE_PATH = path.join(
   process.cwd(),
   'persistentState.json',
 );
+const MAX_PAYLOAD_BYTES = 1024 * 1024;
 
 export type WSPlugin = {
   loadPersistentState?: (state: any) => unknown;
@@ -31,7 +32,10 @@ export class WSServer {
   private state: Record<string, unknown> = {};
 
   constructor() {
-    this.server = new WebSocketServer({ noServer: true });
+    this.server = new WebSocketServer({
+      maxPayload: MAX_PAYLOAD_BYTES,
+      noServer: true,
+    });
     this.server.on('connection', this.handleConnection.bind(this));
   }
 
@@ -77,6 +81,9 @@ export class WSServer {
   }
 
   private handleConnection(ws: WebSocket): void {
+    // Without listener, an invalid frame would crash the process
+    ws.on('error', (error) => Logger.error(error.stack as string));
+
     this.requestQueue.enqueue(() => {
       const wsClient = new WSClient(ws);
       this.clients.push(wsClient);

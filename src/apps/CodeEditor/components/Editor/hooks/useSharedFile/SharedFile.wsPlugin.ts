@@ -1,5 +1,6 @@
 import { type WSClient } from '@/apps/CodeEditor/api/WSClient';
 import { type WSPlugin, type WSServer } from '@/apps/CodeEditor/api/WSServer';
+import { MAX_SHARED_CODE_LENGTH } from '@/apps/CodeEditor/constants';
 import { type ClientCursor } from '@/apps/CodeEditor/interfaces/ClientCursor';
 import { type Selection } from '@/apps/CodeEditor/interfaces/Selection';
 import { createSelection } from '@/apps/CodeEditor/utils/createSelection';
@@ -161,8 +162,11 @@ export default class SharedFileWsPlugin implements WSPlugin {
         }
         const code = diffs.reduce(applyDiff, fileState.code);
 
-        if (safetyHash !== fileState.codeHash) {
-          // Requested update is obsolete so we reset client code
+        if (
+          safetyHash !== fileState.codeHash ||
+          code.length > MAX_SHARED_CODE_LENGTH
+        ) {
+          // Requested update is obsolete or too large so we reset client code
           wsClient.dispatch(
             clientActions.applyState.create({ s: { code: fileState.code } }),
           );

@@ -1,41 +1,40 @@
 import { type Request, type Response } from 'express';
-import fs from 'node:fs';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { HTTP_NOT_FOUND } from '@/platform/api/constants';
 
 import { DATASETS_PATH, MAX_AGE } from './constants';
 
-export function getDataset(req: Request, res: Response): void {
-  const { dataset } = req.params;
-  const assetPath = path.join(DATASETS_PATH, dataset as string);
+export async function getDataset(req: Request, res: Response): Promise<void> {
+  const dataset = req.params.dataset as string;
+  const fileNames = await fs.readdir(DATASETS_PATH);
 
-  if (!fs.existsSync(assetPath)) {
+  // Only accepts exact file names to prevent path traversal
+  if (!fileNames.includes(dataset)) {
     res.status(HTTP_NOT_FOUND).send('Dataset not found');
     return;
   }
 
-  const compressedAssetPath = `${assetPath}.gz`;
-  const isCompressed = fs.existsSync(compressedAssetPath);
+  const compressedDataset = `${dataset}.gz`;
+  const isCompressed = fileNames.includes(compressedDataset);
 
-  res.setHeader('Cache-Control', `public, max-age=${MAX_AGE}, immutable`);
-  res.setHeader('Content-Type', 'application/octet-stream');
+  const headers: Record<string, string> = {
+    'Cache-Control': `public, max-age=${MAX_AGE}, immutable`,
+    'Content-Type': 'application/octet-stream',
+  };
 
   if (isCompressed) {
-    res.setHeader(
-      'Access-Control-Expose-Headers',
-      'Content-Length-Uncompressed',
-    );
-    res.setHeader('Content-Encoding', 'gzip');
-    res.setHeader(
-      'Content-Length-Uncompressed',
-      fs.statSync(assetPath).size.toString(),
-    );
+    const { size } = await fs.stat(path.join(DATASETS_PATH, dataset));
+
+    headers['Access-Control-Expose-Headers'] = 'Content-Length-Uncompressed';
+    headers['Content-Encoding'] = 'gzip';
+    headers['Content-Length-Uncompressed'] = size.toString();
   }
 
-  const assetToSendPath = isCompressed ? compressedAssetPath : assetPath;
-
-  res.setHeader('Content-Length', fs.statSync(assetToSendPath).size.toString());
-
-  fs.createReadStream(assetToSendPath).pipe(res);
+  res.sendFile(isCompressed ? compressedDataset : dataset, {
+    acceptRanges: false,
+    headers,
+    root: DATASETS_PATH,
+  });
 }

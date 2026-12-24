@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef } from 'preact/hooks';
 
+import { MAX_SHARED_CODE_LENGTH } from '@/apps/CodeEditor/constants';
 import { type ClientState } from '@/apps/CodeEditor/interfaces/ClientState';
 import { type EditableState } from '@/apps/CodeEditor/interfaces/EditableState';
 import { type Selection } from '@/apps/CodeEditor/interfaces/Selection';
@@ -154,7 +155,7 @@ export function useSharedFile({
 
   const updateClientState = useCallback(
     (newState: EditableState) => {
-      if (!active) {
+      if (!active || newState.code.length > MAX_SHARED_CODE_LENGTH) {
         return;
       }
       const currentHash = computeHash(clientCodeRef.current);

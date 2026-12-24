@@ -4,6 +4,8 @@ export const BRACKET_GROUPS = ['{}', '()', '[]'];
 
 export const INDENT = '  ';
 
+export const MAX_SHARED_CODE_LENGTH = 100_000;
+
 export const SUPPORTED_LANGUAGES: {
   label: string;
   language: SupportedLanguage;
