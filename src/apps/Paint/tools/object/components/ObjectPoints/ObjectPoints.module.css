@@ -1,0 +1,23 @@
+.point {
+  position: absolute;
+  z-index: 4;
+  width: 1.2rem;
+  height: 1.2rem;
+  margin: -0.6rem;
+  padding: 0;
+  pointer-events: none;
+  border: 0.2rem solid #fff;
+  border-radius: 50%;
+  outline: none;
+  background: var(--primary-color);
+  box-shadow: 0 0 0 0.1rem rgba(0, 0, 0, 0.4);
+
+  &.out {
+    background: #e20000;
+  }
+
+  &:focus-visible {
+    outline: 0.2rem solid var(--primary-color);
+    outline-offset: 0.2rem;
+  }
+}

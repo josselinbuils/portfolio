@@ -7,20 +7,23 @@ import {
 } from '../../types/ToolDescriptor';
 import { getPositionInCanvas } from '../../utils/getPositionInCanvas';
 import { clearSelection } from './utils/clearSelection';
+import { dragSelection } from './utils/dragSelection';
 import { selectRect } from './utils/selectRect';
 
 export const selectDescriptor = {
   description: 'Marquee select',
+  dragsSelection: true,
   icon: faObjectGroup,
   name: 'select' as const,
   onMouseDown: handleSelect,
 } satisfies ToolDescriptor;
 
-function handleSelect(event: MouseEvent, { mainCanvas }: ToolListenerData) {
-  if (event.button !== MAIN_BUTTON) {
+function handleSelect(event: MouseEvent, data: ToolListenerData) {
+  if (event.button !== MAIN_BUTTON || dragSelection(event, data)) {
     return;
   }
 
+  const { mainCanvas } = data;
   const start = getPositionInCanvas(event, mainCanvas);
 
   clearSelection();

@@ -19,6 +19,11 @@
     stroke: #000;
     stroke-dasharray: 4 4;
   }
+
+  &.movable .ants {
+    cursor: move !important;
+    pointer-events: fill;
+  }
 }
 
 @keyframes march {

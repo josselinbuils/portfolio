@@ -1,12 +1,21 @@
 import { create } from 'zustand/react';
 
+import { type Revision } from '../../types/ToolDescriptor';
+
 export type Selection = {
+  dropped?: DroppedContent;
   height: number;
-  mask?: Uint8Array; // full-canvas pixel mask (1 = selected) for non-rectangular selections
-  outline: string; // SVG path of the contour, in canvas pixels
+  outline: string; // SVG path of the contour, from the top left corner
   width: number;
   x: number;
   y: number;
+};
+
+/** What a move has drawn over the image, valid while the revision is the same. */
+type DroppedContent = {
+  piece: HTMLCanvasElement;
+  revision: Revision;
+  under: ImageData;
 };
 
 type SelectionState = {

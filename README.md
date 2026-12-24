@@ -20,7 +20,7 @@ taskbar, and a set of apps written from scratch.
 | CodeEditor  | A collaborative editor (WebSocket) with TypeScript type info, Prettier formatting and a console  |
 | DICOMViewer | A medical image viewer in 3 designs: slices, linked planes and 3D rendering of bones and tissues |
 | MP3Player   | A royalty-free music player backed by the Jamendo API, with 16 Winamp-inspired themes            |
-| Paint       | A raster image editor: shapes, pencil, paint bucket, lasso, magic wand, text                     |
+| Paint       | A raster image editor: shapes, pencil, lasso, text, and an AI object eraser run in the browser   |
 | Reddit      | A Reddit reader for a set of subreddits                                                          |
 
 DICOMViewer renders with WebGPU, or in JavaScript for browsers without it. The Reading room design switches between the

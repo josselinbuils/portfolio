@@ -12,6 +12,7 @@ import { getCanvasContext } from '../utils/getCanvasContext';
 import { getPositionInCanvas } from '../utils/getPositionInCanvas';
 import { usePaletteStore } from './palette/usePaletteStore';
 import { useSelectionStore } from './selection/useSelectionStore';
+import { toPath } from './selection/utils/toPath';
 
 export const paintBucketDescriptor = {
   description: 'Paint bucket',
@@ -151,7 +152,7 @@ function handlePaintBucket(
 
   if (selection) {
     context.fillStyle = activeColor;
-    context.fill(new Path2D(selection.outline));
+    context.fill(toPath(selection));
     return;
   }
 

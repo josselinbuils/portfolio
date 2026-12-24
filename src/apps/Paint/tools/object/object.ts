@@ -1,0 +1,201 @@
+import { faScissors } from '@fortawesome/free-solid-svg-icons/faScissors';
+
+import { MAIN_BUTTON } from '../../constants';
+import {
+  type ToolDescriptor,
+  type ToolListenerData,
+} from '../../types/ToolDescriptor';
+import { getCanvasContext } from '../../utils/getCanvasContext';
+import { getPositionInCanvas } from '../../utils/getPositionInCanvas';
+import { useSelectionStore } from '../selection/useSelectionStore';
+import { clearSelection } from '../selection/utils/clearSelection';
+import { dragSelection } from '../selection/utils/dragSelection';
+import { liftDropped } from '../selection/utils/liftDropped';
+import { selectMask } from '../selection/utils/selectMask';
+import {
+  fillHole,
+  segment,
+  startVision,
+  VisionStoppedError,
+} from './helpers/vision/vision';
+import { type ObjectPoint, useObjectStore } from './useObjectStore';
+
+const POINT_RADIUS_PX = 8;
+
+export const objectDescriptor = {
+  deleteContent: (data) => void eraseSelection(data),
+  description: 'Object eraser',
+  dragsSelection: true,
+  icon: faScissors,
+  name: 'object' as const,
+  onDeactivate: forgetPoints,
+  onMouseDown: handleObject,
+} satisfies ToolDescriptor;
+
+let segmenting = false;
+
+/** Fills the selection with what could be behind it. */
+export async function eraseSelection(data: ToolListenerData): Promise<void> {
+  if (await fillSelection(data, () => void eraseSelection(data))) {
+    clearSelection();
+  }
+}
+
+export function removePoint(point: ObjectPoint, data: ToolListenerData): void {
+  const { points } = useObjectStore.getState();
+
+  setPoints(
+    points.filter((other) => other !== point),
+    data,
+  );
+}
+
+function addPoint(event: MouseEvent, data: ToolListenerData): void {
+  const { mode, points } = useObjectStore.getState();
+  const clickMode = event.shiftKey ? 'add' : event.altKey ? 'remove' : mode;
+  const point: ObjectPoint = {
+    ...getPositionInCanvas(event, data.mainCanvas),
+    label: clickMode === 'remove' ? 0 : 1,
+  };
+
+  if (clickMode === 'new') {
+    setPoints([point], data);
+    return;
+  }
+
+  const { clientWidth, width } = data.mainCanvas;
+  const radius = (POINT_RADIUS_PX * width) / clientWidth;
+  const clicked = points.find(
+    ({ x, y }) => Math.hypot(x - point.x, y - point.y) < radius,
+  );
+
+  if (clicked) {
+    removePoint(clicked, data);
+  } else {
+    setPoints([...points, point], data);
+  }
+}
+
+/** Returns whether the hole was filled. */
+async function fillSelection(
+  data: ToolListenerData,
+  retry?: () => void,
+): Promise<boolean> {
+  const { getRevision, mainCanvas, snapshot } = data;
+  const { selection } = useSelectionStore.getState();
+
+  if (!selection || useObjectStore.getState().status !== 'idle') {
+    return false;
+  }
+
+  if (!liftDropped(data)) {
+    const revision = getRevision();
+    const filling = await run('filling', retry, () =>
+      fillHole(mainCanvas, selection),
+    );
+
+    if (!filling || revision !== getRevision()) {
+      return false;
+    }
+
+    const { crop, patch } = filling;
+
+    snapshot();
+    getCanvasContext(mainCanvas).drawImage(
+      patch,
+      crop.x,
+      crop.y,
+      crop.width,
+      crop.height,
+    );
+  }
+
+  forgetPoints();
+  return true;
+}
+
+function forgetPoints(): void {
+  useObjectStore.setState({ failure: null, mode: 'new', points: [] });
+}
+
+function handleObject(event: MouseEvent, data: ToolListenerData): void {
+  if (
+    event.button === MAIN_BUTTON &&
+    !dragSelection(
+      event,
+      data,
+      () => fillSelection(data),
+      () => addPoint(event, data),
+    )
+  ) {
+    addPoint(event, data);
+  }
+}
+
+/** Runs a task once the models are there. `retry` is offered if it fails. */
+async function run<T>(
+  status: 'filling' | 'segmenting',
+  retry: (() => void) | undefined,
+  task: () => Promise<T>,
+): Promise<T | undefined> {
+  useObjectStore.setState({ failure: null });
+
+  try {
+    await startVision();
+    useObjectStore.setState({ status });
+    return await task();
+  } catch (error) {
+    if (error instanceof VisionStoppedError) {
+      forgetPoints();
+    } else {
+      useObjectStore.setState({
+        failure: { message: (error as Error).message, retry },
+      });
+    }
+    return undefined;
+  } finally {
+    useObjectStore.setState({ status: 'idle' });
+  }
+}
+
+/** Selects what the points show, until they stop changing. */
+async function segmentPoints(data: ToolListenerData): Promise<void> {
+  if (segmenting) {
+    return;
+  }
+  segmenting = true;
+
+  await run(
+    'segmenting',
+    () => void segmentPoints(data),
+    async () => {
+      let mask: Uint8Array | undefined;
+      let points: ObjectPoint[];
+
+      do {
+        ({ points } = useObjectStore.getState());
+        mask = points.length ? await segment(data, points) : undefined;
+      } while (points !== useObjectStore.getState().points);
+
+      if (mask) {
+        selectMask(mask, data.mainCanvas.width);
+      }
+    },
+  );
+
+  segmenting = false;
+}
+
+function setPoints(points: ObjectPoint[], data: ToolListenerData): void {
+  if (useObjectStore.getState().status === 'filling') {
+    return;
+  }
+
+  if (points.some(({ label }) => label === 1)) {
+    useObjectStore.setState({ points });
+    void segmentPoints(data);
+  } else {
+    forgetPoints();
+    clearSelection();
+  }
+}

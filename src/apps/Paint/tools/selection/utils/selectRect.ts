@@ -6,12 +6,9 @@ export function selectRect(rect: {
   x: number;
   y: number;
 }): void {
-  const { height, width, x, y } = rect;
+  const { height, width } = rect;
 
   useSelectionStore.setState({
-    selection: {
-      ...rect,
-      outline: `M${x} ${y}h${width}v${height}h${-width}Z`,
-    },
+    selection: { ...rect, outline: `M0 0H${width}V${height}H0Z` },
   });
 }

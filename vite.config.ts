@@ -6,6 +6,12 @@ import { defineConfig } from 'vite';
 
 import { vitePluginPage } from './config/vitePluginPage.ts';
 
+const output = {
+  assetFileNames: 'assets/[name]-[hash:7].[ext]',
+  chunkFileNames: 'assets/[name]-[hash:7].js',
+  entryFileNames: 'assets/[name]-[hash:7].js',
+};
+
 const cssHashMap = new Map<string, string>();
 
 // https://vitejs.dev/config/
@@ -25,11 +31,7 @@ export default defineConfig(({ isSsrBuild }) => ({
         }
         handler(level, log);
       },
-      output: {
-        assetFileNames: 'assets/[name]-[hash:7].[ext]',
-        chunkFileNames: 'assets/[name]-[hash:7].js',
-        entryFileNames: 'assets/[name]-[hash:7].js',
-      },
+      output,
     },
     sourcemap: true,
   },
@@ -59,4 +61,6 @@ export default defineConfig(({ isSsrBuild }) => ({
     },
   },
   server: { port: 3000 },
+  // The same names, so that an asset used on both sides is not duplicated
+  worker: { format: 'es', rolldownOptions: { output } },
 }));

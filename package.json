@@ -55,6 +55,7 @@
     "@webgpu/types": "0.1.74",
     "eslint-plugin-perfectionist": "5.14.0",
     "husky": "9.1.7",
+    "onnxruntime-web": "1.31.1",
     "oxlint": "1.96.0",
     "oxlint-tsgolint": "7.0.2009",
     "preact-render-to-string": "6.8.3",

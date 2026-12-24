@@ -9,8 +9,9 @@ import {
 } from '../../types/ToolDescriptor';
 import { getCanvasContext } from '../../utils/getCanvasContext';
 import { getPositionInCanvas } from '../../utils/getPositionInCanvas';
-import { useSelectionStore } from './useSelectionStore';
 import { clearSelection } from './utils/clearSelection';
+import { floodFill } from './utils/floodFill';
+import { selectMask } from './utils/selectMask';
 
 export const magicWandDescriptor = {
   description: 'Magic wand',
@@ -34,117 +35,9 @@ function applyMagicWand(
     imageData.data[(clickY * width + clickX) * 4 + 3],
     tolerance,
   );
-  const mask = bfsConnectedComponent(colorMatch, clickX, clickY, width, height);
+  const mask = floodFill(colorMatch, clickX, clickY, width, height);
 
-  let minX = width;
-  let minY = height;
-  let maxX = -1;
-  let maxY = -1;
-
-  for (let py = 0; py < height; py++) {
-    for (let px = 0; px < width; px++) {
-      if (!mask[py * width + px]) {
-        continue;
-      }
-      if (px < minX) {
-        minX = px;
-      }
-      if (px > maxX) {
-        maxX = px;
-      }
-      if (py < minY) {
-        minY = py;
-      }
-      if (py > maxY) {
-        maxY = py;
-      }
-    }
-  }
-
-  if (maxX < 0) {
-    useSelectionStore.setState({ selection: null });
-    return;
-  }
-
-  useSelectionStore.setState({
-    selection: {
-      height: maxY - minY + 1,
-      mask,
-      outline: traceBoundary(mask, width, height),
-      width: maxX - minX + 1,
-      x: minX,
-      y: minY,
-    },
-  });
-}
-
-function bfsConnectedComponent(
-  colorMatch: Uint8Array,
-  startX: number,
-  startY: number,
-  width: number,
-  height: number,
-): Uint8Array {
-  const mask = new Uint8Array(width * height);
-
-  if (
-    startX < 0 ||
-    startY < 0 ||
-    startX >= width ||
-    startY >= height ||
-    !colorMatch[startY * width + startX]
-  ) {
-    return mask;
-  }
-
-  const visited = new Uint8Array(width * height);
-  const pixelCount = width * height;
-  const queue = new Int32Array(pixelCount);
-  let head = 0;
-  let tail = 0;
-
-  const startIndex = startY * width + startX;
-  visited[startIndex] = 1;
-  queue[tail++] = startIndex;
-
-  while (head < tail) {
-    const index = queue[head++];
-    mask[index] = 1;
-
-    const x = index % width;
-    const y = (index - x) / width;
-
-    if (x > 0) {
-      const left = index - 1;
-      if (!visited[left] && colorMatch[left]) {
-        visited[left] = 1;
-        queue[tail++] = left;
-      }
-    }
-    if (x < width - 1) {
-      const right = index + 1;
-      if (!visited[right] && colorMatch[right]) {
-        visited[right] = 1;
-        queue[tail++] = right;
-      }
-    }
-    if (y > 0) {
-      const up = index - width;
-      if (!visited[up] && colorMatch[up]) {
-        visited[up] = 1;
-        queue[tail++] = up;
-      }
-    }
-    if (y < height - 1) {
-      const down = index + width;
-      if (!visited[down] && colorMatch[down]) {
-        visited[down] = 1;
-        queue[tail++] = down;
-      }
-    }
-  }
-
-  return mask;
+  selectMask(mask, width);
 }
 
 function computeColorMatch(
@@ -207,116 +100,4 @@ function handleMagicWand(
 
   window.addEventListener('mousemove', onMouseMove as EventListener);
   window.addEventListener('mouseup', onMouseUp);
-}
-
-// Traces the boundary of a pixel mask into an SVG path using directed pixel edges.
-// Each selected pixel contributes clockwise edges on its unshared sides, producing
-// one outer loop per connected region and one inner loop per hole (counter-clockwise).
-// Collinear consecutive edges are merged into a single line (O(corners) commands).
-function traceBoundary(
-  mask: Uint8Array,
-  width: number,
-  height: number,
-): string {
-  // Vertex grid is (width+1) × (height+1). Encode vertex (vx,vy) as vy*(width+1)+vx.
-  const stride = width + 1;
-  const vertexCount = stride * (height + 1);
-  // nextVertex[v] = successor vertex index, or -1 if no outgoing edge.
-  // Int32Array gives O(1) reads/writes vs Map's hash overhead.
-  const nextVertex = new Int32Array(vertexCount).fill(-1);
-  // Collect edge-start vertices inline so tracing skips the O(vertexCount) scan.
-  const edgeStarts: number[] = [];
-
-  for (let py = 0; py < height; py++) {
-    for (let px = 0; px < width; px++) {
-      if (!mask[py * width + px]) {
-        continue;
-      }
-
-      const topLeft = py * stride + px;
-      const topRight = topLeft + 1;
-      const bottomLeft = topLeft + stride;
-      const bottomRight = bottomLeft + 1;
-
-      if (py === 0 || !mask[(py - 1) * width + px]) {
-        nextVertex[topLeft] = topRight;
-        edgeStarts.push(topLeft);
-      }
-      if (px === width - 1 || !mask[py * width + px + 1]) {
-        nextVertex[topRight] = bottomRight;
-        edgeStarts.push(topRight);
-      }
-      if (py === height - 1 || !mask[(py + 1) * width + px]) {
-        nextVertex[bottomRight] = bottomLeft;
-        edgeStarts.push(bottomRight);
-      }
-      if (px === 0 || !mask[py * width + px - 1]) {
-        nextVertex[bottomLeft] = topLeft;
-        edgeStarts.push(bottomLeft);
-      }
-    }
-  }
-
-  const path: string[] = [];
-  const visited = new Uint8Array(vertexCount);
-
-  for (const startKey of edgeStarts) {
-    if (visited[startKey]) {
-      continue;
-    }
-
-    const startX = startKey % stride;
-    const startY = Math.floor(startKey / stride);
-    path.push(`M${startX} ${startY}`);
-
-    // Establish the initial direction from startKey to its successor.
-    visited[startKey] = 1;
-    let currentKey = nextVertex[startKey];
-    let prevX = startX;
-    let prevY = startY;
-    const currX = currentKey % stride;
-    const currY = Math.floor(currentKey / stride);
-    let dirX = currX - prevX;
-    let dirY = currY - prevY;
-    prevX = currX;
-    prevY = currY;
-
-    for (;;) {
-      visited[currentKey] = 1;
-      const nextKey = nextVertex[currentKey];
-
-      // Guard against broken cycles caused by saddle-point overwrites (two
-      // selected regions touching at a single corner vertex). In that case the
-      // second pixel silently replaces the first pixel's outgoing edge, making
-      // the chain never return to startKey.  Close what we have and bail.
-      if (nextKey === -1 || (nextKey !== startKey && visited[nextKey])) {
-        path.push('Z');
-        break;
-      }
-
-      const nextX = nextKey % stride;
-      const nextY = Math.floor(nextKey / stride);
-      const newDirX = nextX - prevX;
-      const newDirY = nextY - prevY;
-
-      // Only emit a line when the direction changes (i.e. at a corner).
-      // Collinear edges are silently skipped, replacing N commands with O(corners).
-      if (newDirX !== dirX || newDirY !== dirY) {
-        path.push(`L${prevX} ${prevY}`);
-        dirX = newDirX;
-        dirY = newDirY;
-      }
-
-      if (nextKey === startKey) {
-        path.push('Z');
-        break;
-      }
-
-      prevX = nextX;
-      prevY = nextY;
-      currentKey = nextKey;
-    }
-  }
-
-  return path.join('');
 }

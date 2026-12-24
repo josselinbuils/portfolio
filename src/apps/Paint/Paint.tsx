@@ -8,23 +8,30 @@ import { useKeyMap } from '@/platform/hooks/useKeyMap';
 import { download } from '@/platform/utils/download';
 import { throttle } from '@/platform/utils/throttle';
 
+import samplePhotoUrl from './assets/sample-photo.webp';
 import { SelectionOutline } from './components/SelectionOutline/SelectionOutline';
 import { Toolbar } from './components/Toolbar/Toolbar';
 import {
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
   MIDDLE_BUTTON,
-  UNDO_MAX,
   ZOOM_LEVELS,
 } from './constants';
+import { getUndoMax } from './helpers/getUndoMax';
 import { isTyping } from './helpers/isTyping';
 import classes from './Paint.module.css';
+import { ObjectPanel } from './tools/object/components/ObjectPanel/ObjectPanel';
+import { ObjectPoints } from './tools/object/components/ObjectPoints/ObjectPoints';
+import { stopVision } from './tools/object/helpers/vision/vision';
+import { eraseSelection, removePoint } from './tools/object/object';
 import { Palette } from './tools/palette/components/Palette/Palette';
+import { useSelectionStore } from './tools/selection/useSelectionStore';
 import { clearSelection } from './tools/selection/utils/clearSelection';
 import { deleteSelection } from './tools/selection/utils/deleteSelection';
 import { selectRect } from './tools/selection/utils/selectRect';
 import { type Tool, tools } from './tools/tools';
 import {
+  type Revision,
   type ToolDescriptor,
   type ToolListenerData,
 } from './types/ToolDescriptor';
@@ -62,6 +69,7 @@ export const Paint: WindowComponent = ({
   const viewportInnerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingImageRef = useRef<HTMLImageElement | null>(null);
+  const revisionRef = useRef<Revision>({});
   const resetToolRef = useDynamicRef(resetTool);
   const toolDescriptor = tools.find(
     ({ name }) => name === currentTool,
@@ -79,6 +87,8 @@ export const Paint: WindowComponent = ({
     }
     const context = getCanvasContext(mainRef.current);
 
+    revisionRef.current = {};
+
     if (pendingImageRef.current) {
       context.drawImage(pendingImageRef.current, 0, 0);
       pendingImageRef.current = null;
@@ -90,7 +100,13 @@ export const Paint: WindowComponent = ({
 
   // Tool sessions and the selection live outside the component. A layout effect
   // is cleaned up while the canvases are still there.
-  useLayoutEffect(() => () => resetToolRef.current(), [resetToolRef]);
+  useLayoutEffect(
+    () => () => {
+      resetToolRef.current();
+      stopVision();
+    },
+    [resetToolRef],
+  );
 
   useLayoutEffect(() => {
     if (!viewportRef.current) {
@@ -126,11 +142,26 @@ export const Paint: WindowComponent = ({
       canvas.height,
     );
 
+    revisionRef.current = {};
+
     // A tool can hold this function through several renders
     setUndoRedoState(({ undoStack }) => ({
       redoStack: [],
-      undoStack: [...undoStack.slice(1 - UNDO_MAX), imageData],
+      undoStack: [
+        ...undoStack.slice(-getUndoMax(imageData.data.length)),
+        imageData,
+      ],
     }));
+  }
+
+  function restore(imageData: ImageData) {
+    revisionRef.current = {};
+    getCanvasContext(mainRef.current!).putImageData(imageData, 0, 0);
+
+    // The moved content is no longer inside the selection
+    if (useSelectionStore.getState().selection?.dropped) {
+      clearSelection();
+    }
   }
 
   function undo() {
@@ -153,7 +184,7 @@ export const Paint: WindowComponent = ({
     const previousImageData = undoStack.at(-1);
 
     if (previousImageData) {
-      context.putImageData(previousImageData, 0, 0);
+      restore(previousImageData);
     }
   }
 
@@ -169,7 +200,7 @@ export const Paint: WindowComponent = ({
     setUndoRedoState({
       redoStack: redoStack.slice(0, -1),
       undoStack: [
-        ...undoStack.slice(1 - UNDO_MAX),
+        ...undoStack,
         context.getImageData(0, 0, canvas.width, canvas.height),
       ],
     });
@@ -177,7 +208,7 @@ export const Paint: WindowComponent = ({
     const nextImageData = redoStack.at(-1);
 
     if (nextImageData) {
-      context.putImageData(nextImageData, 0, 0);
+      restore(nextImageData);
     }
   }
 
@@ -202,6 +233,15 @@ export const Paint: WindowComponent = ({
     }
 
     const url = URL.createObjectURL(file);
+
+    showImage(url, () => URL.revokeObjectURL(url));
+  }
+
+  function openSamplePhoto() {
+    showImage(samplePhotoUrl, () => setCurrentTool('object'));
+  }
+
+  function showImage(url: string, onLoad: () => void) {
     const img = new Image();
 
     img.onload = () => {
@@ -216,7 +256,7 @@ export const Paint: WindowComponent = ({
       resetPanOffset();
       pendingImageRef.current = img;
       setCanvasSize({ height: img.naturalHeight, width: img.naturalWidth });
-      URL.revokeObjectURL(url);
+      onLoad();
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
@@ -258,6 +298,7 @@ export const Paint: WindowComponent = ({
       throw new Error('Canvas or viewport refs null');
     }
     return {
+      getRevision: () => revisionRef.current,
       mainCanvas: mainRef.current,
       overlayCanvas: overlayRef.current,
       snapshot,
@@ -502,7 +543,8 @@ export const Paint: WindowComponent = ({
     {
       // In a text field, these keys edit the text
       'Backspace,Delete': (event) =>
-        !isTyping(event) && deleteSelection(createListenerData()),
+        !isTyping(event) &&
+        (toolDescriptor.deleteContent ?? deleteSelection)(createListenerData()),
       'CtrlCmd+A': (event) =>
         !isTyping(event) && selectRect({ ...canvasSize, x: 0, y: 0 }),
       'CtrlCmd+S': saveImage,
@@ -547,6 +589,7 @@ export const Paint: WindowComponent = ({
           canUndo={undoRedoState.undoStack.length > 0}
           onClear={clearCanvas}
           onOpenImage={openImage}
+          onOpenSamplePhoto={openSamplePhoto}
           onRedo={redo}
           onResetZoom={resetZoom}
           onSaveImage={saveImage}
@@ -582,10 +625,25 @@ export const Paint: WindowComponent = ({
               ref={overlayRef}
               width={canvasSize.width}
             />
-            <SelectionOutline {...canvasSize} />
+            <SelectionOutline
+              {...canvasSize}
+              onMouseDown={
+                toolDescriptor.dragsSelection ? onMouseDown : undefined
+              }
+            />
+            {currentTool === 'object' && (
+              <ObjectPoints
+                {...canvasSize}
+                onRemove={(point) => removePoint(point, createListenerData())}
+              />
+            )}
           </div>
         </div>
-        <Palette status={status} />
+        <Palette status={status}>
+          {currentTool === 'object' && (
+            <ObjectPanel onErase={() => eraseSelection(createListenerData())} />
+          )}
+        </Palette>
         <input
           accept="image/*"
           onChange={handleImageFile}

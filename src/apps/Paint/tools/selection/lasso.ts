@@ -7,11 +7,13 @@ import {
 } from '../../types/ToolDescriptor';
 import { getCanvasContext } from '../../utils/getCanvasContext';
 import { getPositionInCanvas } from '../../utils/getPositionInCanvas';
-import { useSelectionStore } from './useSelectionStore';
 import { clearSelection } from './utils/clearSelection';
+import { dragSelection } from './utils/dragSelection';
+import { selectMask } from './utils/selectMask';
 
 export const lassoDescriptor = {
   description: 'Lasso select',
+  dragsSelection: true,
   icon: faDrawPolygon,
   name: 'lasso' as const,
   onDeactivate: ({ overlayCanvas }) => deactivateLasso(overlayCanvas),
@@ -81,67 +83,32 @@ function finalize(
     return;
   }
 
-  const outline = `M${points.map(({ x, y }) => `${x} ${y}`).join('L')}Z`;
-
   const { height, width } = mainCanvas;
   const offscreen = document.createElement('canvas');
   offscreen.width = width;
   offscreen.height = height;
   const offCtx = offscreen.getContext('2d')!;
   offCtx.fillStyle = '#000';
-  offCtx.fill(new Path2D(outline));
+  offCtx.fill(
+    new Path2D(`M${points.map(({ x, y }) => `${x} ${y}`).join('L')}Z`),
+  );
 
-  const imgData = offCtx.getImageData(0, 0, width, height);
+  const { data } = offCtx.getImageData(0, 0, width, height);
   const mask = new Uint8Array(width * height);
-  let minX = width;
-  let minY = height;
-  let maxX = -1;
-  let maxY = -1;
 
-  for (let i = 0; i < width * height; i++) {
-    if (imgData.data[i * 4 + 3] > 0) {
-      mask[i] = 1;
-      const px = i % width;
-      const py = Math.floor(i / width);
-      if (px < minX) {
-        minX = px;
-      }
-      if (px > maxX) {
-        maxX = px;
-      }
-      if (py < minY) {
-        minY = py;
-      }
-      if (py > maxY) {
-        maxY = py;
-      }
-    }
+  for (let i = 0; i < mask.length; i++) {
+    mask[i] = data[i * 4 + 3];
   }
 
-  if (maxX < 0) {
-    return;
-  }
-
-  useSelectionStore.setState({
-    selection: {
-      height: maxY - minY + 1,
-      mask,
-      outline,
-      width: maxX - minX + 1,
-      x: minX,
-      y: minY,
-    },
-  });
+  selectMask(mask, width);
 }
 
-function handleLasso(
-  event: MouseEvent,
-  { mainCanvas, overlayCanvas }: ToolListenerData,
-): void {
+function handleLasso(event: MouseEvent, data: ToolListenerData): void {
   if (event.button !== MAIN_BUTTON) {
     return;
   }
 
+  const { mainCanvas, overlayCanvas } = data;
   const pos = getPositionInCanvas(event, mainCanvas);
 
   // Ongoing polygonal session: close, add freehand segment, or add vertex
@@ -208,6 +175,10 @@ function handleLasso(
 
     window.addEventListener('mousemove', onSegMove);
     window.addEventListener('mouseup', onSegUp);
+    return;
+  }
+
+  if (dragSelection(event, data)) {
     return;
   }
 

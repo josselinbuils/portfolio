@@ -1,4 +1,4 @@
-import { type FunctionComponent } from 'preact';
+import { type ComponentChildren, type FunctionComponent } from 'preact';
 import { useRef } from 'preact/hooks';
 
 import { usePaletteStore } from '../../usePaletteStore';
@@ -27,10 +27,14 @@ const PRESET_PALETTE = [
 ];
 
 export type PaletteProps = {
+  children?: ComponentChildren; // replace the colors
   status: string;
 };
 
-export const Palette: FunctionComponent<PaletteProps> = ({ status }) => {
+export const Palette: FunctionComponent<PaletteProps> = ({
+  children,
+  status,
+}) => {
   const fillColor = usePaletteStore((state) => state.fillColor);
   const strokeColor = usePaletteStore((state) => state.strokeColor);
   const hiddenColorRef = useRef<HTMLInputElement>(null);
@@ -57,65 +61,76 @@ export const Palette: FunctionComponent<PaletteProps> = ({ status }) => {
 
   return (
     <div className={classes.palette}>
-      <div className={classes.strokeFill}>
-        <button
-          aria-label="Fill color"
-          className={classes.sfFill}
-          onClick={() => openColorPicker('fill')}
-          style={{ background: fillColor }}
-          type="button"
-        />
-        <button
-          aria-label="Stroke color"
-          className={classes.sfStroke}
-          onClick={() => openColorPicker('stroke')}
-          style={{ background: strokeColor }}
-          type="button"
-        />
-      </div>
-      <div aria-label="Color palette" className={classes.swatches} role="group">
-        {PRESET_PALETTE.map((color) => (
-          <button
-            aria-label={color}
-            className={classes.swatch}
-            key={color}
-            onClick={(event) => {
-              if (
-                (event as MouseEvent).shiftKey ||
-                (event as MouseEvent).metaKey ||
-                (event as MouseEvent).ctrlKey
-              ) {
-                usePaletteStore.setState({ fillColor: color });
-              } else {
-                usePaletteStore.setState({ strokeColor: color });
-              }
-            }}
-            onContextMenu={(event) => {
-              event.preventDefault();
-              usePaletteStore.setState({ fillColor: color });
-            }}
-            onKeyDown={(event) => {
-              const keyboardEvent = event as KeyboardEvent;
-              if (keyboardEvent.key !== 'Enter' && keyboardEvent.key !== ' ') {
-                return;
-              }
-              keyboardEvent.preventDefault();
-              if (
-                keyboardEvent.shiftKey ||
-                keyboardEvent.metaKey ||
-                keyboardEvent.ctrlKey
-              ) {
-                usePaletteStore.setState({ fillColor: color });
-              } else {
-                usePaletteStore.setState({ strokeColor: color });
-              }
-            }}
-            style={{ background: color }}
-            title={`${color} — click: stroke · right-click / shift: fill`}
-            type="button"
-          />
-        ))}
-      </div>
+      {children || (
+        <>
+          <div className={classes.strokeFill}>
+            <button
+              aria-label="Fill color"
+              className={classes.sfFill}
+              onClick={() => openColorPicker('fill')}
+              style={{ background: fillColor }}
+              type="button"
+            />
+            <button
+              aria-label="Stroke color"
+              className={classes.sfStroke}
+              onClick={() => openColorPicker('stroke')}
+              style={{ background: strokeColor }}
+              type="button"
+            />
+          </div>
+          <div
+            aria-label="Color palette"
+            className={classes.swatches}
+            role="group"
+          >
+            {PRESET_PALETTE.map((color) => (
+              <button
+                aria-label={color}
+                className={classes.swatch}
+                key={color}
+                onClick={(event) => {
+                  if (
+                    (event as MouseEvent).shiftKey ||
+                    (event as MouseEvent).metaKey ||
+                    (event as MouseEvent).ctrlKey
+                  ) {
+                    usePaletteStore.setState({ fillColor: color });
+                  } else {
+                    usePaletteStore.setState({ strokeColor: color });
+                  }
+                }}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  usePaletteStore.setState({ fillColor: color });
+                }}
+                onKeyDown={(event) => {
+                  const keyboardEvent = event as KeyboardEvent;
+                  if (
+                    keyboardEvent.key !== 'Enter' &&
+                    keyboardEvent.key !== ' '
+                  ) {
+                    return;
+                  }
+                  keyboardEvent.preventDefault();
+                  if (
+                    keyboardEvent.shiftKey ||
+                    keyboardEvent.metaKey ||
+                    keyboardEvent.ctrlKey
+                  ) {
+                    usePaletteStore.setState({ fillColor: color });
+                  } else {
+                    usePaletteStore.setState({ strokeColor: color });
+                  }
+                }}
+                style={{ background: color }}
+                title={`${color} — click: stroke · right-click / shift: fill`}
+                type="button"
+              />
+            ))}
+          </div>
+        </>
+      )}
       <div aria-label="status" className={classes.status}>
         {status}
       </div>

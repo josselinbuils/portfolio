@@ -1,0 +1,22 @@
+import { create } from 'zustand/react';
+
+/** A click on the image, 1 to add what is under it, 0 to leave it out. */
+export type ObjectPoint = { label: 0 | 1; x: number; y: number };
+
+type ObjectState = {
+  downloadedBytes: number;
+  downloadSize: number;
+  failure: null | { message: string; retry?: () => void };
+  mode: 'add' | 'new' | 'remove';
+  points: ObjectPoint[];
+  status: 'consent' | 'filling' | 'idle' | 'loading' | 'segmenting';
+};
+
+export const useObjectStore = create<ObjectState>(() => ({
+  downloadedBytes: 0,
+  downloadSize: 0,
+  failure: null,
+  mode: 'new',
+  points: [],
+  status: 'idle',
+}));
