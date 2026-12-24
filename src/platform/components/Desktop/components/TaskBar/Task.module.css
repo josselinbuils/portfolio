@@ -1,3 +1,13 @@
+/* Tasks are square and shrink so that they all fit in the screen height */
+.task,
+.tooltip {
+  --task-size: clamp(
+    3.6rem,
+    calc((100vh - 2 * var(--spacing-4)) / var(--tasks-count)),
+    7rem
+  );
+}
+
 .icon {
   margin-bottom: var(--spacing-4);
 }
@@ -20,13 +30,14 @@
   color: inherit;
   outline: none;
 
-  font-size: calc(var(--taskbar-width) * 0.6);
-  line-height: var(--taskbar-width);
+  font-size: calc(var(--task-size) * 0.6);
+  line-height: var(--task-size);
   position: relative;
   display: inline-block;
-  flex: 0 0 6rem;
-  width: var(--taskbar-width);
-  height: var(--taskbar-width);
+  overflow: hidden;
+  flex-shrink: 0;
+  width: var(--task-size);
+  height: var(--task-size);
   text-align: center;
   border: 0.1rem solid transparent;
   border-right: 0;
@@ -78,7 +89,6 @@
 .contextMenu {
   font-size: 1.4rem;
   box-sizing: border-box;
-  height: var(--taskbar-width);
   padding: var(--spacing-4);
   color: var(--text-color);
   border-radius: var(--radius-8);
@@ -112,9 +122,9 @@
   flex-direction: column;
   justify-content: space-around;
   box-sizing: border-box;
-  height: var(--taskbar-width);
+  min-height: var(--task-size);
   margin: 0;
-  padding: var(--spacing-8) var(--spacing-12) var(--spacing-8) var(--spacing-8);
+  padding: var(--spacing-4) var(--spacing-12) var(--spacing-4) var(--spacing-8);
   color: var(--text-color);
   border: 0.1rem solid hsl(from var(--dark-grey) h s calc(l - 5));
   border-left: 0;

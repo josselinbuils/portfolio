@@ -17,9 +17,6 @@
   --spacing-32: 3.2rem;
   /* TODO use everywhere*/
 
-  /* TaskBar */
-  --taskbar-width: 7rem;
-
   /* CodeEditor */
   --ce-primary: #cc7832;
   --ce-secondary: #007ad8;

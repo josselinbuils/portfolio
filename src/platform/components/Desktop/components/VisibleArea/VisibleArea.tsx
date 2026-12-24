@@ -21,18 +21,18 @@ export const VisibleArea: FunctionComponent = () => {
   const [visibleAreaSize, setVisibleAreaSize] = useState<Size>();
   const visibleAreaRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => setVisibleAreaSize(getRefElementSize(visibleAreaRef)), []);
+  useEffect(() => {
+    const observer = new ResizeObserver(() =>
+      setVisibleAreaSize(getRefElementSize(visibleAreaRef)),
+    );
+    observer.observe(visibleAreaRef.current!);
+    return () => observer.disconnect();
+  }, []);
 
   useEventListener(
     'mouseup',
     () => setSelectionStartPosition(undefined),
     !!selectionStartPosition,
-  );
-
-  useEventListener('resize', () =>
-    requestAnimationFrame(() =>
-      setVisibleAreaSize(getRefElementSize(visibleAreaRef)),
-    ),
   );
 
   const mouseDownHandler = (downEvent: MouseEvent) => {

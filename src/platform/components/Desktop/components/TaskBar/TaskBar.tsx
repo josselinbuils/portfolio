@@ -33,27 +33,27 @@ export const TaskBar: FunctionComponent<TaskBarProps> = ({ className }) => {
   const { getToolProps, isToolActive, toolbarProps } = useToolbar('vertical');
   const taskDescriptors = useAppTaskDescriptors(APP_DESCRIPTORS);
   const { className: toolbarClassName, ...otherToolbarProps } = toolbarProps;
+  const tasks = [...taskDescriptors, ...PINNED_ACTION_TASK_DESCRIPTORS];
 
   return (
     <div
       className={cn(classes.taskBar, className, toolbarClassName)}
       {...otherToolbarProps}
     >
-      {[...taskDescriptors, ...PINNED_ACTION_TASK_DESCRIPTORS].map(
-        (taskDescriptor, index) => {
-          const id = getTaskId(taskDescriptor, index);
+      {tasks.map((taskDescriptor, index) => {
+        const id = getTaskId(taskDescriptor, index);
 
-          return (
-            <Task
-              id={id}
-              key={id}
-              taskButtonActive={isToolActive(id)}
-              taskDescriptor={taskDescriptor}
-              {...getToolProps(id)}
-            />
-          );
-        },
-      )}
+        return (
+          <Task
+            id={id}
+            key={id}
+            taskButtonActive={isToolActive(id)}
+            taskDescriptor={taskDescriptor}
+            tasksCount={tasks.length}
+            {...getToolProps(id)}
+          />
+        );
+      })}
     </div>
   );
 };

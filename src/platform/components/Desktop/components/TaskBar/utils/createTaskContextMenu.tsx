@@ -22,7 +22,7 @@ export function createTaskContextMenu(
   }
 
   const { icon, name, windowInstance } = taskDescriptor;
-  const { right: x, y } = taskElement.getBoundingClientRect();
+  const { height, right: x, y } = taskElement.getBoundingClientRect();
   const items: MenuItemDescriptor[] = [
     {
       onClick: () => void windowManager.openApp(taskDescriptor),
@@ -59,7 +59,7 @@ export function createTaskContextMenu(
       borderBottomLeftRadius: 0,
       borderTopLeftRadius: 0,
       marginLeft: -BORDER_RADIUS_MARGIN_PX,
-      minHeight: taskElement.clientHeight,
+      minHeight: height,
       paddingLeft: BORDER_RADIUS_MARGIN_PX,
     },
   };

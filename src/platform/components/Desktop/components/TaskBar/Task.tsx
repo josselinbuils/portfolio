@@ -21,6 +21,7 @@ type TaskProps = ButtonHTMLAttributes & {
   ref?: Ref<HTMLButtonElement>;
   taskButtonActive: boolean;
   taskDescriptor: TaskDescriptor;
+  tasksCount: number;
 };
 
 export const Task = ({
@@ -28,6 +29,7 @@ export const Task = ({
   ref,
   taskButtonActive,
   taskDescriptor,
+  tasksCount,
   ...forwardedProps
 }: TaskProps) => {
   const taskRef = ref as unknown as RefObject<HTMLButtonElement | null>;
@@ -46,6 +48,7 @@ export const Task = ({
     : undefined;
   const windowInstanceActive = windowInstance && windowInstance.active;
   const running = !!windowInstance || loading;
+  const style = { '--tasks-count': tasksCount };
 
   useEffect(() => {
     if (taskRef.current !== null && windowInstance !== undefined) {
@@ -96,6 +99,7 @@ export const Task = ({
       className={cn(classes.tooltip, {
         [classes.windowInstanceActive]: windowInstanceActive,
       })}
+      style={style}
       title={tooltip}
     >
       <button
@@ -119,6 +123,7 @@ export const Task = ({
           }
         }}
         ref={taskRef}
+        style={style}
         tabIndex={-1}
         type="button"
         {...forwardedProps}
