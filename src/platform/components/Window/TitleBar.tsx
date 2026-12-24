@@ -2,7 +2,7 @@ import { faMinus } from '@fortawesome/free-solid-svg-icons/faMinus';
 import { faPlus } from '@fortawesome/free-solid-svg-icons/faPlus';
 import { faTimes } from '@fortawesome/free-solid-svg-icons/faTimes';
 import cn from 'classnames';
-import { type FunctionComponent } from 'preact';
+import { type ComponentChildren, type FunctionComponent } from 'preact';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
 import { useToolbar } from '@/platform/hooks/useToolbar';
@@ -11,6 +11,7 @@ import classes from './TitleBar.module.css';
 
 export type TitleBarProps = {
   className: string | undefined;
+  content: ComponentChildren;
   frozen: boolean;
   maximized: boolean;
   onClose: () => void;
@@ -23,6 +24,7 @@ export type TitleBarProps = {
 
 export const TitleBar: FunctionComponent<TitleBarProps> = ({
   className,
+  content,
   frozen,
   maximized,
   onClose,
@@ -84,8 +86,11 @@ export const TitleBar: FunctionComponent<TitleBarProps> = ({
         onDblClick={onToggleMaximize}
         onMouseDown={onMoveStart}
       >
-        {title}
+        <span>{title}</span>
       </h2>
+      {content !== undefined && (
+        <div className={classes.content}>{content}</div>
+      )}
     </header>
   );
 };

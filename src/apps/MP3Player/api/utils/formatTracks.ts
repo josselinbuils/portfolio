@@ -11,14 +11,13 @@ const JAMENDO_BITRATES: Record<string, number> = {
 
 export function formatTracks(tracks: JamendoTrack[]): Music[] {
   return tracks.map((track) => ({
-    albumName: track.album_name,
-    artistName: track.artist_name,
+    artistName: unescapeAmpersands(track.artist_name),
     audio: track.audio,
     bitrateKbps: parseBitrateKbps(track.audio),
     duration: dayjs(track.duration * 1000).format('mm:ss'),
     id: track.id,
     image: track.image,
-    name: track.name,
+    name: unescapeAmpersands(track.name),
     waveform: JSON.parse(track.waveform) as Music['waveform'],
   }));
 }
@@ -26,4 +25,9 @@ export function formatTracks(tracks: JamendoTrack[]): Music[] {
 function parseBitrateKbps(audioUrl: string): number | undefined {
   const match = audioUrl.match(/format=(mp3\d+)/);
   return match ? JAMENDO_BITRATES[match[1]] : undefined;
+}
+
+// Jamendo escapes them for HTML
+function unescapeAmpersands(text: string): string {
+  return text.replaceAll('&amp;', '&');
 }

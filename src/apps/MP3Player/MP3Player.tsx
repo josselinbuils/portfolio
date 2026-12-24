@@ -1,47 +1,58 @@
-import { useCallback, useState } from 'preact/hooks';
+import cn from 'classnames';
+import { useState } from 'preact/hooks';
 
 import { Window } from '@/platform/components/Window/Window';
 import { type WindowComponent } from '@/platform/components/Window/WindowComponent';
+import { useStoredState } from '@/platform/hooks/useStoredState';
 
 import { AudioProvider } from './components/AudioProvider/AudioProvider';
-import { Footer } from './components/Footer/Footer';
-import { Musics } from './components/Musics/Musics';
-import { Sidebar } from './components/Sidebar/Sidebar';
-import { type MusicList } from './interfaces/MusicList';
-import classes from './MP3Player.module.css';
+import { Controls } from './components/Controls';
+import { Display } from './components/Display';
+import { Playlist } from './components/Playlist';
+import { Stations } from './components/Stations';
+import { ThemePicker } from './components/ThemePicker';
+import baseClasses from './MP3Player.module.css';
 import { musicLists } from './musicLists';
+import { findTheme } from './utils/findTheme';
 
 const MP3Player: WindowComponent = ({ windowRef, ...injectedWindowProps }) => {
-  const [activeMusicList, setActiveMusicList] = useState<MusicList>(
-    musicLists[0],
-  );
-
-  const onClickMusicList = useCallback((playlist: MusicList) => {
-    setActiveMusicList(playlist);
-  }, []);
+  const [themeId, setThemeId] = useStoredState('mp3-player-theme');
+  const { design, skin } = findTheme(themeId);
+  const [activeMusicList, setActiveMusicList] = useState(musicLists[0]);
+  const { classes, minHeight, minWidth } = design;
 
   return (
     <Window
-      className={classes.mp3PlayerWindow}
-      minHeight={641}
-      minWidth={950}
+      className={cn(baseClasses.window, classes.window, classes[skin.id])}
+      minHeight={minHeight}
+      minWidth={minWidth}
       ref={windowRef}
       resizable
       title="MP3Player"
-      titleClassName={classes.mp3PlayerTitleBar}
+      titleBarContent={
+        <ThemePicker design={design} onChange={setThemeId} skin={skin} />
+      }
+      titleClassName={cn(baseClasses.titleBar, classes.titleBar)}
       {...injectedWindowProps}
     >
       <AudioProvider>
-        <div className={classes.player}>
-          <div className={classes.body}>
-            <Sidebar
-              activeMusicList={activeMusicList}
-              className={classes.sidebar}
-              onClickMusicList={onClickMusicList}
-            />
-            <Musics className={classes.musics} musicList={activeMusicList} />
-          </div>
-          <Footer className={classes.footer} />
+        <div className={cn(baseClasses.player, classes.player)}>
+          <Display classes={classes} />
+          <Controls classes={classes} />
+          <Stations
+            activeMusicList={activeMusicList}
+            classes={classes}
+            onSelect={setActiveMusicList}
+          />
+          <Playlist classes={classes} musicList={activeMusicList} />
+          <a
+            className={classes.jamendoLink}
+            href="https://www.jamendo.com"
+            rel="noopener noreferrer"
+            target="_blank"
+          >
+            Music from Jamendo
+          </a>
         </div>
       </AudioProvider>
     </Window>

@@ -71,7 +71,10 @@ export class AudioController {
 
   play = async (): Promise<void> => {
     if (this.currentMusic === undefined) {
-      return;
+      if (this.playlist.length === 0) {
+        return;
+      }
+      this.loadMusic(this.playlist[0]);
     }
 
     let promise = Promise.resolve();
@@ -121,6 +124,10 @@ export class AudioController {
    */
   setCurrentTime = (value: number): void => {
     const { duration } = this.audioElement;
+
+    if (Number.isNaN(duration)) {
+      return;
+    }
 
     this.audioElement.currentTime = Math.min(
       Math.round(value * duration),

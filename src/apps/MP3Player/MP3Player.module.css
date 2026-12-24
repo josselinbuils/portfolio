@@ -1,72 +1,12 @@
-@font-face {
-  font-family: 'VT323';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src:
-    url('https://cdn.jsdelivr.net/fontsource/fonts/vt323@latest/latin-400-normal.woff2')
-      format('woff2'),
-    url('https://cdn.jsdelivr.net/fontsource/fonts/vt323@latest/latin-400-normal.woff')
-      format('woff');
-}
-
-.mp3PlayerTitleBar {
-  color: var(--mp3-text);
-  background: linear-gradient(
-    180deg,
-    var(--mp3-bg-light) 0%,
-    var(--mp3-bg) 45%,
-    var(--mp3-bg-dark) 100%
-  );
-  box-shadow:
-    inset 0 0.1rem 0 0 hsl(from var(--mp3-bevel-light) h s l / 70%),
-    inset 0 -0.1rem 0 0 var(--mp3-bevel-dark);
-
-  h2 {
-    font-family: var(--mp3-font-lcd), monospace;
-    font-size: 1.7rem;
-    letter-spacing: 0.35rem;
-    text-transform: uppercase;
-    color: var(--mp3-lcd);
-    text-shadow: 0 0 0.6rem var(--mp3-lcd-glow);
-  }
-}
-
-.mp3PlayerWindow {
-  border-color: var(--mp3-bevel-dark);
-  background: linear-gradient(
-    180deg,
-    var(--mp3-bg-light) 0%,
-    var(--mp3-bg) 30%,
-    var(--mp3-bg) 70%,
-    var(--mp3-bg-dark) 100%
-  );
-}
-
-.body {
-  display: flex;
-  overflow: hidden;
-  flex: 0 1 100%;
-  gap: 0.6rem;
-  padding: 0.6rem;
-}
-
-.footer {
-  flex: 0 0 14rem;
-}
-
-.musics {
-  flex: 1 1 auto;
+.window {
+  container-type: inline-size;
 }
 
 .player {
-  font-family: var(--font-family), sans-serif;
-  font-size: 1.4rem;
   position: relative;
-  display: flex;
-  flex-direction: column;
+  box-sizing: border-box;
   height: 100%;
-  color: var(--mp3-text);
+  scrollbar-color: rgb(127 127 127 / 60%) transparent;
 
   &,
   * {
@@ -75,6 +15,70 @@
   }
 }
 
-.sidebar {
-  flex: 0 0 auto;
+/* Resets without specificity, so that the designs can override them */
+:where(.player button) {
+  font: inherit;
+  position: relative;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 0;
+  color: inherit;
+  border: none;
+  background: none;
+}
+
+:where(.player button:disabled) {
+  opacity: 0.6;
+}
+
+:where(.player :is(h3, ol, p)) {
+  font: inherit;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:where(.player a) {
+  text-decoration: none;
+}
+
+:where(.player span) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Bars of the visualizer */
+:where(.player i) {
+  flex: 1;
+  transition: height 0.25s linear;
+}
+
+/* Laid over the seek bar drawn by the design */
+.player input {
+  position: absolute;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  inset: 0;
+}
+
+.titleBar {
+  > div {
+    display: flex;
+    align-items: center;
+  }
+}
+
+:where(.titleBar button) {
+  padding: 0;
+  border: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player * {
+    transition: none !important;
+    animation: none !important;
+  }
 }

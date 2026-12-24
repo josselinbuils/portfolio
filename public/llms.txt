@@ -20,7 +20,7 @@ Each app opens on its own URL, `https://josselinbuils.dev/app/<name>`. They need
   Prettier formatting and a console
 - [DICOMViewer](https://josselinbuils.dev/app/DICOMViewer): a medical image viewer with 2D slices, axial, coronal and
   sagittal reslicing and 3D volume rendering, in WebGPU or JavaScript
-- [MP3Player](https://josselinbuils.dev/app/MP3Player): a royalty-free music player backed by the Jamendo API
+- [MP3Player](https://josselinbuils.dev/app/MP3Player): a royalty-free music player backed by the Jamendo API, with 16 Winamp-inspired themes
 - [Paint](https://josselinbuils.dev/app/Paint): a raster image editor
 - [Reddit](https://josselinbuils.dev/app/Reddit): a Reddit reader
 

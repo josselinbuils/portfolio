@@ -9,6 +9,7 @@ import classes from './Select.module.css';
 
 export type SelectProps = PropsWithChildren & {
   className?: string;
+  label?: string;
   onChange: (value: string) => void;
   value: string;
 };
@@ -16,12 +17,14 @@ export type SelectProps = PropsWithChildren & {
 export const Select: FunctionComponent<SelectProps> = ({
   children,
   className,
+  label,
   onChange,
   value,
 }) => (
   <div className={cn(classes.container, className)}>
     <FontAwesomeIcon className={classes.icon} icon={faArrowDown} />
     <select
+      aria-label={label}
       className={classes.select}
       onChange={(event) => onChange(event.currentTarget.value)}
       value={value}

@@ -18,7 +18,7 @@ taskbar, and a set of apps written from scratch.
 | Blog        | My blog, [josselinbuils.dev/blog](https://josselinbuils.dev/blog)                                 |
 | CodeEditor  | A collaborative editor (WebSocket) with TypeScript type info, Prettier formatting and a console   |
 | DICOMViewer | A medical image viewer: 2D slices, axial/coronal/sagittal reslicing and 3D volume rendering       |
-| MP3Player   | A royalty-free music player backed by the Jamendo API                                             |
+| MP3Player   | A royalty-free music player backed by the Jamendo API, with 16 Winamp-inspired themes             |
 | Paint       | A raster image editor: shapes, pencil, paint bucket, lasso, magic wand, text                      |
 | Reddit      | A Reddit reader for a set of subreddits                                                           |
 | Volleyball  | Volleyball match statistics, [josselinbuils.dev/volleyball](https://josselinbuils.dev/volleyball) |

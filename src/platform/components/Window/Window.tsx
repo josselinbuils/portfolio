@@ -1,5 +1,5 @@
 import cn from 'classnames';
-import { Component, createRef, type JSX } from 'preact';
+import { Component, type ComponentChildren, createRef, type JSX } from 'preact';
 import { type MutableRefObject, type PropsWithChildren } from 'preact/compat';
 
 import { MouseButton } from '@/platform/constants';
@@ -30,6 +30,7 @@ export type WindowProps = PropsWithChildren & {
   resizable?: boolean;
   startMaximized?: boolean;
   title: string;
+  titleBarContent?: ComponentChildren;
   titleClassName?: string;
   visibleAreaSize: Size | undefined;
   zIndex: number;
@@ -124,12 +125,14 @@ export class Window extends Component<WindowProps, WindowState> {
       props.minHeight !== prevProps.minHeight ||
       props.minWidth !== prevProps.minWidth
     ) {
-      this.createAnimation()
-        .ready(() => {
-          const { height, width } = this.getSize();
-          this.setSize(width, height);
-        })
-        .start();
+      const { minHeight: height, minWidth: width } = props;
+
+      if (this.lastDisplayProperties.maximize !== undefined) {
+        Object.assign(this.lastDisplayProperties.maximize, { height, width });
+      } else {
+        this.setSize(width, height);
+        this.keepInVisibleArea(width, height);
+      }
     }
   }
 
@@ -183,6 +186,7 @@ export class Window extends Component<WindowProps, WindowState> {
       onSelect,
       resizable = true,
       title,
+      titleBarContent,
       titleClassName,
       zIndex,
     } = props;
@@ -213,6 +217,7 @@ export class Window extends Component<WindowProps, WindowState> {
       >
         <TitleBar
           className={titleClassName}
+          content={titleBarContent}
           frozen={frozen}
           maximized={maximized}
           onClose={() => onClose(id)}
@@ -513,6 +518,19 @@ export class Window extends Component<WindowProps, WindowState> {
     const { animated, moving, resizing } = this.state;
     return animated || moving || resizing;
   };
+
+  private keepInVisibleArea(width: number, height: number): void {
+    const { visibleAreaSize } = this.props;
+
+    if (visibleAreaSize !== undefined) {
+      const { left, top } = this.getPosition();
+
+      this.setPosition(
+        Math.min(left, Math.max(visibleAreaSize.width - width, 0)),
+        Math.min(top, Math.max(visibleAreaSize.height - height, 0)),
+      );
+    }
+  }
 
   private setMaxSize(): void {
     const { visibleAreaSize } = this.props;
