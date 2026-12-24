@@ -1,0 +1,34 @@
+import { type Point3 } from './Feature';
+
+export type Body = BodyMesh & { id: string };
+
+export type BodyMesh = {
+  edges: MeshEdge[];
+  faces: MeshFace[];
+  /** Pairs of points, one pair per segment. */
+  lines: Float32Array;
+  normals: Float32Array;
+  triangles: Uint32Array;
+  vertices: Float32Array;
+};
+
+export type MeshEdge = MeshGroup & { hashCode: number };
+
+/** The normal is only set for the planar faces. */
+export type MeshFace = MeshGroup & { normal?: Point3 };
+
+/** Range of points in the lines for an edge, of indices in the triangles for a face. */
+export type MeshGroup = { center: Point3; count: number; start: number };
+
+/** What the kernel sends back after a rebuild. */
+export type Model = {
+  bodies: Body[];
+  /** Message by feature id. */
+  errors: Record<string, string>;
+  /** Bodies as they are before the feature whose edges are being picked. */
+  pickableBodies?: Body[];
+  /** Plane by sketch id. */
+  sketchPlanes: Record<string, Plane>;
+};
+
+export type Plane = { normal: Point3; origin: Point3 };

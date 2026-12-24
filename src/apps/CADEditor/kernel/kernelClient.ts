@@ -1,0 +1,61 @@
+import { Deferred } from '@josselinbuils/utils/Deferred';
+
+// Without inline types, which would keep the import and load the kernel in the page
+import type { Kernel, KernelRequest, KernelResponse } from './kernelWorker';
+
+const deferredMap = new Map<number, Deferred<any>>();
+let nextId = 0;
+let worker: Worker | undefined;
+
+export const kernelClient: Kernel = {
+  exportFile: async (...args) => exec('exportFile', args),
+  rebuild: async (...args) => exec('rebuild', args),
+};
+
+/** The next request starts a new worker. */
+export function stopKernel(reason = 'The CAD kernel is stopped.'): void {
+  worker?.terminate();
+  worker = undefined;
+  deferredMap.forEach((deferred) => deferred.reject(new Error(reason)));
+  deferredMap.clear();
+}
+
+async function exec<Method extends keyof Kernel>(
+  method: Method,
+  args: Parameters<Kernel[Method]>,
+): Promise<Awaited<ReturnType<Kernel[Method]>>> {
+  const deferred = new Deferred<Awaited<ReturnType<Kernel[Method]>>>();
+  const id = nextId++;
+
+  deferredMap.set(id, deferred);
+  worker ??= startWorker();
+  worker.postMessage({ args, id, method } satisfies KernelRequest);
+
+  return deferred.promise;
+}
+
+function startWorker(): Worker {
+  const newWorker = new Worker(new URL('./kernelWorker.ts', import.meta.url), {
+    type: 'module',
+  });
+
+  newWorker.addEventListener(
+    'message',
+    ({ data }: MessageEvent<KernelResponse>) => {
+      if ('error' in data) {
+        console.error(data.error);
+        stopKernel(
+          'The CAD kernel failed on this operation. Undo it to go on.',
+        );
+      } else {
+        deferredMap.get(data.id)?.resolve(data.result);
+        deferredMap.delete(data.id);
+      }
+    },
+  );
+  newWorker.addEventListener('error', () =>
+    stopKernel('The CAD kernel could not be loaded. Check your connection.'),
+  );
+
+  return newWorker;
+}

@@ -1,0 +1,61 @@
+import { type BasePlane, type Point2, type Point3 } from '../types/Feature';
+import { type Plane } from '../types/Model';
+
+const BASE_PLANE_NORMALS: Record<BasePlane, Point3> = {
+  XY: [0, 0, 1],
+  XZ: [0, -1, 0],
+  YZ: [1, 0, 0],
+};
+
+/** The origin is the projection of the world's one, so sketches keep world coordinates. */
+export function createPlane(
+  support: BasePlane | { center: Point3; normal: Point3 },
+  offset = 0,
+): Plane {
+  const { center, normal } =
+    typeof support === 'string'
+      ? { center: [0, 0, 0] as Point3, normal: BASE_PLANE_NORMALS[support] }
+      : support;
+
+  return { normal, origin: scale(normal, dot(center, normal) + offset) };
+}
+
+export function dot(a: Point3, b: Point3): number {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+/** The horizontal axis is parallel to the ground, the vertical one points up. */
+export function getPlaneAxes({ normal }: Pick<Plane, 'normal'>): {
+  x: Point3;
+  y: Point3;
+} {
+  const [nx, ny, nz] = normal;
+  const length = Math.hypot(nx, ny);
+  const x: Point3 = length < 1e-6 ? [1, 0, 0] : [-ny / length, nx / length, 0];
+
+  return {
+    x,
+    y: [-nz * x[1], nz * x[0], nx * x[1] - ny * x[0]],
+  };
+}
+
+export function planeToWorld(plane: Plane, [px, py]: Point2): Point3 {
+  const { x, y } = getPlaneAxes(plane);
+
+  return plane.origin.map(
+    (value, axis) => value + px * x[axis] + py * y[axis],
+  ) as Point3;
+}
+
+export function worldToPlane(plane: Plane, point: Point3): Point2 {
+  const { x, y } = getPlaneAxes(plane);
+  const relative = point.map(
+    (value, axis) => value - plane.origin[axis],
+  ) as Point3;
+
+  return [dot(relative, x), dot(relative, y)];
+}
+
+function scale(vector: Point3, factor: number): Point3 {
+  return vector.map((value) => value * factor) as Point3;
+}

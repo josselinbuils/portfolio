@@ -1,0 +1,83 @@
+.cadEditor {
+  font-family: var(--cad-font-ui), sans-serif;
+  font-size: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  user-select: none;
+  color: var(--cad-text);
+}
+
+/* Low specificity, so that the components can override it */
+:where(.cadEditor) :is(a, button) {
+  font: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  transition: background 0.12s ease;
+  text-decoration: none;
+  color: inherit;
+  border: 0.1rem solid transparent;
+  border-radius: var(--radius-4);
+  outline: none;
+  background: transparent;
+
+  &:disabled {
+    cursor: default;
+  }
+
+  &:hover:not(:disabled) {
+    background: rgb(255 255 255 / 9%);
+  }
+
+  &:focus-visible {
+    outline: 0.2rem solid var(--cad-accent);
+    outline-offset: -0.2rem;
+  }
+
+  &[aria-pressed='true'] {
+    border-color: var(--cad-accent);
+    background: hsl(from var(--cad-accent) h s l / 18%);
+  }
+}
+
+.cadEditorTitleBar {
+  color: var(--cad-text);
+}
+
+.cadEditorWindow {
+  border-color: black;
+  background: var(--cad-bg);
+}
+
+.message {
+  position: absolute;
+  z-index: 2;
+  top: var(--spacing-12);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-12);
+  margin: 0;
+  padding: var(--spacing-8) var(--spacing-8) var(--spacing-8) var(--spacing-12);
+  transform: translateX(-50%);
+  color: var(--cad-danger);
+  border: 0.1rem solid hsl(from var(--cad-danger) h s l / 40%);
+  border-radius: var(--radius-8);
+  background: var(--cad-bg);
+  box-shadow: 0 0.6rem 2.4rem rgb(0 0 0 / 40%);
+
+  button {
+    width: 2.4rem;
+    height: 2.4rem;
+  }
+}
+
+.workspace {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}

@@ -1,0 +1,243 @@
+import { faFile } from '@fortawesome/free-regular-svg-icons/faFile';
+import { faFolderOpen } from '@fortawesome/free-regular-svg-icons/faFolderOpen';
+import { faCheck } from '@fortawesome/free-solid-svg-icons/faCheck';
+import { faCircleInfo } from '@fortawesome/free-solid-svg-icons/faCircleInfo';
+import { faDownload } from '@fortawesome/free-solid-svg-icons/faDownload';
+import { faRotateLeft } from '@fortawesome/free-solid-svg-icons/faRotateLeft';
+import { faRotateRight } from '@fortawesome/free-solid-svg-icons/faRotateRight';
+import { faShapes } from '@fortawesome/free-solid-svg-icons/faShapes';
+import { faXmark } from '@fortawesome/free-solid-svg-icons/faXmark';
+import cn from 'classnames';
+import { type FunctionComponent } from 'preact';
+import { type PropsWithChildren } from 'preact/compat';
+import { useRef } from 'preact/hooks';
+
+import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
+
+import { FEATURE_LABELS } from '../../constants';
+import licensesUrl from '../../licenses.txt?url';
+import {
+  cancelDraft,
+  confirmDraft,
+  exportDocument,
+  importDocument,
+  openDocument,
+  redoLast,
+  selectSketchTool,
+  startFeature,
+  undoLast,
+} from '../../store/actions';
+import { SAMPLE_FEATURES } from '../../store/sampleFeatures';
+import { type SketchTool, useCADStore } from '../../store/useCADStore';
+import { type FeatureType } from '../../types/Feature';
+import { Icon } from '../Icon';
+import classes from './Ribbon.module.css';
+
+type FeatureTool = {
+  key?: string;
+  type: Exclude<FeatureType, 'import'>;
+};
+
+const CREATION_TOOLS: FeatureTool[] = [
+  { key: 'S', type: 'sketch' },
+  { key: 'E', type: 'extrude' },
+  { type: 'revolve' },
+  { type: 'box' },
+  { type: 'cylinder' },
+  { type: 'sphere' },
+];
+const MODIFICATION_TOOLS: FeatureTool[] = [
+  { key: 'F', type: 'fillet' },
+  { type: 'chamfer' },
+  { type: 'combine' },
+  { key: 'M', type: 'move' },
+];
+const SKETCH_TOOLS: { key: string; label: string; tool: SketchTool }[] = [
+  { key: 'V', label: 'Select', tool: 'select' },
+  { key: 'R', label: 'Rectangle', tool: 'rectangle' },
+  { key: 'C', label: 'Circle', tool: 'circle' },
+  { key: 'L', label: 'Polyline', tool: 'polyline' },
+];
+
+export const Ribbon: FunctionComponent = () => {
+  const { draft, history, isPickingPlane, sketchTool } = useCADStore();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const activeType = isPickingPlane ? 'sketch' : draft?.present.type;
+  const { future, past } = draft ?? history;
+
+  function handleFile(event: Event): void {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+
+    if (file) {
+      importDocument(file);
+      input.value = '';
+    }
+  }
+
+  function renderFeatureTools(tools: FeatureTool[]) {
+    return tools.map(({ key, type }) => (
+      <button
+        aria-pressed={activeType === type}
+        className={classes.tool}
+        key={type}
+        onClick={() => startFeature(type)}
+        title={key ? `${FEATURE_LABELS[type]} (${key})` : FEATURE_LABELS[type]}
+        type="button"
+      >
+        <Icon name={type} />
+        {FEATURE_LABELS[type]}
+      </button>
+    ));
+  }
+
+  return (
+    <div aria-label="CAD tools" className={classes.ribbon} role="toolbar">
+      {draft?.present.type === 'sketch' ? (
+        <>
+          <Group label="Draw">
+            {SKETCH_TOOLS.map(({ key, label, tool }) => (
+              <button
+                aria-pressed={sketchTool === tool}
+                className={classes.tool}
+                key={tool}
+                onClick={() => selectSketchTool(tool)}
+                title={`${label} (${key})`}
+                type="button"
+              >
+                <Icon name={tool} />
+                {label}
+              </button>
+            ))}
+          </Group>
+          <Group label="Sketch">
+            <button
+              className={cn(classes.tool, classes.finish)}
+              onClick={confirmDraft}
+              title="Finish the sketch (Enter)"
+              type="button"
+            >
+              <FontAwesomeIcon icon={faCheck} />
+              Finish
+            </button>
+            <button
+              className={classes.tool}
+              onClick={cancelDraft}
+              title="Cancel (Esc)"
+              type="button"
+            >
+              <FontAwesomeIcon icon={faXmark} />
+              Cancel
+            </button>
+          </Group>
+        </>
+      ) : (
+        <>
+          <Group label="Create">{renderFeatureTools(CREATION_TOOLS)}</Group>
+          <Group label="Modify">{renderFeatureTools(MODIFICATION_TOOLS)}</Group>
+        </>
+      )}
+      <Group className={classes.end} label="History">
+        <button
+          className={classes.tool}
+          disabled={past.length === 0}
+          onClick={undoLast}
+          title="Undo (⌘Z)"
+          type="button"
+        >
+          <FontAwesomeIcon icon={faRotateLeft} />
+          Undo
+        </button>
+        <button
+          className={classes.tool}
+          disabled={future.length === 0}
+          onClick={redoLast}
+          title="Redo (⌘⇧Z)"
+          type="button"
+        >
+          <FontAwesomeIcon icon={faRotateRight} />
+          Redo
+        </button>
+      </Group>
+      <Group label="File">
+        <button
+          className={classes.tool}
+          onClick={() => openDocument([])}
+          title="New document"
+          type="button"
+        >
+          <FontAwesomeIcon icon={faFile} />
+          New
+        </button>
+        <button
+          className={classes.tool}
+          onClick={() => openDocument(SAMPLE_FEATURES)}
+          title="Open the sample part"
+          type="button"
+        >
+          <FontAwesomeIcon icon={faShapes} />
+          Sample
+        </button>
+        <button
+          className={classes.tool}
+          onClick={() => fileInputRef.current?.click()}
+          title="Import a STEP or STL file"
+          type="button"
+        >
+          <FontAwesomeIcon icon={faFolderOpen} />
+          Import
+        </button>
+        <button
+          className={classes.tool}
+          onClick={() => exportDocument('step')}
+          title="Export the visible bodies as STEP (⌘S)"
+          type="button"
+        >
+          <FontAwesomeIcon icon={faDownload} />
+          STEP
+        </button>
+        <button
+          className={classes.tool}
+          onClick={() => exportDocument('stl')}
+          title="Export the visible bodies as STL"
+          type="button"
+        >
+          <FontAwesomeIcon icon={faDownload} />
+          STL
+        </button>
+        <a
+          className={classes.tool}
+          href={licensesUrl}
+          rel="noopener noreferrer"
+          target="_blank"
+          title="Uses Open CASCADE Technology (LGPL 2.1): licenses and source code"
+        >
+          <FontAwesomeIcon icon={faCircleInfo} />
+          About
+        </a>
+      </Group>
+      <input
+        accept=".step,.stl,.stp"
+        aria-label="STEP or STL file"
+        className={classes.fileInput}
+        onChange={handleFile}
+        ref={fileInputRef}
+        tabIndex={-1}
+        type="file"
+      />
+    </div>
+  );
+};
+
+type GroupProps = PropsWithChildren<{ className?: string; label: string }>;
+
+const Group: FunctionComponent<GroupProps> = ({
+  children,
+  className,
+  label,
+}) => (
+  <div aria-label={label} className={cn(classes.group, className)} role="group">
+    {children}
+  </div>
+);

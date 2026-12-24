@@ -16,6 +16,8 @@
 Each app opens on its own URL, `https://josselinbuils.dev/app/<name>`. They need JavaScript.
 
 - [Terminal](https://josselinbuils.dev/app/Terminal): a command line that introduces Josselin and opens the other apps
+- [CADEditor](https://josselinbuils.dev/app/CADEditor): a parametric 3D CAD editor with sketches, an editable timeline
+  of features, and STEP and STL import and export
 - [CodeEditor](https://josselinbuils.dev/app/CodeEditor): a collaborative code editor with TypeScript type info,
   Prettier formatting and a console
 - [DICOMViewer](https://josselinbuils.dev/app/DICOMViewer): a medical image viewer with 2D slices, axial, coronal and

@@ -1,0 +1,36 @@
+.cube {
+  width: 6.4rem;
+  height: 6.4rem;
+
+  transform-style: preserve-3d;
+}
+
+.face {
+  font-family: inherit;
+  font-size: 1.1rem;
+  font-weight: 600;
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  cursor: pointer;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--cad-text);
+  border: 0.1rem solid var(--cad-border-strong);
+  outline: none;
+  background: rgb(52 63 77 / 92%);
+
+  backface-visibility: hidden;
+
+  &:hover:enabled,
+  &:focus-visible {
+    color: #1b2027;
+    background: var(--cad-accent);
+  }
+}
+
+.viewCube {
+  position: absolute;
+  top: 3rem;
+  right: 3.4rem;
+}

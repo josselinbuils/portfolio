@@ -16,6 +16,7 @@ taskbar, and a set of apps written from scratch.
 | ----------- | ------------------------------------------------------------------------------------------------- |
 | Terminal    | A command line that introduces me, opens the other apps and drives build-manager (builds, logs)   |
 | Blog        | My blog, [josselinbuils.dev/blog](https://josselinbuils.dev/blog)                                 |
+| CADEditor   | A parametric 3D CAD editor: sketches, extrusions, fillets, editable timeline, STEP and STL files  |
 | CodeEditor  | A collaborative editor (WebSocket) with TypeScript type info, Prettier formatting and a console   |
 | DICOMViewer | A medical image viewer: 2D slices, axial/coronal/sagittal reslicing and 3D volume rendering       |
 | MP3Player   | A royalty-free music player backed by the Jamendo API, with 16 Winamp-inspired themes             |
@@ -106,3 +107,6 @@ COPYFILE_DISABLE=1 tar --exclude='.DS_Store' -cf $DIRNAME.tar $DIRNAME && COPYFI
 ## License
 
 [MIT](LICENSE)
+
+CADEditor uses [Open CASCADE Technology](https://github.com/Open-Cascade-SAS/OCCT), under LGPL 2.1 with the Open CASCADE
+exception: the [notice](src/apps/CADEditor/licenses.txt) links to its source code.

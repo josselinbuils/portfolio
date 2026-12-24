@@ -1,0 +1,162 @@
+import {
+  type AnyShape,
+  compoundShapes,
+  exportSTEP,
+  getOC,
+  setOC,
+  type Shape3D,
+} from 'replicad';
+import initOpenCascade from 'replicad-opencascadejs';
+import wasmUrl from 'replicad-opencascadejs/wasm?url';
+
+import {
+  type Feature,
+  type FeatureType,
+  type FileFormat,
+} from '../types/Feature';
+import { type Body, type Model } from '../types/Model';
+import { applyFeature, type KernelState } from './helpers/applyFeature';
+import { FeatureError } from './helpers/FeatureError';
+import { meshShape } from './helpers/meshShape';
+import { rebuildTimeline, type TimelineStep } from './helpers/rebuildTimeline';
+
+const HINTS: Partial<Record<FeatureType, string>> = {
+  chamfer: 'The chamfer does not fit on these edges. Try a smaller distance.',
+  fillet: 'The fillet does not fit on these edges. Try a smaller radius.',
+  import: 'This file could not be read.',
+  revolve: 'The sketch must stay on one side of the axis.',
+};
+const INITIAL_STATE: KernelState = { bodies: new Map(), sketches: new Map() };
+
+let steps: TimelineStep<KernelState>[] = [];
+
+const kernel = {
+  exportFile(
+    format: FileFormat,
+    bodyNames: Record<string, string>,
+  ): Promise<Blob> {
+    const shapes = [...getBodies(steps)]
+      .filter(([id]) => Object.hasOwn(bodyNames, id))
+      .map(([id, shape]) => ({ name: bodyNames[id], shape }));
+
+    return Promise.resolve(
+      format === 'step'
+        ? exportSTEP(shapes)
+        : compoundShapes(shapes.map(({ shape }) => shape.clone())).blobSTL({
+            angularTolerance: 0.1,
+            binary: true,
+            tolerance: 0.01,
+          }),
+    );
+  },
+
+  /** The bodies are also given as they are before the pickable feature. */
+  async rebuild(features: Feature[], pickableId?: string): Promise<Model> {
+    const previousSteps = steps;
+    steps = await rebuildTimeline(
+      features,
+      previousSteps,
+      INITIAL_STATE,
+      applyFeature,
+      getErrorMessage,
+    );
+    deleteUnusedShapes(previousSteps);
+
+    const { sketches } = steps.at(-1)?.state ?? INITIAL_STATE;
+    const pickableIndex = features.findIndex(({ id }) => id === pickableId);
+
+    return {
+      bodies: meshBodies(getBodies(steps)),
+      errors: Object.fromEntries(
+        steps.flatMap(({ error, feature }) =>
+          error === undefined ? [] : [[feature.id, error]],
+        ),
+      ),
+      pickableBodies:
+        pickableIndex >= 0
+          ? meshBodies(getBodies(steps.slice(0, pickableIndex)))
+          : undefined,
+      sketchPlanes: Object.fromEntries(
+        [...sketches].map(([id, { plane }]) => [id, plane]),
+      ),
+    };
+  },
+};
+
+export type Kernel = typeof kernel;
+
+export type KernelRequest = {
+  args: unknown[];
+  id: number;
+  method: keyof Kernel;
+};
+
+export type KernelResponse = ({ error: string } | { result: unknown }) & {
+  id: number;
+};
+
+const ready = initOpenCascade({
+  locateFile: () => wasmUrl,
+  print: () => {},
+}).then(setOC);
+
+// Also triggers the error event of the worker in the page
+ready.catch(reportError);
+
+// Requests share the timeline, so they are processed one at a time
+let queue: Promise<unknown> = ready;
+
+self.addEventListener(
+  'message',
+  ({ data: { args, id, method } }: MessageEvent<KernelRequest>) => {
+    queue = queue
+      .then(() =>
+        (kernel[method] as (...params: unknown[]) => Promise<unknown>)(...args),
+      )
+      .then(
+        (result) => self.postMessage({ id, result } satisfies KernelResponse),
+        (error: unknown) =>
+          self.postMessage({
+            error: String(error),
+            id,
+          } satisfies KernelResponse),
+      );
+  },
+);
+
+/** The kernel's memory is not garbage collected. */
+function deleteUnusedShapes(previousSteps: TimelineStep<KernelState>[]): void {
+  const getShapes = (items: TimelineStep<KernelState>[]) =>
+    new Set<Shape3D>(items.flatMap(({ state }) => [...state.bodies.values()]));
+
+  getShapes(previousSteps)
+    .difference(getShapes(steps))
+    .forEach((shape) => shape.delete());
+}
+
+function getBodies(
+  items: TimelineStep<KernelState>[],
+): ReadonlyMap<string, Shape3D> {
+  return (items.at(-1)?.state ?? INITIAL_STATE).bodies;
+}
+
+function getErrorMessage(error: unknown, { type }: Feature): string {
+  // The memory of the kernel is corrupted, going on would give wrong results
+  if (error instanceof WebAssembly.RuntimeError) {
+    throw error;
+  }
+  if (error instanceof FeatureError) {
+    return error.message;
+  }
+  console.debug(
+    type,
+    error instanceof WebAssembly.Exception
+      ? getOC().getExceptionMessage(error)
+      : error,
+  );
+  return HINTS[type] ?? 'The kernel could not compute this operation.';
+}
+
+function meshBodies(bodies: ReadonlyMap<string, AnyShape>): Body[] {
+  return [...bodies].map(([id, shape]) => ({ ...meshShape(shape), id }));
+}

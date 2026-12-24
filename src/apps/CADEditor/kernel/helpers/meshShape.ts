@@ -1,0 +1,104 @@
+import { type AnyShape, getOC } from 'replicad';
+
+import { type Point3 } from '../../types/Feature';
+import { type BodyMesh } from '../../types/Model';
+import { dot } from '../../utils/plane';
+import { explore } from './explore';
+import { getHashCode } from './getHashCode';
+
+const ANGULAR_TOLERANCE = 0.12;
+
+const meshes = new WeakMap<AnyShape, BodyMesh>();
+
+export function meshShape(shape: AnyShape): BodyMesh {
+  const existingMesh = meshes.get(shape);
+
+  if (existingMesh) {
+    return existingMesh;
+  }
+
+  const { depth, height, width } = shape.boundingBox;
+  const options = {
+    angularTolerance: ANGULAR_TOLERANCE,
+    tolerance: Math.max(depth, height, width, 1) / 1000,
+  };
+  const { faceGroups, normals, triangles, vertices } = shape.mesh(options);
+  const { edgeGroups, lines } = shape.meshEdges(options);
+  const seams = getSeams(shape);
+  const visibleLines: number[] = [];
+
+  const mesh: BodyMesh = {
+    edges: edgeGroups
+      .filter(({ count, edgeId }) => count > 0 && !seams.has(edgeId))
+      .map(({ count, edgeId, start }) => {
+        const edge = {
+          center: getLineCenter(lines, start, count),
+          count,
+          hashCode: edgeId,
+          start: visibleLines.length / 3,
+        };
+        visibleLines.push(...lines.slice(start * 3, (start + count) * 3));
+        return edge;
+      }),
+    faces: faceGroups.map(({ count, start }) => ({
+      ...getFacePlane(vertices, normals, triangles.slice(start, start + count)),
+      count,
+      start,
+    })),
+    lines: new Float32Array(visibleLines),
+    normals: new Float32Array(normals),
+    triangles: new Uint32Array(triangles),
+    vertices: new Float32Array(vertices),
+  };
+  meshes.set(shape, mesh);
+
+  return mesh;
+}
+
+/** The normal is left out when the face is not planar. */
+function getFacePlane(
+  vertices: number[],
+  normals: number[],
+  indices: number[],
+): { center: Point3; normal?: Point3 } {
+  const center: Point3 = [0, 0, 0];
+
+  for (const index of indices) {
+    getPoint(vertices, index).forEach((value, axis) => {
+      center[axis] += value / indices.length;
+    });
+  }
+
+  const normal = getPoint(normals, indices[0]);
+  const isPlanar = indices.every(
+    (index) => dot(getPoint(normals, index), normal) > 1 - 1e-6,
+  );
+  return isPlanar ? { center, normal } : { center };
+}
+
+function getLineCenter(lines: number[], start: number, count: number): Point3 {
+  const segment = start + 2 * Math.floor(count / 4);
+  const from = getPoint(lines, segment);
+  const to = getPoint(lines, segment + 1);
+
+  return from.map((value, axis) => (value + to[axis]) / 2) as Point3;
+}
+
+function getPoint(values: number[], index: number): Point3 {
+  return values.slice(index * 3, index * 3 + 3) as Point3;
+}
+
+/** Edges where a face closes on itself, like the line along a cylinder. */
+function getSeams(shape: AnyShape): Set<number> {
+  const { BRep_Tool, TopoDS } = getOC();
+  const seams = new Set<number>();
+
+  for (const face of explore(shape.wrapped, 'TopAbs_FACE')) {
+    for (const edge of explore(face, 'TopAbs_EDGE')) {
+      if (BRep_Tool.IsClosed(TopoDS.Edge(edge), TopoDS.Face(face))) {
+        seams.add(getHashCode(edge));
+      }
+    }
+  }
+  return seams;
+}

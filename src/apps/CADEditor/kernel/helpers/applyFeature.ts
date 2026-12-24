@@ -1,0 +1,341 @@
+import {
+  draw,
+  type Drawing,
+  drawRectangle,
+  drawSingleCircle,
+  Plane as KernelPlane,
+  makeBaseBox,
+  makeCylinder,
+  makeSphere,
+  measureVolume,
+  type Shape3D,
+} from 'replicad';
+
+import {
+  type BooleanOperation,
+  type Feature,
+  type FeatureOf,
+  type SketchShape,
+  type SolidResult,
+} from '../../types/Feature';
+import { type Plane } from '../../types/Model';
+import { createPlane, getPlaneAxes } from '../../utils/plane';
+import { getNestingDepths } from '../../utils/sketchProfile';
+import { resolveEdge, resolveFace } from '../../utils/topologyRefs';
+import { FeatureError } from './FeatureError';
+import { importFile } from './importFile';
+import { meshShape } from './meshShape';
+
+const MIN_VOLUME = 1e-6;
+
+export type KernelState = {
+  bodies: ReadonlyMap<string, Shape3D>;
+  sketches: ReadonlyMap<string, { plane: Plane; shapes: SketchShape[] }>;
+};
+
+/** Returns a new state, the given one is kept for the next rebuilds. */
+export async function applyFeature(
+  state: KernelState,
+  feature: Feature,
+): Promise<KernelState> {
+  switch (feature.type) {
+    case 'box':
+      return addSolid(
+        state,
+        feature,
+        makeBaseBox(feature.width, feature.depth, feature.height).translate(
+          feature.x,
+          feature.y,
+          feature.z,
+        ),
+      );
+
+    case 'chamfer':
+    case 'fillet':
+      return roundEdges(state, feature);
+
+    case 'combine': {
+      if (feature.targetId === feature.toolId) {
+        throw new FeatureError('Select two different bodies.');
+      }
+      const bodies = new Map(state.bodies);
+      bodies.set(
+        feature.targetId,
+        combine(
+          getBody(state, feature.targetId),
+          getBody(state, feature.toolId),
+          feature.operation,
+        ),
+      );
+      bodies.delete(feature.toolId);
+      return { ...state, bodies };
+    }
+
+    case 'cylinder':
+      return addSolid(
+        state,
+        feature,
+        makeCylinder(feature.diameter / 2, feature.height, [
+          feature.x,
+          feature.y,
+          feature.z,
+        ]),
+      );
+
+    case 'extrude': {
+      const { distance, throughAll } = feature;
+      const { plane, sketch } = getSketch(state, feature.sketchId);
+
+      return addSolid(
+        state,
+        feature,
+        sketch
+          .extrude(
+            throughAll
+              ? Math.sign(distance) * getReach(state, plane)
+              : distance,
+          )
+          .asShape3D(),
+      );
+    }
+
+    case 'import': {
+      const solids = await importFile(feature.format, feature.data);
+
+      if (solids.length === 0) {
+        throw new FeatureError('This file does not contain any solid.');
+      }
+      const bodies = new Map(state.bodies);
+      solids.forEach((solid, index) =>
+        bodies.set(
+          index > 0 ? `${feature.id}/${index + 1}` : feature.id,
+          solid,
+        ),
+      );
+      return { ...state, bodies };
+    }
+
+    case 'move': {
+      const body = getBody(state, feature.bodyId);
+      const { center } = body.boundingBox;
+
+      return {
+        ...state,
+        bodies: new Map(state.bodies).set(
+          feature.bodyId,
+          body
+            .clone()
+            .rotate(feature.rotationX, center, [1, 0, 0])
+            .rotate(feature.rotationY, center, [0, 1, 0])
+            .rotate(feature.rotationZ, center, [0, 0, 1])
+            .translate(feature.x, feature.y, feature.z),
+        ),
+      };
+    }
+
+    case 'revolve': {
+      const { plane, sketch } = getSketch(state, feature.sketchId);
+      const axes = getPlaneAxes(plane);
+
+      return addSolid(
+        state,
+        feature,
+        sketch
+          .revolve(feature.axis === 'horizontal' ? axes.x : axes.y, {
+            angle: feature.angle,
+            origin: plane.origin,
+          })
+          .asShape3D(),
+      );
+    }
+
+    case 'sketch':
+      return {
+        ...state,
+        sketches: new Map(state.sketches).set(feature.id, {
+          plane: resolvePlane(state, feature),
+          shapes: feature.shapes,
+        }),
+      };
+
+    case 'sphere':
+      return addSolid(
+        state,
+        feature,
+        makeSphere(feature.diameter / 2).translate(
+          feature.x,
+          feature.y,
+          feature.z,
+        ),
+      );
+  }
+}
+
+function addSolid(
+  state: KernelState,
+  { id, operation, targetId }: Feature & SolidResult,
+  solid: Shape3D,
+): KernelState {
+  if (getVolume(solid) < MIN_VOLUME) {
+    throw new FeatureError(
+      'The result is empty. Check the dimensions and the sketch.',
+    );
+  }
+  return {
+    ...state,
+    bodies:
+      operation === 'new'
+        ? new Map(state.bodies).set(id, solid)
+        : new Map(state.bodies).set(
+            targetId,
+            combine(getBody(state, targetId), solid, operation),
+          ),
+  };
+}
+
+function combine(
+  target: Shape3D,
+  tool: Shape3D,
+  operation: BooleanOperation,
+): Shape3D {
+  if (operation === 'join') {
+    return target.fuse(tool);
+  }
+  const result =
+    operation === 'cut' ? target.cut(tool) : target.intersect(tool);
+  const volume = getVolume(result);
+
+  if (operation === 'cut' && getVolume(target) - volume < MIN_VOLUME) {
+    throw new FeatureError(
+      'The cut does not touch the body. Check its direction.',
+    );
+  }
+  if (volume < MIN_VOLUME) {
+    throw new FeatureError('Nothing would be left of the body.');
+  }
+  return result;
+}
+
+function drawProfile(shapes: SketchShape[]): Drawing {
+  const depths = getNestingDepths(shapes);
+
+  // From the outside to the inside: a hole can itself contain another shape
+  return shapes
+    .map((shape, index) => ({
+      depth: depths[index],
+      drawing: drawShape(shape),
+    }))
+    .sort((a, b) => a.depth - b.depth)
+    .reduce<Drawing | undefined>((profile, { depth, drawing }) => {
+      if (!profile) {
+        return drawing;
+      }
+      return depth % 2 === 0 ? profile.fuse(drawing) : profile.cut(drawing);
+    }, undefined)!;
+}
+
+function drawShape(shape: SketchShape): Drawing {
+  switch (shape.type) {
+    case 'circle':
+      return drawSingleCircle(shape.diameter / 2).translate(shape.x, shape.y);
+    case 'polyline': {
+      const [start, ...points] = shape.points;
+      return points
+        .reduce((pen, point) => pen.lineTo(point), draw(start))
+        .close();
+    }
+    case 'rectangle':
+      return drawRectangle(shape.width, shape.height).translate(
+        shape.x,
+        shape.y,
+      );
+  }
+}
+
+function getBody({ bodies }: KernelState, id: string): Shape3D {
+  const body = bodies.get(id);
+
+  if (!body) {
+    throw new FeatureError('The body it applies to no longer exists.');
+  }
+  return body;
+}
+
+/** Distance that goes through every body from a plane. */
+function getReach({ bodies }: KernelState, { origin }: Plane): number {
+  const coordinates = [...bodies.values()].flatMap((body) =>
+    body.boundingBox.bounds.flat(),
+  );
+  return (
+    2 * Math.hypot(...origin) +
+    4 * Math.max(1, ...coordinates.map((value) => Math.abs(value)))
+  );
+}
+
+function getSketch({ sketches }: KernelState, id: string) {
+  const sketch = sketches.get(id);
+
+  if (!sketch) {
+    throw new FeatureError('The sketch it uses no longer exists.');
+  }
+  if (sketch.shapes.length === 0) {
+    throw new FeatureError('The sketch it uses is empty.');
+  }
+  const { plane, shapes } = sketch;
+
+  return {
+    plane,
+    sketch: drawProfile(shapes).sketchOnPlane(
+      new KernelPlane(plane.origin, getPlaneAxes(plane).x, plane.normal),
+    ),
+  };
+}
+
+function getVolume(shape: Shape3D): number {
+  return Math.abs(measureVolume(shape));
+}
+
+function resolvePlane(
+  state: KernelState,
+  { offset, plane }: FeatureOf<'sketch'>,
+): Plane {
+  if (typeof plane === 'string') {
+    return createPlane(plane, offset);
+  }
+  const { center, normal } =
+    resolveFace(plane, meshShape(getBody(state, plane.bodyId))) ?? {};
+
+  if (!center || !normal) {
+    throw new FeatureError('The face it was drawn on no longer exists.');
+  }
+  return createPlane({ center, normal }, offset);
+}
+
+function roundEdges(
+  state: KernelState,
+  { edges, size, type }: FeatureOf<'chamfer' | 'fillet'>,
+): KernelState {
+  const bodies = new Map(state.bodies);
+
+  for (const [bodyId, refs] of Map.groupBy(edges, (ref) => ref.bodyId)) {
+    const body = getBody(state, bodyId);
+    const mesh = meshShape(body);
+    const hashCodes = new Set(
+      refs.map((ref) => {
+        const edge = resolveEdge(ref, mesh);
+
+        if (!edge) {
+          throw new FeatureError(
+            'An edge it uses no longer exists. Edit it to pick the edges again.',
+          );
+        }
+        return edge.hashCode;
+      }),
+    );
+    bodies.set(
+      bodyId,
+      body[type](({ hashCode }) => (hashCodes.has(hashCode) ? size : null)),
+    );
+  }
+  return { ...state, bodies };
+}

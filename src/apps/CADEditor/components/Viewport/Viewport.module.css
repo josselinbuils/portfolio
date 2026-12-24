@@ -1,0 +1,91 @@
+.canvas {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+
+  canvas {
+    display: block;
+    outline: none;
+  }
+
+  &.drawing {
+    cursor: crosshair;
+  }
+}
+
+.coordinates {
+  font-family: var(--cad-font-data), monospace;
+  display: inline-block;
+  min-width: 13rem;
+  margin-left: var(--spacing-12);
+  text-align: right;
+  color: var(--cad-sketch);
+}
+
+.hint {
+  position: absolute;
+  bottom: var(--spacing-12);
+  left: 50%;
+  margin: 0;
+  padding: var(--spacing-8) var(--spacing-12);
+  transform: translateX(-50%);
+  pointer-events: none;
+  white-space: nowrap;
+  border: 0.1rem solid var(--cad-border);
+  border-radius: 2rem;
+  background: var(--cad-surface);
+}
+
+.loader {
+  position: absolute;
+  bottom: 38%;
+  left: 50%;
+  margin: 0;
+  transform: translateX(-50%);
+  text-align: center;
+  color: var(--cad-text-muted);
+
+  button {
+    height: 2.8rem;
+    padding: 0 var(--spacing-12);
+    color: var(--cad-text);
+    border-color: var(--cad-border-strong);
+    background: var(--cad-surface);
+  }
+}
+
+.navigation {
+  position: absolute;
+  right: var(--spacing-12);
+  bottom: var(--spacing-12);
+  display: flex;
+  gap: 0.2rem;
+  padding: var(--spacing-4);
+  border: 0.1rem solid var(--cad-border);
+  border-radius: var(--radius-8);
+  background: var(--cad-surface);
+
+  button {
+    font-size: 1.4rem;
+    width: 3rem;
+    height: 2.8rem;
+  }
+}
+
+.spinner {
+  position: relative;
+  height: 6rem;
+}
+
+.viewport {
+  position: relative;
+  overflow: hidden;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: radial-gradient(
+    120% 100% at 50% 0%,
+    #46525f 0%,
+    #2f3843 48%,
+    #1f262e 100%
+  );
+}

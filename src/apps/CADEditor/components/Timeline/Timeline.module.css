@@ -1,0 +1,82 @@
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Quick rebuilds do not make it blink */
+.busy {
+  color: var(--cad-text-muted);
+  animation: appear 0.2s 0.4s backwards;
+}
+
+.details {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: var(--spacing-4);
+
+  button {
+    width: 3rem;
+    height: 3rem;
+  }
+}
+
+.error {
+  color: var(--cad-danger);
+}
+
+.feature {
+  font-size: 2rem;
+  position: relative;
+  width: 3.4rem;
+  height: 3.4rem;
+  border: 0.1rem solid var(--cad-border);
+  background: rgb(255 255 255 / 4%);
+
+  svg[class] {
+    font-size: 1.5rem;
+  }
+
+  &.failed {
+    color: var(--cad-danger);
+    border-color: var(--cad-danger);
+    background: hsl(from var(--cad-danger) h s l / 16%);
+  }
+
+  &.suppressed {
+    opacity: 0.4;
+    border-style: dashed;
+  }
+}
+
+.list {
+  display: flex;
+  overflow-x: auto;
+  flex: 1 1 auto;
+  gap: var(--spacing-4);
+  margin: 0;
+  padding: var(--spacing-8) 0;
+  list-style: none;
+
+  scrollbar-width: none;
+}
+
+.name {
+  overflow: hidden;
+  max-width: 42rem;
+  margin-right: var(--spacing-4);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.timeline {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: var(--spacing-12);
+  height: 5rem;
+  padding: 0 var(--spacing-12);
+  border-top: 0.1rem solid black;
+  background: var(--cad-bg);
+}

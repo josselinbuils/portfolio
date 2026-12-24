@@ -1,0 +1,316 @@
+import { type ComponentChildren, type FunctionComponent } from 'preact';
+import { useEffect, useRef } from 'preact/hooks';
+
+import {
+  cancelDraft,
+  confirmDraft,
+  startSketch,
+  updateDraft,
+} from '../../store/actions';
+import { useCADStore } from '../../store/useCADStore';
+import {
+  type BasePlane,
+  type Feature,
+  type FeatureType,
+} from '../../types/Feature';
+import { getBodyName } from '../../utils/features';
+import { Icon } from '../Icon';
+import { NumberField } from './components/NumberField';
+import { SketchFields } from './components/SketchFields';
+import { MIN_LENGTH } from './constants';
+import classes from './FeaturePanel.module.css';
+
+export type FeaturePanelProps = { active: boolean };
+
+type NumberConfig = {
+  key: string;
+  label: string;
+  max?: number;
+  min?: number;
+  unit?: string;
+};
+
+const BASE_PLANES: { label: string; plane: BasePlane }[] = [
+  { label: 'Top (XY)', plane: 'XY' },
+  { label: 'Front (XZ)', plane: 'XZ' },
+  { label: 'Right (YZ)', plane: 'YZ' },
+];
+
+const DIAMETER = { key: 'diameter', label: 'Diameter', min: MIN_LENGTH };
+const HEIGHT = { key: 'height', label: 'Height', min: MIN_LENGTH };
+const POSITION = [
+  { key: 'x', label: 'X' },
+  { key: 'y', label: 'Y' },
+  { key: 'z', label: 'Z' },
+];
+
+const NUMBERS: Record<FeatureType, NumberConfig[]> = {
+  box: [
+    { key: 'width', label: 'Width', min: MIN_LENGTH },
+    { key: 'depth', label: 'Depth', min: MIN_LENGTH },
+    HEIGHT,
+    ...POSITION,
+  ],
+  chamfer: [{ key: 'size', label: 'Distance', min: MIN_LENGTH }],
+  combine: [],
+  cylinder: [DIAMETER, HEIGHT, ...POSITION],
+  extrude: [{ key: 'distance', label: 'Distance' }],
+  fillet: [{ key: 'size', label: 'Radius', min: MIN_LENGTH }],
+  import: [],
+  move: [
+    ...POSITION,
+    { key: 'rotationX', label: 'Rotation X', unit: '°' },
+    { key: 'rotationY', label: 'Rotation Y', unit: '°' },
+    { key: 'rotationZ', label: 'Rotation Z', unit: '°' },
+  ],
+  revolve: [{ key: 'angle', label: 'Angle', max: 360, min: 1, unit: '°' }],
+  sketch: [{ key: 'offset', label: 'Plane offset' }],
+  sphere: [DIAMETER, ...POSITION],
+};
+
+const OPERATIONS = [
+  ['join', 'Join'],
+  ['cut', 'Cut'],
+  ['intersect', 'Intersect'],
+];
+
+/** Settings of the feature being created or edited. */
+export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
+  active,
+}) => {
+  const { draft, history, isPickingPlane, model, selectedShapeIndex } =
+    useCADStore();
+  const feature = draft?.present;
+  const featureId = feature?.id;
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // Enter then confirms the feature instead of pressing the tool again
+  useEffect(() => {
+    const form = formRef.current;
+
+    if (active && form && !form.contains(document.activeElement)) {
+      form.focus();
+    }
+  }, [active, featureId]);
+
+  if (isPickingPlane) {
+    return (
+      <div className={classes.panel}>
+        <h2 className={classes.title}>
+          <Icon name="sketch" />
+          Sketch plane
+        </h2>
+        {BASE_PLANES.map(({ label, plane }) => (
+          <button
+            className={classes.choice}
+            key={plane}
+            onClick={() => startSketch(plane)}
+            type="button"
+          >
+            {label}
+          </button>
+        ))}
+        <p className={classes.note}>Or pick a flat face of a body.</p>
+        <div className={classes.actions}>
+          <button onClick={cancelDraft} type="button">
+            Cancel
+          </button>
+        </div>
+      </div>
+    );
+  }
+  if (!feature || feature.type === 'import') {
+    return null;
+  }
+
+  const features = history.present;
+  const index = features.findIndex(({ id }) => id === feature.id);
+  const previousFeatures = index >= 0 ? features.slice(0, index) : features;
+  const error = model?.errors[feature.id];
+
+  const getBodyOptions = (currentId: string) =>
+    [
+      ...new Set([
+        ...(model?.bodies ?? [])
+          .map(({ id }) => id)
+          .filter((id) =>
+            previousFeatures.some((other) => id.startsWith(other.id)),
+          ),
+        currentId,
+      ]),
+    ]
+      .filter((id) => id !== '')
+      .map((id) => [id, getBodyName(features, id)]);
+
+  function changeOperation(operation: string): void {
+    if (!feature) {
+      return;
+    }
+    const isOnFace = previousFeatures.some(
+      (other) =>
+        'sketchId' in feature &&
+        other.id === feature.sketchId &&
+        other.type === 'sketch' &&
+        typeof other.plane !== 'string',
+    );
+    const change = { ...feature, operation } as Feature;
+
+    // From a face, cutting goes into the body and joining out of it
+    if (isOnFace && change.type === 'extrude' && operation !== 'intersect') {
+      change.distance =
+        Math.abs(change.distance) * (operation === 'cut' ? -1 : 1);
+    }
+    updateDraft(change);
+  }
+
+  function setValue(key: string, value: boolean | number | string): void {
+    updateDraft({ ...feature, [key]: value } as Feature);
+  }
+
+  function renderSelect(
+    label: string,
+    value: string,
+    options: string[][],
+    onChange: (value: string) => void,
+  ): ComponentChildren {
+    return (
+      <label className={classes.field}>
+        {label}
+        <select
+          onChange={({ currentTarget }) => onChange(currentTarget.value)}
+          value={value}
+        >
+          {options.map(([key, text]) => (
+            <option key={key} value={key}>
+              {text}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+
+  return (
+    <form
+      aria-label={feature.name}
+      className={classes.panel}
+      key={feature.id}
+      onSubmit={(event) => {
+        event.preventDefault();
+        confirmDraft();
+      }}
+      ref={formRef}
+      tabIndex={-1}
+    >
+      <h2 className={classes.title}>
+        <Icon name={feature.type} />
+        {feature.name}
+      </h2>
+      {'sketchId' in feature &&
+        renderSelect(
+          'Sketch',
+          feature.sketchId,
+          previousFeatures
+            .filter(({ type }) => type === 'sketch')
+            .map(({ id, name }) => [id, name]),
+          (value) => setValue('sketchId', value),
+        )}
+      {'edges' in feature && (
+        <p className={classes.field}>
+          Edges
+          <span>
+            {feature.edges.length > 0
+              ? `${feature.edges.length} selected`
+              : 'Click them on the body'}
+          </span>
+        </p>
+      )}
+      {feature.type === 'move' &&
+        renderSelect(
+          'Body',
+          feature.bodyId,
+          getBodyOptions(feature.bodyId),
+          (value) => setValue('bodyId', value),
+        )}
+      {NUMBERS[feature.type].map(({ key, ...config }, fieldIndex) =>
+        key === 'distance' &&
+        feature.type === 'extrude' &&
+        feature.throughAll ? null : (
+          <NumberField
+            isFocused={active && fieldIndex === 0 && feature.type !== 'sketch'}
+            key={key}
+            onChange={(value) => setValue(key, value)}
+            value={(feature as unknown as Record<string, number>)[key]}
+            {...config}
+          />
+        ),
+      )}
+      {feature.type === 'sketch' && (
+        <SketchFields
+          key={selectedShapeIndex}
+          selectedIndex={selectedShapeIndex}
+          shapes={feature.shapes}
+        />
+      )}
+      {feature.type === 'revolve' &&
+        renderSelect(
+          'Axis',
+          feature.axis,
+          [
+            ['vertical', 'Vertical'],
+            ['horizontal', 'Horizontal'],
+          ],
+          (value) => setValue('axis', value),
+        )}
+      {'operation' in feature &&
+        renderSelect(
+          'Result',
+          feature.operation,
+          feature.type === 'combine'
+            ? OPERATIONS
+            : [['new', 'New body'], ...OPERATIONS],
+          changeOperation,
+        )}
+      {'operation' in feature &&
+        feature.operation !== 'new' &&
+        renderSelect(
+          'Body',
+          feature.targetId,
+          getBodyOptions(feature.targetId),
+          (value) => setValue('targetId', value),
+        )}
+      {feature.type === 'combine' &&
+        renderSelect(
+          'With',
+          feature.toolId,
+          getBodyOptions(feature.toolId),
+          (value) => setValue('toolId', value),
+        )}
+      {feature.type === 'extrude' && feature.operation === 'cut' && (
+        <label className={classes.field}>
+          Through all
+          <input
+            checked={feature.throughAll}
+            onChange={({ currentTarget }) =>
+              setValue('throughAll', currentTarget.checked)
+            }
+            type="checkbox"
+          />
+        </label>
+      )}
+      {error && (
+        <p className={classes.error} role="alert">
+          {error}
+        </p>
+      )}
+      <div className={classes.actions}>
+        <button onClick={cancelDraft} type="button">
+          Cancel
+        </button>
+        <button className={classes.confirm} type="submit">
+          OK
+        </button>
+      </div>
+    </form>
+  );
+};

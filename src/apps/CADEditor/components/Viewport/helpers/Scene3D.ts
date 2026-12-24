@@ -1,0 +1,614 @@
+import {
+  AmbientLight,
+  Box3,
+  DirectionalLight,
+  DoubleSide,
+  Group,
+  Plane as MathPlane,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  MOUSE,
+  OrthographicCamera,
+  PlaneGeometry,
+  PMREMGenerator,
+  Raycaster,
+  Scene,
+  TOUCH,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+} from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+
+import { BODY_COLORS } from '../../../constants';
+import {
+  type BasePlane,
+  type Point2,
+  type Point3,
+  type SketchShape,
+} from '../../../types/Feature';
+import { type Body, type MeshGroup, type Plane } from '../../../types/Model';
+import { type Selection } from '../../../types/Selection';
+import {
+  createPlane,
+  getPlaneAxes,
+  planeToWorld,
+  worldToPlane,
+} from '../../../utils/plane';
+import { BodyEdges, BodyFaces } from './createBodyObjects';
+import { createGrid, getGridStep } from './createGrid';
+import { createSketchObject } from './createSketchObject';
+import {
+  getViewAngles,
+  getViewDirection,
+  HOME_VIEW,
+  interpolateAngles,
+  type ViewAngles,
+} from './viewAngles';
+
+const ANIMATION_MS = 350;
+const BASE_PLANES: BasePlane[] = ['XY', 'XZ', 'YZ'];
+const BASE_PLANE_SIZE_PX = 130;
+/** Nothing further than this from the center of the view is drawn. */
+const CAMERA_DISTANCE = 10_000;
+const EDGE_TOLERANCE_PX = 7;
+const EMPTY_VIEW_SIZE = 60;
+/** Number of edges above which a body is seen as made of facets. */
+const FACET_EDGES_MIN = 300;
+const FIT_MARGIN = 1.6;
+
+export type Highlight = {
+  isHovered: boolean;
+  item: Selection;
+};
+
+export type PickFilter = 'all' | 'body' | 'edge' | 'plane';
+
+export type PickResult = Selection | { kind: 'plane'; plane: BasePlane };
+
+export type SketchView = {
+  plane: Plane;
+  selectedIndex?: number;
+  shapes: SketchShape[];
+};
+
+/** Everything that is drawn with three.js. One pixel is `1 / camera.zoom` millimetres. */
+export class Scene3D {
+  get gridStep(): number {
+    return getGridStep(this.unitsPerPixel);
+  }
+  /** The unit is the millimetre. */
+  get unitsPerPixel(): number {
+    return 1 / this.camera.zoom;
+  }
+  private animationId = 0;
+  private readonly basePlaneObjects = BASE_PLANES.map(createBasePlaneObject);
+  private readonly basePlanes = new Group();
+  private readonly bodies = new Group();
+  private readonly bodyMaterials = BODY_COLORS.map(
+    (color) =>
+      new MeshStandardMaterial({
+        color,
+        metalness: 0.15,
+        polygonOffset: true,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 1,
+        roughness: 0.5,
+        side: DoubleSide,
+      }),
+  );
+  private readonly camera = new OrthographicCamera();
+  private readonly controls: OrbitControls;
+  private readonly edgeMaterial = new LineMaterial({
+    color: '#18202a',
+    linewidth: 1.4,
+  });
+  /** The facets of an imported mesh would otherwise look black. */
+  private readonly facetEdgeMaterial = new LineMaterial({
+    color: '#18202a',
+    linewidth: 1,
+    opacity: 0.15,
+    transparent: true,
+  });
+  private readonly grid = createGrid();
+  private readonly highlightMaterials = {
+    face: new MeshBasicMaterial({
+      color: '#ffb02e',
+      depthWrite: false,
+      opacity: 0.55,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      side: DoubleSide,
+      transparent: true,
+    }),
+    hoveredFace: new MeshBasicMaterial({
+      color: '#ffd999',
+      depthWrite: false,
+      opacity: 0.35,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      side: DoubleSide,
+      transparent: true,
+    }),
+    hoveredLine: new LineMaterial({
+      color: '#ffe0ad',
+      depthTest: false,
+      linewidth: 3.5,
+      transparent: true,
+    }),
+    line: new LineMaterial({
+      color: '#ffb02e',
+      depthTest: false,
+      linewidth: 3.5,
+      transparent: true,
+    }),
+  };
+  private readonly highlights = new Group();
+  private isRenderRequested = false;
+  /** Lights the bodies from the camera. */
+  private readonly light = new DirectionalLight('white');
+  private readonly listeners = new Set<() => void>();
+  /** Bodies to pick on when they are not the displayed ones. */
+  private readonly pickableBodies = new Group();
+  private readonly raycaster = new Raycaster();
+  private readonly renderer: WebGLRenderer;
+  private readonly resizeObserver: ResizeObserver;
+  private readonly scene = new Scene();
+  private readonly sketches = new Group();
+  private readonly sketchMaterials = {
+    default: new LineMaterial({ color: '#4fb3ff', linewidth: 2 }),
+    selected: new LineMaterial({ color: '#ffb02e', linewidth: 2.5 }),
+  };
+
+  constructor(private readonly container: HTMLElement) {
+    this.renderer = new WebGLRenderer({ alpha: true, antialias: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.append(this.renderer.domElement);
+
+    this.camera.up.set(0, 0, 1);
+    this.camera.zoom = 5;
+    this.camera.far = 2 * CAMERA_DISTANCE;
+    this.camera.position
+      .set(...getViewDirection(HOME_VIEW))
+      .multiplyScalar(CAMERA_DISTANCE);
+
+    this.light.position.set(-0.4, 0.7, 1);
+    this.light.target.position.set(0, 0, -1);
+    this.camera.add(this.light, this.light.target);
+
+    const generator = new PMREMGenerator(this.renderer);
+    this.scene.environment = generator.fromScene(
+      new RoomEnvironment(),
+      0.04,
+    ).texture;
+    this.scene.environmentRotation.x = Math.PI / 2;
+    generator.dispose();
+
+    this.basePlanes.visible = false;
+    this.basePlanes.add(...this.basePlaneObjects);
+
+    this.scene.add(
+      this.camera,
+      new AmbientLight('white', 0.12),
+      this.grid,
+      this.basePlanes,
+      this.bodies,
+      this.sketches,
+      this.highlights,
+    );
+
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.zoomToCursor = true;
+    this.controls.minZoom = 0.05;
+    this.controls.maxZoom = 500;
+    this.controls.addEventListener('change', () => this.onCameraChange());
+    this.controls.addEventListener('start', () =>
+      cancelAnimationFrame(this.animationId),
+    );
+
+    this.resizeObserver = new ResizeObserver(() => this.resize());
+    this.resizeObserver.observe(container);
+    this.setSketchPlane(undefined);
+  }
+
+  dispose(): void {
+    // Cancels the render that may be pending
+    this.isRenderRequested = true;
+    cancelAnimationFrame(this.animationId);
+    this.resizeObserver.disconnect();
+    this.controls.dispose();
+    this.scene.environment?.dispose();
+    // Also frees the geometries, materials and textures
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+    this.renderer.domElement.remove();
+  }
+
+  /** Frames what is visible, from the current direction unless another one is given. */
+  fit(normal?: Point3, plane?: Plane): void {
+    this.scene.updateMatrixWorld();
+    const box = new Box3().setFromObject(this.bodies);
+    this.sketches.children.forEach((sketch) => box.expandByObject(sketch));
+
+    if (box.isEmpty()) {
+      const origin = new Vector3(...(plane?.origin ?? [0, 0, 0]));
+      box.setFromCenterAndSize(
+        origin,
+        new Vector3().setScalar(EMPTY_VIEW_SIZE),
+      );
+    }
+
+    const target = box.getCenter(new Vector3());
+    const angles = normal ? getViewAngles(normal) : this.getAngles();
+    const view = new Matrix4().lookAt(
+      new Vector3(...getViewDirection(angles)),
+      new Vector3(),
+      this.camera.up,
+    );
+    const size = box.applyMatrix4(view.invert()).getSize(new Vector3());
+    const { clientHeight, clientWidth } = this.container;
+
+    this.moveCamera(
+      angles,
+      target,
+      Math.min(clientWidth / size.x, clientHeight / size.y) / FIT_MARGIN,
+    );
+  }
+
+  /** Transform of a cube that shows the orientation of the camera, for CSS. */
+  getCubeTransform(): string {
+    const { elements } = new Matrix4()
+      .makeScale(1, -1, 1)
+      .multiply(new Matrix4().extractRotation(this.camera.matrixWorldInverse));
+    return `matrix3d(${elements.map((value) => value.toFixed(5)).join(',')})`;
+  }
+
+  getPlanePoint(event: MouseEvent, plane: Plane): Point2 | undefined {
+    const normal = new Vector3(...plane.normal);
+    const point = this.castRay(event).ray.intersectPlane(
+      new MathPlane().setFromNormalAndCoplanarPoint(
+        normal,
+        new Vector3(...plane.origin),
+      ),
+      new Vector3(),
+    );
+    return point ? worldToPlane(plane, point.toArray()) : undefined;
+  }
+
+  goHome(): void {
+    this.fit(getViewDirection(HOME_VIEW));
+  }
+
+  pick(event: MouseEvent, filter: PickFilter): PickResult | undefined {
+    const raycaster = this.castRay(event);
+    const { children } =
+      this.pickableBodies.children.length > 0
+        ? this.pickableBodies
+        : this.bodies;
+    const faceHit = raycaster
+      .intersectObjects<BodyFaces>(
+        children.filter((object) => object instanceof BodyFaces),
+      )
+      .at(0);
+    const faceDistance = faceHit?.distance ?? Infinity;
+
+    if (filter === 'plane') {
+      const planeHit = raycaster.intersectObjects(this.basePlaneObjects).at(0);
+
+      if (planeHit && planeHit.distance < faceDistance) {
+        return {
+          kind: 'plane',
+          plane:
+            BASE_PLANES[
+              this.basePlaneObjects.findIndex(
+                (object) => object === planeHit.object,
+              )
+            ],
+        };
+      }
+    }
+
+    if (filter === 'all' || filter === 'edge') {
+      const edgeHit = raycaster
+        .intersectObjects<BodyEdges>(
+          children.filter((object) => object instanceof BodyEdges),
+        )
+        .at(0);
+      // The edges are on the surface, so the closest ones are not always in front
+      const margin = 2 * EDGE_TOLERANCE_PX * this.unitsPerPixel;
+
+      if (edgeHit && edgeHit.distance < faceDistance + margin) {
+        const { body } = edgeHit.object;
+
+        return {
+          bodyId: body.id,
+          index: findGroup(body.edges, edgeHit.faceIndex! * 2),
+          kind: 'edge',
+        };
+      }
+    }
+
+    if (faceHit && filter !== 'edge') {
+      const { body } = faceHit.object;
+
+      return filter === 'body'
+        ? { bodyId: body.id, kind: 'body' }
+        : {
+            bodyId: body.id,
+            index: findGroup(body.faces, faceHit.faceIndex! * 3),
+            kind: 'face',
+          };
+    }
+  }
+
+  /** Position in the viewport of a point of a plane. */
+  project(plane: Plane, point: Point2): Point2 {
+    const { x, y } = new Vector3(...planeToWorld(plane, point)).project(
+      this.camera,
+    );
+    const { clientHeight, clientWidth } = this.container;
+
+    return [((x + 1) / 2) * clientWidth, ((1 - y) / 2) * clientHeight];
+  }
+
+  setBasePlanesVisible(isVisible: boolean): void {
+    this.basePlanes.visible = isVisible;
+    this.requestRender();
+  }
+
+  /** The body at a given index always has the same color. */
+  setBodies(
+    bodies: { body: Body; index: number }[],
+    pickableBodies: Body[],
+    isWireframe: boolean,
+  ): void {
+    clear(this.bodies);
+    clear(this.pickableBodies);
+
+    for (const { body, index } of bodies) {
+      if (!isWireframe) {
+        this.bodies.add(
+          new BodyFaces(
+            body,
+            this.bodyMaterials[index % this.bodyMaterials.length],
+          ),
+        );
+      }
+      this.bodies.add(
+        new BodyEdges(
+          body,
+          !isWireframe && body.edges.length > FACET_EDGES_MIN
+            ? this.facetEdgeMaterial
+            : this.edgeMaterial,
+        ),
+      );
+    }
+    for (const body of pickableBodies) {
+      this.pickableBodies.add(
+        new BodyFaces(body, this.bodyMaterials[0]),
+        new BodyEdges(body, this.edgeMaterial),
+      );
+    }
+    this.edgeMaterial.color.set(isWireframe ? '#a7b6c8' : '#18202a');
+    this.requestRender();
+  }
+
+  setHighlights(
+    highlights: Highlight[],
+    bodies: Body[],
+    hoveredPlane?: BasePlane,
+  ): void {
+    clear(this.highlights);
+
+    for (const { isHovered, item } of highlights) {
+      const body = bodies.find(({ id }) => id === item.bodyId);
+
+      if (!body) {
+        continue;
+      }
+      const { face, hoveredFace, hoveredLine, line } = this.highlightMaterials;
+
+      if (item.kind === 'edge') {
+        this.highlights.add(
+          new BodyEdges(
+            body,
+            isHovered ? hoveredLine : line,
+            body.edges[item.index],
+          ),
+        );
+      } else {
+        this.highlights.add(
+          new BodyFaces(
+            body,
+            isHovered ? hoveredFace : face,
+            item.kind === 'face' ? body.faces[item.index] : undefined,
+          ),
+        );
+      }
+    }
+    this.basePlaneObjects.forEach(({ material }, index) => {
+      material.opacity = BASE_PLANES[index] === hoveredPlane ? 0.5 : 0.2;
+    });
+    this.requestRender();
+  }
+
+  setSketches(sketches: SketchView[]): void {
+    clear(this.sketches);
+
+    for (const { plane, selectedIndex, shapes } of sketches) {
+      this.sketches.add(
+        createSketchObject(plane, shapes, (index) =>
+          index === selectedIndex
+            ? this.sketchMaterials.selected
+            : this.sketchMaterials.default,
+        ),
+      );
+    }
+    this.requestRender();
+  }
+
+  /** Lets the pointer draw instead of rotating the view when a plane is given. */
+  setSketchPlane(plane: Plane | undefined): void {
+    const { normal, origin } = plane ?? createPlane('XY');
+    const { x, y } = getPlaneAxes({ normal });
+
+    this.grid.matrixAutoUpdate = false;
+    this.grid.matrix
+      .makeBasis(new Vector3(...x), new Vector3(...y), new Vector3(...normal))
+      .setPosition(...origin);
+    this.controls.mouseButtons = {
+      LEFT: plane ? null : MOUSE.ROTATE,
+      MIDDLE: plane ? MOUSE.ROTATE : MOUSE.PAN,
+      RIGHT: MOUSE.PAN,
+    };
+    this.controls.touches = {
+      ONE: plane ? null : TOUCH.ROTATE,
+      TWO: TOUCH.DOLLY_PAN,
+    };
+    // Darker bodies let the grid and the sketch stand out
+    this.light.intensity = plane ? 0.3 : 1.3;
+    this.scene.environmentIntensity = plane ? 0.15 : 0.38;
+    this.requestRender();
+  }
+
+  /** Calls the listener each time the camera moves. Returns how to stop. */
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    listener();
+
+    return () => this.listeners.delete(listener);
+  }
+
+  private castRay({ clientX, clientY }: MouseEvent): Raycaster {
+    const { height, left, top, width } = this.container.getBoundingClientRect();
+
+    this.raycaster.setFromCamera(
+      new Vector2(
+        ((clientX - left) / width) * 2 - 1,
+        1 - ((clientY - top) / height) * 2,
+      ),
+      this.camera,
+    );
+    this.raycaster.params.Line2 = { threshold: EDGE_TOLERANCE_PX };
+
+    return this.raycaster;
+  }
+
+  private getAngles(): ViewAngles {
+    const { x, y, z } = this.camera.position
+      .clone()
+      .sub(this.controls.target)
+      .normalize();
+    return { azimuth: Math.atan2(x, -y), polar: Math.acos(z) };
+  }
+
+  private moveCamera(to: ViewAngles, target: Vector3, zoom: number): void {
+    const from = this.getAngles();
+    const fromTarget = this.controls.target.clone();
+    const fromZoom = this.camera.zoom;
+    const start = performance.now();
+    const duration = window.matchMedia('(prefers-reduced-motion: reduce)')
+      .matches
+      ? 1
+      : ANIMATION_MS;
+
+    const animate = () => {
+      const progress = Math.min((performance.now() - start) / duration, 1);
+      const ratio = 1 - (1 - progress) ** 3;
+      const direction = getViewDirection(interpolateAngles(from, to, ratio));
+
+      this.camera.zoom = fromZoom * (zoom / fromZoom) ** ratio;
+      this.controls.target.lerpVectors(fromTarget, target, ratio);
+      this.camera.position
+        .set(...direction)
+        .multiplyScalar(CAMERA_DISTANCE)
+        .add(this.controls.target);
+      this.camera.updateProjectionMatrix();
+      this.controls.update();
+      this.onCameraChange();
+
+      if (progress < 1) {
+        this.animationId = requestAnimationFrame(animate);
+      }
+    };
+    cancelAnimationFrame(this.animationId);
+    animate();
+  }
+
+  private onCameraChange(): void {
+    this.basePlanes.children.forEach((object) =>
+      object.scale.setScalar(BASE_PLANE_SIZE_PX * this.unitsPerPixel),
+    );
+    this.grid.material.uniforms.size.value = this.gridStep;
+    this.camera.updateMatrixWorld();
+    this.listeners.forEach((listener) => listener());
+    this.requestRender();
+  }
+
+  private requestRender(): void {
+    if (!this.isRenderRequested) {
+      this.isRenderRequested = true;
+      requestAnimationFrame(() => {
+        this.isRenderRequested = false;
+        this.renderer.render(this.scene, this.camera);
+      });
+    }
+  }
+
+  private resize(): void {
+    const { clientHeight, clientWidth } = this.container;
+
+    this.camera.left = -clientWidth / 2;
+    this.camera.right = clientWidth / 2;
+    this.camera.top = clientHeight / 2;
+    this.camera.bottom = -clientHeight / 2;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(clientWidth, clientHeight);
+    this.onCameraChange();
+  }
+}
+
+function clear(group: Group): void {
+  group.traverse((object) => {
+    if (object instanceof Mesh) {
+      (object as Mesh).geometry.dispose();
+    }
+  });
+  group.clear();
+}
+
+/** Unit square, scaled so that its size stays the same on the screen. */
+function createBasePlaneObject(
+  basePlane: BasePlane,
+): Mesh<PlaneGeometry, MeshBasicMaterial> {
+  const { normal } = createPlane(basePlane);
+  const { x, y } = getPlaneAxes({ normal });
+  const object = new Mesh(
+    new PlaneGeometry(1, 1).translate(0.5, 0.5, 0),
+    new MeshBasicMaterial({
+      color: '#4fb3ff',
+      depthWrite: false,
+      side: DoubleSide,
+      transparent: true,
+    }),
+  );
+  object.quaternion.setFromRotationMatrix(
+    new Matrix4().makeBasis(
+      new Vector3(...x),
+      new Vector3(...y),
+      new Vector3(...normal),
+    ),
+  );
+  return object;
+}
+
+/** Index of the edge or of the face that contains a point of the mesh. */
+function findGroup(groups: MeshGroup[], position: number): number {
+  return groups.findIndex(
+    ({ count, start }) => position >= start && position < start + count,
+  );
+}

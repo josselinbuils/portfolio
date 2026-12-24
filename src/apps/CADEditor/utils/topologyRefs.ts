@@ -1,0 +1,78 @@
+import { type EdgeRef, type FaceRef, type Point3 } from '../types/Feature';
+import {
+  type Body,
+  type BodyMesh,
+  type MeshEdge,
+  type MeshFace,
+} from '../types/Model';
+import { type Selection } from '../types/Selection';
+import { dot } from './plane';
+
+const TOLERANCE = 1e-3;
+
+export function createEdgeRef(
+  item: Selection,
+  bodies: Body[],
+): EdgeRef | undefined {
+  const edges = bodies.find(({ id }) => id === item.bodyId)?.edges;
+
+  if (edges && item.kind === 'edge') {
+    const { bodyId, index } = item;
+    return { bodyId, center: edges[index].center, count: edges.length, index };
+  }
+}
+
+/** Returns undefined when the item is not a planar face. */
+export function createFaceRef(
+  item: Selection,
+  bodies: Body[],
+): FaceRef | undefined {
+  const faces = bodies.find(({ id }) => id === item.bodyId)?.faces;
+
+  if (faces && item.kind === 'face') {
+    const { bodyId, index } = item;
+    const { center, normal } = faces[index];
+
+    return normal && { bodyId, center, count: faces.length, index, normal };
+  }
+}
+
+/** Finds an edge on a rebuilt body, if it still exists. */
+export function resolveEdge(
+  ref: EdgeRef,
+  { edges }: BodyMesh,
+): MeshEdge | undefined {
+  return resolve(ref, edges, ({ center }) => isClose(center, ref.center));
+}
+
+/** Finds a planar face on a rebuilt body, if it still exists. */
+export function resolveFace(
+  ref: FaceRef,
+  { faces }: BodyMesh,
+): MeshFace | undefined {
+  return resolve(
+    ref,
+    faces,
+    ({ center, normal }) =>
+      normal !== undefined &&
+      isClose(normal, ref.normal) &&
+      Math.abs(dot(center, normal) - dot(ref.center, normal)) < TOLERANCE,
+  );
+}
+
+function isClose(a: Point3, b: Point3): boolean {
+  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < TOLERANCE;
+}
+
+/**
+ * The kernel lists edges and faces in a stable order, so the index holds as
+ * long as only dimensions change. Otherwise only an item that has not moved can
+ * be recognised.
+ */
+function resolve<Item>(
+  { count, index }: EdgeRef,
+  items: Item[],
+  isMatching: (item: Item) => boolean,
+): Item | undefined {
+  return items.length === count ? items[index] : items.find(isMatching);
+}

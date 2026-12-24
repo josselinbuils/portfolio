@@ -1,0 +1,110 @@
+import {
+  type AnyShape,
+  compoundShapes,
+  exportSTEP,
+  makeBaseBox,
+  measureVolume,
+  setOC,
+} from 'replicad';
+import initOpenCascade from 'replicad-opencascadejs';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+import { SAMPLE_FEATURES } from '../../store/sampleFeatures';
+import {
+  type Feature,
+  type FeatureOf,
+  type SketchShape,
+} from '../../types/Feature';
+import { applyFeature, type KernelState } from './applyFeature';
+import { rebuildTimeline } from './rebuildTimeline';
+
+describe('applyFeature', () => {
+  const EMPTY_STATE: KernelState = { bodies: new Map(), sketches: new Map() };
+
+  const rebuild = async (features: Feature[]) =>
+    rebuildTimeline(features, [], EMPTY_STATE, applyFeature, (error) =>
+      error instanceof Error ? error.message : 'Kernel error',
+    );
+
+  const getErrors = (steps: Awaited<ReturnType<typeof rebuild>>) =>
+    steps.flatMap(({ error, feature }) =>
+      error === undefined ? [] : [`${feature.name}: ${error}`],
+    );
+
+  const toDataUrl = async (blob: Blob) =>
+    `data:;base64,${Buffer.from(await blob.arrayBuffer()).toString('base64')}`;
+
+  beforeAll(async () => {
+    setOC(await initOpenCascade({ print: () => {} }));
+  });
+
+  it('rebuilds the sample part when its first sketch changes', async () => {
+    const sketch = SAMPLE_FEATURES[0] as FeatureOf<'sketch'>;
+    const plate = sketch.shapes[0] as Extract<
+      SketchShape,
+      { type: 'rectangle' }
+    >;
+    const steps = await rebuild(SAMPLE_FEATURES);
+    const newSteps = await rebuild(
+      SAMPLE_FEATURES.with(0, {
+        ...sketch,
+        shapes: sketch.shapes.with(0, { ...plate, width: plate.width + 20 }),
+      }),
+    );
+    const getWidth = (items: typeof steps) =>
+      items.at(-1)?.state.bodies.get(SAMPLE_FEATURES[1].id)?.boundingBox.width;
+
+    expect(getErrors(steps)).toEqual([]);
+    expect(getErrors(newSteps)).toEqual([]);
+    expect(getWidth(steps)).toBeCloseTo(plate.width, 3);
+    expect(getWidth(newSteps)).toBeCloseTo(plate.width + 20, 3);
+  });
+
+  it('reads back the STEP and STL files', async () => {
+    const box = makeBaseBox(10, 20, 30);
+    const base = { name: 'Import', type: 'import' } as const;
+    const [step, stl] = await Promise.all([
+      toDataUrl(exportSTEP([{ shape: box }])),
+      toDataUrl(box.blobSTL({ binary: true })),
+    ]);
+    const steps = await rebuild([
+      { ...base, data: step, format: 'step', id: 'step' },
+      { ...base, data: stl, format: 'stl', id: 'stl' },
+    ]);
+    const bodies = [...steps[1].state.bodies.values()];
+
+    expect(getErrors(steps)).toEqual([]);
+    expect(bodies.map(measureVolume)).toEqual([
+      expect.closeTo(6000, 3),
+      expect.closeTo(6000, 3),
+    ]);
+    // The triangles of a same plane are merged
+    expect(bodies.map(({ faces }) => faces.length)).toEqual([6, 6]);
+  });
+
+  it('splits an STL file into bodies, but keeps the cavities', async () => {
+    const createBox = (size: number, z = 0) =>
+      makeBaseBox(size, size, size).translate(0, 0, z);
+
+    const importSTL = async (shape: AnyShape) => {
+      const [{ error, state }] = await rebuild([
+        {
+          data: await toDataUrl(shape.blobSTL({ binary: true })),
+          format: 'stl',
+          id: 'stl',
+          name: 'Import',
+          type: 'import',
+        },
+      ]);
+      expect(error).toBeUndefined();
+      return [...state.bodies.values()].map(measureVolume);
+    };
+
+    expect(
+      await importSTL(compoundShapes([createBox(10), createBox(4, 8)])),
+    ).toEqual([expect.closeTo(1000, 3), expect.closeTo(64, 3)]);
+    expect(await importSTL(createBox(10).cut(createBox(4, 3)))).toEqual([
+      expect.closeTo(936, 3),
+    ]);
+  });
+});

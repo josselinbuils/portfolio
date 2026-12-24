@@ -47,6 +47,19 @@
   --term-bg: rgba(30, 30, 30, 0.9);
   --term-secondary: #c5c5c5;
 
+  /* CADEditor */
+  --cad-bg: #20272f;
+  --cad-accent: #ffb02e;
+  --cad-border: rgb(255 255 255 / 10%);
+  --cad-border-strong: rgb(255 255 255 / 20%);
+  --cad-danger: #ff7a6e;
+  --cad-font-data: 'JetBrainsMono', ui-monospace, SFMono-Regular, Menlo;
+  --cad-font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial;
+  --cad-sketch: #4fb3ff;
+  --cad-surface: rgb(32 39 47 / 92%);
+  --cad-text: #e6ebf1;
+  --cad-text-muted: #9aa7b6;
+
   /* DICOMViewer */
   --dv-bg: black;
   --dv-color: #efefef;
