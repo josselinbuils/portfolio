@@ -2,7 +2,6 @@ import { Logger } from '@/platform/api/Logger';
 
 import { type JamendoResponse } from '../interfaces/JamendoResponse';
 import { type JamendoTrackParameters } from '../interfaces/JamendoTrackParameters';
-import { httpClient } from './httpClient';
 
 export async function requestJamendoAPI<T>(
   path: string,
@@ -19,9 +18,8 @@ export async function requestJamendoAPI<T>(
 
   Logger.info(`-> GET ${url}`);
 
-  const { headers, results } = (await httpClient.get(
-    url,
-  )) as JamendoResponse<T>;
+  const response = await fetch(url);
+  const { headers, results } = (await response.json()) as JamendoResponse<T>;
 
   if (headers.status === 'success') {
     return results;
