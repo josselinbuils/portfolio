@@ -33,11 +33,7 @@ void startServer(async (router) => {
 
   router.use(ASSETS_URL_PATH, express.static(DIST_ASSETS_PATH, options));
   router.use(express.static(DIST_PATH));
-  router.use(
-    ASSETS_URL_PATH,
-    express.static(path.join(PUBLIC_PATH, ASSETS_URL_PATH), options),
-  );
-  // robots.txt, sitemap.xml, llms.txt...: fixed names, so no long-term caching
+  // cv.pdf, robots.txt, sitemap.xml...: fixed names, so no long-term caching
   router.use(express.static(PUBLIC_PATH));
 
   router.use((_, res) => {

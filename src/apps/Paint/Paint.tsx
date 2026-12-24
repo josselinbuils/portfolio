@@ -114,7 +114,7 @@ export const Paint: WindowComponent = ({
     setUndoRedoState({
       redoStack: [],
       undoStack: [
-        ...undoStack.slice(0, UNDO_MAX - 1),
+        ...undoStack.slice(1 - UNDO_MAX),
         context.getImageData(0, 0, canvas.width, canvas.height),
       ],
     });
@@ -156,7 +156,7 @@ export const Paint: WindowComponent = ({
     setUndoRedoState({
       redoStack: redoStack.slice(0, -1),
       undoStack: [
-        ...undoStack.slice(0, UNDO_MAX - 1),
+        ...undoStack.slice(1 - UNDO_MAX),
         context.getImageData(0, 0, canvas.width, canvas.height),
       ],
     });

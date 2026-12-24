@@ -181,7 +181,7 @@ export class AudioController {
   }
 
   private readonly rand = async (): Promise<void> => {
-    const newIndex = Math.round(this.playlist.length * Math.random());
+    const newIndex = Math.floor(this.playlist.length * Math.random());
     const { paused } = this.audioElement;
 
     this.loadMusic(this.playlist[newIndex]);

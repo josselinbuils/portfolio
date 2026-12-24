@@ -15,11 +15,13 @@ export function useKeyMap(
   priority = 1,
 ): void {
   useEffect(() => {
-    if (active) {
-      priorities.push(priority);
+    if (!active) {
+      return;
     }
+    priorities.push(priority);
+
     return () => {
-      priorities.splice(priorities.indexOf(priority));
+      priorities.splice(priorities.indexOf(priority), 1);
     };
   }, [active, priority]);
 
