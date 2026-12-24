@@ -6,7 +6,7 @@ import { WSServer } from './WSServer';
 
 let wsServer: WSServer | undefined;
 
-export default async (router: Router, httpServer: Server) => {
+export default async (_router: Router, httpServer: Server) => {
   if (wsServer === undefined) {
     const server = new WSServer();
     wsServer = server;
@@ -21,6 +21,4 @@ export default async (router: Router, httpServer: Server) => {
       }
     });
   }
-
-  router.get('/ws', (_, res) => res.end());
 };

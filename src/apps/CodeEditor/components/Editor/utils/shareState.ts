@@ -1,38 +1,41 @@
-import { Deferred } from '@josselinbuils/utils/Deferred';
-
 import { type Action } from '@/platform/state/interfaces/Action';
 
 const REOPEN_DELAY_MS = 1000;
 const WS_API_PATHNAME = '/api/CodeEditor/ws';
 
-const clients: { dispatch: (action: Action<any>) => void; id: number }[] = [];
-let wsConnectedDeferred = new Deferred<void>();
+const clients: {
+  dispatch: (action: Action<any>) => void;
+  id: number;
+  onOpen: () => void;
+}[] = [];
 let clientId = -1;
 let reopenTimeoutID: number | undefined;
 let ws: undefined | WebSocket;
-let wsReadyPromise: Promise<unknown> | undefined;
 
-export async function dispatchToServer(action: Action<any>) {
-  await wsConnectedDeferred.promise;
-  ws?.send(JSON.stringify(action));
+/** Ignores the action when disconnected. */
+export function dispatchToServer(action: Action<any>): void {
+  if (ws?.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify(action));
+  }
 }
 
+/**
+ * `onOpen` is called at each connection, as the server knows nothing about the
+ * client then.
+ */
 export function registerClient(
   dispatch: (action: Action<any>) => void,
+  onOpen: () => void,
 ): () => void {
   const id = ++clientId;
 
-  clients.push({ dispatch, id });
-  void openSocket();
+  clients.push({ dispatch, id, onOpen });
+  openSocket();
 
   return () => unregisterClient(id);
 }
 
-async function openSocket(): Promise<void> {
-  // Ensures that the WebSocket server is started
-  wsReadyPromise ??= fetch(WS_API_PATHNAME);
-  await wsReadyPromise;
-
+function openSocket(): void {
   const isAlreadyOpen =
     ws?.readyState === WebSocket.CONNECTING ||
     ws?.readyState === WebSocket.OPEN;
@@ -47,17 +50,12 @@ async function openSocket(): Promise<void> {
   ws = new WebSocket(`${wsProtocol}//${host}${WS_API_PATHNAME}`);
 
   ws.onclose = () => {
-    wsConnectedDeferred = new Deferred<void>();
-
     if (clients.length > 0) {
-      reopenTimeoutID = window.setTimeout(
-        () => void openSocket(),
-        REOPEN_DELAY_MS,
-      );
+      reopenTimeoutID = window.setTimeout(openSocket, REOPEN_DELAY_MS);
     }
   };
   ws.onopen = () => {
-    wsConnectedDeferred.resolve();
+    clients.forEach(({ onOpen }) => onOpen());
   };
   ws.onmessage = (event) => {
     try {

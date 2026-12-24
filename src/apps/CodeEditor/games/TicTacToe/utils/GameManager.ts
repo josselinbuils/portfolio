@@ -41,8 +41,10 @@ export class GameManager {
   constructor() {
     this.grid = getInitialGrid();
     this.subject = new Subject(this.grid);
-    this.unregisterWSClient = registerClient(this.reduce);
-    void dispatchToServer(serverActions.subscribe.create());
+
+    const subscribe = () => dispatchToServer(serverActions.subscribe.create());
+    this.unregisterWSClient = registerClient(this.reduce, subscribe);
+    subscribe();
   }
 
   clean = () => {
@@ -77,7 +79,7 @@ export class GameManager {
     this.subject.next(this.grid);
     this.startCallback?.();
     this.next();
-    void dispatchToServer(serverActions.reset.create());
+    dispatchToServer(serverActions.reset.create());
   };
 
   private checkWinner(noWinnerCallback?: () => unknown): void {
@@ -175,7 +177,7 @@ export class GameManager {
 
     this.grid[y][x] = mark;
     this.subject.next([...this.grid]);
-    void dispatchToServer(serverActions.placeMark.create({ mark, x, y }));
+    dispatchToServer(serverActions.placeMark.create({ mark, x, y }));
 
     this.checkWinner(this.next);
   }
