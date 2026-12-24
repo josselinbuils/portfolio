@@ -1,69 +1,68 @@
-.dicomViewerTitleBar {
-  color: var(--dv-color);
-}
+.window {
+  --title-bar-height: 4.4rem;
 
-.dicomViewerWindow {
   border-color: black;
-  background: black;
+  background: var(--dv-bg);
+
+  .titleBar {
+    font-family: var(--dv-font-ui), sans-serif;
+    color: var(--dv-color);
+
+    h2 {
+      font-family: inherit;
+      font-size: 1.5rem;
+      font-weight: 500;
+    }
+  }
+
+  .designSelect {
+    line-height: 3rem;
+    width: 15rem;
+    height: 3rem;
+    margin-right: 0.8rem;
+    border-radius: var(--dv-radius-sm);
+    background: var(--dv-surface);
+
+    select {
+      padding: 0 3rem 0 1.2rem;
+    }
+  }
 }
 
-.dicomViewer {
+.viewer {
   font-family: var(--dv-font-ui), sans-serif;
-  font-size: 1.3rem;
+  font-size: 1.4rem;
   position: relative;
   display: flex;
   height: 100%;
+  user-select: none;
   color: var(--dv-color);
-
-  * {
-    user-select: none;
-  }
+  container-type: inline-size;
 
   :focus-visible {
-    outline: 0.2rem solid var(--dv-accent-ring);
+    outline: 0.2rem solid var(--dv-accent);
     outline-offset: 0.2rem;
   }
 }
 
-.button {
+:where(.viewer button) {
   font: inherit;
-  position: absolute;
-  z-index: 2;
-  top: 1rem;
-  left: 1rem;
-  padding: var(--spacing-8) var(--spacing-12);
-  color: var(--dv-color);
-  border: 0.1rem solid var(--dv-border);
-  border-radius: var(--dv-radius-sm);
-  outline: none;
-  background: var(--dv-surface);
-  backdrop-filter: blur(0.8rem);
-  box-shadow: var(--dv-shadow);
-  transition:
-    background var(--dv-transition),
-    border-color var(--dv-transition),
-    transform var(--dv-transition);
-
-  &:hover {
-    border-color: var(--dv-border-strong);
-    background: var(--dv-surface-strong);
-  }
-
-  &:active {
-    transform: scale(0.97);
-  }
+  padding: 0;
+  cursor: pointer;
+  color: inherit;
+  border: none;
+  background: none;
 }
 
 .error {
   position: absolute;
   top: 1rem;
   left: 50%;
+  padding: 1.2rem 2rem;
   transform: translateX(-50%);
-  padding: var(--spacing-12) var(--spacing-20);
   color: #ff6b6b;
-  border: 0.1rem solid hsl(0deg 100% 71% / 35%);
+  border: 0.1rem solid rgb(255 107 107 / 35%);
   border-radius: var(--dv-radius-sm);
-  background: var(--dv-surface-strong);
-  backdrop-filter: blur(0.8rem);
+  background: var(--dv-surface);
   box-shadow: var(--dv-shadow);
 }

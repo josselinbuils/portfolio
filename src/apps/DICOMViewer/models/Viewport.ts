@@ -28,6 +28,7 @@ export class Viewport extends Renderable implements CoordinateSpace {
   draft = false;
   height = 0;
   lutComponents?: LUTComponent[] = undefined; // Value needed to be decorated by Renderable
+  peeling = 0; // Transparency of the soft tissues in the tissues view, from 0 to 1
   declare rendererType: RendererType;
   declare viewType: ViewType;
   width = 0;
@@ -85,12 +86,13 @@ export class Viewport extends Renderable implements CoordinateSpace {
     });
   }
 
-  clone(properties: Record<string, any>): Viewport {
+  clone(properties: Partial<Viewport>): Viewport {
     const {
       camera,
       dataset,
       height,
       lutComponents,
+      peeling,
       rendererType,
       viewType,
       width,
@@ -103,6 +105,7 @@ export class Viewport extends Renderable implements CoordinateSpace {
       dataset,
       height,
       lutComponents,
+      peeling,
       rendererType,
       viewType,
       width,

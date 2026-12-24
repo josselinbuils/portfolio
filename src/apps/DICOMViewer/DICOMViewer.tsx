@@ -1,303 +1,122 @@
-import { type JSX } from 'preact';
-import { Suspense } from 'preact/compat';
-import { useCallback, useLayoutEffect, useState } from 'preact/hooks';
+import cn from 'classnames';
+import { useState } from 'preact/hooks';
 
+import { Select } from '@/platform/components/Select/Select';
 import { Window } from '@/platform/components/Window/Window';
 import { type WindowComponent } from '@/platform/components/Window/WindowComponent';
-import { MouseButton } from '@/platform/constants';
-import { lazy } from '@/platform/utils/lazy';
+import { useStoredState } from '@/platform/hooks/useStoredState';
 
-import { AnnotationsElement } from './components/AnnotationsElement/AnnotationsElement';
-import { LeftToolbar } from './components/LeftToolbar/LeftToolbar';
 import { SelectDataset } from './components/SelectDataset/SelectDataset';
-import { ViewportElement } from './components/ViewportElement/ViewportElement';
-import { VIEW_TYPES_WITH_ROTATION } from './constants';
+import { designs } from './designs';
 import classes from './DICOMViewer.module.css';
-import { type Annotations } from './interfaces/Annotations';
-import { type LUTComponent } from './interfaces/LUTComponent';
-import { type MouseTool } from './interfaces/MouseTool';
+import { useDatasetList } from './hooks/useDatasetList';
+import { type DatasetDescriptor } from './interfaces/DatasetDescriptor';
 import { type RendererType } from './interfaces/RendererType';
-import { type ViewportStats } from './interfaces/ViewportStats';
-import { type ViewType } from './interfaces/ViewType';
 import { type Dataset } from './models/Dataset';
 import { Viewport } from './models/Viewport';
-import { getAvailableViewTypes } from './utils/getAvailableViewTypes';
-import { startTool } from './utils/startTool';
-
-const ColorPalette = lazy(
-  async () =>
-    (await import('./components/ColorPalette/ColorPalette')).ColorPalette,
-);
-
-const DEFAULT_RENDERER_TYPE: RendererType = 'WebGPU';
 
 const DICOMViewer: WindowComponent = ({
+  active,
   windowRef,
   ...injectedWindowProps
 }) => {
-  const [activeLeftTool, setActiveLeftTool] = useState<MouseTool>('paging');
-  const [activeRightTool, setActiveRightTool] = useState<MouseTool>('zoom');
-  const [annotations, setAnnotations] = useState<Annotations>({});
-  const [dataset, setDataset] = useState<Dataset>();
+  const [descriptor, setDescriptor] = useState<DatasetDescriptor>();
+  const [designId, setDesignId] = useStoredState('dicom-viewer-design');
   const [errorMessage, setErrorMessage] = useState<string>();
   const [rendererType, setRendererType] = useState<RendererType>(
-    DEFAULT_RENDERER_TYPE,
+    'gpu' in navigator ? 'WebGPU' : 'JavaScript',
   );
   const [viewport, setViewport] = useState<Viewport>();
-  const [viewportStats, setViewportStats] = useState<ViewportStats>();
+  const descriptors = useDatasetList(setErrorMessage);
+  const design = designs.find(({ id }) => id === designId) ?? designs[0];
 
-  useLayoutEffect(() => {
-    if (dataset !== undefined) {
-      try {
-        setViewport((previousViewport) => {
-          if (
-            previousViewport === undefined ||
-            previousViewport.dataset !== dataset
-          ) {
-            const availableViewTypes = getAvailableViewTypes(
-              dataset,
-              rendererType,
-            );
-            const viewType: ViewType = availableViewTypes.includes('skin')
-              ? 'skin'
-              : 'native';
-
-            return Viewport.create(dataset, viewType, rendererType);
-          }
-          // Keeps the camera when only the renderer type changes
-          return previousViewport.clone({ rendererType });
-        });
-        setAnnotations({ datasetName: dataset.name, rendererType });
-      } catch (error) {
-        setErrorMessage('Unable to create viewport');
-        console.error(error);
-      }
+  function openDataset(dataset: Dataset): void {
+    try {
+      changeViewport(
+        Viewport.create(
+          dataset,
+          dataset.is3D ? 'bones' : 'native',
+          rendererType,
+        ),
+      );
+    } catch (error) {
+      setErrorMessage('Unable to create viewport');
+      console.error(error);
     }
-  }, [dataset, rendererType]);
+  }
 
-  useLayoutEffect(() => {
-    if (viewport === undefined) {
-      return;
-    }
-
-    const { viewType, windowCenter, windowWidth } = viewport;
-    const zoom = viewport.getImageZoom();
-
-    if (viewport.is3D()) {
-      setActiveLeftTool('rotate');
-    } else if (viewport.dataset.frames.length > 1) {
-      setActiveLeftTool('paging');
-    } else {
-      setActiveLeftTool('windowing');
-    }
-    setActiveRightTool('zoom');
-
-    setAnnotations((previousAnnotations) => ({
-      ...previousAnnotations,
-      viewType,
-      windowCenter,
-      windowWidth,
-      zoom,
-    }));
-  }, [viewport]);
-
-  useLayoutEffect(
-    () =>
-      setAnnotations((previousAnnotations) => ({
-        ...previousAnnotations,
-        ...viewportStats,
-      })),
-    [viewportStats],
-  );
-
-  useLayoutEffect(() => {
+  function changeViewport(newViewport: Viewport): void {
     setErrorMessage(undefined);
-  }, [dataset, viewport, rendererType]);
+    setViewport(newViewport);
+  }
 
-  const handleViewportResize = useCallback(() => {
+  function selectDataset(newDescriptor: DatasetDescriptor | undefined): void {
+    viewport?.dataset.destroy();
+    setDescriptor(newDescriptor);
+    setErrorMessage(undefined);
+    setViewport(undefined);
+  }
+
+  function switchRendererType(newRendererType: RendererType): void {
     if (viewport !== undefined) {
-      setAnnotations((previousAnnotations) => ({
-        ...previousAnnotations,
-        zoom: viewport.getImageZoom(),
-      }));
-    }
-  }, [viewport]);
+      // The JavaScript renderer does not support the tissues
+      const viewType =
+        newRendererType === 'JavaScript' && viewport.viewType === 'tissues'
+          ? 'bones'
+          : viewport.viewType;
 
-  const setLutComponents = useCallback(
-    (lutComponents: LUTComponent[] | undefined) => {
-      if (viewport !== undefined) {
-        // oxlint-disable-next-line react-hooks/immutability
-        viewport.lutComponents = lutComponents;
-      }
-    },
-    [viewport],
-  );
-
-  function back(): void {
-    if (dataset) {
-      dataset.destroy();
-      setAnnotations({});
-      setDataset(undefined);
-      setRendererType(DEFAULT_RENDERER_TYPE);
-      setViewport(undefined);
-      setViewportStats(undefined);
-    }
-  }
-
-  function render(): JSX.Element | null {
-    if (!dataset) {
-      return (
-        <SelectDataset
-          onDatasetSelected={setDataset}
-          onError={setErrorMessage}
-        />
+      changeViewport(
+        viewport.clone({ rendererType: newRendererType, viewType }),
       );
     }
-    if (viewport) {
-      return (
-        <>
-          <LeftToolbar
-            activeLeftTool={activeLeftTool}
-            activeRightTool={activeRightTool}
-            onToolSelected={selectActiveTool}
-            viewport={viewport}
-          />
-          <ViewportElement
-            onCanvasMouseDown={startActiveTool}
-            onError={setErrorMessage}
-            onResize={handleViewportResize}
-            onStatsUpdate={setViewportStats}
-            viewport={viewport}
-          />
-          {rendererType === 'JavaScript' ||
-          !['bones', 'skin', 'tissues'].includes(viewport.viewType) ? (
-            <Suspense fallback={null}>
-              <ColorPalette
-                onLUTComponentsUpdate={setLutComponents}
-                viewport={viewport}
-              />
-            </Suspense>
-          ) : null}
-          <AnnotationsElement
-            annotations={annotations}
-            availableViewTypes={getAvailableViewTypes(
-              viewport.dataset,
-              rendererType,
-            )}
-            onRendererTypeSwitch={setRendererType}
-            onViewTypeSwitch={switchViewType}
-          />
-        </>
-      );
-    }
-    return null;
-  }
-
-  function selectActiveTool(tool: MouseTool, button: MouseButton): void {
-    switch (button) {
-      case MouseButton.Left:
-        setActiveLeftTool(tool);
-        break;
-      case MouseButton.Right:
-        setActiveRightTool(tool);
-        break;
-      default:
-        throw new Error('Unknown button');
-    }
-  }
-
-  async function startActiveTool(downEvent: MouseEvent): Promise<void> {
-    const toolApplied = await startTool(
-      downEvent,
-      viewport as Viewport,
-      activeLeftTool,
-      'pan',
-      activeRightTool,
-      (tool: MouseTool, ...additionalArgs) => {
-        if (viewport === undefined) {
-          return;
-        }
-        switch (tool) {
-          case 'rotate': {
-            if (!VIEW_TYPES_WITH_ROTATION.includes(viewport.viewType)) {
-              viewport.viewType = 'oblique';
-
-              setAnnotations((previousAnnotations) => ({
-                ...previousAnnotations,
-                viewType: viewport.viewType,
-              }));
-            }
-            setAnnotations((previousAnnotations) => ({
-              ...previousAnnotations,
-              zoom: viewport.getImageZoom(),
-            }));
-            break;
-          }
-
-          case 'windowing': {
-            const { windowCenter, windowWidth } = additionalArgs[0] as {
-              windowCenter: number;
-              windowWidth: number;
-            };
-
-            setAnnotations((previousAnnotations) => ({
-              ...previousAnnotations,
-              windowCenter,
-              windowWidth,
-            }));
-            break;
-          }
-
-          case 'zoom': {
-            const { zoom } = additionalArgs[0] as { zoom: number };
-
-            setAnnotations((previousAnnotations) => ({
-              ...previousAnnotations,
-              zoom,
-            }));
-            break;
-          }
-
-          default:
-            throw new Error('Unknown mouse tool');
-        }
-      },
-      () => {
-        if (viewport !== undefined) {
-          viewport.draft = false;
-        }
-      },
-    );
-    if (viewport !== undefined && toolApplied) {
-      // oxlint-disable-next-line react-hooks/immutability
-      viewport.draft = true;
-    }
-  }
-
-  function switchViewType(viewType: ViewType): void {
-    if (dataset === undefined) {
-      throw new Error('Dataset undefined');
-    }
-    setViewport(Viewport.create(dataset, viewType, rendererType));
+    setRendererType(newRendererType);
   }
 
   return (
     <Window
-      className={classes.dicomViewerWindow}
-      minHeight={550}
-      minWidth={905}
+      active={active}
+      className={cn(classes.window, design.windowClassName)}
+      minHeight={640}
+      minWidth={1000}
       ref={windowRef}
       title="DICOMViewer"
-      titleClassName={classes.dicomViewerTitleBar}
+      titleBarContent={
+        <Select
+          className={classes.designSelect}
+          label="Design"
+          onChange={setDesignId}
+          value={design.id}
+        >
+          {designs.map(({ id, name }) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </Select>
+      }
+      titleClassName={classes.titleBar}
       {...injectedWindowProps}
     >
-      <div className={classes.dicomViewer}>
-        {dataset && (
-          <button className={classes.button} onClick={back} type="button">
-            Back
-          </button>
+      <div className={classes.viewer}>
+        {viewport === undefined ? (
+          <SelectDataset
+            descriptor={descriptor}
+            descriptors={descriptors}
+            onDatasetLoaded={openDataset}
+            onDatasetSelect={selectDataset}
+            onError={setErrorMessage}
+          />
+        ) : (
+          <design.Component
+            active={active}
+            descriptors={descriptors ?? []}
+            onDatasetSelect={selectDataset}
+            onError={setErrorMessage}
+            onRendererTypeSwitch={switchRendererType}
+            onViewportChange={changeViewport}
+            viewport={viewport}
+          />
         )}
-        {render()}
         {errorMessage && <div className={classes.error}>{errorMessage}</div>}
       </div>
     </Window>

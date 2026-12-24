@@ -1,104 +1,42 @@
-import { MouseButton } from '@/platform/constants';
-
 import { type MouseTool } from '../interfaces/MouseTool';
 import { type Viewport } from '../models/Viewport';
+
+/** Starts a tool and returns the listener of the pointer moves. */
+export type ToolStarter = (
+  viewport: Viewport,
+  downEvent: MouseEvent,
+) => (moveEvent: MouseEvent) => void;
+
+const starters: Record<MouseTool, () => Promise<ToolStarter>> = {
+  paging: async () => (await import('./tools/startPaging')).startPaging,
+  pan: async () => (await import('./tools/startPan')).startPan,
+  rotate: async () => (await import('./tools/startRotate')).startRotate,
+  windowing: async () =>
+    (await import('./tools/startWindowing')).startWindowing,
+  zoom: async () => (await import('./tools/startZoom')).startZoom,
+};
 
 export async function startTool(
   downEvent: MouseEvent,
   viewport: Viewport,
-  activeLeftTool: MouseTool,
-  activeMiddleTool?: MouseTool,
-  activeRightTool?: MouseTool,
-  onUpdate?: (tool: MouseTool, ...additionalArgs: unknown[]) => void,
-  onEnd?: () => void,
-): Promise<boolean> {
-  downEvent.preventDefault();
+  tool: MouseTool | ToolStarter,
+): Promise<void> {
+  const abortController = new AbortController();
+  const { signal } = abortController;
 
-  const isMacOS = navigator.platform.indexOf('Mac') !== -1;
-  let tool: MouseTool | undefined;
+  const upListener = () => {
+    abortController.abort();
+    viewport.draft = false;
+  };
+  window.addEventListener('pointerup', upListener, { signal });
+  window.addEventListener('pointercancel', upListener, { signal });
 
-  switch (downEvent.button) {
-    case MouseButton.Left:
-      tool = activeLeftTool;
-      break;
+  const start = typeof tool === 'function' ? tool : await starters[tool]();
 
-    case MouseButton.Middle:
-      tool = activeMiddleTool;
-      break;
-
-    case MouseButton.Right:
-      tool = activeRightTool;
-      break;
-
-    default:
-    // Ignored
+  if (!signal.aborted) {
+    viewport.draft = true;
+    window.addEventListener('pointermove', start(viewport, downEvent), {
+      signal,
+    });
   }
-
-  if (tool === undefined) {
-    return false;
-  }
-
-  const handleToolUpdate = (...args: unknown[]) => onUpdate?.(tool, ...args);
-
-  let moveListener: (moveEvent: MouseEvent) => void;
-
-  switch (tool) {
-    case 'paging': {
-      const { startPaging } = await import('./tools/startPaging');
-      moveListener = startPaging(viewport, downEvent);
-      break;
-    }
-
-    case 'pan': {
-      const { startPan } = await import('./tools/startPan');
-      moveListener = startPan(viewport, downEvent);
-      break;
-    }
-
-    case 'rotate': {
-      const { startRotate } = await import('./tools/startRotate');
-      moveListener = startRotate(viewport, downEvent, handleToolUpdate);
-      break;
-    }
-
-    case 'windowing': {
-      const { startWindowing } = await import('./tools/startWindowing');
-      moveListener = startWindowing(viewport, downEvent, handleToolUpdate);
-      break;
-    }
-
-    case 'zoom': {
-      const { startZoom } = await import('./tools/startZoom');
-      moveListener = startZoom(viewport, downEvent, handleToolUpdate);
-      break;
-    }
-
-    default:
-      throw new Error('Unknown tool');
-  }
-
-  window.addEventListener('mousemove', moveListener);
-
-  if (
-    downEvent.button === MouseButton.Left ||
-    downEvent.button === MouseButton.Middle ||
-    isMacOS
-  ) {
-    const upListener = () => {
-      window.removeEventListener('mousemove', moveListener);
-      window.removeEventListener('mouseup', upListener);
-      onEnd?.();
-    };
-    window.addEventListener('mouseup', upListener);
-  }
-
-  if (downEvent.button === MouseButton.Right && !isMacOS) {
-    const contextMenuListener = () => {
-      window.removeEventListener('mousemove', moveListener);
-      window.removeEventListener('contextmenu', contextMenuListener);
-    };
-    window.addEventListener('contextmenu', contextMenuListener);
-  }
-
-  return true;
 }

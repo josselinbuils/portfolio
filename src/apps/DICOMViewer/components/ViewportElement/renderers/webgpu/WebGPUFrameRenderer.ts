@@ -1,16 +1,21 @@
 import { type VOILUT } from '@/apps/DICOMViewer/interfaces/VOILUT';
+import { type Dataset } from '@/apps/DICOMViewer/models/Dataset';
 import { type Frame } from '@/apps/DICOMViewer/models/Frame';
 import { type Viewport } from '@/apps/DICOMViewer/models/Viewport';
-import { loadVOILUT } from '@/apps/DICOMViewer/utils/loadVOILUT';
 
 import { type Renderer } from '../Renderer';
-import { getDefaultVOILUT } from '../utils/getDefaultVOILUT';
 import { getRenderingProperties } from '../utils/getRenderingProperties';
+import { getVOILUT } from '../utils/getVOILUT';
 import { validateCamera2D } from '../utils/validateCamera2D';
 import shaders from './frameShaders.wgsl?raw';
+import {
+  acquireSharedResources,
+  releaseSharedResources,
+} from './utils/sharedResources';
 
 export class WebGPUFrameRenderer implements Renderer {
   private context?: GPUCanvasContext;
+  private dataset?: Dataset;
   private device?: GPUDevice;
   private lut?: VOILUT;
   private pipeline?: GPURenderPipeline;
@@ -24,29 +29,27 @@ export class WebGPUFrameRenderer implements Renderer {
   }
 
   destroy(): void {
-    this.device?.destroy();
+    if (this.dataset !== undefined) {
+      releaseSharedResources(this.dataset);
+    }
     this.texture?.instance.destroy();
     this.unsubscribeToViewportUpdates?.();
     delete this.context;
+    delete this.dataset;
     delete this.device;
     delete this.pipeline;
     delete this.texture;
   }
 
   async init(viewport: Viewport): Promise<void> {
-    const adapter = await navigator.gpu.requestAdapter();
-
-    if (!adapter) {
-      throw new Error('No appropriate GPUAdapter found.');
-    }
-
-    this.device = await adapter.requestDevice();
-
     const context = this.canvas.getContext('webgpu');
 
     if (context === null) {
       throw new Error('Unable to get WebGPU context.');
     }
+
+    this.dataset = viewport.dataset;
+    this.device = (await acquireSharedResources(this.dataset)).device;
 
     context.configure({
       device: this.device,
@@ -122,10 +125,7 @@ export class WebGPUFrameRenderer implements Renderer {
     }
 
     if (this.lut === undefined || this.lut.windowWidth !== windowWidth) {
-      this.lut =
-        viewport.lutComponents !== undefined
-          ? loadVOILUT(viewport.lutComponents, windowWidth)
-          : getDefaultVOILUT(windowWidth);
+      this.lut = getVOILUT(viewport);
     }
 
     const renderingProperties = getRenderingProperties(viewport);

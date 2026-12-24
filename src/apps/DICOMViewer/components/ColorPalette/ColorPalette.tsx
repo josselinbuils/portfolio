@@ -1,9 +1,6 @@
-import { faPalette } from '@fortawesome/free-solid-svg-icons/faPalette';
 import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-
-import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
 
 import { type LUTComponent } from '../../interfaces/LUTComponent';
 import { type Viewport } from '../../models/Viewport';
@@ -19,40 +16,37 @@ const baseLUTComponents = [
 ] as LUTComponent[];
 
 export type ColorPaletteProps = {
-  onLUTComponentsUpdate: (lutComponents: LUTComponent[] | undefined) => void;
-  viewport: undefined | Viewport;
+  className?: string;
+  open: boolean;
+  viewport: Viewport;
 };
 
 export const ColorPalette: FunctionComponent<ColorPaletteProps> = ({
-  onLUTComponentsUpdate,
+  className,
+  open,
   viewport,
 }) => {
-  const [initialViewportLutComponents, setInitialViewportLutComponents] =
-    useState<LUTComponent[] | undefined>();
   const [activeLUTComponentID, setActiveLUTComponentID] = useState<string>();
   const [lutComponents, setLUTComponents] = useState<LUTComponent[]>([]);
-  const [open, setOpen] = useState(false);
-
-  function toggleOpen() {
-    setOpen(!open);
-
-    if (open) {
-      onLUTComponentsUpdate(initialViewportLutComponents);
-    }
-  }
 
   useEffect(() => {
-    setInitialViewportLutComponents(viewport?.lutComponents);
     setLUTComponents(
-      structuredClone(viewport?.lutComponents ?? baseLUTComponents),
+      structuredClone(viewport.lutComponents ?? baseLUTComponents),
     );
   }, [viewport]);
 
   useEffect(() => {
-    if (open) {
-      onLUTComponentsUpdate(lutComponents);
+    if (!open) {
+      return;
     }
-  }, [lutComponents, onLUTComponentsUpdate, open]);
+    const { lutComponents: initialLUTComponents } = viewport;
+    // oxlint-disable-next-line react-hooks/immutability
+    viewport.lutComponents = lutComponents;
+
+    return () => {
+      viewport.lutComponents = initialLUTComponents;
+    };
+  }, [lutComponents, open, viewport]);
 
   function addLUTComponent(): void {
     setLUTComponents([
@@ -134,31 +128,28 @@ export const ColorPalette: FunctionComponent<ColorPaletteProps> = ({
     setLUTComponents(lutComponents.slice());
   }
 
+  if (!open) {
+    return null;
+  }
+
   return (
-    <div className={cn(classes.colorPalette, { [classes.open]: open })}>
-      <button className={classes.button} onClick={toggleOpen} type="button">
-        <FontAwesomeIcon icon={faPalette} />
-      </button>
-      {open && (
-        <>
-          <GraphPreview
-            activeLUTComponentID={activeLUTComponentID}
-            className={classes.graphPreview}
-            lutComponents={lutComponents}
-            onLUTComponentDrag={dragLUTComponent}
-          />
-          <BarPreview
-            className={classes.barPreview}
-            lutComponents={lutComponents}
-          />
-          <LUTComponentList
-            lutComponents={lutComponents}
-            onLUTComponentAdd={addLUTComponent}
-            onLUTComponentColorChange={setLUTComponentColor}
-            onLUTComponentDelete={deleteLUTComponent}
-          />
-        </>
-      )}
+    <div className={cn(classes.colorPalette, className)}>
+      <GraphPreview
+        activeLUTComponentID={activeLUTComponentID}
+        className={classes.graphPreview}
+        lutComponents={lutComponents}
+        onLUTComponentDrag={dragLUTComponent}
+      />
+      <BarPreview
+        className={classes.barPreview}
+        lutComponents={lutComponents}
+      />
+      <LUTComponentList
+        lutComponents={lutComponents}
+        onLUTComponentAdd={addLUTComponent}
+        onLUTComponentColorChange={setLUTComponentColor}
+        onLUTComponentDelete={deleteLUTComponent}
+      />
     </div>
   );
 };

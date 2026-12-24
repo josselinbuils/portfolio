@@ -71,4 +71,21 @@ describe('Matrix4', () => {
       expect(value).toBeCloseTo([1, 1, 1, 1][index]);
     });
   });
+
+  it('inverts a rotation holding a rounding error', () => {
+    const rotation = [
+      [0.6, -0.8, 0, 300],
+      [0, 1e-17, -1, -287.5],
+      [0.8, 0.6, 1e-17, -40],
+      [0, 0, 0, 1],
+    ];
+    const point = [7.45, -7.85, -287.5, 1];
+    const inverse = M4(rotation).inv();
+
+    M4(inverse)
+      .mulVec(M4(rotation).mulVec(point))
+      .forEach((value, index) => {
+        expect(value).toBeCloseTo(point[index]);
+      });
+  });
 });

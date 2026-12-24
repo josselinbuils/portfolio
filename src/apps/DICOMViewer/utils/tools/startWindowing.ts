@@ -7,7 +7,6 @@ const WINDOW_WIDTH_MIN = 1;
 export function startWindowing(
   viewport: Viewport,
   downEvent: MouseEvent,
-  onWindowing: (values: { windowCenter: number; windowWidth: number }) => void,
 ): (moveEvent: MouseEvent) => void {
   const startX = downEvent.clientX;
   const startY = downEvent.clientY;
@@ -18,17 +17,13 @@ export function startWindowing(
   return (moveEvent: MouseEvent) => {
     const deltaWindowWidth =
       (moveEvent.clientX - startX) * WINDOW_WIDTH_SENSIBILITY;
-    const windowWidth = Math.max(
+
+    viewport.windowWidth = Math.max(
       startWindowWidth + deltaWindowWidth,
       WINDOW_WIDTH_MIN,
     );
-    const windowCenter =
+    viewport.windowCenter =
       startWindowCenter -
       (moveEvent.clientY - startY) * WINDOW_LEVEL_SENSIBILITY;
-
-    viewport.windowWidth = windowWidth;
-    viewport.windowCenter = windowCenter;
-
-    onWindowing({ windowCenter, windowWidth });
   };
 }

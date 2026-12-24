@@ -1,17 +1,15 @@
+import { ZOOM_MAX, ZOOM_MIN } from '../../constants';
 import { type Viewport } from '../../models/Viewport';
 import { changePointSpace } from '../changePointSpace';
 import { V } from '../math/Vector';
 import { isImageCentered } from './utils/isImageCentered';
 
 const ZOOM_LIMIT = 0.07;
-const ZOOM_MAX = 5;
-const ZOOM_MIN = 0.3;
 const ZOOM_SENSIBILITY = 5000;
 
 export function startZoom(
   viewport: Viewport,
   downEvent: MouseEvent,
-  onZoom: (values: { zoom: number }) => void,
 ): (moveEvent: MouseEvent) => void {
   const { camera, dataset, height } = viewport;
   const { volume } = dataset;
@@ -77,7 +75,5 @@ export function startZoom(
       dataset,
     );
     camera.eyePoint = V(camera.lookPoint).sub(direction);
-
-    onZoom({ zoom: viewport.getImageZoom() });
   };
 }

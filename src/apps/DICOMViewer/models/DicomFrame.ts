@@ -22,6 +22,7 @@ export class DicomFrame extends Model {
   declare columns: number;
   declare imageOrientation?: number[][];
   declare imagePosition?: number[];
+  declare modality?: string;
   declare patientName?: string;
   declare photometricInterpretation: PhotometricInterpretation;
   declare pixelData?: Uint8Array;

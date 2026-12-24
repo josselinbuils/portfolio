@@ -52,28 +52,21 @@ export class Matrix4 extends Array<number[]> {
     }
 
     for (let i = 0; i < dim; i += 1) {
+      // Dividing by the biggest pivot avoids amplifying the rounding errors
+      let pivot = i;
+
+      for (let ii = i + 1; ii < dim; ii += 1) {
+        if (Math.abs(C[ii][i]) > Math.abs(C[pivot][i])) {
+          pivot = ii;
+        }
+      }
+      [C[i], C[pivot]] = [C[pivot], C[i]];
+      [I[i], I[pivot]] = [I[pivot], I[i]];
+
       let e = C[i][i];
 
       if (e === 0) {
-        for (let ii = i + 1; ii < dim; ii += 1) {
-          if (C[ii][i] !== 0) {
-            for (let j = 0; j < dim; j++) {
-              e = C[i][j];
-              C[i][j] = C[ii][j];
-              C[ii][j] = e;
-              e = I[i][j];
-              I[i][j] = I[ii][j];
-              I[ii][j] = e;
-            }
-            break;
-          }
-        }
-
-        e = C[i][i];
-
-        if (e === 0) {
-          throw new Error('Matrix not invertible');
-        }
+        throw new Error('Matrix not invertible');
       }
 
       for (let j = 0; j < dim; j++) {

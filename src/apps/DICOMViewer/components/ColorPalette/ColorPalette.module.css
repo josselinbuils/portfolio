@@ -5,33 +5,6 @@
   border-radius: var(--dv-radius-sm);
 }
 
-.button {
-  font-size: 1.9rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 3.4rem;
-  height: 3.4rem;
-  color: var(--dv-color);
-  border: none;
-  border-radius: var(--dv-radius-sm);
-  outline: none;
-  background: transparent;
-  transition:
-    background var(--dv-transition),
-    color var(--dv-transition),
-    transform var(--dv-transition);
-
-  &:hover {
-    color: var(--dv-accent);
-    background: var(--dv-hover);
-  }
-
-  &:active {
-    transform: scale(0.95);
-  }
-}
-
 .graphPreview {
   width: 148px;
   height: 100px;
@@ -40,25 +13,9 @@
 }
 
 .colorPalette {
-  position: absolute;
-  top: 50%;
-  right: 1rem;
-  transform: translateY(-50%);
+  padding: 1.2rem;
   border: 0.1rem solid var(--dv-border);
   border-radius: var(--dv-radius);
   background: var(--dv-surface);
-  backdrop-filter: blur(0.9rem);
   box-shadow: var(--dv-shadow);
-
-  &.open {
-    padding: var(--spacing-12);
-    border-color: var(--dv-border);
-    background: var(--dv-surface-strong);
-
-    .button {
-      margin-top: calc(-1 * var(--spacing-4));
-      margin-bottom: var(--spacing-8);
-      margin-left: calc(-1 * var(--spacing-4));
-    }
-  }
 }

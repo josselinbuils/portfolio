@@ -1,5 +1,6 @@
 import { type Viewport } from '../../models/Viewport';
 import { V } from '../math/Vector';
+import { moveToPosition } from '../slices';
 
 const PAGING_SENSIBILITY = 1.2;
 
@@ -7,41 +8,19 @@ export function startPaging(
   viewport: Viewport,
   downEvent: MouseEvent,
 ): (moveEvent: MouseEvent) => void {
-  const startY = downEvent.clientY;
-  const { camera } = viewport;
-
+  const { camera, dataset } = viewport;
   const direction = camera.getDirection();
-  const startLookPoint = camera.lookPoint;
-  let currentLookPoint = camera.lookPoint;
-
-  const { max, min } = viewport.dataset.getLimitsAlongAxe(direction);
-
-  const correctLookPoint = (point: number[]) => {
-    const correctionVectorNorm = V(point).sub(camera.lookPoint).dot(direction);
-    const correctionVector = V(direction).scale(correctionVectorNorm);
-    return V(camera.lookPoint).add(correctionVector) as number[];
-  };
+  const startPosition = V(camera.lookPoint).dot(direction);
+  const { max, min } = dataset.getLimitsAlongAxe(direction);
 
   return (moveEvent: MouseEvent) => {
     const sensitivity =
       ((max.positionOnAxe - min.positionOnAxe) / viewport.height) *
       PAGING_SENSIBILITY;
-    const deltaPosition = (startY - moveEvent.clientY) * sensitivity;
-    let newLookPoint: number[] = V(startLookPoint).add(
-      V(direction).scale(deltaPosition),
+
+    moveToPosition(
+      viewport,
+      startPosition + (downEvent.clientY - moveEvent.clientY) * sensitivity,
     );
-    const positionOnDirection = V(newLookPoint).dot(direction);
-
-    if (positionOnDirection < min.positionOnAxe) {
-      newLookPoint = correctLookPoint(min.point);
-    } else if (positionOnDirection > max.positionOnAxe) {
-      newLookPoint = correctLookPoint(max.point);
-    }
-
-    if (V(newLookPoint).distance(currentLookPoint) > Number.EPSILON) {
-      camera.lookPoint = newLookPoint;
-      camera.eyePoint = V(camera.lookPoint).sub(direction);
-      currentLookPoint = newLookPoint;
-    }
   };
 }

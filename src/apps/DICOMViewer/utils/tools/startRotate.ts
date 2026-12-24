@@ -1,3 +1,4 @@
+import { VIEW_TYPES_WITH_ROTATION } from '../../constants';
 import { type Camera } from '../../models/Camera';
 import { type Viewport } from '../../models/Viewport';
 import { areFloatEquals } from '../areFloatEquals';
@@ -8,7 +9,6 @@ import { V } from '../math/Vector';
 export function startRotate(
   viewport: Viewport,
   downEvent: MouseEvent,
-  onRotate: () => void,
 ): (moveEvent: MouseEvent) => void {
   if (!viewport.dataset.is3D) {
     throw new Error('Unable to rotate on a 2D dataset');
@@ -82,9 +82,11 @@ export function startRotate(
     camera.eyePoint = V(camera.lookPoint).sub(direction);
     camera.baseFieldOfView = volume.getOrientedDimensionMm(camera.upVector);
 
-    previousVector = currentVector;
+    if (!VIEW_TYPES_WITH_ROTATION.includes(viewport.viewType)) {
+      viewport.viewType = 'oblique';
+    }
 
-    onRotate();
+    previousVector = currentVector;
   };
 }
 

@@ -4,42 +4,52 @@ import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 
 import { MouseButton } from '@/platform/constants';
 import { useElementSize } from '@/platform/hooks/useElementSize';
-import { type Size } from '@/platform/interfaces/Size';
 
+import { ZOOM_MAX, ZOOM_MIN } from '../../constants';
+import { type MouseTool } from '../../interfaces/MouseTool';
 import { type ViewportStats } from '../../interfaces/ViewportStats';
 import { type Viewport } from '../../models/Viewport';
+import { getSlices, moveToSlice } from '../../utils/slices';
+import { startTool, type ToolStarter } from '../../utils/startTool';
 import { type Renderer } from './renderers/Renderer';
 import classes from './ViewportElement.module.css';
 
-const ANNOTATIONS_REFRESH_DELAY = 500;
+const PIXELS_PER_WHEEL_LINE = 20;
+const STATS_REFRESH_DELAY = 500;
+const WHEEL_PIXELS_PER_SLICE = 50;
+const WHEEL_ZOOM_SENSIBILITY = 0.002;
 
 export type ViewportElementProps = {
   className?: string;
-  onCanvasMouseDown?: (downEvent: MouseEvent) => void;
   onError: (message: string) => void;
-  onResize?: (size: Size) => void;
   onStatsUpdate?: (stats: ViewportStats) => void;
+  tools?: (MouseTool | ToolStarter)[]; // Indexed by mouse button
   viewport: Viewport;
 };
 
 export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
   className,
-  onCanvasMouseDown,
   onError,
-  onResize,
   onStatsUpdate,
+  tools,
   viewport,
 }) => {
   const jsCanvasElementRef = useRef<HTMLCanvasElement>(null);
+  const wheelDeltaRef = useRef(0);
   const webGLCanvasElementRef = useRef<HTMLCanvasElement>(null);
   const canvasElementRef =
     viewport.rendererType === 'JavaScript'
       ? jsCanvasElementRef
       : webGLCanvasElementRef;
   const [viewportWidth, viewportHeight] = useElementSize(canvasElementRef);
+  const isVisible = viewportHeight > 0 && viewportWidth > 0;
 
   useEffect(() => {
+    if (!isVisible) {
+      return;
+    }
     const canvasElement = canvasElementRef.current as HTMLCanvasElement;
+    let isActive = true;
     let renderer: Renderer | undefined;
     let frameDurations: number[] = [];
     let renderDurations: number[] = [];
@@ -50,7 +60,12 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
       .then(async (ViewportRenderer) => {
         const newRenderer = new ViewportRenderer(canvasElement);
         await newRenderer.init?.(viewport);
-        renderer = newRenderer;
+
+        if (isActive) {
+          renderer = newRenderer;
+        } else {
+          newRenderer.destroy?.();
+        }
       })
       .catch((error: unknown) => {
         onError(`Unable to instantiate ${viewport.rendererType} renderer.`);
@@ -58,13 +73,7 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
       });
 
     const render = async () => {
-      if (
-        canvasElementRef.current &&
-        renderer &&
-        viewport.isDirty() &&
-        viewport.width > 0 &&
-        viewport.height > 0
-      ) {
+      if (canvasElementRef.current && renderer && viewport.isDirty()) {
         const t = performance.now();
 
         try {
@@ -77,13 +86,17 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
           }
           lastTime = t;
         } catch (error) {
-          onError('Unable to render viewport');
-          console.error(error);
+          if (isActive) {
+            onError('Unable to render viewport');
+            console.error(error);
+          }
           return;
         }
       }
 
-      requestID = window.requestAnimationFrame(() => void render());
+      if (isActive) {
+        requestID = window.requestAnimationFrame(() => void render());
+      }
     };
 
     const statsInterval = window.setInterval(() => {
@@ -115,28 +128,31 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
       }
 
       onStatsUpdate?.(stats);
-    }, ANNOTATIONS_REFRESH_DELAY);
+    }, STATS_REFRESH_DELAY);
 
     void render();
 
     return () => {
+      isActive = false;
       cancelAnimationFrame(requestID);
       clearInterval(statsInterval);
-
-      if (renderer?.destroy) {
-        renderer.destroy();
-      }
+      renderer?.destroy?.();
     };
-  }, [canvasElementRef, onError, onStatsUpdate, viewport]);
+  }, [canvasElementRef, isVisible, onError, onStatsUpdate, viewport]);
 
   useLayoutEffect(() => {
     // oxlint-disable-next-line react-hooks/immutability
     viewport.height = viewportHeight;
     viewport.width = viewportWidth;
-    onResize?.({ height: viewportHeight, width: viewportWidth });
-  }, [onResize, viewport, viewportHeight, viewportWidth]);
+  }, [viewport, viewportHeight, viewportWidth]);
 
-  const mouseDownListener = (downEvent: MouseEvent) => {
+  const pointerDownListener = (downEvent: PointerEvent) => {
+    const tool = tools?.[downEvent.button];
+
+    if (tool === undefined) {
+      return;
+    }
+
     if (downEvent.button === MouseButton.Right) {
       const contextMenuListener = (event: MouseEvent) => {
         event.preventDefault();
@@ -145,7 +161,38 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
       window.addEventListener('contextmenu', contextMenuListener);
     }
 
-    onCanvasMouseDown?.(downEvent);
+    void startTool(downEvent, viewport, tool);
+  };
+
+  const wheelListener = (event: WheelEvent) => {
+    event.preventDefault();
+
+    const { deltaMode, deltaY } = event;
+    const isLineMode = deltaMode === WheelEvent.DOM_DELTA_LINE;
+    const delta = deltaY * (isLineMode ? PIXELS_PER_WHEEL_LINE : 1);
+
+    if (viewport.is3D()) {
+      const { camera } = viewport;
+      const { baseFieldOfView, fieldOfView } = camera;
+
+      // oxlint-disable-next-line react-hooks/immutability
+      camera.fieldOfView = Math.min(
+        Math.max(
+          fieldOfView * Math.exp(delta * WHEEL_ZOOM_SENSIBILITY),
+          baseFieldOfView / ZOOM_MAX,
+        ),
+        baseFieldOfView / ZOOM_MIN,
+      );
+      return;
+    }
+
+    wheelDeltaRef.current += delta;
+    const steps = Math.trunc(wheelDeltaRef.current / WHEEL_PIXELS_PER_SLICE);
+
+    if (steps !== 0) {
+      wheelDeltaRef.current -= steps * WHEEL_PIXELS_PER_SLICE;
+      moveToSlice(viewport, getSlices(viewport).index + steps);
+    }
   };
 
   return (
@@ -154,7 +201,8 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
         height={viewportHeight}
         key={viewport.rendererType}
         onContextMenu={() => false}
-        onMouseDown={mouseDownListener}
+        onPointerDown={pointerDownListener}
+        onWheel={tools && wheelListener}
         ref={canvasElementRef}
         width={viewportWidth}
       />

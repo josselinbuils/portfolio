@@ -1,83 +1,61 @@
-import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
-import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
+import { useLayoutEffect, useState } from 'preact/hooks';
 
 import { Spinner } from '@/platform/components/Spinner/Spinner';
+import { useDynamicRef } from '@/platform/hooks/useDynamicRef';
 import { cancelable } from '@/platform/utils/cancelable';
-import { preloadImage } from '@/platform/utils/preloadImage';
 
 import { type DatasetDescriptor } from '../../interfaces/DatasetDescriptor';
 import { Dataset } from '../../models/Dataset';
+import { DatasetList } from '../DatasetList/DatasetList';
 import { ProgressRing } from './ProgressRing/ProgressRing';
 import classes from './SelectDataset.module.css';
-import { loadDatasetList } from './utils/loadDatasetList';
 
 const WAIT_FOR_FULL_PROGRESS_RING_DELAY_MS = 500;
 
 export type SelectDatasetProps = {
-  onDatasetSelected: (dataset: Dataset) => void;
+  descriptor: DatasetDescriptor | undefined;
+  descriptors: DatasetDescriptor[] | undefined;
+  onDatasetLoaded: (dataset: Dataset) => void;
+  onDatasetSelect: (descriptor: DatasetDescriptor | undefined) => void;
   onError: (message: string) => void;
 };
 
 export const SelectDataset: FunctionComponent<SelectDatasetProps> = ({
-  onDatasetSelected,
+  descriptor,
+  descriptors,
+  onDatasetLoaded,
+  onDatasetSelect,
   onError,
 }) => {
-  const [datasetDescriptor, setDatasetDescriptor] =
-    useState<DatasetDescriptor>();
-  const [datasetDescriptors, setDatasetDescriptors] = useState<
-    DatasetDescriptor[]
-  >([]);
-  const [loading, setLoading] = useState(true);
   const [loadingProgress, setLoadingProgress] = useState(0);
-
-  useEffect(() => {
-    const [datasetsPromise, cancelDatasetsPromise] =
-      cancelable(loadDatasetList());
-    datasetsPromise
-      .then(async (descriptors) => {
-        await Promise.all(
-          descriptors.flatMap(({ previewURL }) =>
-            previewURL ? [preloadImage(previewURL)] : [],
-          ),
-        );
-        return descriptors;
-      })
-      .then(setDatasetDescriptors)
-      .catch((error: unknown) => {
-        onError('Unable to retrieve datasets');
-        setLoading(false);
-        console.error(error);
-      })
-      .finally(() => setLoading(false));
-    return cancelDatasetsPromise;
-  }, [onError]);
+  const listenersRef = useDynamicRef({ onDatasetLoaded, onDatasetSelect });
 
   useLayoutEffect(() => {
-    if (datasetDescriptor === undefined) {
+    if (descriptor === undefined) {
       return;
     }
-    setLoading(true);
     setLoadingProgress(0);
 
     let timeoutID: number | undefined;
     const [framesPromise, cancelFramesPromise] = cancelable(
       import('./utils/loadFrames').then(async ({ loadFrames }) =>
-        loadFrames(datasetDescriptor, setLoadingProgress),
+        loadFrames(descriptor, setLoadingProgress),
       ),
     );
     framesPromise
       .then((dicomFrames) => {
         // Be sure that 100% will be display on the progress ring
-        timeoutID = window.setTimeout(() => {
-          setLoading(false);
-          onDatasetSelected(
-            Dataset.create(datasetDescriptor.name, dicomFrames),
-          );
-        }, WAIT_FOR_FULL_PROGRESS_RING_DELAY_MS);
+        timeoutID = window.setTimeout(
+          () =>
+            listenersRef.current.onDatasetLoaded(
+              Dataset.create(descriptor.name, dicomFrames),
+            ),
+          WAIT_FOR_FULL_PROGRESS_RING_DELAY_MS,
+        );
       })
       .catch((error: unknown) => {
-        setLoading(false);
+        listenersRef.current.onDatasetSelect(undefined);
         onError('Unable to retrieve frames');
         console.error(error);
       });
@@ -86,41 +64,28 @@ export const SelectDataset: FunctionComponent<SelectDatasetProps> = ({
       window.clearTimeout(timeoutID);
       cancelFramesPromise();
     };
-  }, [datasetDescriptor, onDatasetSelected, onError]);
+  }, [descriptor, listenersRef, onError]);
 
-  if (loading) {
-    return datasetDescriptor ? (
+  if (descriptor !== undefined) {
+    return (
       <ProgressRing
         className={classes.progressRing}
-        color="white"
+        color="currentColor"
         progress={loadingProgress}
         radius={50}
         thickness={4}
       />
-    ) : (
-      <Spinner color="white" />
     );
+  }
+
+  if (descriptors === undefined) {
+    return <Spinner color="currentColor" />;
   }
 
   return (
     <div className={classes.selectDataset}>
       <h1>Select the dataset</h1>
-      <div className={classes.container}>
-        {datasetDescriptors.map((descriptor) => (
-          <button
-            className={cn(classes.dataset, { [classes.thd]: descriptor.is3D })}
-            key={descriptor.name}
-            onClick={() => setDatasetDescriptor(descriptor)}
-            type="button"
-          >
-            {descriptor.previewURL ? (
-              <img alt={descriptor.name} src={descriptor.previewURL} />
-            ) : (
-              <span>{descriptor.name}</span>
-            )}
-          </button>
-        ))}
-      </div>
+      <DatasetList descriptors={descriptors} onSelect={onDatasetSelect} />
     </div>
   );
 };

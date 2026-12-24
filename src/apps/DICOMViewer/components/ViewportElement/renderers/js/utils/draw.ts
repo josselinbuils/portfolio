@@ -32,7 +32,7 @@ export function drawLine(
   context: CanvasRenderingContext2D,
   line: number[][],
   color: string,
-  width = 2,
+  width: number,
 ): void {
   context.beginPath();
   context.moveTo(line[0][0], line[0][1]);
@@ -46,7 +46,7 @@ export function drawPoint(
   context: CanvasRenderingContext2D,
   point: number[],
   color: string,
-  radius = 3,
+  radius: number,
 ): void {
   context.beginPath();
   context.arc(point[0], point[1], radius, 0, Math.PI * 2);

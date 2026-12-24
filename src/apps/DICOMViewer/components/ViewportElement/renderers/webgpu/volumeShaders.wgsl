@@ -9,7 +9,11 @@
 @group(0) @binding(8)  var<uniform> volume: Volume;
 @group(0) @binding(9)  var keepTexture: texture_3d<u32>;
 
+const BONES_TARGET_RATIO = 1.1;
 const MIN_FLOAT_VALUE = -2e31;
+
+// The keep mask cleans up the 3D views, slices show all the voxels
+var<private> isMaskEnabled = true;
 
 struct Camera {
   eyePoint: vec3<f32>,
@@ -50,6 +54,7 @@ struct RenderingProperties {
   draft: f32,
   leftLimit: f32,
   lightPoint: vec3<f32>,
+  peeling: f32,
   rightLimit: f32,
   targetRatio: f32,
 }
@@ -74,6 +79,8 @@ fn vertex(@builtin(vertex_index) vertexIndex: u32) -> @builtin(position) vec4<f3
 
 @fragment
 fn fragmentMPR(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
+  isMaskEnabled = false;
+
   let pointLPS = getPointLPS(
     viewport.worldOrigin,
     image.xAxis,
@@ -81,7 +88,13 @@ fn fragmentMPR(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32>
     position[0],
     position[1],
   );
-  let rawValue = getLPSPixelValue(pointLPS);
+
+  // Leaves the surroundings of the slice to the volume box
+  if (!isInVolume(pointLPS)) {
+    discard;
+  }
+
+  let rawValue = max(getLPSPixelValue(pointLPS), properties.leftLimit);
 
   return applyLUT(rawValue, 1);
 }
@@ -99,25 +112,27 @@ fn fragment3D(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> 
   let directionScaled = camera.direction *
     length(volume.voxelSpacing * camera.direction);
 
-    let targetValue = properties.leftLimit +
+    var targetValue = properties.leftLimit +
       (properties.rightLimit - properties.leftLimit) / properties.targetRatio;
 
     // Mode discriminator (targetRatio set in WebGPUVolumeRenderer):
     // bones 1.1, skin 100, tissues 1000. Skin takes the original
     // alpha-compositing path; the gradient-lit, AO-shaded path below is
     // bones-only.
-    let isSkin = properties.targetRatio > 10.0;
 
     // Tissues: HU transfer-function direct volume rendering. Rather than a
     // single iso-surface, march the whole ray and composite each voxel's
     // tissue class (air/lung, fat, soft tissue, contrast, bone)
     // front-to-back, so internal structures show through the
-    // semi-transparent outer tissue. Fully isolated — returns before the
-    // bones/skin iso-surface loop, which stays untouched.
+    // semi-transparent outer tissue. The end of the peeling fades the result
+    // into the lit bones of the loop below.
     let isTissues = properties.targetRatio > 500.0;
+    let isSkin = properties.targetRatio > 10.0 && !isTissues;
+
+    var bonesWeight = 1.0;
+    var tissuesColor = vec3<f32>(0.0);
 
     if (isTissues) {
-      var accumColor = vec3<f32>(0.0);
       var accumAlpha = 0.0;
       var samplePoint = pointLPS;
 
@@ -126,8 +141,15 @@ fn fragment3D(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> 
 
         if (hu > MIN_FLOAT_VALUE) {
           let s = tissueTransfer(hu);
-          let a = s.w * (1.0 - accumAlpha);
-          accumColor += a * s.xyz;
+          var opacity = s.w;
+
+          // Peeling fades everything but the bones
+          if (hu < 300.0) {
+            opacity *= pow(1.0 - properties.peeling, 2.0);
+          }
+
+          let a = opacity * (1.0 - accumAlpha);
+          tissuesColor += a * s.xyz;
           accumAlpha += a;
 
           if (accumAlpha > 0.97) {
@@ -137,7 +159,13 @@ fn fragment3D(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> 
         samplePoint += directionScaled;
       }
 
-      return vec4<f32>(accumColor, 1.0);
+      bonesWeight = smoothstep(0.3, 1.0, properties.peeling);
+
+      if (bonesWeight == 0.0) {
+        return vec4<f32>(tissuesColor, 1.0);
+      }
+      targetValue = properties.leftLimit +
+        (properties.rightLimit - properties.leftLimit) / BONES_TARGET_RATIO;
     }
 
   for (var i: f32 = 0; i < volume.depthVoxels; i += 1) {
@@ -265,13 +293,15 @@ fn fragment3D(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> 
       let rim = pow(1.0 - facing, 3.0);
       bone += vec3<f32>(0.55, 0.24, 0.16) * rim * 0.14;
 
-      let color = clamp(bone, vec3<f32>(0.0), vec3<f32>(1.0));
+      let color = mix(
+        tissuesColor, clamp(bone, vec3<f32>(0.0), vec3<f32>(1.0)), bonesWeight
+      );
 
       return vec4<f32>(color, 1);
     }
     pointLPS += directionScaled;
   }
-  return applyLUT(MIN_FLOAT_VALUE, 0);
+  return vec4<f32>(tissuesColor * (1.0 - bonesWeight), 1.0);
 }
 
 // Maps a Hounsfield value to an emissive colour + per-sample opacity for
@@ -406,7 +436,7 @@ fn getRawValue(pointLPS: vec3<f32>, frameIndex: f32) -> f32 {
     y0 >= 0 && y0 < frame.rows &&
     y1 >= 0 && y1 < frame.rows
   ) {
-    if (textureLoad(
+    if (isMaskEnabled && textureLoad(
       keepTexture,
       vec3<u32>(u32(round(x)), u32(round(y)), frameIndexUnsigned),
       0
@@ -436,6 +466,19 @@ fn getRawValue(pointLPS: vec3<f32>, frameIndex: f32) -> f32 {
       frame.rescaleSlope + frame.rescaleIntercept;
   }
   return MIN_FLOAT_VALUE;
+}
+
+fn isInVolume(pointLPS: vec3<f32>) -> bool {
+  let frame = frames[0];
+  let position = (pointLPS - volume.firstVoxelCenter) / volume.voxelSpacing;
+  let voxel = vec3(
+    dot(position, frame.imageOrientationX),
+    dot(position, frame.imageOrientationY),
+    dot(position, volume.orientationZ),
+  );
+  let size = vec3(frame.columns, frame.rows, f32(arrayLength(&frames)));
+
+  return all(voxel >= vec3(-0.5)) && all(voxel < size - 0.5);
 }
 
 fn linearInterpolate(c0: f32, c1: f32, dist: f32) -> f32 {

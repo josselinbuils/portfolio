@@ -18,13 +18,13 @@ taskbar, and a set of apps written from scratch.
 | Blog        | My blog, [josselinbuils.dev/blog](https://josselinbuils.dev/blog)                                |
 | CADEditor   | A parametric 3D CAD editor: sketches, extrusions, fillets, editable timeline, STEP and STL files |
 | CodeEditor  | A collaborative editor (WebSocket) with TypeScript type info, Prettier formatting and a console  |
-| DICOMViewer | A medical image viewer: 2D slices, axial/coronal/sagittal reslicing and 3D volume rendering      |
+| DICOMViewer | A medical image viewer in 3 designs: slices, linked planes and 3D rendering of bones and tissues |
 | MP3Player   | A royalty-free music player backed by the Jamendo API, with 16 Winamp-inspired themes            |
 | Paint       | A raster image editor: shapes, pencil, paint bucket, lasso, magic wand, text                     |
 | Reddit      | A Reddit reader for a set of subreddits                                                          |
 
-DICOMViewer renders with WebGPU by default; for browsers without it, a JavaScript renderer can be picked from the
-viewer.
+DICOMViewer renders with WebGPU, or in JavaScript for browsers without it. The Reading room design switches between the
+two.
 
 ## Stack
 

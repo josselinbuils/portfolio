@@ -4,6 +4,13 @@ import { changePointSpace } from '@/apps/DICOMViewer/utils/changePointSpace';
 import { getLinePlaneIntersection } from '@/apps/DICOMViewer/utils/math/getLinePlaneIntersection';
 import { V } from '@/apps/DICOMViewer/utils/math/Vector';
 
+// In viewport pixels
+export const BOX_LINE_WIDTH = 2;
+export const BOX_POINT_RADIUS = 3;
+
+export const BOX_OPACITY_BEHIND = 0.2;
+export const BOX_OPACITY_FRONT = 0.4;
+
 export type Line = Point[];
 export type Point = number[];
 

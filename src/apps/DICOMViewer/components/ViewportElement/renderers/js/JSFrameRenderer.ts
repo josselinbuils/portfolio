@@ -1,14 +1,13 @@
 import { type VOILUT } from '@/apps/DICOMViewer/interfaces/VOILUT';
 import { type Frame } from '@/apps/DICOMViewer/models/Frame';
 import { type Viewport } from '@/apps/DICOMViewer/models/Viewport';
-import { loadVOILUT } from '@/apps/DICOMViewer/utils/loadVOILUT';
 
 import { type Renderer } from '../Renderer';
-import { getDefaultVOILUT } from '../utils/getDefaultVOILUT';
 import {
   getRenderingProperties,
   type RenderingProperties,
 } from '../utils/getRenderingProperties';
+import { getVOILUT } from '../utils/getVOILUT';
 import { validateCamera2D } from '../utils/validateCamera2D';
 import { drawImageData } from './utils/draw';
 import { getCanvasRenderingContexts } from './utils/getCanvasRenderingContexts';
@@ -53,10 +52,7 @@ export class JSFrameRenderer implements Renderer {
     validateCamera2D(frame, camera);
 
     if (this.lut === undefined || this.lut.windowWidth !== windowWidth) {
-      this.lut =
-        viewport.lutComponents !== undefined
-          ? loadVOILUT(viewport.lutComponents, windowWidth)
-          : getDefaultVOILUT(windowWidth);
+      this.lut = getVOILUT(viewport);
     }
 
     const { boundedViewportSpace, imageSpace } = renderingProperties;

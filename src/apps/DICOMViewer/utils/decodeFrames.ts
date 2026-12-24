@@ -90,6 +90,7 @@ function loadInstance(file: File): DicomFrame[] {
       columns: parsedFile.uint16('x00280011'),
       imageOrientation: floatStringsToArray(parsedFile, 'x00200037', 3),
       imagePosition: floatStringsToArray(parsedFile, 'x00200032'),
+      modality: parsedFile.string('x00080060'),
       patientName: parsedFile.string('x00100010'),
       photometricInterpretation: parsedFile.string('x00280004'),
       pixelRepresentation: parsedFile.uint16('x00280103'),
