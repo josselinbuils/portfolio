@@ -1,4 +1,3 @@
-import { type RendererType } from '../../../interfaces/RendererType';
 import { type ViewType } from '../../../interfaces/ViewType';
 import { type Dataset } from '../../../models/Dataset';
 import { Viewport } from '../../../models/Viewport';
@@ -8,9 +7,8 @@ import { V } from '../../../utils/math/Vector';
 export function createThumbnail(
   dataset: Dataset,
   viewType: ViewType,
-  rendererType: RendererType,
 ): Viewport {
-  const viewport = Viewport.create(dataset, viewType, rendererType);
+  const viewport = Viewport.create(dataset, viewType);
   const { camera } = viewport;
   const height = camera.baseFieldOfView;
   const width = dataset.volume!.getOrientedDimensionMm(

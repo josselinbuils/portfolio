@@ -40,11 +40,7 @@ export class WebGPUVolumeRenderer implements Renderer {
   private resources?: SharedResources;
   private unsubscribeToViewportUpdates?: () => void;
 
-  constructor(private canvas: HTMLCanvasElement) {
-    if (!('gpu' in navigator)) {
-      throw new Error('WebGPU not supported on this browser.');
-    }
-  }
+  constructor(private canvas: HTMLCanvasElement) {}
 
   destroy(): void {
     if (this.dataset !== undefined) {

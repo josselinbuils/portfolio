@@ -11,7 +11,6 @@ import { VIEW_TYPE_LABELS } from '../../constants';
 import { useViewportUpdates } from '../../hooks/useViewportUpdates';
 import { type DesignProps } from '../../interfaces/DesignProps';
 import { type MouseTool } from '../../interfaces/MouseTool';
-import { type RendererType } from '../../interfaces/RendererType';
 import { type ViewportStats } from '../../interfaces/ViewportStats';
 import { Viewport } from '../../models/Viewport';
 import { getAvailableViewTypes } from '../../utils/getAvailableViewTypes';
@@ -24,8 +23,6 @@ import { SliceOverlay } from './components/SliceOverlay';
 import { Toolbox } from './components/Toolbox';
 import { getDatasetSummary } from './helpers/getDatasetSummary';
 import classes from './ReadingRoom.module.css';
-
-const RENDERER_TYPES: RendererType[] = ['WebGPU', 'JavaScript'];
 
 const ColorPalette = lazy(
   async () => (await import('../ColorPalette/ColorPalette')).ColorPalette,
@@ -42,11 +39,10 @@ export const ReadingRoom: FunctionComponent<DesignProps> = ({
   descriptors,
   onDatasetSelect,
   onError,
-  onRendererTypeSwitch,
   onViewportChange,
   viewport,
 }) => {
-  const { dataset, rendererType, viewType } = viewport;
+  const { dataset, viewType } = viewport;
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const [stats, setStats] = useState<ViewportStats>();
   const [selection, setSelection] = useState<ToolSelection>({ viewport });
@@ -54,8 +50,7 @@ export const ReadingRoom: FunctionComponent<DesignProps> = ({
   useViewportUpdates(viewport);
 
   const isSlice = !viewport.is3D();
-  const isPaletteAvailable = isSlice || rendererType === 'JavaScript';
-  const viewTypes = getAvailableViewTypes(dataset, rendererType);
+  const viewTypes = getAvailableViewTypes(dataset);
 
   if (viewType === 'oblique') {
     viewTypes.push(viewType);
@@ -68,11 +63,7 @@ export const ReadingRoom: FunctionComponent<DesignProps> = ({
 
   function resetView(): void {
     onViewportChange(
-      Viewport.create(
-        dataset,
-        viewType === 'oblique' ? 'axial' : viewType,
-        rendererType,
-      ),
+      Viewport.create(dataset, viewType === 'oblique' ? 'axial' : viewType),
     );
   }
 
@@ -119,7 +110,7 @@ export const ReadingRoom: FunctionComponent<DesignProps> = ({
           viewport={viewport}
         />
         {isSlice && <SliceOverlay viewport={viewport} />}
-        {isPaletteAvailable && (
+        {isSlice && (
           <Suspense fallback={null}>
             <ColorPalette
               className={classes.palette}
@@ -140,18 +131,6 @@ export const ReadingRoom: FunctionComponent<DesignProps> = ({
         {isSlice && <Contrast onError={onError} viewport={viewport} />}
         <section className={classes.rendering}>
           <h2>Rendering</h2>
-          <div className={classes.segments}>
-            {RENDERER_TYPES.map((type) => (
-              <button
-                aria-pressed={type === rendererType}
-                key={type}
-                onClick={() => onRendererTypeSwitch(type)}
-                type="button"
-              >
-                {type}
-              </button>
-            ))}
-          </div>
           <p className={classes.values}>
             <span>{stats?.fps ? `${stats.fps} fps` : '- fps'}</span>
             <span>{stats?.meanRenderDuration?.toFixed(2) ?? '-'} ms</span>
@@ -162,7 +141,7 @@ export const ReadingRoom: FunctionComponent<DesignProps> = ({
         <button className={classes.button} onClick={resetView} type="button">
           Reset view
         </button>
-        {isPaletteAvailable && (
+        {isSlice && (
           <button
             aria-pressed={isPaletteOpen}
             className={classes.button}

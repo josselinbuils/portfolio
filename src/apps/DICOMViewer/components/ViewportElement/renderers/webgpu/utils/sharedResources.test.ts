@@ -4,14 +4,20 @@ import { Dataset } from '@/apps/DICOMViewer/models/Dataset';
 
 import {
   acquireSharedResources,
+  onDeviceLost,
+  onFailure,
   releaseSharedResources,
 } from './sharedResources';
 
 describe('sharedResources', () => {
   const destroy = vi.fn<() => void>();
-  const requestDevice = vi.fn<() => Promise<object>>(async () =>
-    Promise.resolve({ destroy }),
-  );
+  let loseDevice: (info: { message: string; reason: string }) => void;
+  const requestDevice = vi.fn<() => Promise<object>>(async () => {
+    const lost = new Promise((resolve) => {
+      loseDevice = resolve;
+    });
+    return Promise.resolve({ destroy, lost });
+  });
 
   function createDataset(): Dataset {
     return new Dataset({ frames: [], voxelSpacing: [1, 1, 1] });
@@ -60,6 +66,50 @@ describe('sharedResources', () => {
 
     expect(destroy).not.toHaveBeenCalled();
     expect(requestDevice).toHaveBeenCalledOnce();
+  });
+
+  it('gives another device when the first one is lost', async () => {
+    const dataset = createDataset();
+    const lostDatasets: Dataset[] = [];
+    const unsubscribe = onDeviceLost.subscribe((lost) => {
+      lostDatasets.push(lost);
+    });
+    vi.spyOn(console, 'error').mockReturnValue();
+
+    const first = await acquireSharedResources(dataset);
+    loseDevice({ message: 'reset', reason: 'unknown' });
+    await vi.runAllTimersAsync();
+    expect(lostDatasets).toEqual([dataset]);
+
+    releaseSharedResources(dataset);
+    expect(await acquireSharedResources(dataset)).not.toBe(first);
+
+    releaseSharedResources(dataset);
+    await vi.runAllTimersAsync();
+    expect(destroy).toHaveBeenCalledOnce();
+    unsubscribe();
+  });
+
+  it('fails when the devices keep being lost, or without a GPU', async () => {
+    const dataset = createDataset();
+    const fail = vi.fn<() => void>();
+    const unsubscribe = onFailure.subscribe(fail);
+    vi.spyOn(console, 'error').mockReturnValue();
+
+    for (let i = 0; i < 3; i++) {
+      expect(fail).not.toHaveBeenCalled();
+      await acquireSharedResources(dataset);
+      loseDevice({ message: 'reset', reason: 'unknown' });
+      await vi.runAllTimersAsync();
+    }
+    expect(fail).toHaveBeenCalledOnce();
+
+    vi.stubGlobal('navigator', {});
+    await expect(acquireSharedResources(createDataset())).rejects.toThrow(
+      'GPUAdapter',
+    );
+    expect(fail).toHaveBeenCalledTimes(2);
+    unsubscribe();
   });
 
   it('uses a device per dataset', async () => {

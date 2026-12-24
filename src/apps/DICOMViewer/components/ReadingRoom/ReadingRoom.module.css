@@ -340,14 +340,6 @@
 
 .rendering {
   margin-top: auto;
-
-  .segments {
-    background: #0b0e11;
-
-    button {
-      flex-grow: 1;
-    }
-  }
 }
 
 .zoom {

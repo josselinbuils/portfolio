@@ -1,6 +1,6 @@
 import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
-import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 
 import { MouseButton } from '@/platform/constants';
 import { useElementSize } from '@/platform/hooks/useElementSize';
@@ -12,6 +12,7 @@ import { type Viewport } from '../../models/Viewport';
 import { getSlices, moveToSlice } from '../../utils/slices';
 import { startTool, type ToolStarter } from '../../utils/startTool';
 import { type Renderer } from './renderers/Renderer';
+import { onDeviceLost } from './renderers/webgpu/utils/sharedResources';
 import classes from './ViewportElement.module.css';
 
 const PIXELS_PER_WHEEL_LINE = 20;
@@ -34,13 +35,9 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
   tools,
   viewport,
 }) => {
-  const jsCanvasElementRef = useRef<HTMLCanvasElement>(null);
+  const canvasElementRef = useRef<HTMLCanvasElement>(null);
   const wheelDeltaRef = useRef(0);
-  const webGLCanvasElementRef = useRef<HTMLCanvasElement>(null);
-  const canvasElementRef =
-    viewport.rendererType === 'JavaScript'
-      ? jsCanvasElementRef
-      : webGLCanvasElementRef;
+  const [deviceLossCount, setDeviceLossCount] = useState(0);
   const [viewportWidth, viewportHeight] = useElementSize(canvasElementRef);
   const isVisible = viewportHeight > 0 && viewportWidth > 0;
 
@@ -50,6 +47,7 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
     }
     const canvasElement = canvasElementRef.current as HTMLCanvasElement;
     let isActive = true;
+    let isBlank = true;
     let renderer: Renderer | undefined;
     let frameDurations: number[] = [];
     let renderDurations: number[] = [];
@@ -59,7 +57,13 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
     getViewportRenderer(viewport)
       .then(async (ViewportRenderer) => {
         const newRenderer = new ViewportRenderer(canvasElement);
-        await newRenderer.init?.(viewport);
+
+        try {
+          await newRenderer.init?.(viewport);
+        } catch (error) {
+          newRenderer.destroy?.();
+          throw error;
+        }
 
         if (isActive) {
           renderer = newRenderer;
@@ -68,17 +72,22 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
         }
       })
       .catch((error: unknown) => {
-        onError(`Unable to instantiate ${viewport.rendererType} renderer.`);
+        onError('Unable to start the renderer.');
         console.error(error);
       });
 
     const render = async () => {
-      if (canvasElementRef.current && renderer && viewport.isDirty()) {
+      if (
+        canvasElementRef.current &&
+        renderer &&
+        (isBlank || viewport.isDirty())
+      ) {
         const t = performance.now();
 
         try {
           await renderer.render(viewport);
           viewport.makeClean();
+          isBlank = false;
           renderDurations.push(performance.now() - t);
 
           if (lastTime > 0) {
@@ -138,7 +147,25 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
       clearInterval(statsInterval);
       renderer?.destroy?.();
     };
-  }, [canvasElementRef, isVisible, onError, onStatsUpdate, viewport]);
+  }, [
+    canvasElementRef,
+    deviceLossCount,
+    isVisible,
+    onError,
+    onStatsUpdate,
+    viewport,
+  ]);
+
+  // Starts the renderer again
+  useEffect(
+    () =>
+      onDeviceLost.subscribe((dataset) => {
+        if (dataset === viewport.dataset) {
+          setDeviceLossCount((count) => count + 1);
+        }
+      }),
+    [viewport],
+  );
 
   useLayoutEffect(() => {
     // oxlint-disable-next-line react-hooks/immutability
@@ -199,7 +226,6 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
     <div className={cn(classes.viewport, className)}>
       <canvas
         height={viewportHeight}
-        key={viewport.rendererType}
         onContextMenu={() => false}
         onPointerDown={pointerDownListener}
         onWheel={tools && wheelListener}
@@ -213,22 +239,9 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
 async function getViewportRenderer(
   viewport: Viewport,
 ): Promise<new (canvas: HTMLCanvasElement) => Renderer> {
-  switch (viewport.rendererType) {
-    case 'JavaScript':
-      if (viewport.viewType === 'native') {
-        return (await import('./renderers/js/JSFrameRenderer')).JSFrameRenderer;
-      }
-      return (await import('./renderers/js/JSVolumeRenderer')).JSVolumeRenderer;
-
-    case 'WebGPU':
-      if (viewport.viewType === 'native') {
-        return (await import('./renderers/webgpu/WebGPUFrameRenderer'))
-          .WebGPUFrameRenderer;
-      }
-      return (await import('./renderers/webgpu/WebGPUVolumeRenderer'))
+  return viewport.viewType === 'native'
+    ? (await import('./renderers/webgpu/WebGPUFrameRenderer'))
+        .WebGPUFrameRenderer
+    : (await import('./renderers/webgpu/WebGPUVolumeRenderer'))
         .WebGPUVolumeRenderer;
-
-    default:
-      throw new Error('Unknown renderer type');
-  }
 }

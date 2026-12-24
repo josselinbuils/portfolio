@@ -5,7 +5,6 @@ import { useMemo } from 'preact/hooks';
 import { useViewportUpdates } from '../../hooks/useViewportUpdates';
 import { type DesignProps } from '../../interfaces/DesignProps';
 import { type ViewType } from '../../interfaces/ViewType';
-import { getAvailableViewTypes } from '../../utils/getAvailableViewTypes';
 import { getDefaultTool } from '../../utils/getDefaultTool';
 import { getSlices, moveToSlice } from '../../utils/slices';
 import { switchViewType } from '../../utils/switchViewType';
@@ -65,19 +64,18 @@ export const Specimen: FunctionComponent<DesignProps> = ({
   onViewportChange,
   viewport,
 }) => {
-  const { dataset, peeling, rendererType, viewType } = viewport;
+  const { dataset, peeling, viewType } = viewport;
   useViewportUpdates(viewport);
 
-  const viewTypes = getAvailableViewTypes(dataset, rendererType);
   const looks = useMemo(
     () =>
-      LOOKS.filter((look) =>
-        getAvailableViewTypes(dataset, rendererType).includes(look.viewType),
-      ).map((look) => ({
-        ...look,
-        thumbnail: createThumbnail(dataset, look.viewType, rendererType),
-      })),
-    [dataset, rendererType],
+      dataset.is3D
+        ? LOOKS.map((look) => ({
+            ...look,
+            thumbnail: createThumbnail(dataset, look.viewType),
+          }))
+        : [],
+    [dataset],
   );
   // Peeled tissues show the bones
   const currentLook =
@@ -86,7 +84,7 @@ export const Specimen: FunctionComponent<DesignProps> = ({
 
   function renderSlider() {
     if (viewport.is3D()) {
-      return viewTypes.includes('tissues') && viewType !== 'skin' ? (
+      return viewType !== 'skin' ? (
         <Slider
           className={classes.depth}
           end="Bones"

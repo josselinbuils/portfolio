@@ -1,22 +1,32 @@
+import { Subject } from '@josselinbuils/utils/Subject';
+
 import { type Dataset } from '@/apps/DICOMViewer/models/Dataset';
 
+/** A scan that keeps losing its device would block the page again and again. */
+const MAX_LOSSES = 3;
 // Lets the viewports be replaced without sending the volume again
 const RELEASE_DELAY_MS = 1000;
 
 export type SharedResources = {
   device: GPUDevice;
+  /** Tells what belongs to the patient, for the 3D views. */
   keepTexture?: GPUTexture;
   pixelDataTexture?: GPUTexture;
 };
 
-const entries = new Map<
-  Dataset,
-  {
-    promise: Promise<SharedResources>;
-    releaseTimeoutId?: number;
-    useCount: number;
-  }
->();
+type Entry = {
+  lossCount: number;
+  promise?: Promise<SharedResources>;
+  releaseTimeoutId?: number;
+  useCount: number;
+};
+
+/** The resources of the dataset are lost, but can be acquired again. */
+export const onDeviceLost = new Subject<Dataset>();
+/** Nothing can be drawn anymore. */
+export const onFailure = new Subject<void>();
+
+const entries = new Map<Dataset, Entry>();
 
 /** Gives the device and the textures common to all the views of a dataset. */
 export async function acquireSharedResources(
@@ -25,16 +35,18 @@ export async function acquireSharedResources(
   let entry = entries.get(dataset);
 
   if (entry === undefined) {
-    entry = { promise: createSharedResources(), useCount: 0 };
+    entry = { lossCount: 0, useCount: 0 };
     entries.set(dataset, entry);
   }
   window.clearTimeout(entry.releaseTimeoutId);
   entry.useCount++;
+  entry.promise ??= createSharedResources(dataset, entry);
 
   try {
     return await entry.promise;
   } catch (error) {
     entries.delete(dataset);
+    onFailure.next();
     throw error;
   }
 }
@@ -51,17 +63,42 @@ export function releaseSharedResources(dataset: Dataset): void {
     entry.releaseTimeoutId = window.setTimeout(() => {
       entries.delete(dataset);
       // Also destroys the textures
-      void entry.promise.then(({ device }) => device.destroy());
+      void entry.promise?.then(({ device }) => device.destroy());
     }, RELEASE_DELAY_MS);
   }
 }
 
-async function createSharedResources(): Promise<SharedResources> {
-  const adapter = await navigator.gpu.requestAdapter();
+export async function requestAdapter(): Promise<GPUAdapter> {
+  // Missing in the browsers without WebGPU
+  const gpu = navigator.gpu as GPU | undefined;
+  const adapter = await gpu?.requestAdapter();
 
   if (!adapter) {
     throw new Error('No appropriate GPUAdapter found.');
   }
+  return adapter;
+}
 
-  return { device: await adapter.requestDevice() };
+async function createSharedResources(
+  dataset: Dataset,
+  entry: Entry,
+): Promise<SharedResources> {
+  const adapter = await requestAdapter();
+  const device = await adapter.requestDevice();
+
+  void device.lost.then(({ message, reason }) => {
+    if (reason === 'destroyed') {
+      return;
+    }
+    console.error(`GPU device lost: ${message}`);
+    delete entry.promise;
+    entry.lossCount++;
+
+    if (entry.lossCount < MAX_LOSSES) {
+      onDeviceLost.next(dataset);
+    } else {
+      onFailure.next();
+    }
+  });
+  return { device };
 }

@@ -22,12 +22,8 @@ export const Contrast: FunctionComponent<ContrastProps> = ({
 }) => {
   // The clones share the camera of the viewport, hence show the same slice
   const presets = useMemo(() => {
-    const { dataset, rendererType } = viewport;
-    const { windowCenter, windowWidth } = Viewport.create(
-      dataset,
-      'native',
-      rendererType,
-    );
+    const { dataset } = viewport;
+    const { windowCenter, windowWidth } = Viewport.create(dataset, 'native');
 
     return (
       dataset.frames[0].dicom.modality === 'CT'

@@ -29,11 +29,7 @@ describe('slices', () => {
           windowWidth: 256,
         }),
     );
-    return Viewport.create(
-      Dataset.create('slices', dicomFrames),
-      viewType,
-      'JavaScript',
-    );
+    return Viewport.create(Dataset.create('slices', dicomFrames), viewType);
   }
 
   it('gives the slice of the camera in its direction', () => {

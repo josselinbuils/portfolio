@@ -23,8 +23,7 @@ taskbar, and a set of apps written from scratch.
 | Paint       | A raster image editor: shapes, pencil, lasso, text, and an AI object eraser run in the browser   |
 | Reddit      | A Reddit reader for a set of subreddits                                                          |
 
-DICOMViewer renders with WebGPU, or in JavaScript for browsers without it. The Reading room design switches between the
-two.
+DICOMViewer needs WebGPU: without it, a message replaces its content.
 
 ## Stack
 

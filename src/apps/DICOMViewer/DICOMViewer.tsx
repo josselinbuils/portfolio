@@ -10,8 +10,8 @@ import { SelectDataset } from './components/SelectDataset/SelectDataset';
 import { designs } from './designs';
 import classes from './DICOMViewer.module.css';
 import { useDatasetList } from './hooks/useDatasetList';
+import { useHasWebGPU } from './hooks/useHasWebGPU';
 import { type DatasetDescriptor } from './interfaces/DatasetDescriptor';
-import { type RendererType } from './interfaces/RendererType';
 import { type Dataset } from './models/Dataset';
 import { Viewport } from './models/Viewport';
 
@@ -23,21 +23,15 @@ const DICOMViewer: WindowComponent = ({
   const [descriptor, setDescriptor] = useState<DatasetDescriptor>();
   const [designId, setDesignId] = useStoredState('dicom-viewer-design');
   const [errorMessage, setErrorMessage] = useState<string>();
-  const [rendererType, setRendererType] = useState<RendererType>(
-    'gpu' in navigator ? 'WebGPU' : 'JavaScript',
-  );
   const [viewport, setViewport] = useState<Viewport>();
   const descriptors = useDatasetList(setErrorMessage);
+  const hasWebGPU = useHasWebGPU();
   const design = designs.find(({ id }) => id === designId) ?? designs[0];
 
   function openDataset(dataset: Dataset): void {
     try {
       changeViewport(
-        Viewport.create(
-          dataset,
-          dataset.is3D ? 'bones' : 'native',
-          rendererType,
-        ),
+        Viewport.create(dataset, dataset.is3D ? 'bones' : 'native'),
       );
     } catch (error) {
       setErrorMessage('Unable to create viewport');
@@ -57,19 +51,40 @@ const DICOMViewer: WindowComponent = ({
     setViewport(undefined);
   }
 
-  function switchRendererType(newRendererType: RendererType): void {
-    if (viewport !== undefined) {
-      // The JavaScript renderer does not support the tissues
-      const viewType =
-        newRendererType === 'JavaScript' && viewport.viewType === 'tissues'
-          ? 'bones'
-          : viewport.viewType;
-
-      changeViewport(
-        viewport.clone({ rendererType: newRendererType, viewType }),
+  function renderContent() {
+    if (!hasWebGPU) {
+      return (
+        <p className={classes.unavailable}>
+          <strong>WebGPU is not available</strong>
+          DICOMViewer needs it to draw the scans. Try again in a recent browser,
+          with its hardware acceleration turned on.
+        </p>
       );
     }
-    setRendererType(newRendererType);
+
+    return (
+      <>
+        {viewport === undefined ? (
+          <SelectDataset
+            descriptor={descriptor}
+            descriptors={descriptors}
+            onDatasetLoaded={openDataset}
+            onDatasetSelect={selectDataset}
+            onError={setErrorMessage}
+          />
+        ) : (
+          <design.Component
+            active={active}
+            descriptors={descriptors ?? []}
+            onDatasetSelect={selectDataset}
+            onError={setErrorMessage}
+            onViewportChange={changeViewport}
+            viewport={viewport}
+          />
+        )}
+        {errorMessage && <div className={classes.error}>{errorMessage}</div>}
+      </>
+    );
   }
 
   return (
@@ -97,28 +112,7 @@ const DICOMViewer: WindowComponent = ({
       titleClassName={classes.titleBar}
       {...injectedWindowProps}
     >
-      <div className={classes.viewer}>
-        {viewport === undefined ? (
-          <SelectDataset
-            descriptor={descriptor}
-            descriptors={descriptors}
-            onDatasetLoaded={openDataset}
-            onDatasetSelect={selectDataset}
-            onError={setErrorMessage}
-          />
-        ) : (
-          <design.Component
-            active={active}
-            descriptors={descriptors ?? []}
-            onDatasetSelect={selectDataset}
-            onError={setErrorMessage}
-            onRendererTypeSwitch={switchRendererType}
-            onViewportChange={changeViewport}
-            viewport={viewport}
-          />
-        )}
-        {errorMessage && <div className={classes.error}>{errorMessage}</div>}
-      </div>
+      <div className={classes.viewer}>{renderContent()}</div>
     </Window>
   );
 };

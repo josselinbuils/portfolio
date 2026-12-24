@@ -49,13 +49,6 @@ export class Vector extends Array<number> {
     return vector.every((value, index) => areFloatEquals(value, this[index]));
   }
 
-  mul(vector: number[]): this {
-    this[0] *= vector[0];
-    this[1] *= vector[1];
-    this[2] *= vector[2];
-    return this;
-  }
-
   neg(): this {
     return this.scale(-1);
   }

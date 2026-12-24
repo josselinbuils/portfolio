@@ -54,6 +54,23 @@
   background: none;
 }
 
+.unavailable {
+  line-height: 1.5;
+  max-width: 44rem;
+  margin: auto;
+  padding: 2rem;
+  text-align: center;
+  color: var(--dv-text-muted);
+
+  strong {
+    font-size: 2rem;
+    font-weight: 600;
+    display: block;
+    margin-bottom: 0.6rem;
+    color: var(--dv-color);
+  }
+}
+
 .error {
   position: absolute;
   top: 1rem;

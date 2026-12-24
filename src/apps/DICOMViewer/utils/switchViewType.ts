@@ -6,8 +6,8 @@ export function switchViewType(
   viewport: Viewport,
   viewType: ViewType,
 ): Viewport {
-  const { camera, dataset, rendererType } = viewport;
-  const newViewport = Viewport.create(dataset, viewType, rendererType);
+  const { camera, dataset } = viewport;
+  const newViewport = Viewport.create(dataset, viewType);
 
   if (viewport.is3D() && newViewport.is3D() && viewport.viewType !== viewType) {
     newViewport.camera = camera;

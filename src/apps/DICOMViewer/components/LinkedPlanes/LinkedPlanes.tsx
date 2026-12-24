@@ -17,7 +17,7 @@ export const LinkedPlanes: FunctionComponent<DesignProps> = ({
   onViewportChange,
   viewport,
 }) => {
-  const { dataset, rendererType } = viewport;
+  const { dataset } = viewport;
   const [panes, setPanes] = useState(() => createPanes(viewport));
   // The enlarged pane shows the viewport kept from a design to another
   const mainPane = panes.includes(viewport) ? viewport : panes[0];
@@ -40,7 +40,7 @@ export const LinkedPlanes: FunctionComponent<DesignProps> = ({
         </button>
         <strong>{dataset.name}</strong>
         <div className={classes.views3D}>
-          {getAvailableViewTypes(dataset, rendererType)
+          {getAvailableViewTypes(dataset)
             .filter((viewType) => VIEW_TYPES_3D.includes(viewType))
             .map((viewType) => (
               <button
@@ -73,21 +73,18 @@ export const LinkedPlanes: FunctionComponent<DesignProps> = ({
 
 /** The 3D view then the planes, or the only view of a 2D dataset. */
 function createPanes(mainViewport: Viewport): Viewport[] {
-  const { dataset, rendererType, viewType, windowCenter, windowWidth } =
-    mainViewport;
+  const { dataset, viewType, windowCenter, windowWidth } = mainViewport;
 
   if (!dataset.is3D) {
     return [mainViewport];
   }
 
   return [
-    mainViewport.is3D()
-      ? mainViewport
-      : Viewport.create(dataset, 'bones', rendererType),
+    mainViewport.is3D() ? mainViewport : Viewport.create(dataset, 'bones'),
     ...(['axial', 'coronal', 'sagittal'] satisfies ViewType[]).map((plane) =>
       plane === viewType
         ? mainViewport
-        : Viewport.create(dataset, plane, rendererType).clone({
+        : Viewport.create(dataset, plane).clone({
             windowCenter,
             windowWidth,
           }),

@@ -8,7 +8,7 @@ import { V } from '../../../../utils/math/Vector';
  *
  * Coordinates cannot be outside the viewport.
  */
-export type BoundedViewportSpaceCoordinates = {
+type BoundedViewportSpaceCoordinates = {
   imageHeight: number;
   // Dimensions of the image in the viewport space
   imageWidth: number;
@@ -22,27 +22,13 @@ export type BoundedViewportSpaceCoordinates = {
   imageY1: number;
 };
 
-/**
- * Origin: top left corner of the image
- * Unit: image pixel
- *
- * Coordinates cannot be outside the viewport.
- */
-export type ImageSpaceCoordinates = {
+/** Dimensions of the displayed part of the image, in image pixels. */
+type ImageSpaceCoordinates = {
   displayHeight: number;
-  // Dimensions of the image in the image space
   displayWidth: number;
-
-  // Position of the first displayed pixel in the image space
-  displayX0: number;
-  // Position of the last displayed pixel in the image space
-  displayX1: number;
-
-  displayY0: number;
-  displayY1: number;
 };
 
-export type RenderingProperties = {
+type RenderingProperties = {
   boundedViewportSpace: BoundedViewportSpaceCoordinates;
   imageSpace: ImageSpaceCoordinates;
   leftLimit: number;
@@ -54,7 +40,7 @@ export type RenderingProperties = {
  * Origin: top left corner of the viewport
  * Unit: viewport pixel
  */
-export type ViewportSpaceCoordinates = {
+type ViewportSpaceCoordinates = {
   imageHeight: number;
   // Dimensions of the image in the viewport
   imageWidth: number;
@@ -218,16 +204,9 @@ function computeImageSpace(
         1
       : imageHeight - 1;
 
-  const displayWidth = displayX1 - displayX0 + 1;
-  const displayHeight = displayY1 - displayY0 + 1;
-
   return {
-    displayHeight,
-    displayWidth,
-    displayX0,
-    displayX1,
-    displayY0,
-    displayY1,
+    displayHeight: displayY1 - displayY0 + 1,
+    displayWidth: displayX1 - displayX0 + 1,
   };
 }
 

@@ -1,7 +1,6 @@
 import { VIEW_TYPES_3D } from '../constants';
 import { type CoordinateSpace } from '../interfaces/CoordinateSpace';
 import { type LUTComponent } from '../interfaces/LUTComponent';
-import { type RendererType } from '../interfaces/RendererType';
 import { type ViewType } from '../interfaces/ViewType';
 import { V } from '../utils/math/Vector';
 import { Camera } from './Camera';
@@ -29,7 +28,6 @@ export class Viewport extends Renderable implements CoordinateSpace {
   height = 0;
   lutComponents?: LUTComponent[] = undefined; // Value needed to be decorated by Renderable
   peeling = 0; // Transparency of the soft tissues in the tissues view, from 0 to 1
-  declare rendererType: RendererType;
   declare viewType: ViewType;
   width = 0;
   windowCenter = 30;
@@ -53,11 +51,7 @@ export class Viewport extends Renderable implements CoordinateSpace {
     });
   }
 
-  static create(
-    dataset: Dataset,
-    viewType: ViewType,
-    rendererType: RendererType,
-  ): Viewport {
+  static create(dataset: Dataset, viewType: ViewType): Viewport {
     const frame = dataset.frames[Math.floor(dataset.frames.length / 2)];
     const { windowCenter, windowWidth } = frame;
 
@@ -66,20 +60,9 @@ export class Viewport extends Renderable implements CoordinateSpace {
         ? Camera.fromFrame(frame)
         : Camera.fromVolume(dataset.volume as Volume, viewType);
 
-    const lutComponents =
-      viewType === 'skin'
-        ? [
-            { color: [255, 190, 180], end: 125, id: '0', start: -25 },
-            { color: [255, 140, 130], end: 250, id: '1', start: 100 },
-            { color: [255, 255, 255], end: 300, id: '2', start: 215 },
-          ]
-        : undefined;
-
     return new Viewport({
       camera,
       dataset,
-      lutComponents,
-      rendererType,
       viewType,
       windowCenter,
       windowWidth,
@@ -93,7 +76,6 @@ export class Viewport extends Renderable implements CoordinateSpace {
       height,
       lutComponents,
       peeling,
-      rendererType,
       viewType,
       width,
       windowCenter,
@@ -106,7 +88,6 @@ export class Viewport extends Renderable implements CoordinateSpace {
       height,
       lutComponents,
       peeling,
-      rendererType,
       viewType,
       width,
       windowCenter,
