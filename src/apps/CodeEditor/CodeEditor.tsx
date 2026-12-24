@@ -2,6 +2,7 @@ import { faCamera } from '@fortawesome/free-solid-svg-icons/faCamera';
 import { faCircleInfo } from '@fortawesome/free-solid-svg-icons/faCircleInfo';
 import { faFileCirclePlus } from '@fortawesome/free-solid-svg-icons/faFileCirclePlus';
 import { faFolderOpen } from '@fortawesome/free-solid-svg-icons/faFolderOpen';
+import { faTableColumns } from '@fortawesome/free-solid-svg-icons/faTableColumns';
 import { faTimes } from '@fortawesome/free-solid-svg-icons/faTimes';
 import cn from 'classnames';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -13,6 +14,7 @@ import { type WindowComponent } from '@/platform/components/Window/WindowCompone
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
 import { useList } from '@/platform/hooks/useList';
 import { useMemState } from '@/platform/hooks/useMemState';
+import { useStoredState } from '@/platform/hooks/useStoredState';
 import { cancelable } from '@/platform/utils/cancelable';
 import { createDragAndDropHandler } from '@/platform/utils/createDragAndDropHandler';
 
@@ -27,12 +29,19 @@ import { Toolbar } from './components/Toolbar/Toolbar';
 import { PopoverToolButton } from './components/ToolButton/PopoverToolButton';
 import { ToolButton } from './components/ToolButton/ToolButton';
 import { SUPPORTED_LANGUAGES } from './constants';
+import { MatchPanel } from './games/shared/components/MatchPanel';
+import { MatchTabs } from './games/shared/components/MatchTabs';
+import { MatchTools } from './games/shared/components/MatchTools';
+import { MoveList } from './games/shared/components/MoveList';
+import { ShownBoard } from './games/shared/components/ShownBoard';
+import { useMatch } from './hooks/useMatch';
 import { type EditorFile } from './interfaces/EditorFile';
 import { type SupportedLanguage } from './interfaces/SupportedLanguage';
 import { fileSaver } from './utils/fileSaver';
 import { getExtensionFromLanguage } from './utils/getExtensionFromLanguage';
 import { getLanguageService } from './utils/getLanguageService';
 import { highlightCode } from './utils/highlightCode/highlightCode';
+import { Sandbox } from './utils/sandbox/Sandbox';
 import { showShortcuts } from './utils/showShortcuts';
 
 const CodeEditor: WindowComponent = ({
@@ -50,7 +59,9 @@ const CodeEditor: WindowComponent = ({
     x: 0,
     y: 0,
   });
-  const [consoleHeight, setConsoleHeight] = useState('35%');
+  const [chosenConsoleHeight, setChosenConsoleHeight] = useState<string>();
+  const [gameLayout, setGameLayout] = useStoredState('code-editor-game-layout');
+  const [sandbox] = useState(() => new Sandbox());
   const { menuElement, showMenu } = useMenu();
   const consoleElementRef = useRef<HTMLDivElement>(null);
   const resizeStartHandler = createDragAndDropHandler(onResizeStart);
@@ -58,6 +69,13 @@ const CodeEditor: WindowComponent = ({
   const activeFile = files.find(
     ({ name }) => name === activeFilename,
   ) as EditorFile;
+
+  const match = useMatch(activeFile, sandbox);
+  const isPanelDisplayed = match !== undefined && gameLayout === 'panel';
+  const areTabsDisplayed = match !== undefined && !isPanelDisplayed;
+  // The tabs of the levels must not make the game smaller
+  const consoleHeight =
+    chosenConsoleHeight ?? (areTabsDisplayed ? '40%' : '35%');
 
   const newFileMenuItems = SUPPORTED_LANGUAGES.map(({ label, language }) => ({
     onClick: () => createFile(language),
@@ -154,7 +172,7 @@ const CodeEditor: WindowComponent = ({
       const newHeightPercent = consoleStartHeightPercent * (1 + deltaHeight);
       const newHeightBounded = Math.min(Math.max(newHeightPercent, 0), 100);
 
-      setConsoleHeight(`${Math.round(newHeightBounded * 100) / 100}%`);
+      setChosenConsoleHeight(`${Math.round(newHeightBounded * 100) / 100}%`);
     };
   }
 
@@ -211,7 +229,12 @@ const CodeEditor: WindowComponent = ({
       titleClassName={classes.codeEditorTitleBar}
       {...injectedWindowProps}
     >
-      <div className={classes.codeEditor}>
+      <div
+        className={cn(classes.codeEditor, {
+          [classes.withPanel]: isPanelDisplayed,
+        })}
+        style={{ '--console-height': consoleHeight }}
+      >
         <div className={classes.editor}>
           <Toolbar className={classes.toolbar}>
             <PopoverToolButton
@@ -253,6 +276,19 @@ const CodeEditor: WindowComponent = ({
               onClick={showShortcuts}
               title="Show shortcuts"
             />
+            {match && (
+              <ToolButton
+                icon={faTableColumns}
+                onClick={() =>
+                  setGameLayout(isPanelDisplayed ? 'tabs' : 'panel')
+                }
+                title={
+                  isPanelDisplayed
+                    ? 'Show the game in the console'
+                    : 'Show the game beside the code'
+                }
+              />
+            )}
           </Toolbar>
           <Tabs className={classes.tabs}>
             {files.map(({ name }, index) => (
@@ -286,13 +322,29 @@ const CodeEditor: WindowComponent = ({
         <div className={classes.resizeBar} onPointerDown={resizeStartHandler} />
         <Console
           active={active}
-          className={classes.console}
           codeToExec={codeToExec}
-          height={consoleHeight}
+          game={match}
+          header={areTabsDisplayed && <MatchTabs match={match} />}
           ref={consoleElementRef}
+          sandbox={sandbox}
+          showGameLogs={!isPanelDisplayed}
+          tools={match && <MatchTools match={match} />}
         >
-          {!!activeFile.SideComponent && <activeFile.SideComponent />}
+          {areTabsDisplayed && (
+            <>
+              <ShownBoard className={classes.board} match={match} />
+              <div className={classes.verticalBar} />
+              <MoveList match={match} />
+              <div className={classes.verticalBar} />
+            </>
+          )}
         </Console>
+        {isPanelDisplayed && (
+          <>
+            <div className={cn(classes.verticalBar, classes.panelBar)} />
+            <MatchPanel className={classes.panel} match={match} />
+          </>
+        )}
         <StatusBar
           className={classes.statusBar}
           cursorPosition={cursorPosition}

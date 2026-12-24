@@ -1,0 +1,40 @@
+.about {
+  font-size: var(--ce-font-size);
+  box-sizing: border-box;
+  min-height: 7.4rem;
+  padding: var(--spacing-4) var(--spacing-8);
+  color: var(--ce-text-secondary);
+}
+
+.board {
+  flex: 0 0 auto;
+
+  aspect-ratio: 1;
+}
+
+.games {
+  flex: 1 1 0;
+}
+
+.matchPanel {
+  display: flex;
+  overflow: hidden auto;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--ce-bg-secondary);
+}
+
+.separator {
+  flex: 0 0 1rem;
+  box-sizing: border-box;
+  border: 0.1rem solid var(--ce-border-primary);
+  border-right: 0;
+  border-left: 0;
+  background: var(--ce-bg-primary);
+}
+
+.title {
+  display: flex;
+  justify-content: space-between;
+  color: var(--ce-text-primary);
+}

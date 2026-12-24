@@ -10,4 +10,5 @@ export type Log = {
   id: string;
   level: LogLevel;
   message: (JSX.Element | string)[];
+  onClick?: () => void;
 };

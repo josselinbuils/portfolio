@@ -13,6 +13,13 @@
       format('truetype');
 }
 
+.board {
+  flex: 0 0 auto;
+  height: 100%;
+  background: var(--ce-bg-secondary);
+  aspect-ratio: 1;
+}
+
 .close {
   margin-left: 0.7rem;
 }
@@ -29,23 +36,24 @@
 .codeEditor {
   font-family: var(--ce-font-family), monospace;
   line-height: var(--ce-line-height);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 1rem var(--console-height) auto;
+  grid-template-columns: minmax(0, 1fr);
   box-sizing: border-box;
   width: 100%;
   height: 100%;
-}
 
-.console {
-  flex-grow: 0;
-  flex-shrink: 0;
+  & > * {
+    grid-column: 1;
+  }
+
+  &.withPanel {
+    grid-template-columns: minmax(0, 1fr) 1rem 33%;
+  }
 }
 
 .editor {
   position: relative;
-  flex-grow: 1;
-  flex-shrink: 1;
   color: var(--ce-text-secondary);
   background: var(--ce-bg-secondary);
 }
@@ -74,15 +82,28 @@ ul.newFileMenu {
   transform: translate(-50%, -50%);
 }
 
+.codeEditor > .panel {
+  grid-row: 1 / 4;
+  grid-column: 3;
+}
+
+.codeEditor > .panelBar {
+  grid-row: 1 / 4;
+  grid-column: 2;
+}
+
 .resizeBar {
   z-index: 1;
-  flex: 0 0 1rem;
   box-sizing: border-box;
   cursor: row-resize;
   color: var(--ce-text-primary);
   border-top: 0.1rem solid var(--ce-border-primary);
   border-bottom: 0.1rem solid var(--ce-border-primary);
   background: var(--ce-bg-primary);
+}
+
+.codeEditor > .statusBar {
+  grid-column: 1 / -1;
 }
 
 .tabs {
@@ -99,4 +120,12 @@ ul.newFileMenu {
   bottom: 0;
   left: 0;
   width: var(--ce-toolbar-width);
+}
+
+.verticalBar {
+  flex: 0 0 1rem;
+  box-sizing: border-box;
+  border: solid var(--ce-border-primary);
+  border-width: 0 0.1rem;
+  background: var(--ce-bg-primary);
 }

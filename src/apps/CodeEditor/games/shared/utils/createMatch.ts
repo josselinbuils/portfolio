@@ -1,0 +1,195 @@
+import { createStore, type StoreApi } from 'zustand/vanilla';
+
+import { type Sandbox, type SandboxGame } from '../../../utils/sandbox/Sandbox';
+import {
+  type GameDefinition,
+  type Level,
+  type PlayedGame,
+} from '../interfaces';
+import { formatTime } from './formatTime';
+import { getShownGame } from './getShownGame';
+import { loadProgress, saveProgress } from './helpers/progress';
+import { getScore, getSlowestTime, playSeries } from './playSeries';
+
+const REPLAY_INTERVAL_MS = 320;
+
+/** Series of games played by the code of the user, shared by both layouts. */
+export type Match = SandboxGame &
+  StoreApi<MatchState> & {
+    definition: GameDefinition;
+    replay: (gameIndex?: number) => void;
+    selectLevel: (id: number) => void;
+    selectMove: (moveCount: number) => void;
+  };
+
+export type MatchState = {
+  beatenLevelIds: number[];
+  /** Games of the current series, the last one being in progress if running. */
+  games: PlayedGame[];
+  isRunning: boolean;
+  level: Level;
+  /** Game chosen by the user, the last move being shown if there is none. */
+  view?: MatchView;
+};
+
+export type MatchView = {
+  gameIndex: number;
+  isReplaying: boolean;
+  moveCount: number;
+};
+
+export function createMatch(
+  definition: GameDefinition,
+  sandbox: Sandbox,
+): Match {
+  const { api, levels, storageKey } = definition;
+  const progress = loadProgress(storageKey);
+
+  const store = createStore<MatchState>(() => ({
+    beatenLevelIds: progress.beatenLevelIds,
+    games: [],
+    isRunning: false,
+    level: levels.find(({ id }) => id === progress.levelId) ?? levels[0],
+  }));
+  const { getState, setState } = store;
+
+  let replayIntervalId: ReturnType<typeof setInterval> | undefined;
+
+  function save(): void {
+    const { beatenLevelIds, level } = getState();
+    saveProgress(storageKey, { beatenLevelIds, levelId: level.id });
+  }
+
+  function show(view: MatchView | undefined): void {
+    clearInterval(replayIntervalId);
+    setState({ view });
+
+    if (view?.isReplaying) {
+      replayIntervalId = setInterval(showNextMove, REPLAY_INTERVAL_MS);
+    }
+  }
+
+  function showNextMove(): void {
+    const { games, isRunning, view } = getState();
+
+    if (view && view.moveCount < games[view.gameIndex].game.history.length) {
+      setState({ view: { ...view, moveCount: view.moveCount + 1 } });
+    } else {
+      show(view && !isRunning ? { ...view, isReplaying: false } : undefined);
+    }
+  }
+
+  function replay(gameIndex = getShownGame(getState()).gameIndex): void {
+    const played = getState().games.at(gameIndex);
+
+    if (played !== undefined) {
+      const isReplaying = !matchMedia('(prefers-reduced-motion: reduce)')
+        .matches;
+
+      show({
+        gameIndex,
+        isReplaying,
+        moveCount: isReplaying ? 0 : played.game.history.length,
+      });
+    }
+  }
+
+  function selectLevel(id: number): void {
+    if (getState().isRunning) {
+      sandbox.stop();
+    }
+    show(undefined);
+    setState({ games: [], level: levels.find((level) => level.id === id) });
+    save();
+  }
+
+  function selectMove(moveCount: number): void {
+    const { gameIndex } = getShownGame(getState());
+    show({ gameIndex, isReplaying: false, moveCount });
+  }
+
+  function logGame(played: PlayedGame, index: number): void {
+    const { history, result } = played.game;
+
+    sandbox.log(
+      `Game ${index + 1} ${result} in ${history.length} moves, slowest ${formatTime(getSlowestTime([played]))}`,
+      () => {
+        if (getState().games[index] === played) {
+          replay(index);
+        }
+      },
+    );
+  }
+
+  function endSeries(level: Level, games: PlayedGame[]): void {
+    const { beatenLevelIds } = getState();
+    const score = getScore(games);
+    const isBeaten = level.isBeaten(score);
+    const nextLevel = levels.find(({ id }) => id === level.id + 1);
+    const lostIndex = games.findIndex(({ game }) => game.result === 'lost');
+    const gameIndex = lostIndex === -1 ? games.length - 1 : lostIndex;
+
+    if (isBeaten && !beatenLevelIds.includes(level.id)) {
+      setState({ beatenLevelIds: [...beatenLevelIds, level.id] });
+      save();
+    }
+    if (getState().view === undefined) {
+      show({
+        gameIndex,
+        isReplaying: false,
+        moveCount: games[gameIndex].game.history.length,
+      });
+    }
+    sandbox.log(
+      `Level ${level.id} ${isBeaten ? '' : 'not '}beaten: ${score.won} won, ${score.drawn} drawn, ${score.lost} lost, slowest move ${formatTime(getSlowestTime(games))}.${
+        isBeaten && nextLevel !== undefined
+          ? ` Next: ${nextLevel.name.toLowerCase()}.`
+          : ''
+      }`,
+    );
+  }
+
+  async function play(signal: AbortSignal): Promise<void> {
+    const { level } = getState();
+    const computer = definition.createComputer(level);
+    let loggedGameCount = 0;
+
+    show(undefined);
+    setState({ games: [], isRunning: true });
+    signal.addEventListener('abort', () => setState({ isRunning: false }));
+    sandbox.log(
+      `Level ${level.id}, ${level.name.toLowerCase()}: ${level.goal}`,
+    );
+
+    try {
+      const playedGames = await playSeries({
+        level,
+        onProgress: (games) => {
+          setState({ games });
+
+          while (games[loggedGameCount]?.game.result !== undefined) {
+            logGame(games[loggedGameCount], loggedGameCount);
+            loggedGameCount++;
+          }
+        },
+        players: {
+          computer: computer.askMove,
+          user: (game) => definition.askUser(game, level, sandbox.ask),
+        },
+        signal,
+        startGame: definition.createSeries(level),
+      });
+
+      setState({ isRunning: false });
+      endSeries(level, playedGames);
+    } catch (error) {
+      if (!signal.aborted) {
+        sandbox.fail((error as Error).message);
+      }
+    } finally {
+      computer.stop();
+    }
+  }
+
+  return { ...store, api, definition, play, replay, selectLevel, selectMove };
+}

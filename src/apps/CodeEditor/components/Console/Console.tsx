@@ -1,49 +1,85 @@
 import { faPlay } from '@fortawesome/free-solid-svg-icons/faPlay';
+import { faStop } from '@fortawesome/free-solid-svg-icons/faStop';
 import { faTrash } from '@fortawesome/free-solid-svg-icons/faTrash';
-import cn from 'classnames';
-import { type Ref } from 'preact';
-import { type PropsWithChildren, Suspense } from 'preact/compat';
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { type ComponentChildren, type Ref } from 'preact';
+import { type PropsWithChildren } from 'preact/compat';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'preact/hooks';
 
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
 import { useList } from '@/platform/hooks/useList';
 
+import { type SandboxLog } from '../../utils/sandbox/interfaces';
+import { type Sandbox, type SandboxGame } from '../../utils/sandbox/Sandbox';
 import { Shortcut } from '../Shortcut/Shortcut';
 import { Toolbar } from '../Toolbar/Toolbar';
 import { ToolButton } from '../ToolButton/ToolButton';
-import { Loader } from './components/Loader';
 import { Logs } from './components/Logs/Logs';
 import classes from './Console.module.css';
 import { type Log } from './Log';
+import { createLog } from './utils/createLog';
 import { decorateConsole } from './utils/decorateConsole';
-import { execCode } from './utils/execCode';
 import { observeMutations } from './utils/observeMutations';
+
+const MAX_LOGS = 1000;
 
 export type ConsoleProps = PropsWithChildren & {
   active: boolean;
-  className?: string;
   codeToExec: string | undefined;
-  height: string;
+  /** Game that the code can start. */
+  game?: SandboxGame;
+  /** Displayed above the logs. */
+  header?: ComponentChildren;
   ref?: Ref<HTMLDivElement>;
+  sandbox: Sandbox;
+  showGameLogs: boolean;
+  tools?: ComponentChildren;
 };
 
 export const Console = ({
   active,
   children,
-  className,
   codeToExec = '',
-  height,
+  game,
+  header,
   ref,
+  sandbox,
+  showGameLogs,
+  tools,
 }: ConsoleProps) => {
   const [logs, logManager] = useList<Log>([]);
-  const [loading, setLoading] = useState(false);
+  const [running, setRunning] = useState(false);
   const logsElementRef = useRef<HTMLDivElement>(null);
+
+  const addLog = useCallback(
+    (sandboxLog: SandboxLog) => {
+      const log = createLog(sandboxLog);
+      logManager.set((currentLogs) => [...currentLogs, log].slice(-MAX_LOGS));
+    },
+    [logManager],
+  );
 
   useEffect(() => {
     if (active) {
-      return decorateConsole(logManager);
+      return decorateConsole(addLog);
     }
-  }, [active, logManager]);
+  }, [active, addLog]);
+
+  useEffect(() => sandbox.logs.subscribe(addLog), [addLog, sandbox]);
+
+  useEffect(() => {
+    const unsubscribe = sandbox.running.subscribe(setRunning);
+
+    return () => {
+      unsubscribe();
+      sandbox.stop();
+    };
+  }, [sandbox]);
 
   useLayoutEffect(() => {
     const logsElement = logsElementRef.current as HTMLElement;
@@ -53,31 +89,31 @@ export const Console = ({
     });
   }, []);
 
-  useKeyMap(
-    {
-      'CtrlCmd+E': () => execCode(codeToExec),
-    },
-    active,
-  );
+  function toggleRun(): void {
+    if (running) {
+      sandbox.stop();
+    } else if (codeToExec) {
+      sandbox.run(codeToExec, game);
+    }
+  }
+
+  useKeyMap({ 'CtrlCmd+E': toggleRun }, active);
 
   return (
-    <div
-      className={cn(classes.console, className)}
-      ref={ref}
-      style={{ flexBasis: height }}
-    >
+    <div className={classes.console} ref={ref}>
       <Toolbar className={classes.toolbar}>
         <ToolButton
-          disabled={!codeToExec}
-          icon={faPlay}
-          onClick={() => execCode(codeToExec)}
+          disabled={!running && !codeToExec}
+          icon={running ? faStop : faPlay}
+          onClick={toggleRun}
           title={
             <>
-              Execute&nbsp;
+              {running ? 'Stop' : 'Execute'}&nbsp;
               <Shortcut keys={['CtrlCmd', 'E']} />
             </>
           }
         />
+        {tools}
         <ToolButton
           disabled={logs.length === 0}
           icon={faTrash}
@@ -85,15 +121,21 @@ export const Console = ({
           title="Clear"
         />
       </Toolbar>
-      {children !== undefined && (
-        <>
-          <Suspense fallback={<Loader onStateChange={setLoading} />}>
-            {children}
-          </Suspense>
-          {!loading && <div className={classes.separator} />}
-        </>
-      )}
-      <Logs className={classes.logs} logs={logs} ref={logsElementRef} />
+      <div className={classes.content}>
+        {header}
+        <div className={classes.body}>
+          {children}
+          <Logs
+            className={classes.logs}
+            logs={
+              showGameLogs
+                ? logs
+                : logs.filter(({ onClick }) => onClick === undefined)
+            }
+            ref={logsElementRef}
+          />
+        </div>
+      </div>
     </div>
   );
 };

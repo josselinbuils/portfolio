@@ -1,0 +1,28 @@
+.header {
+  display: flex;
+  container-type: inline-size;
+  background: var(--ce-bg-primary);
+}
+
+.levels {
+  flex: 0 0 auto;
+}
+
+.name {
+  @container (max-width: 95rem) {
+    display: none;
+  }
+}
+
+.status {
+  font-size: var(--ce-font-size);
+  line-height: calc(var(--ce-tabs-height) - 0.1rem);
+  overflow: hidden;
+  flex: 1 1 0;
+  padding: 0 var(--spacing-12);
+  text-align: right;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ce-text-primary);
+  border-bottom: 0.1rem solid var(--ce-border-primary);
+}

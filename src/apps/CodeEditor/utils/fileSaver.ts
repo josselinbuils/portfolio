@@ -1,5 +1,3 @@
-import { lazy } from '@/platform/utils/lazy';
-
 import { type EditorFile } from '../interfaces/EditorFile';
 
 const STORAGE_KEY = 'codeEditor';
@@ -42,15 +40,34 @@ function sleep(timeMs: number) {
  *   ['x', '', ''], // Row 3
  * ]
  *
+ * You will also receive:
+ * - inARow: the number of marks to align.
+ * - moves: the positions where you can put your mark.
+ * - timeLeft(): the time left to play, in milliseconds.
+ *
+ * There are 6 levels, to choose above the grid. Each execution plays 20 games:
+ * win more of them than you lose. On level 2, it plays 100: lose none of them.
+ * An illegal move, or more than 1 second to play, stops everything.
+ *
+ * Levels 5 and 6 have nine 3x3 grids in one. Where you play in a small grid
+ * chooses the small grid where the computer has to play next, and vice versa. If
+ * it is already won or full, any other one can be played. Win 3 small grids in a
+ * row to win the game.
+ *
  * The goal is to implement an AI to beat the computer 🏅
  */
 
 type Mark = 'x' | 'o' | '';
-type Grid = [[Mark, Mark, Mark], [Mark, Mark, Mark], [Mark, Mark, Mark]];
+type Grid = Mark[][];
+type Turn = {
+  inARow: number;
+  moves: { x: number; y: number }[];
+  timeLeft(): number;
+};
 
 interface Window {
   ticTacToe: {
-    onMyTurn(callback: (grid: Grid) => unknown): void;
+    onMyTurn(callback: (grid: Grid, turn: Turn) => unknown): void;
     placeMyMark(x: number, y: number): void;
     start(): void;
   };
@@ -58,7 +75,7 @@ interface Window {
 
 const { onMyTurn, placeMyMark, start } = window.ticTacToe;
 
-onMyTurn((grid) => {
+onMyTurn((grid, { moves }) => {
   for (let i = 0; i < 3; i++) {
     if (grid[i][0] === 'x' && grid[i][1] === 'x' && grid[i][2] === '') {
       placeMyMark(2, i);
@@ -71,24 +88,16 @@ onMyTurn((grid) => {
       return;
     }
   }
-  for (let i = 0; i < 3; i++) {
-    for (let j = 0; j < 3; j++) {
-      if (grid[i][j] === '') {
-        placeMyMark(j, i);
-        return;
-      }
-    }
-  }
+  placeMyMark(moves[0].x, moves[0].y);
 });
 
 start();
 `,
     language: 'typescript',
+    loadGame: async () =>
+      (await import('../games/TicTacToe/ticTacToe')).ticTacToe,
     name: 'ticTacToe.ts',
-    shared: true,
-    SideComponent: lazy(
-      async () => (await import('../games/TicTacToe/TicTacToe')).TicTacToe,
-    ),
+    shared: false,
   },
   {
     content: '',
@@ -105,7 +114,7 @@ export const fileSaver = {
 };
 
 type SaveState = {
-  files: Omit<EditorFile, 'sideComponent'>[];
+  files: Omit<EditorFile, 'loadGame'>[];
 };
 
 function loadFiles(): EditorFile[] {
@@ -139,7 +148,7 @@ function saveFiles(files: EditorFile[]): void {
   files = files.filter(({ shared }) => !shared);
 
   const saveState: SaveState = {
-    files: files.map(({ SideComponent, ...file }) => file),
+    files: files.map(({ loadGame, ...file }) => file),
   };
 
   if (files.length > 0) {

@@ -1,8 +1,0 @@
-.ticTacToe {
-  position: relative;
-  flex: 1 1 auto;
-  height: 100%;
-  background: var(--ce-bg-secondary);
-
-  aspect-ratio: 1;
-}

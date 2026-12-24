@@ -21,6 +21,22 @@
   }
 }
 
+button.log {
+  font: inherit;
+  display: block;
+  width: 100%;
+  text-align: left;
+  white-space: inherit;
+  border-width: 0;
+  background: none;
+
+  &:hover,
+  &:focus-visible {
+    outline: none;
+    background: #323232;
+  }
+}
+
 .log {
   padding: var(--spacing-4) var(--spacing-8);
 }

@@ -62,5 +62,9 @@ export default defineConfig(({ isSsrBuild }) => ({
   },
   server: { port: 3000 },
   // The same names, so that an asset used on both sides is not duplicated
-  worker: { format: 'es', rolldownOptions: { output } },
+  // Without the sources, which would show how the computer plays in the games
+  worker: {
+    format: 'es',
+    rolldownOptions: { output: { ...output, sourcemapExcludeSources: true } },
+  },
 }));

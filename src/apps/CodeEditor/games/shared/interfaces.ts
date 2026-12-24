@@ -1,0 +1,68 @@
+import { type FunctionComponent } from 'preact';
+
+import { type SandboxApi } from '../../utils/sandbox/interfaces';
+import { type Sandbox } from '../../utils/sandbox/Sandbox';
+
+export type BoardProps<Game, GameLevel> = {
+  game: Game | undefined;
+  level: GameLevel;
+};
+
+export type ComputerPlayer<Move, Game> = {
+  askMove: (game: Game) => Promise<Move>;
+  stop: () => void;
+};
+
+/** What the code of the user, the series and both layouts need from a game. */
+export type GameDefinition<
+  Move = unknown,
+  Game extends Referee<Move> = Referee<Move>,
+  GameLevel extends Level = Level,
+> = {
+  api: SandboxApi;
+  askUser: (game: Game, level: GameLevel, ask: Sandbox['ask']) => Promise<Move>;
+  Board: FunctionComponent<BoardProps<Game, GameLevel>>;
+  createComputer: (level: GameLevel) => ComputerPlayer<Move, Game>;
+  /** @returns A function which starts the game of the given index. */
+  createSeries: (level: GameLevel) => (index: number) => Game;
+  /** @returns The mark of the player and the text of a move of the history. */
+  describeMove: (game: Game, index: number) => [mark: string, text: string];
+  levels: GameLevel[];
+  /** @returns The same game after its first moves only. */
+  rewind: (game: Game, moveCount: number) => Game;
+  storageKey: string;
+};
+
+/** Result for the user. */
+export type GameResult = 'drawn' | 'lost' | 'won';
+
+export type Level = {
+  /** What the computer does. */
+  about: string;
+  gameCount: number;
+  goal: string;
+  id: number;
+  isBeaten: (score: Score) => boolean;
+  name: string;
+};
+
+export type PlayedGame<Game = Referee<unknown>> = {
+  game: Game;
+  /** Longest time taken by the user for a move, in milliseconds. */
+  slowestTime: number;
+  /** Milliseconds taken by each move of the history, none for the opening. */
+  times: (number | undefined)[];
+};
+
+export type Player = 'computer' | 'user';
+
+/** Applies the rules of a game, both players being asked in turn for a move. */
+export type Referee<Move> = {
+  readonly history: readonly unknown[];
+  /** @throws When the move is illegal. */
+  play: (move: Move) => void;
+  readonly result?: GameResult;
+  readonly turn: Player;
+};
+
+export type Score = Record<GameResult, number>;

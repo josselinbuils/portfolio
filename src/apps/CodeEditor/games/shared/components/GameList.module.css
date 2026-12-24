@@ -1,0 +1,13 @@
+.playing,
+.drawn,
+.lost {
+  color: var(--ce-text-primary);
+}
+
+.stopped {
+  color: #ea4848;
+}
+
+.won {
+  color: #29b9ad;
+}
