@@ -6,9 +6,3 @@
   flex: 0 1 26rem;
   min-width: 23rem;
 }
-
-@media (width < 700px) {
-  .moveList {
-    display: none;
-  }
-}

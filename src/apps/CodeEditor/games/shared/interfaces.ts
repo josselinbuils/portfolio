@@ -22,6 +22,8 @@ export type GameDefinition<
   api: SandboxApi;
   askUser: (game: Game, level: GameLevel, ask: Sandbox['ask']) => Promise<Move>;
   Board: FunctionComponent<BoardProps<Game, GameLevel>>;
+  /** Width of the board divided by its height. */
+  boardRatio: number;
   createComputer: (level: GameLevel) => ComputerPlayer<Move, Game>;
   /** @returns A function which starts the game of the given index. */
   createSeries: (level: GameLevel) => (index: number) => Game;

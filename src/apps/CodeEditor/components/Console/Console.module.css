@@ -2,6 +2,10 @@
   display: flex;
   flex: 1 1 0;
   min-height: 0;
+
+  @container (max-width: 60rem) {
+    flex-direction: column;
+  }
 }
 
 .console {
@@ -13,6 +17,7 @@
 
 .content {
   display: flex;
+  container-type: inline-size;
   flex: 1 1 0;
   flex-direction: column;
   min-width: 0;

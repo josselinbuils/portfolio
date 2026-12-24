@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { type Position } from '@/platform/interfaces/Position';
 
 import { type Score } from '../../shared/interfaces';
+import { createRandom } from '../../shared/utils/createRandom';
 import { getScore, playSeries } from '../../shared/utils/playSeries';
 import { LEVELS } from '../levels';
 import { getComputerMove } from './computer/getComputerMove';
@@ -14,16 +15,6 @@ import { type Game } from './Game';
 
 describe('TicTacToe levels', () => {
   type Play = (game: Game) => Position<number>;
-
-  /** @returns The same numbers for the same seed (mulberry32). */
-  function createRandom(seed: number): () => number {
-    return () => {
-      seed = (seed + 0x6d2b79f5) | 0;
-      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
 
   /** Plays a level with the same random numbers each time. */
   async function play(

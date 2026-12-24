@@ -100,6 +100,81 @@ start();
     shared: false,
   },
   {
+    content: `\
+/*
+ * Hello 🖖 Today, we will try to sink the fleet of the computer in a Battleship
+ * game!
+ *
+ * When a new game starts, you have to place 5 ships, of sizes 5, 4, 3, 3 and 2,
+ * in a grid of 10x10. A ship goes right from its position, or down if it is
+ * vertical. Ships can touch each other but not overlap.
+ *
+ * When it is your turn to shoot, you will receive the grid of your shots which
+ * is an array of arrays (1 by row) containing the following marks:
+ * - '' is a cell where you did not shoot.
+ * - 'miss' is a cell without any ship.
+ * - 'hit' is a cell of a ship which is still afloat.
+ * - 'sunk' is a cell of a ship whose cells have all been hit.
+ *
+ * You will also receive:
+ * - computerShots: the positions of the shots of the computer in this game.
+ * - sizes: the sizes of the ships that you still have to sink.
+ * - timeLeft(): the time left to shoot, in milliseconds.
+ *
+ * There are 5 levels to choose. Each execution plays 100 games, where each
+ * player starts in turn: win 60 of them. Your variables are kept from one game
+ * to the next. An illegal fleet or shot, or more than 1 second to answer, stops
+ * everything.
+ *
+ * The goal is to implement an AI to beat the computer 🏅
+ */
+
+type Mark = '' | 'miss' | 'hit' | 'sunk';
+type Grid = Mark[][];
+type Position = { x: number; y: number };
+type Ship = Position & { size: number; vertical?: boolean };
+type Turn = {
+  computerShots: Position[];
+  sizes: number[];
+  timeLeft(): number;
+};
+
+interface Window {
+  battleship: {
+    onMyTurn(callback: (grid: Grid, turn: Turn) => unknown): void;
+    onNewGame(callback: (sizes: number[]) => unknown): void;
+    placeMyFleet(ships: Ship[]): void;
+    shoot(x: number, y: number): void;
+    start(): void;
+  };
+}
+
+const { onMyTurn, onNewGame, placeMyFleet, shoot, start } = window.battleship;
+
+onNewGame((sizes) => {
+  placeMyFleet(sizes.map((size, index) => ({ size, x: 0, y: index * 2 })));
+});
+
+onMyTurn((grid) => {
+  for (let y = 0; y < 10; y++) {
+    for (let x = 0; x < 10; x++) {
+      if (grid[y][x] === '') {
+        shoot(x, y);
+        return;
+      }
+    }
+  }
+});
+
+start();
+`,
+    language: 'typescript',
+    loadGame: async () =>
+      (await import('../games/Battleship/battleship')).battleship,
+    name: 'battleship.ts',
+    shared: false,
+  },
+  {
     content: '',
     language: 'typescript',
     name: 'local.ts',

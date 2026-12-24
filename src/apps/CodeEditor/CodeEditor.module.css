@@ -17,7 +17,12 @@
   flex: 0 0 auto;
   height: 100%;
   background: var(--ce-bg-secondary);
-  aspect-ratio: 1;
+
+  @container (max-width: 60rem) {
+    flex: 0 1 60%;
+    height: auto;
+    min-height: 0;
+  }
 }
 
 .close {
@@ -82,6 +87,21 @@ ul.newFileMenu {
   transform: translate(-50%, -50%);
 }
 
+.moves {
+  display: contents;
+
+  @container (max-width: 60rem) {
+    display: none;
+  }
+
+  /* The logs need the place */
+  &.besideWideBoard {
+    @container (max-width: 95rem) {
+      display: none;
+    }
+  }
+}
+
 .codeEditor > .panel {
   grid-row: 1 / 4;
   grid-column: 3;
@@ -128,4 +148,8 @@ ul.newFileMenu {
   border: solid var(--ce-border-primary);
   border-width: 0 0.1rem;
   background: var(--ce-bg-primary);
+
+  @container (max-width: 60rem) {
+    border-width: 0.1rem 0;
+  }
 }

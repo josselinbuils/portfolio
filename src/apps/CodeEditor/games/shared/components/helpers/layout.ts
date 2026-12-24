@@ -5,6 +5,13 @@ export const VIEW_SIZE = 184;
 /** Middle of a mark, drawn for a cell of a 3×3 grid. */
 const MARK_CENTER = { x: 24.5, y: 22.5 };
 
+/** Draws the same lines vertically and horizontally. */
+export function getGridPath(positions: number[]): string {
+  return positions
+    .map((position) => `M ${position} 2 v 180 M 2 ${position} h 180`)
+    .join(' ');
+}
+
 /** Positions of the lines between the cells. */
 export function getLinePositions(size: number): number[] {
   return size === 3

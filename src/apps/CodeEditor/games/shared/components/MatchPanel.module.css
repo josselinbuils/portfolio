@@ -8,8 +8,6 @@
 
 .board {
   flex: 0 0 auto;
-
-  aspect-ratio: 1;
 }
 
 .games {

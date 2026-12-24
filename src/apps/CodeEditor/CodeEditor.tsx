@@ -334,8 +334,14 @@ const CodeEditor: WindowComponent = ({
             <>
               <ShownBoard className={classes.board} match={match} />
               <div className={classes.verticalBar} />
-              <MoveList match={match} />
-              <div className={classes.verticalBar} />
+              <div
+                className={cn(classes.moves, {
+                  [classes.besideWideBoard]: match.definition.boardRatio > 1,
+                })}
+              >
+                <MoveList match={match} />
+                <div className={classes.verticalBar} />
+              </div>
             </>
           )}
         </Console>

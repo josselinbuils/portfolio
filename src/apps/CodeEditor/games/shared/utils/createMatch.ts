@@ -11,6 +11,8 @@ import { getShownGame } from './getShownGame';
 import { loadProgress, saveProgress } from './helpers/progress';
 import { getScore, getSlowestTime, playSeries } from './playSeries';
 
+/** Fast players make more moves than what can be displayed. */
+const PROGRESS_INTERVAL_MS = 16;
 const REPLAY_INTERVAL_MS = 320;
 
 /** Series of games played by the code of the user, shared by both layouts. */
@@ -152,11 +154,25 @@ export function createMatch(
   async function play(signal: AbortSignal): Promise<void> {
     const { level } = getState();
     const computer = definition.createComputer(level);
+    let currentGames: PlayedGame[] = [];
     let loggedGameCount = 0;
+    let progressTimeoutId: ReturnType<typeof setTimeout> | undefined;
+
+    function showProgress(): void {
+      clearTimeout(progressTimeoutId);
+      progressTimeoutId = undefined;
+      setState({ games: currentGames });
+    }
 
     show(undefined);
     setState({ games: [], isRunning: true });
-    signal.addEventListener('abort', () => setState({ isRunning: false }));
+    signal.addEventListener('abort', () => {
+      // A run is also aborted by the next one, long after its series
+      if (getState().isRunning) {
+        showProgress();
+        setState({ isRunning: false });
+      }
+    });
     sandbox.log(
       `Level ${level.id}, ${level.name.toLowerCase()}: ${level.goal}`,
     );
@@ -165,7 +181,8 @@ export function createMatch(
       const playedGames = await playSeries({
         level,
         onProgress: (games) => {
-          setState({ games });
+          currentGames = games;
+          progressTimeoutId ??= setTimeout(showProgress, PROGRESS_INTERVAL_MS);
 
           while (games[loggedGameCount]?.game.result !== undefined) {
             logGame(games[loggedGameCount], loggedGameCount);
@@ -180,6 +197,7 @@ export function createMatch(
         startGame: definition.createSeries(level),
       });
 
+      showProgress();
       setState({ isRunning: false });
       endSeries(level, playedGames);
     } catch (error) {

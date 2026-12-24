@@ -15,10 +15,10 @@ export const ShownBoard: FunctionComponent<ShownBoardProps> = ({
 }) => {
   const state = useStore(match);
   const { moveCount, played } = getShownGame(state);
-  const { Board, rewind } = match.definition;
+  const { Board, boardRatio, rewind } = match.definition;
 
   return (
-    <div className={className}>
+    <div className={className} style={{ aspectRatio: boardRatio }}>
       <Board
         game={
           played && moveCount < played.times.length

@@ -16,6 +16,7 @@ export const ticTacToe = defineGame<Position<number>, Game, TicTacToeLevel>({
     return { x, y } as Position<number>;
   },
   Board,
+  boardRatio: 1,
   createComputer: ({ id, inARow, nested, size }) =>
     createWorkerPlayer(
       new Worker(

@@ -19,7 +19,8 @@ Each app opens on its own URL, `https://josselinbuils.dev/app/<name>`. They need
 - [CADEditor](https://josselinbuils.dev/app/CADEditor): a parametric 3D CAD editor with sketches, an editable timeline
   of features, and STEP and STL import and export
 - [CodeEditor](https://josselinbuils.dev/app/CodeEditor): a collaborative code editor with TypeScript type info,
-  Prettier formatting, a console, and a Tic Tac Toe where the code of the visitor plays 6 levels of computer players
+  Prettier formatting, a console, and two games, Tic Tac Toe and Battleship, where the code of the visitor plays the
+  computer on several levels
 - [DICOMViewer](https://josselinbuils.dev/app/DICOMViewer): a medical image viewer with 3 designs, 2D slices, linked
   axial, coronal and sagittal planes and 3D volume rendering (bones, skin, tissues, peeling, cut, path tracing,
   hologram, X-ray, engraving), in WebGPU
