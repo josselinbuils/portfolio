@@ -12,10 +12,10 @@ import { VolleyballDescriptor } from '@/apps/Volleyball/VolleyballDescriptor';
 export const APP_DESCRIPTORS = [
   TerminalDescriptor,
   BlogDescriptor,
-  CADEditorDescriptor,
   CodeEditorDescriptor,
   DICOMViewerDescriptor,
   MP3PlayerDescriptor,
+  CADEditorDescriptor,
   PaintDescriptor,
   TeraviaDescriptor,
   RedditDescriptor,
