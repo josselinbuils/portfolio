@@ -3,10 +3,10 @@ import { type FunctionComponent } from 'preact';
 import { useState } from 'preact/hooks';
 
 import { VIEW_TYPE_LABELS, VIEW_TYPES_3D } from '../../constants';
+import { useAvailableViewTypes } from '../../hooks/useAvailableViewTypes';
 import { type DesignProps } from '../../interfaces/DesignProps';
 import { type ViewType } from '../../interfaces/ViewType';
 import { Viewport } from '../../models/Viewport';
-import { getAvailableViewTypes } from '../../utils/getAvailableViewTypes';
 import { switchViewType } from '../../utils/switchViewType';
 import { Pane } from './components/Pane';
 import classes from './LinkedPlanes.module.css';
@@ -22,6 +22,7 @@ export const LinkedPlanes: FunctionComponent<DesignProps> = ({
   // The enlarged pane shows the viewport kept from a design to another
   const mainPane = panes.includes(viewport) ? viewport : panes[0];
   const [pane3D, ...planes] = panes;
+  const viewTypes = useAvailableViewTypes(dataset);
 
   function switch3DView(viewType: ViewType): void {
     const newPane3D = switchViewType(pane3D, viewType);
@@ -40,18 +41,18 @@ export const LinkedPlanes: FunctionComponent<DesignProps> = ({
         </button>
         <strong>{dataset.name}</strong>
         <div className={classes.views3D}>
-          {getAvailableViewTypes(dataset)
-            .filter((viewType) => VIEW_TYPES_3D.includes(viewType))
-            .map((viewType) => (
+          {VIEW_TYPES_3D.filter((viewType) => viewTypes.includes(viewType)).map(
+            (viewType) => (
               <button
                 aria-pressed={viewType === pane3D.viewType}
                 key={viewType}
                 onClick={() => switch3DView(viewType)}
                 type="button"
               >
-                {VIEW_TYPE_LABELS[viewType].replace('3D ', '')}
+                {VIEW_TYPE_LABELS[viewType]}
               </button>
-            ))}
+            ),
+          )}
         </div>
       </nav>
       <main className={cn(classes.panes, { [classes.single]: !dataset.is3D })}>

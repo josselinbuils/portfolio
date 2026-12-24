@@ -56,6 +56,17 @@ describe('sharedResources', () => {
     expect(destroy).toHaveBeenCalledOnce();
   });
 
+  it('stops the preparation of the 3D views with the device', async () => {
+    const dataset = createDataset();
+    const resources = await acquireSharedResources(dataset);
+    const preparation = { destroy: vi.fn<() => void>() };
+    Object.assign(resources, { preparation });
+
+    releaseSharedResources(dataset);
+    await vi.runAllTimersAsync();
+    expect(preparation.destroy).toHaveBeenCalledOnce();
+  });
+
   it('keeps the device when a viewport replaces the last one', async () => {
     const dataset = createDataset();
     await acquireSharedResources(dataset);

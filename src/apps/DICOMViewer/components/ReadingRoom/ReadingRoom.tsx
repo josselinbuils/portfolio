@@ -7,16 +7,18 @@ import { useId, useState } from 'preact/hooks';
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
 import { lazy } from '@/platform/utils/lazy';
 
-import { VIEW_TYPE_LABELS } from '../../constants';
+import { VIEW_TYPE_LABELS, VIEW_TYPES_3D } from '../../constants';
+import { useAvailableViewTypes } from '../../hooks/useAvailableViewTypes';
 import { useViewportUpdates } from '../../hooks/useViewportUpdates';
 import { type DesignProps } from '../../interfaces/DesignProps';
 import { type MouseTool } from '../../interfaces/MouseTool';
 import { type ViewportStats } from '../../interfaces/ViewportStats';
+import { type ViewType } from '../../interfaces/ViewType';
 import { Viewport } from '../../models/Viewport';
-import { getAvailableViewTypes } from '../../utils/getAvailableViewTypes';
 import { getDefaultTool } from '../../utils/getDefaultTool';
 import { switchViewType } from '../../utils/switchViewType';
 import { DatasetList } from '../DatasetList/DatasetList';
+import { DepthSlider } from '../DepthSlider';
 import { ViewportElement } from '../ViewportElement/ViewportElement';
 import { Contrast } from './components/Contrast';
 import { SliceOverlay } from './components/SliceOverlay';
@@ -50,10 +52,11 @@ export const ReadingRoom: FunctionComponent<DesignProps> = ({
   useViewportUpdates(viewport);
 
   const isSlice = !viewport.is3D();
-  const viewTypes = getAvailableViewTypes(dataset);
+  const viewTypes = useAvailableViewTypes(dataset);
+  const sliceTypes = viewTypes.filter((type) => !VIEW_TYPES_3D.includes(type));
 
   if (viewType === 'oblique') {
-    viewTypes.push(viewType);
+    sliceTypes.push(viewType);
   }
 
   // A new viewport gets the default tools
@@ -64,6 +67,20 @@ export const ReadingRoom: FunctionComponent<DesignProps> = ({
   function resetView(): void {
     onViewportChange(
       Viewport.create(dataset, viewType === 'oblique' ? 'axial' : viewType),
+    );
+  }
+
+  function renderView(type: ViewType) {
+    return (
+      <button
+        aria-pressed={type === viewType}
+        disabled={type === 'oblique'}
+        key={type}
+        onClick={() => onViewportChange(switchViewType(viewport, type))}
+        type="button"
+      >
+        {VIEW_TYPE_LABELS[type]}
+      </button>
     );
   }
 
@@ -87,20 +104,26 @@ export const ReadingRoom: FunctionComponent<DesignProps> = ({
         </div>
         {viewTypes.length > 1 && (
           <div className={classes.segments}>
-            {viewTypes.map((type) => (
-              <button
-                aria-pressed={type === viewType}
-                disabled={type === 'oblique'}
-                key={type}
-                onClick={() => onViewportChange(switchViewType(viewport, type))}
-                type="button"
-              >
-                {VIEW_TYPE_LABELS[type]}
-              </button>
-            ))}
+            {sliceTypes.map(renderView)}
+            <button
+              aria-pressed={!isSlice}
+              onClick={() =>
+                isSlice && onViewportChange(switchViewType(viewport, 'bones'))
+              }
+              type="button"
+            >
+              3D
+            </button>
           </div>
         )}
         <span className={classes.summary}>{getDatasetSummary(dataset)}</span>
+        {!isSlice && (
+          <div className={cn(classes.segments, classes.views3D)}>
+            {VIEW_TYPES_3D.filter((type) => viewTypes.includes(type)).map(
+              renderView,
+            )}
+          </div>
+        )}
       </nav>
       <main className={classes.view}>
         <ViewportElement
@@ -129,6 +152,7 @@ export const ReadingRoom: FunctionComponent<DesignProps> = ({
           viewport={viewport}
         />
         {isSlice && <Contrast onError={onError} viewport={viewport} />}
+        <DepthSlider viewport={viewport} />
         <section className={classes.rendering}>
           <h2>Rendering</h2>
           <p className={classes.values}>

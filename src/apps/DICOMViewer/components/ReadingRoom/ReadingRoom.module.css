@@ -30,7 +30,7 @@
   display: grid;
   flex-grow: 1;
   grid-template:
-    'nav nav' 5.2rem
+    'nav nav' auto
     'view panel' minmax(0, 1fr)
     'footer footer' 5.2rem / minmax(0, 1fr) 23.6rem;
 
@@ -50,9 +50,11 @@
 }
 
 .nav {
+  flex-wrap: wrap;
   grid-area: nav;
+  padding: 0.8rem 1.4rem;
   border-bottom: 0.1rem solid var(--dv-border);
-  gap: 1.4rem;
+  gap: 0.8rem 1.4rem;
 }
 
 .footer {
@@ -131,6 +133,16 @@
       color: var(--dv-bg);
       background: var(--dv-color);
     }
+  }
+}
+
+.views3D {
+  flex-wrap: wrap;
+  width: 100%;
+  box-sizing: border-box;
+
+  button {
+    flex-grow: 1;
   }
 }
 
@@ -349,7 +361,7 @@
 @container (max-width: 800px) {
   .readingRoom {
     grid-template:
-      'nav' 5.2rem
+      'nav' auto
       'view' minmax(0, 1fr)
       'panel' auto
       'footer' 5.2rem / minmax(0, 1fr);
@@ -359,9 +371,17 @@
     }
   }
 
-  .nav {
-    overflow-x: auto;
-    scrollbar-width: none;
+  .segments {
+    flex-shrink: 1;
+    flex-wrap: wrap;
+
+    button {
+      padding: 0 1rem;
+    }
+  }
+
+  .summary {
+    display: none;
   }
 
   .panel {

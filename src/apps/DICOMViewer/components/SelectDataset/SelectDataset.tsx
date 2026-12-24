@@ -8,7 +8,7 @@ import { cancelable } from '@/platform/utils/cancelable';
 import { type DatasetDescriptor } from '../../interfaces/DatasetDescriptor';
 import { Dataset } from '../../models/Dataset';
 import { DatasetList } from '../DatasetList/DatasetList';
-import { ProgressRing } from './ProgressRing/ProgressRing';
+import { ProgressRing } from '../ProgressRing';
 import classes from './SelectDataset.module.css';
 
 const WAIT_FOR_FULL_PROGRESS_RING_DELAY_MS = 500;
@@ -70,10 +70,7 @@ export const SelectDataset: FunctionComponent<SelectDatasetProps> = ({
     return (
       <ProgressRing
         className={classes.progressRing}
-        color="currentColor"
         progress={loadingProgress}
-        radius={50}
-        thickness={4}
       />
     );
   }

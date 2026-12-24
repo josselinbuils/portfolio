@@ -7,6 +7,7 @@ import { type WindowComponent } from '@/platform/components/Window/WindowCompone
 import { useStoredState } from '@/platform/hooks/useStoredState';
 
 import { SelectDataset } from './components/SelectDataset/SelectDataset';
+import { DATASET_CREDITS } from './constants';
 import { designs } from './designs';
 import classes from './DICOMViewer.module.css';
 import { useDatasetList } from './hooks/useDatasetList';
@@ -62,6 +63,8 @@ const DICOMViewer: WindowComponent = ({
       );
     }
 
+    const credit = viewport && DATASET_CREDITS[viewport.dataset.name];
+
     return (
       <>
         {viewport === undefined ? (
@@ -82,6 +85,7 @@ const DICOMViewer: WindowComponent = ({
             viewport={viewport}
           />
         )}
+        {credit && <footer className={classes.credit}>{credit}</footer>}
         {errorMessage && <div className={classes.error}>{errorMessage}</div>}
       </>
     );

@@ -12,6 +12,7 @@ import { getDefaultTool } from '../../../utils/getDefaultTool';
 import { V } from '../../../utils/math/Vector';
 import { getSlices, moveToPosition } from '../../../utils/slices';
 import { type ToolStarter } from '../../../utils/startTool';
+import { DepthSlider } from '../../DepthSlider';
 import { ViewportElement } from '../../ViewportElement/ViewportElement';
 import classes from '../LinkedPlanes.module.css';
 import { PlaneLine } from './PlaneLine';
@@ -75,6 +76,9 @@ export const Pane: FunctionComponent<PaneProps> = ({
       {otherPlanes.map((plane) => (
         <PlaneLine key={plane.viewType} plane={plane} viewport={viewport} />
       ))}
+      {!onEnlarge && (
+        <DepthSlider className={classes.depth} viewport={viewport} />
+      )}
       <header>
         <h2>{label}</h2>
         {!viewport.is3D() && (

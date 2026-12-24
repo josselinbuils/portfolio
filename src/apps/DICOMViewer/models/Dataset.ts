@@ -1,7 +1,8 @@
+import { Subject } from '@josselinbuils/utils/Subject';
+
 import { type CoordinateSpace } from '../interfaces/CoordinateSpace';
 import { computeFrames } from '../utils/computeFrames';
 import { computeSharedProperties } from '../utils/computeSharedProperties';
-import { computeTableMask } from '../utils/computeTableMask';
 import { computeVolume } from '../utils/computeVolume';
 import { V } from '../utils/math/Vector';
 import { type DicomFrame } from './DicomFrame';
@@ -13,8 +14,11 @@ const MANDATORY_FIELDS: readonly (keyof Dataset)[] = ['frames', 'voxelSpacing'];
 
 export class Dataset extends Model implements CoordinateSpace {
   declare frames: Frame[];
+  /** Whether a contrast product shows the vessels, once the volume is analyzed. */
+  hasContrast = false;
   declare is3D: boolean;
   declare name: string;
+  readonly onContrastUpdate = new Subject<void>();
   declare volume?: Volume;
 
   // Shared properties (needed in both 2D/3D)
@@ -31,9 +35,6 @@ export class Dataset extends Model implements CoordinateSpace {
     const frames = computeFrames(dicomFrames);
     const sharedProperties = computeSharedProperties(frames);
     const volume = computeVolume(frames, sharedProperties);
-    if (volume) {
-      computeTableMask(frames);
-    }
     return new Dataset({ frames, name, ...sharedProperties, volume });
   }
 
@@ -121,5 +122,10 @@ export class Dataset extends Model implements CoordinateSpace {
 
   getWorldOrigin(): number[] {
     return [0, 0, 0];
+  }
+
+  setHasContrast(hasContrast: boolean): void {
+    this.hasContrast = hasContrast;
+    this.onContrastUpdate.next();
   }
 }

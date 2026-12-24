@@ -1,4 +1,5 @@
 .viewport {
+  position: relative;
   width: 100%;
   height: 100%;
 
@@ -8,4 +9,10 @@
     height: 100%;
     touch-action: none;
   }
+}
+
+.progressRing {
+  position: absolute;
+  inset: 0;
+  margin: auto;
 }

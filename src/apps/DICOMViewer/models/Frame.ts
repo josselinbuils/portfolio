@@ -30,7 +30,6 @@ export class Frame extends Model {
    * DICOM (filled with computed/default values if necessary)
    */
   declare bitsAllocated: number;
-  declare bodyMask?: Uint8Array;
   declare columns: number;
   /**
    * Computed

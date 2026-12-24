@@ -11,6 +11,7 @@ import { type ViewportStats } from '../../interfaces/ViewportStats';
 import { type Viewport } from '../../models/Viewport';
 import { getSlices, moveToSlice } from '../../utils/slices';
 import { startTool, type ToolStarter } from '../../utils/startTool';
+import { ProgressRing } from '../ProgressRing';
 import { type Renderer } from './renderers/Renderer';
 import { onDeviceLost } from './renderers/webgpu/utils/sharedResources';
 import classes from './ViewportElement.module.css';
@@ -28,6 +29,8 @@ export type ViewportElementProps = {
   viewport: Viewport;
 };
 
+type RendererClass = new (canvas: HTMLCanvasElement) => Renderer;
+
 export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
   className,
   onError,
@@ -39,10 +42,16 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
   const wheelDeltaRef = useRef(0);
   const [deviceLossCount, setDeviceLossCount] = useState(0);
   const [viewportWidth, viewportHeight] = useElementSize(canvasElementRef);
-  const isVisible = viewportHeight > 0 && viewportWidth > 0;
+  // The renderer is kept while the window is minimized
+  const [isStarted, setIsStarted] = useState(false);
+  const [progress, setProgress] = useState<number>();
+
+  if (!isStarted && viewportHeight > 0 && viewportWidth > 0) {
+    setIsStarted(true);
+  }
 
   useEffect(() => {
-    if (!isVisible) {
+    if (!isStarted) {
       return;
     }
     const canvasElement = canvasElementRef.current as HTMLCanvasElement;
@@ -54,39 +63,56 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
     let lastTime = 0;
     let requestID: number;
 
+    const startRenderer = async (ViewportRenderer: RendererClass) => {
+      const newRenderer = new ViewportRenderer(canvasElement);
+
+      try {
+        await newRenderer.init?.(viewport, (newProgress) => {
+          if (isActive) {
+            setProgress(newProgress);
+          }
+        });
+      } catch (error) {
+        newRenderer.destroy?.();
+        throw error;
+      }
+
+      if (isActive) {
+        renderer = newRenderer;
+        setProgress(undefined);
+      } else {
+        newRenderer.destroy?.();
+      }
+    };
+
     getViewportRenderer(viewport)
       .then(async (ViewportRenderer) => {
-        const newRenderer = new ViewportRenderer(canvasElement);
-
-        try {
-          await newRenderer.init?.(viewport);
-        } catch (error) {
-          newRenderer.destroy?.();
-          throw error;
-        }
-
+        // Another renderer may use the canvas since then
         if (isActive) {
-          renderer = newRenderer;
-        } else {
-          newRenderer.destroy?.();
+          await startRenderer(ViewportRenderer);
         }
       })
       .catch((error: unknown) => {
-        onError('Unable to start the renderer.');
-        console.error(error);
+        if (isActive) {
+          onError('Unable to start the renderer.');
+          console.error(error);
+        }
       });
 
     const render = async () => {
       if (
         canvasElementRef.current &&
         renderer &&
-        (isBlank || viewport.isDirty())
+        (isBlank || viewport.isDirty() || renderer.isConverging) &&
+        viewport.height > 0 &&
+        viewport.width > 0
       ) {
         const t = performance.now();
 
         try {
-          await renderer.render(viewport);
+          // Before the rendering, not to miss what changes meanwhile
           viewport.makeClean();
+          await renderer.render(viewport);
           isBlank = false;
           renderDurations.push(performance.now() - t);
 
@@ -150,7 +176,7 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
   }, [
     canvasElementRef,
     deviceLossCount,
-    isVisible,
+    isStarted,
     onError,
     onStatsUpdate,
     viewport,
@@ -232,16 +258,22 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
         ref={canvasElementRef}
         width={viewportWidth}
       />
+      {tools && progress !== undefined && (
+        <ProgressRing className={classes.progressRing} progress={progress} />
+      )}
     </div>
   );
 };
 
-async function getViewportRenderer(
-  viewport: Viewport,
-): Promise<new (canvas: HTMLCanvasElement) => Renderer> {
-  return viewport.viewType === 'native'
-    ? (await import('./renderers/webgpu/WebGPUFrameRenderer'))
-        .WebGPUFrameRenderer
-    : (await import('./renderers/webgpu/WebGPUVolumeRenderer'))
-        .WebGPUVolumeRenderer;
+async function getViewportRenderer(viewport: Viewport): Promise<RendererClass> {
+  if (viewport.viewType === 'native') {
+    return (await import('./renderers/webgpu/WebGPUFrameRenderer'))
+      .WebGPUFrameRenderer;
+  }
+  if (viewport.is3D()) {
+    return (await import('./renderers/webgpu/volume/WebGPUVolumeRenderer'))
+      .WebGPUVolumeRenderer;
+  }
+  return (await import('./renderers/webgpu/WebGPUPlaneRenderer'))
+    .WebGPUPlaneRenderer;
 }

@@ -4,21 +4,19 @@ import classes from './ProgressRing.module.css';
 
 export type ProgressRingProps = {
   className?: string;
-  color: string;
   progress: number;
-  radius: number;
-  thickness: number;
 };
+
+const COLOR = 'currentColor';
+const RADIUS = 50;
+const THICKNESS = 4;
 
 export const ProgressRing: FunctionComponent<ProgressRingProps> = ({
   className,
-  color,
   progress,
-  radius,
-  thickness,
 }) => {
-  const diameter = radius * 2;
-  const normalizedRadius = radius - thickness * 2;
+  const diameter = RADIUS * 2;
+  const normalizedRadius = RADIUS - THICKNESS * 2;
   const circumference = normalizedRadius * 2 * Math.PI;
   const offset = circumference * (1 - progress);
 
@@ -26,32 +24,32 @@ export const ProgressRing: FunctionComponent<ProgressRingProps> = ({
     <svg className={className} height={diameter} width={diameter}>
       <circle
         className={classes.progressRing}
-        cx={radius}
-        cy={radius}
+        cx={RADIUS}
+        cy={RADIUS}
         fill="transparent"
         r={normalizedRadius}
-        stroke={color}
+        stroke={COLOR}
         strokeDasharray={`${circumference} ${circumference}`}
         strokeDashoffset={offset}
-        strokeWidth={thickness}
+        strokeWidth={THICKNESS}
       />
       <circle
         className={classes.backgroundRing}
-        cx={radius}
-        cy={radius}
+        cx={RADIUS}
+        cy={RADIUS}
         fill="transparent"
         r={normalizedRadius}
-        stroke={color}
+        stroke={COLOR}
         strokeDasharray={`${circumference} ${circumference}`}
         strokeDashoffset={0}
-        strokeWidth={thickness}
+        strokeWidth={THICKNESS}
       />
       <text
         dominantBaseline="middle"
-        fill={color}
+        fill={COLOR}
         lengthAdjust="spacingAndGlyphs"
         textAnchor="middle"
-        textLength={radius}
+        textLength={RADIUS}
         x="50%"
         y="50%"
       >

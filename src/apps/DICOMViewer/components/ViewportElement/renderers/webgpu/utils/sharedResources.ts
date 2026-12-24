@@ -2,6 +2,9 @@ import { Subject } from '@josselinbuils/utils/Subject';
 
 import { type Dataset } from '@/apps/DICOMViewer/models/Dataset';
 
+// Without inline types, which would keep the import and load it with the planes
+import type { VolumePreparation } from '../volume/helpers/VolumePreparation';
+
 /** A scan that keeps losing its device would block the page again and again. */
 const MAX_LOSSES = 3;
 // Lets the viewports be replaced without sending the volume again
@@ -9,9 +12,9 @@ const RELEASE_DELAY_MS = 1000;
 
 export type SharedResources = {
   device: GPUDevice;
-  /** Tells what belongs to the patient, for the 3D views. */
-  keepTexture?: GPUTexture;
   pixelDataTexture?: GPUTexture;
+  /** For the 3D views. */
+  preparation?: VolumePreparation;
 };
 
 type Entry = {
@@ -62,8 +65,11 @@ export function releaseSharedResources(dataset: Dataset): void {
   if (entry.useCount === 0) {
     entry.releaseTimeoutId = window.setTimeout(() => {
       entries.delete(dataset);
-      // Also destroys the textures
-      void entry.promise?.then(({ device }) => device.destroy());
+      void entry.promise?.then(({ device, preparation }) => {
+        preparation?.destroy();
+        // Also destroys the textures
+        device.destroy();
+      });
     }, RELEASE_DELAY_MS);
   }
 }

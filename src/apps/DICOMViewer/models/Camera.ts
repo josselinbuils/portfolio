@@ -14,6 +14,8 @@ const MANDATORY_FIELDS: readonly (keyof Camera)[] = [
   'upVector',
 ];
 
+/** The plane of the cut is horizontal, hence hidden from the front. */
+const CUT_ELEVATION = Math.PI / 6;
 const DEFAULT_VIEWPORT_FIELD_OF_VIEW_FACTOR = 1.2;
 
 export class Camera extends Renderable implements CoordinateSpace {
@@ -66,13 +68,14 @@ export class Camera extends Renderable implements CoordinateSpace {
         upVector = [0, -1, 0];
         break;
 
-      case 'bones':
-      case 'coronal':
-      case 'skin':
-      case 'tissues':
-        direction = [0, 1, 0];
-        upVector = [0, 0, 1];
+      case 'cut':
+        direction = [0, Math.cos(CUT_ELEVATION), -Math.sin(CUT_ELEVATION)];
+        upVector = [0, Math.sin(CUT_ELEVATION), Math.cos(CUT_ELEVATION)];
         break;
+
+      case 'native':
+      case 'oblique':
+        throw new Error(`No default camera for this view type: ${viewType}`);
 
       case 'sagittal':
         direction = [-1, 0, 0];
@@ -80,7 +83,8 @@ export class Camera extends Renderable implements CoordinateSpace {
         break;
 
       default:
-        throw new Error(`Unknown view type: ${viewType}`);
+        direction = [0, 1, 0];
+        upVector = [0, 0, 1];
     }
 
     const baseFieldOfView = volume.getOrientedDimensionMm(upVector);

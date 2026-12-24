@@ -1,4 +1,4 @@
-import { VIEW_TYPES_3D } from '../constants';
+import { DEPTHS, VIEW_TYPES_3D } from '../constants';
 import { type CoordinateSpace } from '../interfaces/CoordinateSpace';
 import { type LUTComponent } from '../interfaces/LUTComponent';
 import { type ViewType } from '../interfaces/ViewType';
@@ -24,10 +24,10 @@ const SENSITIVE_FIELDS: readonly (keyof Viewport)[] = [
 export class Viewport extends Renderable implements CoordinateSpace {
   declare camera: Camera;
   declare dataset: Dataset;
+  depth = 0; // See DEPTHS
   draft = false;
   height = 0;
   lutComponents?: LUTComponent[] = undefined; // Value needed to be decorated by Renderable
-  peeling = 0; // Transparency of the soft tissues in the tissues view, from 0 to 1
   declare viewType: ViewType;
   width = 0;
   windowCenter = 30;
@@ -63,6 +63,7 @@ export class Viewport extends Renderable implements CoordinateSpace {
     return new Viewport({
       camera,
       dataset,
+      depth: DEPTHS[viewType]?.defaultValue,
       viewType,
       windowCenter,
       windowWidth,
@@ -73,9 +74,9 @@ export class Viewport extends Renderable implements CoordinateSpace {
     const {
       camera,
       dataset,
+      depth,
       height,
       lutComponents,
-      peeling,
       viewType,
       width,
       windowCenter,
@@ -85,9 +86,9 @@ export class Viewport extends Renderable implements CoordinateSpace {
     return new Viewport({
       camera,
       dataset,
+      depth,
       height,
       lutComponents,
-      peeling,
       viewType,
       width,
       windowCenter,

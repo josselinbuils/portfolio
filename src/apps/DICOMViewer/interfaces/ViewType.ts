@@ -1,9 +1,17 @@
 export type ViewType =
   | 'axial'
   | 'bones'
+  | 'cinematic'
   | 'coronal'
+  | 'cut'
+  | 'engraving'
+  | 'hologram'
+  | 'layers'
   | 'native'
   | 'oblique'
+  | 'peel'
   | 'sagittal'
   | 'skin'
-  | 'tissues';
+  | 'tissues'
+  | 'vessels'
+  | 'xray';

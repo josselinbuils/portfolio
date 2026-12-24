@@ -124,10 +124,20 @@
   }
 }
 
+/* Legible over the paper of the engraving */
+.looks,
+.scans {
+  padding: 1rem;
+  border-radius: calc(var(--dv-radius) + 1rem);
+  background: rgb(0 0 0 / 65%);
+}
+
 .looks {
-  bottom: 3.6rem;
-  left: 4rem;
+  bottom: 2.6rem;
+  left: 3rem;
+  max-width: calc(100% - 24rem);
   display: flex;
+  flex-wrap: wrap;
   gap: 1rem;
 
   button {
@@ -146,17 +156,17 @@
 .thumbnail {
   box-sizing: border-box;
   overflow: hidden;
-  width: 7.6rem;
-  height: 7.6rem;
-  margin-bottom: 0.8rem;
+  width: 7rem;
+  height: 7rem;
+  margin-bottom: 0.4rem;
   pointer-events: none;
   border: 0.2rem solid var(--dv-border);
   border-radius: var(--dv-radius);
 }
 
 .scans {
-  right: 2.4rem;
-  bottom: 3.6rem;
+  right: 1.4rem;
+  bottom: 2.6rem;
   display: flex;
   flex-direction: column;
   text-align: center;
@@ -183,6 +193,10 @@
 @container (max-width: 800px) {
   .view {
     inset: 13rem 0 25rem;
+
+    &:not(:has(~ .slider)) {
+      bottom: 18rem;
+    }
   }
 
   .text {
@@ -211,7 +225,9 @@
     right: 0;
     bottom: 7rem;
     left: 0;
+    flex-wrap: nowrap;
     overflow-x: auto;
+    max-width: none;
     padding: 0 2rem;
     scrollbar-width: none;
   }
@@ -221,6 +237,7 @@
     bottom: 1.4rem;
     left: 2rem;
     flex-direction: row;
+    padding: 0;
     align-items: center;
 
     strong {
