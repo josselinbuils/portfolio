@@ -6,6 +6,7 @@ export type Measure = {
   /** Between two lines or planes, in degrees, up to 90. */
   angle?: number;
   area?: number;
+  /** The most useful one comes first. */
   distances: MeasuredDistance[];
   length?: number;
   position?: Point3;

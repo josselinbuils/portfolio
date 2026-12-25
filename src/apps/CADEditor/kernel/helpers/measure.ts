@@ -52,8 +52,8 @@ export function measure(
   return {
     angle: getAngle(first, second),
     distances: [
-      ...getDistance(first.shape, second.shape, 'shortest'),
       ...getAxialDistance(first, second),
+      ...getDistance(first.shape, second.shape, 'shortest'),
     ],
   };
 }

@@ -1,22 +1,14 @@
 import { type FunctionComponent } from 'preact';
 
+import { DISTANCE_LABELS } from '../../../constants';
 import { cancelDraft } from '../../../store/actions';
-import {
-  type Measure,
-  type MeasuredDistance,
-  type MeasuredItem,
-} from '../../../types/Measure';
+import { type Measure, type MeasuredItem } from '../../../types/Measure';
 import { formatMeasure } from '../../../utils/formatMeasure';
 import fieldClasses from '../../Field.module.css';
 import { Icon } from '../../Icon';
 import classes from '../FeaturePanel.module.css';
 
 const AXES = ['X', 'Y', 'Z'];
-const DISTANCE_LABELS: Record<MeasuredDistance['kind'], string> = {
-  axes: 'Between axes',
-  axis: 'From the axis',
-  shortest: 'Distance',
-};
 
 export type MeasurePanelProps = { items: MeasuredItem[]; result?: Measure };
 
@@ -68,9 +60,12 @@ function getRows({
   volume,
 }: Measure): string[][] {
   return [
-    ...distances.flatMap(({ from, kind, to, value }) => [
-      [DISTANCE_LABELS[kind], formatMeasure(value)],
-      ...(kind === 'shortest' && value > 0
+    ...distances.flatMap(({ from, kind, to, value }, index) => [
+      [
+        distances.length > 1 ? DISTANCE_LABELS[kind] : 'Distance',
+        formatMeasure(value),
+      ],
+      ...(index === 0 && value > 0
         ? AXES.map((label, axis) => [
             `Along ${label}`,
             formatMeasure(Math.abs(to[axis] - from[axis])),

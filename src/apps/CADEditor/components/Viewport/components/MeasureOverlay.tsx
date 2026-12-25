@@ -1,6 +1,7 @@
 import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 
+import { DISTANCE_LABELS } from '../../../constants';
 import {
   type MeasuredDistance,
   type MeasuredItem,
@@ -17,7 +18,7 @@ export type MeasureOverlayProps = {
   scene: Scene3D;
 };
 
-/** Measured points and distances. */
+/** Measured points, with the distance between them. */
 export const MeasureOverlay: FunctionComponent<MeasureOverlayProps> = ({
   distances,
   hovered,
@@ -26,13 +27,12 @@ export const MeasureOverlay: FunctionComponent<MeasureOverlayProps> = ({
 }) => {
   useCameraMoves(scene);
 
-  const lines = distances
-    .filter(({ value }) => value > 0)
-    .map(({ from, kind, to, value }) => ({
-      ends: [scene.projectPoint(from), scene.projectPoint(to)],
-      kind,
-      value,
-    }));
+  // Several lines would hide each other, the panel gives the other distances
+  const distance = distances.at(0);
+  const ends =
+    distance && distance.value > 0
+      ? [distance.from, distance.to].map((point) => scene.projectPoint(point))
+      : [];
   const points = [
     ...items.map((item) => ({ isHovered: false, item })),
     ...(hovered ? [{ isHovered: true, item: hovered }] : []),
@@ -45,17 +45,11 @@ export const MeasureOverlay: FunctionComponent<MeasureOverlayProps> = ({
   return (
     <>
       <svg aria-hidden="true" className={classes.drawing}>
-        {lines.map(({ ends, kind }) => (
-          <path
-            className={classes.measure}
-            d={`M${ends.join('L')}`}
-            key={kind}
-          />
-        ))}
+        {ends.length > 0 && (
+          <path className={classes.measure} d={`M${ends.join('L')}`} />
+        )}
         {[
-          ...lines.flatMap(({ ends }) =>
-            ends.map((position) => ({ isHovered: false, position })),
-          ),
+          ...ends.map((position) => ({ isHovered: false, position })),
           ...points,
         ].map(({ isHovered, position: [x, y] }, index) => (
           <circle
@@ -68,17 +62,18 @@ export const MeasureOverlay: FunctionComponent<MeasureOverlayProps> = ({
           />
         ))}
       </svg>
-      {lines.map(({ ends: [[startX, startY], [endX, endY]], kind, value }) => (
+      {distance && ends.length > 0 && (
         <span
           className={cn(classes.value, classes.passive)}
-          key={kind}
           style={{
-            transform: `translate(${(startX + endX) / 2}px, ${(startY + endY) / 2}px) translate(-50%, -50%)`,
+            transform: `translate(${(ends[0][0] + ends[1][0]) / 2}px, ${(ends[0][1] + ends[1][1]) / 2}px) translate(-50%, -50%)`,
           }}
         >
-          {formatMeasure(value)}
+          {formatMeasure(distance.value)}
+          {distance.kind !== 'shortest' &&
+            ` ${DISTANCE_LABELS[distance.kind].toLowerCase()}`}
         </span>
-      ))}
+      )}
     </>
   );
 };

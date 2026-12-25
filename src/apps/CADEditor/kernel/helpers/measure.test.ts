@@ -66,9 +66,9 @@ describe('measure', () => {
       find('edge', isHoleEdge(1)),
     );
 
-    expect(distances.map(({ kind }) => kind)).toEqual(['shortest', 'axes']);
-    expect(distances[0].value).toBeCloseTo(22);
-    expect(distances[1].value).toBeCloseTo(30);
+    expect(distances.map(({ kind }) => kind)).toEqual(['axes', 'shortest']);
+    expect(distances[0].value).toBeCloseTo(30);
+    expect(distances[1].value).toBeCloseTo(22);
   });
 
   it('measures from the axis of a hole', () => {
@@ -77,8 +77,8 @@ describe('measure', () => {
       find('edge', isHoleEdge(1)),
     );
 
-    expect(distances[1].kind).toBe('axis');
-    expect(distances[1].value).toBeCloseTo(20);
+    expect(distances[0].kind).toBe('axis');
+    expect(distances[0].value).toBeCloseTo(20);
   });
 
   it('measures between faces and corners', () => {
