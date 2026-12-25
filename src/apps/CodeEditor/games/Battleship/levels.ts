@@ -1,9 +1,10 @@
 import { type Level } from '../shared/interfaces';
+import { describeMissingWins } from '../shared/utils/describeMissingWins';
 
 const WIN_60 = {
   gameCount: 100,
-  goal: 'Win 60 of 100 games.',
-  isBeaten: ({ won }) => won >= 60,
+  getGap: ({ won }) => describeMissingWins(60 - won),
+  goal: 'win 60 of 100 games',
 } satisfies Partial<Level>;
 
 export const LEVELS: Level[] = [

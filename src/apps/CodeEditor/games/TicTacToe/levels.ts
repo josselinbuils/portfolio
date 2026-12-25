@@ -1,4 +1,5 @@
 import { type Level } from '../shared/interfaces';
+import { describeMissingWins } from '../shared/utils/describeMissingWins';
 import { type Rules } from './interfaces';
 
 export type TicTacToeLevel = Level &
@@ -9,8 +10,8 @@ export type TicTacToeLevel = Level &
 
 const WIN_MORE = {
   gameCount: 20,
-  goal: 'Win more games than you lose.',
-  isBeaten: ({ lost, won }) => won > lost,
+  getGap: ({ lost, won }) => describeMissingWins(lost - won + 1),
+  goal: 'win more of 20 games than you lose',
 } satisfies Partial<Level>;
 
 export const LEVELS: TicTacToeLevel[] = [
@@ -27,10 +28,10 @@ export const LEVELS: TicTacToeLevel[] = [
   {
     about: '3×3, three in a row. Knows every game to its end and never loses.',
     gameCount: 100,
-    goal: 'Lose none of 100 games.',
+    getGap: ({ lost }) => (lost > 0 ? `${lost} lost, none allowed` : undefined),
+    goal: 'lose none of 100 games',
     id: 2,
     inARow: 3,
-    isBeaten: ({ lost }) => lost === 0,
     name: 'The perfectionist',
     openingLength: 0,
     size: 3,

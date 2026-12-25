@@ -42,10 +42,6 @@ ul.autoCompletionMenu {
   display: flex;
 }
 
-.graphicalObjects {
-  z-index: 0;
-}
-
 .graphicalObjects,
 .highlightedCode,
 .textarea {
@@ -66,6 +62,11 @@ ul.autoCompletionMenu {
   scrollbar-color: var(--ce-bg-tertiary) transparent;
 
   overflow-wrap: break-word;
+}
+
+.graphicalObjects {
+  z-index: 0;
+  overflow: hidden;
 }
 
 .highlightedCode {
@@ -91,6 +92,11 @@ ul.autoCompletionMenu {
 
 .lineNumbers {
   flex: 0 0 5rem;
+}
+
+.scrolledObjects {
+  position: absolute;
+  inset: 0;
 }
 
 .textarea {

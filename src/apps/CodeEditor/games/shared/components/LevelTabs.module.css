@@ -2,16 +2,15 @@
   color: #29b9ad;
 }
 
-.compact {
-  flex: 1 1 0;
+.level {
+  flex: 1 1 auto;
+  width: 5.6rem;
+  min-width: 0;
   padding: 0;
-
-  svg {
-    margin-right: 0.6rem;
-  }
 }
 
 .levelTabs {
   display: flex;
+  flex-shrink: 0;
   height: var(--ce-tabs-height);
 }

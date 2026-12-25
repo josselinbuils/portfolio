@@ -30,11 +30,13 @@ import { PopoverToolButton } from './components/ToolButton/PopoverToolButton';
 import { ToolButton } from './components/ToolButton/ToolButton';
 import { SUPPORTED_LANGUAGES } from './constants';
 import { MatchPanel } from './games/shared/components/MatchPanel';
+import { MatchSummary } from './games/shared/components/MatchSummary';
 import { MatchTabs } from './games/shared/components/MatchTabs';
 import { MatchTools } from './games/shared/components/MatchTools';
 import { MoveList } from './games/shared/components/MoveList';
 import { ShownBoard } from './games/shared/components/ShownBoard';
 import { useMatch } from './hooks/useMatch';
+import { type CodePosition } from './interfaces/CodePosition';
 import { type EditorFile } from './interfaces/EditorFile';
 import { type SupportedLanguage } from './interfaces/SupportedLanguage';
 import { fileSaver } from './utils/fileSaver';
@@ -61,6 +63,7 @@ const CodeEditor: WindowComponent = ({
   });
   const [chosenConsoleHeight, setChosenConsoleHeight] = useState<string>();
   const [gameLayout, setGameLayout] = useStoredState('code-editor-game-layout');
+  const [positionToShow, setPositionToShow] = useState<CodePosition>();
   const [sandbox] = useState(() => new Sandbox());
   const { menuElement, showMenu } = useMenu();
   const consoleElementRef = useRef<HTMLDivElement>(null);
@@ -73,9 +76,6 @@ const CodeEditor: WindowComponent = ({
   const match = useMatch(activeFile, sandbox);
   const isPanelDisplayed = match !== undefined && gameLayout === 'panel';
   const areTabsDisplayed = match !== undefined && !isPanelDisplayed;
-  // The tabs of the levels must not make the game smaller
-  const consoleHeight =
-    chosenConsoleHeight ?? (areTabsDisplayed ? '40%' : '35%');
 
   const newFileMenuItems = SUPPORTED_LANGUAGES.map(({ label, language }) => ({
     onClick: () => createFile(language),
@@ -156,6 +156,10 @@ const CodeEditor: WindowComponent = ({
     await downloadAsSvg(code, highlightCode(code, activeFile.language, 'html'));
   }
 
+  function execute(): void {
+    sandbox.run({ code: codeToExec, fileName: activeFile.name, game: match });
+  }
+
   function onResizeStart(
     downEvent: PointerEvent,
   ): ((moveEvent: PointerEvent) => void) | void {
@@ -163,13 +167,13 @@ const CodeEditor: WindowComponent = ({
       return;
     }
 
-    const consoleStartHeightPx = consoleElementRef.current.clientHeight;
-    const consoleStartHeightPercent = parseInt(consoleHeight, 10);
+    const startHeightPx = consoleElementRef.current.clientHeight;
+    const totalHeightPx = consoleElementRef.current.parentElement!.clientHeight;
     const startY = downEvent.clientY;
 
     return (moveEvent: PointerEvent) => {
-      const deltaHeight = (startY - moveEvent.clientY) / consoleStartHeightPx;
-      const newHeightPercent = consoleStartHeightPercent * (1 + deltaHeight);
+      const newHeightPx = startHeightPx + startY - moveEvent.clientY;
+      const newHeightPercent = (100 * newHeightPx) / totalHeightPx;
       const newHeightBounded = Math.min(Math.max(newHeightPercent, 0), 100);
 
       setChosenConsoleHeight(`${Math.round(newHeightBounded * 100) / 100}%`);
@@ -218,6 +222,14 @@ const CodeEditor: WindowComponent = ({
     });
   }
 
+  function showPosition(position: CodePosition): void {
+    // The file may have been closed since its execution
+    if (files.some(({ name }) => name === position.fileName)) {
+      setActiveFilename(position.fileName);
+      setPositionToShow(position);
+    }
+  }
+
   return (
     <Window
       active={active}
@@ -231,9 +243,12 @@ const CodeEditor: WindowComponent = ({
     >
       <div
         className={cn(classes.codeEditor, {
+          [classes.withMatchTabs]: areTabsDisplayed,
           [classes.withPanel]: isPanelDisplayed,
         })}
-        style={{ '--console-height': consoleHeight }}
+        style={
+          chosenConsoleHeight && { '--console-height': chosenConsoleHeight }
+        }
       >
         <div className={classes.editor}>
           <Toolbar className={classes.toolbar}>
@@ -317,38 +332,47 @@ const CodeEditor: WindowComponent = ({
             code={code}
             onChange={setCode}
             onCursorPositionUpdate={setCursorPosition}
+            positionToShow={positionToShow}
           />
         </div>
         <div className={classes.resizeBar} onPointerDown={resizeStartHandler} />
         <Console
           active={active}
-          codeToExec={codeToExec}
-          game={match}
           header={areTabsDisplayed && <MatchTabs match={match} />}
+          isExecutable={codeToExec !== ''}
+          onExecute={execute}
+          onShowPosition={showPosition}
+          placeholder={match && 'Your console.log() lines come here.'}
           ref={consoleElementRef}
           sandbox={sandbox}
-          showGameLogs={!isPanelDisplayed}
+          summary={
+            areTabsDisplayed && <MatchSummary match={match} onRun={execute} />
+          }
           tools={match && <MatchTools match={match} />}
         >
           {areTabsDisplayed && (
             <>
-              <ShownBoard className={classes.board} match={match} />
-              <div className={classes.verticalBar} />
               <div
-                className={cn(classes.moves, {
-                  [classes.besideWideBoard]: match.definition.boardRatio > 1,
+                className={cn(classes.game, {
+                  [classes.withWideBoard]: match.definition.boardRatio > 1,
                 })}
               >
-                <MoveList match={match} />
+                <ShownBoard className={classes.board} match={match} />
                 <div className={classes.verticalBar} />
+                <MoveList className={classes.moves} match={match} />
               </div>
+              <div className={cn(classes.verticalBar, classes.gameBar)} />
             </>
           )}
         </Console>
         {isPanelDisplayed && (
           <>
             <div className={cn(classes.verticalBar, classes.panelBar)} />
-            <MatchPanel className={classes.panel} match={match} />
+            <MatchPanel
+              className={classes.panel}
+              match={match}
+              onRun={execute}
+            />
           </>
         )}
         <StatusBar

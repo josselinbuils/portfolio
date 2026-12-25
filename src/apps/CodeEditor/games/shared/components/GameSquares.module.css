@@ -1,0 +1,36 @@
+.square {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0;
+  border: 0.1rem solid #55585b;
+  border-radius: 0.2rem;
+  background: none;
+
+  aspect-ratio: 1;
+
+  &[aria-current='true'] {
+    outline: 0.2rem solid #ffd54a;
+    outline-offset: 0.1rem;
+  }
+}
+
+.drawn {
+  border: 0.1rem solid var(--ce-bg-primary);
+  background: linear-gradient(#a0a6ab, #a0a6ab) center / 60% 0.2rem no-repeat
+    var(--ce-bg-primary);
+}
+
+.lost {
+  border: 0.2rem solid #f26d6d;
+}
+
+.won {
+  border: 0.1rem solid #29b9ad;
+  background: #29b9ad;
+}
+
+.squares {
+  display: grid;
+  grid-template-columns: repeat(25, minmax(0, 1.45rem));
+  gap: 0.2rem;
+}

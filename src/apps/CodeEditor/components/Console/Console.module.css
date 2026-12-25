@@ -28,6 +28,41 @@
   min-width: 0;
 }
 
+.side {
+  /* What the summary always leaves to the logs */
+  --logs-height: 3rem;
+
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--ce-bg-secondary);
+
+  &.withLogs {
+    --logs-height: 7.6rem;
+  }
+
+  @container (min-width: 120rem) {
+    flex-direction: row;
+  }
+}
+
+.summary {
+  overflow-y: auto;
+  flex: 0 0 auto;
+  max-height: calc(100% - var(--logs-height));
+  border-bottom: 0.1rem solid var(--ce-border-tertiary);
+  scrollbar-color: var(--ce-bg-tertiary) transparent;
+
+  @container (min-width: 120rem) {
+    width: 40rem;
+    max-height: none;
+    border-right: 0.1rem solid var(--ce-border-tertiary);
+    border-bottom: 0;
+  }
+}
+
 .toolbar {
   flex: 0 0 var(--ce-toolbar-width);
 }

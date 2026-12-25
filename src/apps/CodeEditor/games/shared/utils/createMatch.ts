@@ -7,10 +7,9 @@ import {
   type PlayedGame,
   type Referee,
 } from '../interfaces';
-import { formatTime } from './formatTime';
 import { getShownGame } from './getShownGame';
 import { loadProgress, saveProgress } from './helpers/progress';
-import { getScore, getSlowestTime, playSeries } from './playSeries';
+import { getScore, playSeries } from './playSeries';
 
 const GAME_END_MS = 1500;
 /** Fast players make more moves than what can be displayed. */
@@ -20,13 +19,16 @@ const PROGRESS_INTERVAL_MS = 16;
 export type Match = SandboxGame &
   StoreApi<MatchState> & {
     definition: GameDefinition;
-    replay: (gameIndex?: number) => void;
+    replay: () => void;
     selectLevel: (id: number) => void;
     selectMove: (moveCount: number) => void;
+    showGame: (index: number) => void;
     toggleFullSpeed: () => void;
+    toggleRules: () => void;
   };
 
 export type MatchState = {
+  areRulesDisplayed: boolean;
   beatenLevelIds: number[];
   /** Games of the current series, the last one being in progress if running. */
   games: PlayedGame[];
@@ -52,6 +54,7 @@ export function createMatch(
   const progress = loadProgress(storageKey);
 
   const store = createStore<MatchState>(() => ({
+    areRulesDisplayed: false,
     beatenLevelIds: progress.beatenLevelIds,
     games: [],
     isFullSpeed: false,
@@ -87,18 +90,13 @@ export function createMatch(
     }
   }
 
-  function replay(gameIndex = getShownGame(getState()).gameIndex): void {
-    const played = getState().games.at(gameIndex);
+  function replay(): void {
+    const { gameIndex, played } = getShownGame(getState());
 
-    if (played !== undefined) {
-      const isReplaying = !matchMedia('(prefers-reduced-motion: reduce)')
-        .matches;
-
-      show({
-        gameIndex,
-        isReplaying,
-        moveCount: isReplaying ? 0 : played.game.history.length,
-      });
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      showGame(gameIndex);
+    } else if (played) {
+      show({ gameIndex, isReplaying: true, moveCount: 0 });
     }
   }
 
@@ -107,7 +105,11 @@ export function createMatch(
       sandbox.stop();
     }
     show(undefined);
-    setState({ games: [], level: levels.find((level) => level.id === id) });
+    setState({
+      areRulesDisplayed: false,
+      games: [],
+      level: levels.find((level) => level.id === id),
+    });
     save();
   }
 
@@ -116,9 +118,30 @@ export function createMatch(
     show({ gameIndex, isReplaying: false, moveCount });
   }
 
+  /** Shows the end of a game, or follows the one in progress. */
+  function showGame(index: number): void {
+    const { games, isRunning } = getState();
+
+    show(
+      isRunning && index === games.length - 1
+        ? undefined
+        : {
+            gameIndex: index,
+            isReplaying: false,
+            moveCount: games[index].game.history.length,
+          },
+    );
+  }
+
   function toggleFullSpeed(): void {
     setState(({ isFullSpeed }) => ({ isFullSpeed: !isFullSpeed }));
     endPause?.();
+  }
+
+  function toggleRules(): void {
+    setState(({ areRulesDisplayed }) => ({
+      areRulesDisplayed: !areRulesDisplayed,
+    }));
   }
 
   async function pause({ result }: Referee<unknown>): Promise<void> {
@@ -130,52 +153,26 @@ export function createMatch(
     }
   }
 
-  function logGame(played: PlayedGame, index: number): void {
-    const { history, result } = played.game;
-
-    sandbox.log(
-      `Game ${index + 1} ${result} in ${history.length} moves, slowest ${formatTime(getSlowestTime([played]))}`,
-      () => {
-        if (getState().games[index] === played) {
-          replay(index);
-        }
-      },
-    );
-  }
-
   function endSeries(level: Level, games: PlayedGame[]): void {
     const { beatenLevelIds } = getState();
-    const score = getScore(games);
-    const isBeaten = level.isBeaten(score);
-    const nextLevel = levels.find(({ id }) => id === level.id + 1);
     const lostIndex = games.findIndex(({ game }) => game.result === 'lost');
-    const gameIndex = lostIndex === -1 ? games.length - 1 : lostIndex;
 
-    if (isBeaten && !beatenLevelIds.includes(level.id)) {
+    if (
+      level.getGap(getScore(games)) === undefined &&
+      !beatenLevelIds.includes(level.id)
+    ) {
       setState({ beatenLevelIds: [...beatenLevelIds, level.id] });
       save();
     }
     if (getState().view === undefined) {
-      show({
-        gameIndex,
-        isReplaying: false,
-        moveCount: games[gameIndex].game.history.length,
-      });
+      showGame(lostIndex === -1 ? games.length - 1 : lostIndex);
     }
-    sandbox.log(
-      `Level ${level.id} ${isBeaten ? '' : 'not '}beaten: ${score.won} won, ${score.drawn} drawn, ${score.lost} lost, slowest move ${formatTime(getSlowestTime(games))}.${
-        isBeaten && nextLevel !== undefined
-          ? ` Next: ${nextLevel.name.toLowerCase()}.`
-          : ''
-      }`,
-    );
   }
 
   async function play(signal: AbortSignal): Promise<void> {
     const { level } = getState();
     const computer = definition.createComputer(level);
     let currentGames: PlayedGame[] = [];
-    let loggedGameCount = 0;
     let progressTimeoutId: ReturnType<typeof setTimeout> | undefined;
 
     function showProgress(): void {
@@ -185,7 +182,7 @@ export function createMatch(
     }
 
     show(undefined);
-    setState({ games: [], isRunning: true });
+    setState({ areRulesDisplayed: false, games: [], isRunning: true });
     signal.addEventListener('abort', () => {
       // A run is also aborted by the next one, long after its series
       if (getState().isRunning) {
@@ -193,9 +190,6 @@ export function createMatch(
         setState({ isRunning: false });
       }
     });
-    sandbox.log(
-      `Level ${level.id}, ${level.name.toLowerCase()}: ${level.goal}`,
-    );
 
     try {
       const playedGames = await playSeries({
@@ -203,11 +197,6 @@ export function createMatch(
         onProgress: (games) => {
           currentGames = games;
           progressTimeoutId ??= setTimeout(showProgress, PROGRESS_INTERVAL_MS);
-
-          while (games[loggedGameCount]?.game.result !== undefined) {
-            logGame(games[loggedGameCount], loggedGameCount);
-            loggedGameCount++;
-          }
         },
         pause,
         players: {
@@ -238,6 +227,8 @@ export function createMatch(
     replay,
     selectLevel,
     selectMove,
+    showGame,
     toggleFullSpeed,
+    toggleRules,
   };
 }

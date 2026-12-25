@@ -11,6 +11,7 @@ import { type Log, LogLevel } from '../Log';
 export function createLog(log: SandboxLog): Log {
   return log.type === 'error'
     ? {
+        fileName: log.fileName,
         id: createGUID(),
         level: LogLevel.Error,
         message: log.message.split('\n'),
@@ -19,7 +20,6 @@ export function createLog(log: SandboxLog): Log {
         id: createGUID(),
         level: LogLevel.Info,
         message: log.values.map(prettify),
-        onClick: log.onClick,
       };
 }
 

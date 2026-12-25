@@ -1,17 +1,11 @@
-.about {
-  font-size: var(--ce-font-size);
-  box-sizing: border-box;
-  min-height: 7.4rem;
-  padding: var(--spacing-4) var(--spacing-8);
-  color: var(--ce-text-secondary);
-}
-
 .board {
   flex: 0 0 auto;
 }
 
-.games {
-  flex: 1 1 0;
+.goal {
+  font-size: var(--ce-font-size);
+  padding: var(--spacing-4) 1rem;
+  color: var(--ce-text-primary);
 }
 
 .matchPanel {
@@ -22,6 +16,10 @@
   background: var(--ce-bg-secondary);
 }
 
+.moves {
+  flex: 1 0 12rem;
+}
+
 .separator {
   flex: 0 0 1rem;
   box-sizing: border-box;
@@ -29,10 +27,4 @@
   border-right: 0;
   border-left: 0;
   background: var(--ce-bg-primary);
-}
-
-.title {
-  display: flex;
-  justify-content: space-between;
-  color: var(--ce-text-primary);
 }

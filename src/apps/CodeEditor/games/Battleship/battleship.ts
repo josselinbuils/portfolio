@@ -33,6 +33,7 @@ export const battleship = defineGame<Move, Game, Level>({
   },
   Board,
   boardRatio: BOARD_WIDTH / BOARD_HEIGHT,
+  canBeDrawn: false,
   createComputer: ({ id }) =>
     createWorkerPlayer(
       new Worker(
@@ -57,6 +58,14 @@ export const battleship = defineGame<Move, Game, Level>({
       `${x}, ${y}${mark === 'miss' ? '' : ` ${mark}`}`,
     ];
   },
+  getRules: ({ gameCount }) => [
+    `Each run plays ${gameCount} games, where each player starts in turn. Your variables are kept from one game to the next.`,
+    'onNewGame gives you the sizes of your 5 ships. Answer with placeMyFleet(ships), a ship being { x, y, size, vertical }. It goes right from its cell, or down if it is vertical. Ships can touch, not overlap.',
+    `onMyTurn gives you your shots: grid[y][x] is '', 'miss', 'hit' or 'sunk'. Answer with shoot(x, y).`,
+    'sizes has the ships left to sink, computerShots the cells where the computer shot in this game.',
+    'timeLeft() is what is left of your second, in milliseconds.',
+    'An illegal fleet or shot, or a late answer, stops the run.',
+  ],
   levels: LEVELS,
   moveIntervalMs: 320,
   rewind: (game, shotCount) => game.rewind(shotCount),

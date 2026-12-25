@@ -4,47 +4,57 @@ import { type Ref } from 'preact';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
 
+import { type CodePosition } from '../../../../interfaces/CodePosition';
 import { type Log, LogLevel } from '../../Log';
+import { ErrorLine } from './components/ErrorLine';
 import classes from './Logs.module.css';
 
 export type LogsProps = {
   className?: string;
   logs: Log[];
+  onShowPosition: (position: CodePosition) => void;
+  /** Displayed as long as there is no log. */
+  placeholder?: string;
   ref?: Ref<HTMLDivElement>;
 };
 
-export const Logs = ({ className: logsClassName, logs, ref }: LogsProps) => (
-  <div className={cn(classes.logs, logsClassName)} ref={ref}>
-    {logs.map(({ id, level, message, onClick }) => {
-      const className = cn(classes.log, classes[level]);
-      const content =
-        level === LogLevel.Error ? (
+export const Logs = ({
+  className,
+  logs,
+  onShowPosition,
+  placeholder,
+  ref,
+}: LogsProps) => (
+  <div className={cn(classes.logs, className)} ref={ref}>
+    {logs.length === 0 && placeholder && (
+      <div className={cn(classes.log, classes.placeholder)}>{placeholder}</div>
+    )}
+    {logs.map((log) => (
+      <div className={cn(classes.log, classes[log.level])} key={log.id}>
+        {log.level === LogLevel.Error ? (
           <>
-            <span className={classes.errorMessage}>
-              <FontAwesomeIcon icon={faBomb} /> {message[0]}
-              {'\n'}
-            </span>
-            <span className={classes.errorStack}>
-              {message.slice(1).map(String).join('\n')}
-            </span>
+            <FontAwesomeIcon icon={faBomb} /> {log.message[0]}
+            <div className={classes.errorStack}>
+              {log.message.slice(1).map((line, index) => (
+                <ErrorLine
+                  fileName={log.fileName}
+                  // Lines of a log never change once logged
+                  // oxlint-disable-next-line react/no-array-index-key
+                  key={index}
+                  line={line}
+                  onShowPosition={onShowPosition}
+                />
+              ))}
+            </div>
           </>
         ) : (
-          message.map((line, index) => (
+          log.message.map((line, index) => (
             // Lines of a log never change once logged
             // oxlint-disable-next-line react/no-array-index-key
             <span key={index}>{line}</span>
           ))
-        );
-
-      return onClick ? (
-        <button className={className} key={id} onClick={onClick} type="button">
-          {content}
-        </button>
-      ) : (
-        <div className={className} key={id}>
-          {content}
-        </div>
-      );
-    })}
+        )}
+      </div>
+    ))}
   </div>
 );

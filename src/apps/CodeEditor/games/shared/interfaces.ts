@@ -24,11 +24,15 @@ export type GameDefinition<
   Board: FunctionComponent<BoardProps<Game, GameLevel>>;
   /** Width of the board divided by its height. */
   boardRatio: number;
+  /** Whether a game can end without a winner. */
+  canBeDrawn: boolean;
   createComputer: (level: GameLevel) => ComputerPlayer<Move, Game>;
   /** @returns A function which starts the game of the given index. */
   createSeries: (level: GameLevel) => (index: number) => Game;
   /** @returns The mark of the player and the text of a move of the history. */
   describeMove: (game: Game, index: number) => [mark: string, text: string];
+  /** @returns What the user has to know to write the code. */
+  getRules: (level: GameLevel) => string[];
   levels: GameLevel[];
   /** Time between two moves, unless the user wants full speed. */
   moveIntervalMs: number;
@@ -44,9 +48,11 @@ export type Level = {
   /** What the computer does. */
   about: string;
   gameCount: number;
+  /** @returns What is missing to beat the level, nothing once it is beaten. */
+  getGap: (score: Score) => string | undefined;
+  /** What to do to beat the level. */
   goal: string;
   id: number;
-  isBeaten: (score: Score) => boolean;
   name: string;
 };
 

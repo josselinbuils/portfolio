@@ -11,14 +11,11 @@ import classes from './LevelTabs.module.css';
 
 export type LevelTabsProps = {
   className?: string;
-  /** Displays the numbers of the levels only, over the full width. */
-  isCompact?: boolean;
   match: Match;
 };
 
 export const LevelTabs: FunctionComponent<LevelTabsProps> = ({
   className,
-  isCompact = false,
   match,
 }) => {
   const { beatenLevelIds, level } = useStore(match);
@@ -28,9 +25,8 @@ export const LevelTabs: FunctionComponent<LevelTabsProps> = ({
       {match.definition.levels.map(({ about, id, name }) => (
         <Tab
           aria-label={`Level ${id}, ${name.toLowerCase()}`}
-          className={cn({
+          className={cn(classes.level, {
             [classes.beaten]: beatenLevelIds.includes(id),
-            [classes.compact]: isCompact,
           })}
           icon={beatenLevelIds.includes(id) ? faCheck : faRobot}
           key={id}
@@ -38,7 +34,7 @@ export const LevelTabs: FunctionComponent<LevelTabsProps> = ({
           selected={id === level.id}
           title={`${name}. ${about}`}
         >
-          {isCompact ? id : `Level ${id}`}
+          {id}
         </Tab>
       ))}
     </Tabs>

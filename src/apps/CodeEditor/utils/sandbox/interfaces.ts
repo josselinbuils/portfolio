@@ -11,8 +11,13 @@ export type SandboxApi = {
 };
 
 export type SandboxLog =
-  | { message: string; type: 'error' }
-  | { onClick?: () => void; type: 'log'; values: LogValue[] };
+  | {
+      /** File whose lines are those of the message. */
+      fileName?: string;
+      message: string;
+      type: 'error';
+    }
+  | { type: 'log'; values: LogValue[] };
 
 /** Asks the code of the user for an answer, through one of its callbacks. */
 export type SandboxQuestion = {

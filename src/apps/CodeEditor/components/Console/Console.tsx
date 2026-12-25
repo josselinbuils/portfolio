@@ -1,6 +1,7 @@
 import { faPlay } from '@fortawesome/free-solid-svg-icons/faPlay';
 import { faStop } from '@fortawesome/free-solid-svg-icons/faStop';
 import { faTrash } from '@fortawesome/free-solid-svg-icons/faTrash';
+import cn from 'classnames';
 import { type ComponentChildren, type Ref } from 'preact';
 import { type PropsWithChildren } from 'preact/compat';
 import {
@@ -14,8 +15,9 @@ import {
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
 import { useList } from '@/platform/hooks/useList';
 
+import { type CodePosition } from '../../interfaces/CodePosition';
 import { type SandboxLog } from '../../utils/sandbox/interfaces';
-import { type Sandbox, type SandboxGame } from '../../utils/sandbox/Sandbox';
+import { type Sandbox } from '../../utils/sandbox/Sandbox';
 import { Shortcut } from '../Shortcut/Shortcut';
 import { Toolbar } from '../Toolbar/Toolbar';
 import { ToolButton } from '../ToolButton/ToolButton';
@@ -30,26 +32,31 @@ const MAX_LOGS = 1000;
 
 export type ConsoleProps = PropsWithChildren & {
   active: boolean;
-  codeToExec: string | undefined;
-  /** Game that the code can start. */
-  game?: SandboxGame;
-  /** Displayed above the logs. */
+  /** Displayed over the whole width. */
   header?: ComponentChildren;
+  isExecutable: boolean;
+  onExecute: () => void;
+  onShowPosition: (position: CodePosition) => void;
+  /** Displayed as long as there is no log. */
+  placeholder?: string;
   ref?: Ref<HTMLDivElement>;
   sandbox: Sandbox;
-  showGameLogs: boolean;
+  /** Displayed above the logs. */
+  summary?: ComponentChildren;
   tools?: ComponentChildren;
 };
 
 export const Console = ({
   active,
   children,
-  codeToExec = '',
-  game,
   header,
+  isExecutable,
+  onExecute,
+  onShowPosition,
+  placeholder,
   ref,
   sandbox,
-  showGameLogs,
+  summary,
   tools,
 }: ConsoleProps) => {
   const [logs, logManager] = useList<Log>([]);
@@ -72,6 +79,12 @@ export const Console = ({
 
   useEffect(() => sandbox.logs.subscribe(addLog), [addLog, sandbox]);
 
+  // Previous errors must not be taken for those of the new games
+  useEffect(
+    () => sandbox.gameRuns.subscribe(() => logManager.clear()),
+    [logManager, sandbox],
+  );
+
   useEffect(() => {
     const unsubscribe = sandbox.running.subscribe(setRunning);
 
@@ -92,8 +105,8 @@ export const Console = ({
   function toggleRun(): void {
     if (running) {
       sandbox.stop();
-    } else if (codeToExec) {
-      sandbox.run(codeToExec, game);
+    } else if (isExecutable) {
+      onExecute();
     }
   }
 
@@ -103,7 +116,7 @@ export const Console = ({
     <div className={classes.console} ref={ref}>
       <Toolbar className={classes.toolbar}>
         <ToolButton
-          disabled={!running && !codeToExec}
+          disabled={!running && !isExecutable}
           icon={running ? faStop : faPlay}
           onClick={toggleRun}
           title={
@@ -125,15 +138,20 @@ export const Console = ({
         {header}
         <div className={classes.body}>
           {children}
-          <Logs
-            className={classes.logs}
-            logs={
-              showGameLogs
-                ? logs
-                : logs.filter(({ onClick }) => onClick === undefined)
-            }
-            ref={logsElementRef}
-          />
+          <div
+            className={cn(classes.side, {
+              [classes.withLogs]: logs.length > 0,
+            })}
+          >
+            {summary && <div className={classes.summary}>{summary}</div>}
+            <Logs
+              className={classes.logs}
+              logs={logs}
+              onShowPosition={onShowPosition}
+              placeholder={placeholder}
+              ref={logsElementRef}
+            />
+          </div>
         </div>
       </div>
     </div>

@@ -81,7 +81,9 @@ export function runUserCode(
 
     function createApi({ answers }: SandboxApi): Record<string, unknown> {
       const functions: Record<string, unknown> = {
-        start: () => send({ type: 'start' }),
+        start: () => {
+          send({ type: 'start' });
+        },
       };
 
       for (const [callbackName, answerName] of Object.entries(answers)) {
@@ -126,7 +128,11 @@ export function runUserCode(
       }
       try {
         // Evaluating the code of the user is the whole point of the console
-        console.log(self.eval(data.code));
+        const result = self.eval(data.code) as unknown;
+
+        if (result !== undefined) {
+          console.log(result);
+        }
       } catch (error) {
         console.error(error);
       }

@@ -21,22 +21,6 @@
   }
 }
 
-button.log {
-  font: inherit;
-  display: block;
-  width: 100%;
-  text-align: left;
-  white-space: inherit;
-  border-width: 0;
-  background: none;
-
-  &:hover,
-  &:focus-visible {
-    outline: none;
-    background: #323232;
-  }
-}
-
 .log {
   padding: var(--spacing-4) var(--spacing-8);
 }
@@ -50,4 +34,17 @@ button.log {
   scrollbar-color: var(--ce-bg-tertiary) transparent;
 
   overflow-wrap: break-word;
+}
+
+.placeholder {
+  color: var(--ce-text-tertiary);
+}
+
+.position {
+  font: inherit;
+  padding: 0;
+  text-decoration: underline;
+  color: inherit;
+  border: 0;
+  background: none;
 }

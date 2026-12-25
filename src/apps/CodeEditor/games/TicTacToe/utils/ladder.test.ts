@@ -41,7 +41,7 @@ describe('TicTacToe levels', () => {
 
     return {
       games: playedGames.map(({ game }) => game),
-      isBeaten: level.isBeaten(score),
+      isBeaten: level.getGap(score) === undefined,
       score,
     };
   }

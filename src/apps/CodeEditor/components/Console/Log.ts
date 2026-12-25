@@ -3,12 +3,14 @@ import { type JSX } from 'preact';
 export enum LogLevel {
   Error = 'error',
   Info = 'info',
-  Warning = 'warning',
 }
 
-export type Log = {
-  id: string;
-  level: LogLevel;
-  message: (JSX.Element | string)[];
-  onClick?: () => void;
-};
+export type Log = (
+  | {
+      /** File whose lines are those of the message. */
+      fileName?: string;
+      level: LogLevel.Error;
+      message: string[];
+    }
+  | { level: LogLevel.Info; message: JSX.Element[] }
+) & { id: string };

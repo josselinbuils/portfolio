@@ -2,6 +2,7 @@ import { Deferred } from '@josselinbuils/utils/Deferred';
 import { Subject } from '@josselinbuils/utils/Subject';
 
 import { describeError, describeValue } from '../describeLog';
+import { locateError } from './helpers/locateError';
 import {
   type SandboxApi,
   type SandboxLog,
@@ -37,12 +38,22 @@ export type SandboxGame = {
   play: (signal: AbortSignal) => Promise<void>;
 };
 
+export type SandboxRun = {
+  code: string;
+  fileName: string;
+  /** Game that the code can start. */
+  game?: SandboxGame;
+};
+
 /** Runs the code of the user away from the page, one run at a time. */
 export class Sandbox {
+  /** Emits when the code of a game is executed, before its logs. */
+  readonly gameRuns = new Subject<void>();
   readonly logs = new Subject<SandboxLog>();
   readonly running = new Subject<boolean>(false);
   private answer?: Deferred<unknown[]>;
   private currentRun?: AbortController;
+  private fileName?: string;
   private isPlaying = false;
   private port?: MessagePort;
 
@@ -63,15 +74,16 @@ export class Sandbox {
   /** Stops the code and displays the reason. */
   fail(message: string): void {
     this.stop();
-    this.logs.next({ message, type: 'error' });
+    this.logError(message);
   }
 
-  log(message: string, onClick?: () => void): void {
-    this.logs.next({ onClick, type: 'log', values: [message] });
-  }
-
-  run(code: string, game?: SandboxGame): void {
+  run({ code, fileName, game }: SandboxRun): void {
     this.stop();
+    this.fileName = fileName;
+
+    if (game) {
+      this.gameRuns.next();
+    }
 
     const { port1, port2 } = new MessageChannel();
     const iframe = document.createElement('iframe');
@@ -85,7 +97,13 @@ export class Sandbox {
     document.body.append(iframe);
 
     port1.onmessage = ({ data }: MessageEvent<SandboxResponse>) =>
-      this.handleResponse(data, run.signal, game);
+      this.handleResponse(
+        'message' in data
+          ? { ...data, message: locateError(data.message, code) }
+          : data,
+        run.signal,
+        game,
+      );
     run.signal.addEventListener('abort', () => {
       port1.close();
       iframe.remove();
@@ -120,6 +138,10 @@ export class Sandbox {
         this.answer = undefined;
         break;
 
+      case 'error':
+        this.logError(response.message);
+        break;
+
       case 'evaluated':
         this.running.next(this.isPlaying);
         break;
@@ -139,6 +161,10 @@ export class Sandbox {
       default:
         this.logs.next(response);
     }
+  }
+
+  private logError(message: string): void {
+    this.logs.next({ fileName: this.fileName, message, type: 'error' });
   }
 
   private send(request: SandboxRequest): void {

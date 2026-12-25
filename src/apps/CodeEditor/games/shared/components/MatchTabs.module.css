@@ -1,20 +1,4 @@
-.header {
-  display: flex;
-  container-type: inline-size;
-  background: var(--ce-bg-primary);
-}
-
-.levels {
-  flex: 0 0 auto;
-}
-
-.name {
-  @container (max-width: 95rem) {
-    display: none;
-  }
-}
-
-.status {
+.goal {
   font-size: var(--ce-font-size);
   line-height: calc(var(--ce-tabs-height) - 0.1rem);
   overflow: hidden;
@@ -25,4 +9,19 @@
   text-overflow: ellipsis;
   color: var(--ce-text-primary);
   border-bottom: 0.1rem solid var(--ce-border-primary);
+
+  @container (max-width: 60rem) {
+    display: none;
+  }
+}
+
+.levels {
+  @container (max-width: 60rem) {
+    width: 100%;
+  }
+}
+
+.matchTabs {
+  display: flex;
+  background: var(--ce-bg-primary);
 }

@@ -17,6 +17,7 @@ export const ticTacToe = defineGame<Position<number>, Game, TicTacToeLevel>({
   },
   Board,
   boardRatio: 1,
+  canBeDrawn: true,
   createComputer: ({ id, inARow, nested, size }) =>
     createWorkerPlayer(
       new Worker(
@@ -36,6 +37,18 @@ export const ticTacToe = defineGame<Position<number>, Game, TicTacToeLevel>({
     const { x, y } = history[index];
     return [grid[y][x], `${x}, ${y}`];
   },
+  getRules: ({ gameCount, inARow, nested }) => [
+    `Each run plays ${gameCount} games. Your mark is 'o', the computer has 'x'.`,
+    ...(nested
+      ? [
+          'Nine small grids make the grid. A cell played in a small grid chooses the small grid of the next move, unless it is won or full: any other one can then be played. Win three small grids in a row.',
+        ]
+      : []),
+    `onMyTurn gives you the grid: grid[y][x] is 'x', 'o' or '' when empty. Answer with placeMyMark(x, y).`,
+    `moves has the cells you can play, inARow the number of marks to align: ${inARow} here.`,
+    'timeLeft() is what is left of your second, in milliseconds.',
+    'An illegal move, or a late one, stops the run.',
+  ],
   levels: LEVELS,
   moveIntervalMs: 1000,
   rewind: (game, moveCount) => game.rewind(moveCount),

@@ -114,10 +114,10 @@ describe('runUserCode', () => {
       type: 'ask',
     });
 
-    await vi.waitFor(() => expect(responses).toHaveLength(5));
+    await vi.waitFor(() => expect(responses).toHaveLength(4));
     expect(responses[0]).toEqual({ type: 'start' });
-    expect(responses[3]).toEqual({ type: 'answer', values: [0, 0] });
-    expect(responses[4]).toEqual({
+    expect(responses[2]).toEqual({ type: 'answer', values: [0, 0] });
+    expect(responses[3]).toEqual({
       message: 'This is not your turn!\n    at 6:13',
       type: 'failure',
     });

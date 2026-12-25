@@ -3,43 +3,37 @@ import { type FunctionComponent } from 'preact';
 import { useStore } from 'zustand/react';
 
 import { type Match } from '../utils/createMatch';
-import { getScoreText } from '../utils/getScoreText';
-import { GameList } from './GameList';
 import { LevelTabs } from './LevelTabs';
 import classes from './MatchPanel.module.css';
-import { MoveTimes } from './MoveTimes';
+import { MatchSummary } from './MatchSummary';
+import { MoveList } from './MoveList';
 import { ShownBoard } from './ShownBoard';
 
 export type MatchPanelProps = {
   className?: string;
   match: Match;
+  onRun: () => void;
 };
 
 /** Everything about the match, displayed beside the code. */
 export const MatchPanel: FunctionComponent<MatchPanelProps> = ({
   className,
   match,
+  onRun,
 }) => {
-  const {
-    games,
-    level: { about, name },
-  } = useStore(match);
+  const { goal, name } = useStore(match).level;
 
   return (
     <div className={cn(classes.matchPanel, className)}>
-      <LevelTabs isCompact match={match} />
-      <div className={classes.about}>
-        <div className={classes.title}>
-          <span>{name}</span>
-          <span>{getScoreText(games)}</span>
-        </div>
-        {about}
+      <LevelTabs match={match} />
+      <div className={classes.goal}>
+        {name}: {goal}
       </div>
       <ShownBoard className={classes.board} match={match} />
       <div className={classes.separator} />
-      <MoveTimes match={match} />
+      <MatchSummary match={match} onRun={onRun} />
       <div className={classes.separator} />
-      <GameList className={classes.games} match={match} />
+      <MoveList className={classes.moves} match={match} />
     </div>
   );
 };

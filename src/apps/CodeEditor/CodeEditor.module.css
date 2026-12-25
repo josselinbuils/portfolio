@@ -19,9 +19,8 @@
   background: var(--ce-bg-secondary);
 
   @container (max-width: 60rem) {
-    flex: 0 1 60%;
+    flex: 0 0 15.8rem;
     height: auto;
-    min-height: 0;
   }
 }
 
@@ -39,6 +38,8 @@
 }
 
 .codeEditor {
+  --console-height: 35%;
+
   font-family: var(--ce-font-family), monospace;
   line-height: var(--ce-line-height);
   display: grid;
@@ -52,6 +53,14 @@
     grid-column: 1;
   }
 
+  &.withMatchTabs {
+    --console-height: 40%;
+
+    @media only screen and (max-width: 600px) {
+      --console-height: 55%;
+    }
+  }
+
   &.withPanel {
     grid-template-columns: minmax(0, 1fr) 1rem 33%;
   }
@@ -61,6 +70,20 @@
   position: relative;
   color: var(--ce-text-secondary);
   background: var(--ce-bg-secondary);
+}
+
+.game {
+  display: contents;
+
+  @container (max-width: 60rem) {
+    display: flex;
+  }
+}
+
+.gameBar {
+  @container (max-width: 60rem) {
+    border-width: 0.1rem 0;
+  }
 }
 
 ul.newFileMenu {
@@ -88,14 +111,25 @@ ul.newFileMenu {
 }
 
 .moves {
-  display: contents;
+  flex: 0 0 23rem;
 
   @container (max-width: 60rem) {
-    display: none;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+/* The summary needs the place */
+.withWideBoard {
+  .board {
+    @container (max-width: 60rem) {
+      flex: 1 1 0;
+      min-width: 0;
+    }
   }
 
-  /* The logs need the place */
-  &.besideWideBoard {
+  .moves,
+  .verticalBar {
     @container (max-width: 95rem) {
       display: none;
     }
@@ -148,8 +182,4 @@ ul.newFileMenu {
   border: solid var(--ce-border-primary);
   border-width: 0 0.1rem;
   background: var(--ce-bg-primary);
-
-  @container (max-width: 60rem) {
-    border-width: 0.1rem 0;
-  }
 }

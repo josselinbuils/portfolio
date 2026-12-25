@@ -9,11 +9,13 @@ import {
 } from 'preact/hooks';
 
 import { useTooltip } from '@/platform/components/Tooltip/useTooltip';
+import { useDynamicRef } from '@/platform/hooks/useDynamicRef';
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
 import { cancelable } from '@/platform/utils/cancelable';
 
 import { type ClientCursor } from '../../interfaces/ClientCursor';
 import { type ClientState } from '../../interfaces/ClientState';
+import { type CodePosition } from '../../interfaces/CodePosition';
 import { type CursorPosition } from '../../interfaces/CursorPosition';
 import { type EditableState } from '../../interfaces/EditableState';
 import { type EditorFile } from '../../interfaces/EditorFile';
@@ -39,6 +41,7 @@ import { formatCode } from './utils/formatCode';
 import { getLineBeforeCursor } from './utils/getLineBeforeCursor';
 import { getLineIndent } from './utils/getLineIndent';
 import { getLineNumber } from './utils/getLineNumber';
+import { getOffsetPosition } from './utils/getOffsetPosition';
 import { getWidthWithoutPadding } from './utils/getWidthWithoutPadding';
 import { indent } from './utils/indent';
 import { isCodePortionEnd } from './utils/isCodePortionEnd';
@@ -53,6 +56,8 @@ export type EditorProps = {
   code: string;
   onChange: (code: string) => void;
   onCursorPositionUpdate: (cursorPosition: CursorPosition) => void;
+  /** Place of the cursor, each time it changes. */
+  positionToShow?: CodePosition;
 };
 
 export const Editor: FunctionComponent<EditorProps> = ({
@@ -61,6 +66,7 @@ export const Editor: FunctionComponent<EditorProps> = ({
   code,
   onChange,
   onCursorPositionUpdate,
+  positionToShow,
 }) => {
   const [active, setActive] = useState(false);
   const [autoCompleteActive, setAutoCompleteActive] = useState(false);
@@ -115,6 +121,7 @@ export const Editor: FunctionComponent<EditorProps> = ({
     className: classes.infoTooltip,
     relativePosition: 'bottom-right',
   });
+  const showPositionRef = useDynamicRef(showPosition);
   const tooltipTimeoutRef = useRef<number | undefined>(undefined);
 
   useKeyMap(
@@ -202,6 +209,16 @@ export const Editor: FunctionComponent<EditorProps> = ({
       codeElementRef.current.scrollTop = scrollTop;
     }
   }, [scrollTop]);
+
+  useEffect(() => {
+    if (positionToShow) {
+      // The code of another file is displayed first
+      const frameId = requestAnimationFrame(() =>
+        showPositionRef.current(positionToShow),
+      );
+      return () => cancelAnimationFrame(frameId);
+    }
+  }, [positionToShow, showPositionRef]);
 
   function applyAutoCompletion({
     completion,
@@ -389,13 +406,7 @@ export const Editor: FunctionComponent<EditorProps> = ({
       return;
     }
 
-    const newSelection = createSelection(selectionStart, selectionEnd);
-
-    if (activeFile.shared) {
-      updateSelection(newSelection);
-    } else {
-      setSelection(newSelection);
-    }
+    select(createSelection(selectionStart, selectionEnd));
   }
 
   function insertText(
@@ -405,6 +416,32 @@ export const Editor: FunctionComponent<EditorProps> = ({
     updateState({
       code: spliceString(code, cursorOffset, 0, text),
       selection: createSelection(newCursorOffset),
+    });
+  }
+
+  function select(newSelection: Selection): void {
+    if (activeFile.shared) {
+      updateSelection(newSelection);
+    } else {
+      setSelection(newSelection);
+    }
+  }
+
+  function showPosition({ column, line }: CodePosition): void {
+    if (textAreaElement === null) {
+      return;
+    }
+    const offset = code
+      .split('\n')
+      .slice(0, line - 1)
+      .reduce((sum, text) => sum + text.length + 1, column - 1);
+
+    select(createSelection(Math.min(offset, code.length)));
+    textAreaElement.focus({ preventScroll: true });
+    textAreaElement.scrollTo({
+      top:
+        getOffsetPosition(code, textAreaElement, offset).y -
+        textAreaElement.clientHeight / 2,
     });
   }
 
@@ -436,29 +473,34 @@ export const Editor: FunctionComponent<EditorProps> = ({
         <div className={classes.graphicalObjects}>
           {textAreaElement && (
             <>
-              {activeFile.shared &&
-                cursors.map((cursor) => (
-                  <Cursor
+              <div
+                className={classes.scrolledObjects}
+                style={{ transform: `translateY(${-scrollTop}px)` }}
+              >
+                {activeFile.shared &&
+                  cursors.map((cursor) => (
+                    <Cursor
+                      code={code}
+                      color={cursor.color}
+                      key={cursor.clientID}
+                      parent={textAreaElement}
+                      selection={cursor.selection}
+                    />
+                  ))}
+                {lintIssues.map((issue) => (
+                  <LintIssueHighlight
                     code={code}
-                    color={cursor.color}
-                    key={cursor.clientID}
+                    issue={issue}
+                    key={`${issue.start}_${issue.message}`}
                     parent={textAreaElement}
-                    selection={cursor.selection}
                   />
                 ))}
-              {lintIssues.map((issue) => (
-                <LintIssueHighlight
+                <ActiveLineHighlight
                   code={code}
-                  issue={issue}
-                  key={`${issue.start}_${issue.message}`}
                   parent={textAreaElement}
+                  selection={selection}
                 />
-              ))}
-              <ActiveLineHighlight
-                code={code}
-                parent={textAreaElement}
-                selection={selection}
-              />
+              </div>
               <CharacterLimitLine />
             </>
           )}
