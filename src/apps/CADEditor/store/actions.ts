@@ -327,13 +327,12 @@ export async function rebuild(): Promise<void> {
   // The changes made during a rebuild are all handled by the next one
   while (isRebuildNeeded) {
     isRebuildNeeded = false;
-    const feature = getState().draft?.present;
 
     try {
       setState({
         model: await kernelClient.rebuild(
           getTimeline(),
-          feature && 'edges' in feature ? feature.id : undefined,
+          getState().draft?.present.id,
         ),
       });
       followBodies();

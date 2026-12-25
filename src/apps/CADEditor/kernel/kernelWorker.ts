@@ -15,7 +15,7 @@ import {
   type FeatureType,
   type FileFormat,
 } from '../types/Feature';
-import { type Body, type Model } from '../types/Model';
+import { type Body, type Model, type Pivot } from '../types/Model';
 import { applyFeature, type KernelState } from './helpers/applyFeature';
 import { FeatureError } from './helpers/FeatureError';
 import { findRounding } from './helpers/findRounding';
@@ -66,8 +66,8 @@ const kernel = {
     );
   },
 
-  /** The bodies are also given as they are before the pickable feature. */
-  async rebuild(features: Feature[], pickableId?: string): Promise<Model> {
+  /** Also gives what the feature being created or edited needs to be shown. */
+  async rebuild(features: Feature[], draftId?: string): Promise<Model> {
     const previousSteps = steps;
     steps = await rebuildTimeline(
       features,
@@ -79,7 +79,10 @@ const kernel = {
     deleteUnusedShapes(previousSteps);
 
     const { sketches } = steps.at(-1)?.state ?? INITIAL_STATE;
-    const pickableIndex = features.findIndex(({ id }) => id === pickableId);
+    const draft = features.find(({ id }) => id === draftId);
+    const previousBodies = getBodies(
+      steps.slice(0, draft ? features.indexOf(draft) : 0),
+    );
 
     return {
       bodies: meshBodies(getBodies(steps)),
@@ -100,8 +103,10 @@ const kernel = {
         }),
       ),
       pickableBodies:
-        pickableIndex >= 0
-          ? meshBodies(getBodies(steps.slice(0, pickableIndex)))
+        draft && 'edges' in draft ? meshBodies(previousBodies) : undefined,
+      pivot:
+        draft?.type === 'move'
+          ? getPivot(previousBodies.get(draft.bodyId))
           : undefined,
       sketchPlanes: Object.fromEntries(
         [...sketches].map(([id, { plane }]) => [id, plane]),
@@ -182,6 +187,13 @@ function getErrorMessage(error: unknown, { type }: Feature): string {
       : error,
   );
   return HINTS[type] ?? 'The kernel could not compute this operation.';
+}
+
+function getPivot(body: Shape3D | undefined): Pivot | undefined {
+  if (body) {
+    const { center, depth, height, width } = body.boundingBox;
+    return { center, radius: Math.hypot(depth, height, width) / 2 };
+  }
 }
 
 function meshBodies(bodies: ReadonlyMap<string, AnyShape>): Body[] {

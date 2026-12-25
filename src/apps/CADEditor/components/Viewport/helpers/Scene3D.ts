@@ -104,6 +104,11 @@ export class Scene3D {
   get unitsPerPixel(): number {
     return 1 / this.camera.zoom;
   }
+  /** Shortest side of the view, in millimetres. */
+  get viewSize(): number {
+    const { clientHeight, clientWidth } = this.container;
+    return Math.min(clientHeight, clientWidth) * this.unitsPerPixel;
+  }
   private animationId = 0;
   private readonly basePlaneObjects = BASE_PLANES.map(createBasePlaneObject);
   private readonly basePlanes = new Group();
@@ -292,6 +297,13 @@ export class Scene3D {
       .makeScale(1, -1, 1)
       .multiply(new Matrix4().extractRotation(this.camera.matrixWorldInverse));
     return `matrix3d(${elements.map((value) => value.toFixed(5)).join(',')})`;
+  }
+
+  /** 1 or -1 when a direction is seen from its end, 0 from its side. */
+  getFacing(direction: Point3): number {
+    return this.camera
+      .getWorldDirection(new Vector3())
+      .dot(new Vector3(...direction));
   }
 
   getPlanePoint(event: MouseEvent, plane: Plane): Point2 | undefined {

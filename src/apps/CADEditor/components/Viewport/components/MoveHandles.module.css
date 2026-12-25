@@ -1,0 +1,34 @@
+.rings {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+
+  g {
+    cursor: grab;
+    pointer-events: stroke;
+
+    filter: drop-shadow(0 0 0.2rem rgb(0 0 0 / 60%));
+
+    &:active {
+      cursor: grabbing;
+    }
+
+    &:is(:hover, :active) {
+      filter: brightness(1.4) drop-shadow(0 0 0.2rem rgb(0 0 0 / 60%));
+    }
+  }
+
+  path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+
+    /* Thicker than the ring it is under, to be easy to grab */
+    &:first-child {
+      stroke: transparent;
+      stroke-width: 14;
+    }
+  }
+}

@@ -1,7 +1,6 @@
 import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 import { type CSSProperties } from 'preact/compat';
-import { useEffect, useReducer } from 'preact/hooks';
 
 import { selectConstraint } from '../../../store/actions';
 import { useCADStore } from '../../../store/useCADStore';
@@ -19,6 +18,7 @@ import { drawSize } from '../helpers/drawSize';
 import { getGlyphs } from '../helpers/getGlyphs';
 import { type Scene3D } from '../helpers/Scene3D';
 import { formatSize, getLabels } from '../helpers/sketchShapes';
+import { useCameraMoves } from '../hooks/useCameraMoves';
 import { type SketchEditor } from '../hooks/useSketchEditor';
 import { SizeField } from './SizeField';
 import classes from './SketchOverlay.module.css';
@@ -38,9 +38,8 @@ export const SketchOverlay: FunctionComponent<SketchOverlayProps> = ({
   scene,
 }) => {
   const { editedSize, selectedConstraintIndex, sketchTool } = useCADStore();
-  const [, refresh] = useReducer((count: number) => count + 1, 0);
 
-  useEffect(() => scene.subscribe(() => refresh(undefined)), [scene]);
+  useCameraMoves(scene);
 
   const isPicking = !isDrawingTool(sketchTool);
   const typedSize = editedSize?.size ?? pendingSize;

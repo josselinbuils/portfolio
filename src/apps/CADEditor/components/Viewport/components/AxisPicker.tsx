@@ -1,5 +1,4 @@
 import { type FunctionComponent } from 'preact';
-import { useEffect, useReducer } from 'preact/hooks';
 
 import {
   type Point2,
@@ -14,6 +13,7 @@ import {
   getPoints,
 } from '../../../utils/sketchEntities';
 import { type Scene3D } from '../helpers/Scene3D';
+import { useCameraMoves } from '../hooks/useCameraMoves';
 import classes from './AxisPicker.module.css';
 
 /** How far the axes of the sketch go beyond its shapes. */
@@ -33,9 +33,7 @@ export const AxisPicker: FunctionComponent<AxisPickerProps> = ({
   scene,
   shapes,
 }) => {
-  const [, refresh] = useReducer((count: number) => count + 1, 0);
-
-  useEffect(() => scene.subscribe(() => refresh(undefined)), [scene]);
+  useCameraMoves(scene);
 
   const reach =
     MARGIN_RATIO *

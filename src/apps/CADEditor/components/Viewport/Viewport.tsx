@@ -39,6 +39,7 @@ import { getClosedShapes } from '../../utils/sketchProfile';
 import { resolveEdge } from '../../utils/topologyRefs';
 import { AxisPicker } from './components/AxisPicker';
 import { DistanceArrow } from './components/DistanceArrow';
+import { MoveHandles } from './components/MoveHandles';
 import { SketchOverlay } from './components/SketchOverlay';
 import { ViewCube } from './components/ViewCube';
 import { getExtrusionAxis } from './helpers/getExtrusionAxis';
@@ -270,6 +271,9 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     if (axisSketch) {
       return 'Click the axis: a line of the sketch, or one of its two axes';
     }
+    if (feature?.type === 'move') {
+      return 'Drag an arrow to move the body, a ring to turn it';
+    }
     if (profileSketch && getClosedShapes(profileSketch.shapes).length > 1) {
       return 'Click the parts of the sketch to use or leave out';
     }
@@ -384,9 +388,19 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
         <DistanceArrow
           axis={extrusionAxis}
           distance={extrusion.distance}
+          isTurning
+          label="Distance"
           onChange={(distance, isFirst) =>
             updateDraft(setDistance(extrusion, distance, features), !isFirst)
           }
+          scene={scene}
+        />
+      )}
+      {scene && feature?.type === 'move' && model?.pivot && (
+        <MoveHandles
+          feature={feature}
+          onChange={(change, isFirst) => updateDraft(change, !isFirst)}
+          pivot={model.pivot}
           scene={scene}
         />
       )}
