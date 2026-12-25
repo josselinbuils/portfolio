@@ -19,8 +19,8 @@ describe('findTheme', () => {
   });
 
   it('falls back to the default theme', () => {
-    expect(getIds(null)).toEqual(['rack', 'gunmetal']);
-    expect(getIds('unknown/brass')).toEqual(['rack', 'brass']);
+    expect(getIds(null)).toEqual(['chrome', 'mercury']);
+    expect(getIds('unknown/roseGold')).toEqual(['chrome', 'roseGold']);
   });
 
   it('has a class for the skins of every design', () => {

@@ -45,6 +45,10 @@ export class AudioController {
     void this.audioContext.close();
   }
 
+  /** @returns 0 -> 1 */
+  getProgress = (): number =>
+    this.audioElement.currentTime / this.audioElement.duration || 0;
+
   next = async (): Promise<void> => {
     if (this.currentMusic === undefined) {
       return;
@@ -202,10 +206,7 @@ export class AudioController {
     this.currentTime = dayjs(
       Math.round(this.audioElement.currentTime) * 1000,
     ).format('mm:ss');
-    this.progress =
-      Math.round(
-        (this.audioElement.currentTime / this.audioElement.duration) * 10000,
-      ) / 100;
+    this.progress = Math.round(this.getProgress() * 10000) / 100;
     this.publishState();
   };
 }

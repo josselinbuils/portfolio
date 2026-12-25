@@ -4,20 +4,8 @@ import headUnit from './designs/HeadUnit.module.css';
 import rack from './designs/Rack.module.css';
 import { type Design } from './interfaces/Design';
 
+/** The first one is the default. */
 export const designs: Design[] = [
-  {
-    classes: rack,
-    id: 'rack',
-    minHeight: 800,
-    minWidth: 660,
-    name: 'Rack',
-    skins: [
-      { id: 'gunmetal', name: 'Gunmetal', swatch: '#8a8fa6' },
-      { id: 'brass', name: 'Brass', swatch: '#e0b04a' },
-      { id: 'cobalt', name: 'Cobalt', swatch: '#2f6af0' },
-      { id: 'cherry', name: 'Cherry', swatch: '#d0113a' },
-    ],
-  },
   {
     classes: chrome,
     id: 'chrome',
@@ -33,6 +21,19 @@ export const designs: Design[] = [
         name: 'Oil slick',
         swatch: 'linear-gradient(120deg, #ff3cbe, #5078ff, #00f0dc, #beff3c)',
       },
+    ],
+  },
+  {
+    classes: rack,
+    id: 'rack',
+    minHeight: 800,
+    minWidth: 660,
+    name: 'Rack',
+    skins: [
+      { id: 'gunmetal', name: 'Gunmetal', swatch: '#8a8fa6' },
+      { id: 'brass', name: 'Brass', swatch: '#e0b04a' },
+      { id: 'cobalt', name: 'Cobalt', swatch: '#2f6af0' },
+      { id: 'cherry', name: 'Cherry', swatch: '#d0113a' },
     ],
   },
   {

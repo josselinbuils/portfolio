@@ -9,7 +9,7 @@ import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAweso
 
 import { type Design } from '../interfaces/Design';
 import { AudioContext } from './AudioProvider/AudioProvider';
-import { Visualizer } from './Visualizer';
+import { Visualizer } from './Visualizer/Visualizer';
 
 export type DisplayProps = Pick<Design, 'classes'>;
 
@@ -57,6 +57,8 @@ export const Display: FunctionComponent<DisplayProps> = ({ classes }) => {
       </p>
       <Visualizer
         classes={classes}
+        getProgress={audioController.getProgress}
+        paused={paused}
         peaks={currentMusic?.waveform.peaks}
         progress={progress}
       />
