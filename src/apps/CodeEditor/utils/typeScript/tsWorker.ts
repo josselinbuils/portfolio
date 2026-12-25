@@ -15,18 +15,6 @@ import {
   transpile,
   type LanguageService as TypeScriptLanguageService,
 } from 'typescript';
-import dom from 'typescript/lib/lib.dom.d?raw';
-import libEs5 from 'typescript/lib/lib.es5.d?raw';
-import libEs2015Collection from 'typescript/lib/lib.es2015.collection.d?raw';
-import libEs2015Core from 'typescript/lib/lib.es2015.core.d?raw';
-import libEs2015 from 'typescript/lib/lib.es2015.d?raw';
-import libEs2015Generator from 'typescript/lib/lib.es2015.generator.d?raw';
-import libEs2015Iterable from 'typescript/lib/lib.es2015.iterable.d?raw';
-import libEs2015Promise from 'typescript/lib/lib.es2015.promise.d?raw';
-import libEs2015Proxy from 'typescript/lib/lib.es2015.proxy.d?raw';
-import libEs2015Reflect from 'typescript/lib/lib.es2015.reflect.d?raw';
-import libEs2015Symbol from 'typescript/lib/lib.es2015.symbol.d?raw';
-import libEs2015SymbolWellKnown from 'typescript/lib/lib.es2015.symbol.wellknown.d?raw';
 
 import { type PartialRecord } from '@/platform/interfaces/PartialRecord';
 
@@ -46,27 +34,25 @@ import {
 
 const dummyFilename = 'file.ts';
 
-const libs = {
-  '/dom.d.ts': dom,
-  '/es2015.d.ts': libEs2015,
-  '/lib.es5.d.ts': libEs5,
-  '/lib.es2015.collection.d.ts': libEs2015Collection,
-  '/lib.es2015.core.d.ts': libEs2015Core,
-  '/lib.es2015.d.ts': libEs2015,
-  '/lib.es2015.generator.d.ts': libEs2015Generator,
-  '/lib.es2015.iterable.d.ts': libEs2015Iterable,
-  '/lib.es2015.promise.d.ts': libEs2015Promise,
-  '/lib.es2015.proxy.d.ts': libEs2015Proxy,
-  '/lib.es2015.reflect.d.ts': libEs2015Reflect,
-  '/lib.es2015.symbol.d.ts': libEs2015Symbol,
-  '/lib.es2015.symbol.wellknown.d.ts': libEs2015SymbolWellKnown,
-};
+// Every standard library, as the code runs in an up-to-date browser
+const libs = Object.fromEntries(
+  Object.entries(
+    import.meta.glob<string>(
+      [
+        '/node_modules/typescript/lib/lib.{dom,es5,es20*}.d.ts',
+        '!**/*.full.d.ts',
+      ],
+      { eager: true, exhaustive: true, import: 'default', query: '?raw' },
+    ),
+  ).map(([path, content]) => [path.slice(path.lastIndexOf('/')), content]),
+);
 
 const compilerOptions: CompilerOptions = {
   ...getDefaultCompilerOptions(),
   esModuleInterop: true,
+  inlineSourceMap: true,
   jsx: JsxEmit.React,
-  lib: ['dom', 'es2015'],
+  lib: ['lib.dom.d.ts', 'lib.es2025.d.ts'],
   // User code is evaluated as a classic script
   // oxlint-disable-next-line typescript/no-deprecated
   module: ModuleKind.None,
@@ -272,9 +258,9 @@ function getTypeScriptLanguageService(code: string): TypeScriptLanguageService {
     fileExists: (filename) => Object.hasOwn(files, filename),
     getCompilationSettings: () => compilerOptions,
     getCurrentDirectory: () => '/',
-    getDefaultLibFileName: () => '/lib.es2015.d.ts',
+    getDefaultLibFileName: () => '/lib.es2025.d.ts',
     getNewLine: () => '\n',
-    getScriptFileNames: () => Object.keys(files),
+    getScriptFileNames: () => [dummyFilename],
     getScriptSnapshot(filename) {
       const contents = this.readFile(filename);
       return contents !== undefined

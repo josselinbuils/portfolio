@@ -2,8 +2,6 @@ import { type JSX, type RefObject } from 'preact';
 import { createPortal } from 'preact/compat';
 import { useCallback, useLayoutEffect, useRef, useState } from 'preact/hooks';
 
-import { useDynamicRef } from '@/platform/hooks/useDynamicRef';
-
 import { Tooltip, type TooltipProps } from './Tooltip';
 
 export function useTooltip(initialTooltipProps: Partial<TooltipProps>): {
@@ -13,12 +11,11 @@ export function useTooltip(initialTooltipProps: Partial<TooltipProps>): {
   tooltipRef: RefObject<HTMLDivElement | null>;
 } {
   const tooltipRef = useRef<HTMLDivElement>(null);
-  const initialTooltipPropsRef = useDynamicRef(initialTooltipProps);
   const [tooltipProps, setTooltipProps] = useState<TooltipProps | undefined>();
 
   const tooltipElement = tooltipProps
     ? createPortal(
-        <Tooltip {...tooltipProps} ref={tooltipRef} />,
+        <Tooltip {...initialTooltipProps} {...tooltipProps} ref={tooltipRef} />,
         document.body,
       )
     : null;
@@ -53,12 +50,8 @@ export function useTooltip(initialTooltipProps: Partial<TooltipProps>): {
 
   const hideTooltip = useCallback(() => setTooltipProps(undefined), []);
   const showTooltip = useCallback(
-    (props: Partial<TooltipProps>) =>
-      setTooltipProps({
-        ...initialTooltipPropsRef.current,
-        ...props,
-      } as TooltipProps),
-    [initialTooltipPropsRef],
+    (props: Partial<TooltipProps>) => setTooltipProps(props as TooltipProps),
+    [],
   );
 
   return { hideTooltip, showTooltip, tooltipElement, tooltipRef };
