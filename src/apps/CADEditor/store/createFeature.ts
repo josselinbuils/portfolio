@@ -8,9 +8,15 @@ import {
 } from '../types/Feature';
 import { type Body } from '../types/Model';
 import { type Selection } from '../types/Selection';
-import { createEdgeRef } from '../utils/topologyRefs';
+import { createEdgeRefs, createFaceRef } from '../utils/topologyRefs';
 
 const POSITION = { x: 0, y: 0, z: 0 };
+
+/** The others come from a file or from older documents. */
+export type StartableType = Exclude<
+  FeatureType,
+  'box' | 'cylinder' | 'import' | 'sphere'
+>;
 
 type Context = {
   bodies: Body[];
@@ -20,7 +26,7 @@ type Context = {
 
 /** Prepares a feature from what is selected. Throws what the user has to do first. */
 export function createFeature(
-  type: Exclude<FeatureType, 'import' | 'sketch'>,
+  type: Exclude<StartableType, 'sketch'>,
   { bodies, features, selection }: Context,
 ): Feature {
   const base = { id: createGUID(), name: getFeatureName(type, features) };
@@ -29,23 +35,12 @@ export function createFeature(
   const newBody: SolidResult = { operation: 'new', targetId: bodyId };
 
   switch (type) {
-    case 'box':
-      return {
-        ...base,
-        ...newBody,
-        ...POSITION,
-        depth: 40,
-        height: 20,
-        type,
-        width: 40,
-      };
-
     case 'chamfer':
     case 'fillet':
       requireBodies(bodies, 1);
       return {
         ...base,
-        edges: selection.flatMap((item) => createEdgeRef(item, bodies) ?? []),
+        edges: createEdgeRefs(selection, bodies),
         size: 2,
         type,
       };
@@ -59,18 +54,24 @@ export function createFeature(
       return { ...base, operation: 'join', targetId, toolId, type };
     }
 
-    case 'cylinder':
-      return {
-        ...base,
-        ...newBody,
-        ...POSITION,
-        diameter: 20,
-        height: 40,
-        type,
-      };
-
     case 'extrude':
     case 'revolve': {
+      const face = selection
+        .map((item) => createFaceRef(item, bodies))
+        .find((ref) => ref !== undefined);
+
+      if (face && type === 'extrude') {
+        return {
+          ...base,
+          distance: 10,
+          face,
+          operation: 'join',
+          sketchId: '',
+          targetId: face.bodyId,
+          throughAll: false,
+          type,
+        };
+      }
       const sketches = features.filter((feature) => feature.type === 'sketch');
       const isUsed = (id: string) =>
         features.some(
@@ -80,7 +81,11 @@ export function createFeature(
         sketches.findLast(({ id }) => !isUsed(id)) ?? sketches.at(-1);
 
       if (!sketch) {
-        throw new Error('Draw a sketch first.');
+        throw new Error(
+          type === 'extrude'
+            ? 'Draw a sketch or select a flat face first.'
+            : 'Draw a sketch first.',
+        );
       }
       const result: SolidResult & { sketchId: string } =
         typeof sketch.plane === 'string'
@@ -107,9 +112,6 @@ export function createFeature(
         rotationZ: 0,
         type,
       };
-
-    case 'sphere':
-      return { ...base, ...newBody, ...POSITION, diameter: 30, type };
   }
 }
 

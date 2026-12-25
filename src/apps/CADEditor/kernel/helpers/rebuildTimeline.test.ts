@@ -55,6 +55,16 @@ describe('rebuildTimeline', () => {
     expect(newSteps.at(-1)?.state).toEqual([1, 5, 3]);
   });
 
+  it('does not apply again a renamed feature', async () => {
+    const steps = await rebuild([a, b]);
+
+    await rebuild(
+      [{ ...a, bodyNames: { a: 'Lid' }, name: 'Rounding' }, b],
+      steps,
+    );
+    expect(apply).not.toHaveBeenCalled();
+  });
+
   it('drops the steps of the removed features', async () => {
     const steps = await rebuild([a, b, c]);
 

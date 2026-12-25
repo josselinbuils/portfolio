@@ -1,0 +1,87 @@
+.content {
+  display: flex;
+  overflow-y: auto;
+  flex-direction: column;
+  gap: var(--spacing-12);
+  box-sizing: border-box;
+  max-height: 80vh;
+  padding: 2rem;
+
+  scrollbar-width: thin;
+
+  a {
+    display: inline;
+    text-decoration: underline;
+    color: var(--cad-accent);
+  }
+
+  h2,
+  h3,
+  p {
+    margin: 0;
+  }
+
+  h2 {
+    font-size: 1.8rem;
+  }
+
+  h3 {
+    font-size: 1.1rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--cad-text-muted);
+  }
+
+  summary {
+    cursor: pointer;
+  }
+}
+
+.dialog {
+  font-size: 1.3rem;
+  line-height: 1.5;
+  width: 64rem;
+  max-width: calc(100% - 4rem);
+  padding: 0;
+  user-select: text;
+  color: var(--cad-text);
+  border: 0.1rem solid var(--cad-border-strong);
+  border-radius: var(--radius-8);
+  background: var(--cad-bg);
+  box-shadow: 0 0.6rem 2.4rem rgb(0 0 0 / 40%);
+
+  &::backdrop {
+    background: rgb(0 0 0 / 45%);
+  }
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  button {
+    width: 2.8rem;
+    height: 2.8rem;
+  }
+}
+
+.libraries {
+  display: flex;
+  gap: var(--spacing-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.licenses {
+  font-size: 1.1rem;
+  overflow: auto;
+  height: 32rem;
+  margin: var(--spacing-8) 0 0;
+  padding: var(--spacing-12);
+  border: 0.1rem solid var(--cad-border);
+  border-radius: var(--radius-4);
+  white-space: pre-wrap;
+  background: rgb(0 0 0 / 25%);
+}

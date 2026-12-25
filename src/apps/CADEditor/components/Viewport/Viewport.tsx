@@ -22,6 +22,7 @@ import { type SketchTool, useCADStore } from '../../store/useCADStore';
 import { type Plane } from '../../types/Model';
 import { applyDraft, isVisible } from '../../utils/features';
 import { ignoreTyping } from '../../utils/ignoreTyping';
+import { isDrawingTool } from '../../utils/isDrawingTool';
 import {
   CONSTRAINT_RULES,
   type ConstraintType,
@@ -220,7 +221,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
       return 'Click the edges to modify';
     }
     if (features.length === 0) {
-      return 'Start with a box or a sketch, or import a STEP or STL file';
+      return 'Start with a sketch, or import a STEP or STL file';
     }
   }
 
@@ -280,7 +281,9 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   return (
     <div className={classes.viewport}>
       <div
-        className={cn(classes.canvas, { [classes.drawing]: sketchPlane })}
+        className={cn(classes.canvas, {
+          [classes.drawing]: sketchPlane && isDrawingTool(sketchTool),
+        })}
         onContextMenu={(event) => event.preventDefault()}
         onPointerDown={(event) => {
           pressRef.current = { x: event.clientX, y: event.clientY };

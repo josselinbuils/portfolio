@@ -163,11 +163,18 @@ export class Scene3D {
   private readonly resizeObserver: ResizeObserver;
   private readonly scene = new Scene();
   private readonly sketches = new Group();
-  private readonly sketchMaterials: Record<SketchLook, LineMaterial> = {
-    default: new LineMaterial({ color: '#4fb3ff', linewidth: 2 }),
-    defined: new LineMaterial({ color: '#f4f7fa', linewidth: 2 }),
-    hovered: new LineMaterial({ color: '#ffe0ad', linewidth: 2.5 }),
-    selected: new LineMaterial({ color: '#ffb02e', linewidth: 2.5 }),
+  private readonly sketchFillMaterial = new MeshBasicMaterial({
+    color: '#4fb3ff',
+    depthWrite: false,
+    opacity: 0.16,
+    side: DoubleSide,
+    transparent: true,
+  });
+  private readonly sketchLineMaterials: Record<SketchLook, LineMaterial> = {
+    default: createSketchLineMaterial('#4fb3ff', 2),
+    defined: createSketchLineMaterial('#f4f7fa', 2),
+    hovered: createSketchLineMaterial('#ffe0ad', 2.5),
+    selected: createSketchLineMaterial('#ffb02e', 2.5),
   };
 
   constructor(private readonly container: HTMLElement) {
@@ -450,7 +457,8 @@ export class Scene3D {
         createSketchObject(
           plane,
           shapes,
-          (edge) => this.sketchMaterials[getLook?.(edge) ?? 'default'],
+          this.sketchFillMaterial,
+          (edge) => this.sketchLineMaterials[getLook?.(edge) ?? 'default'],
         ),
       );
     }
@@ -478,6 +486,13 @@ export class Scene3D {
     // Darker bodies let the grid and the sketch stand out
     this.light.intensity = plane ? 0.3 : 1.3;
     this.scene.environmentIntensity = plane ? 0.15 : 0.38;
+    // No body hides the sketch being edited
+    for (const material of [
+      this.sketchFillMaterial,
+      ...Object.values(this.sketchLineMaterials),
+    ]) {
+      material.depthTest = plane === undefined;
+    }
     this.requestRender();
   }
 
@@ -610,6 +625,14 @@ function createBasePlaneObject(
     ),
   );
   return object;
+}
+
+/** Transparent so that it is drawn after the bodies. */
+function createSketchLineMaterial(
+  color: string,
+  linewidth: number,
+): LineMaterial {
+  return new LineMaterial({ color, linewidth, transparent: true });
 }
 
 /** Index of the edge or of the face that contains a point of the mesh. */

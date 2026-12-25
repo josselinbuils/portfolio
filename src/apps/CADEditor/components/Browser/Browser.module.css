@@ -1,3 +1,10 @@
+.action {
+  flex-shrink: 0;
+  width: 2.6rem;
+  height: 2.6rem;
+  color: var(--cad-text-muted);
+}
+
 .browser {
   position: absolute;
   top: var(--spacing-12);
@@ -17,6 +24,21 @@
   opacity: 0.45;
 }
 
+/* The name does not move when it becomes editable */
+.input {
+  font: inherit;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 2.2rem;
+  margin: 0 0 0 -0.5rem;
+  padding: 0 0.4rem;
+  color: var(--cad-text);
+  border: 0.1rem solid var(--cad-accent);
+  border-radius: var(--radius-2);
+  outline: none;
+  background: rgb(0 0 0 / 25%);
+}
+
 .item {
   display: flex;
   border-radius: var(--radius-4);
@@ -33,12 +55,20 @@
 }
 
 .name {
+  display: flex;
+  align-items: center;
   flex: 1 1 auto;
   justify-content: flex-start;
   gap: var(--spacing-8);
   min-width: 0;
   height: 2.6rem;
   padding: 0 var(--spacing-8);
+}
+
+@media (hover: hover) {
+  .item:not(:hover) .rename:not(:focus-visible) {
+    display: none;
+  }
 }
 
 .swatch {
@@ -62,12 +92,5 @@
   padding: var(--spacing-4) var(--spacing-8);
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--cad-text-muted);
-}
-
-.visibility {
-  flex-shrink: 0;
-  width: 2.6rem;
-  height: 2.6rem;
   color: var(--cad-text-muted);
 }

@@ -15,7 +15,12 @@ export type BodyMesh = {
 export type MeshEdge = MeshGroup & { hashCode: number };
 
 /** The normal is only set for the planar faces. */
-export type MeshFace = MeshGroup & { normal?: Point3 };
+export type MeshFace = MeshGroup & {
+  /** Indices of the edges around it. */
+  edges: number[];
+  hashCode: number;
+  normal?: Point3;
+};
 
 /** Range of points in the lines for an edge, of indices in the triangles for a face. */
 export type MeshGroup = { center: Point3; count: number; start: number };

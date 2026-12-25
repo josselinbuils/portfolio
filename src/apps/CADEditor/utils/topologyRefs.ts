@@ -10,16 +10,31 @@ import { dot } from './plane';
 
 const TOLERANCE = 1e-3;
 
-export function createEdgeRef(
-  item: Selection,
+/** A face stands for all the edges around it. */
+export function createEdgeRefs(
+  selection: Selection[],
   bodies: Body[],
-): EdgeRef | undefined {
-  const edges = bodies.find(({ id }) => id === item.bodyId)?.edges;
-
-  if (edges && item.kind === 'edge') {
-    const { bodyId, index } = item;
-    return { bodyId, center: edges[index].center, count: edges.length, index };
-  }
+): EdgeRef[] {
+  return [...Map.groupBy(selection, ({ bodyId }) => bodyId)].flatMap(
+    ([bodyId, items]) => {
+      const { edges = [], faces = [] } =
+        bodies.find(({ id }) => id === bodyId) ?? {};
+      const indices = new Set(
+        items.flatMap((item) => {
+          if (item.kind === 'body') {
+            return [];
+          }
+          return item.kind === 'edge' ? item.index : faces[item.index].edges;
+        }),
+      );
+      return [...indices].map((index) => ({
+        bodyId,
+        center: edges[index].center,
+        count: edges.length,
+        index,
+      }));
+    },
+  );
 }
 
 /** Returns undefined when the item is not a planar face. */

@@ -7,7 +7,6 @@ import {
   type EdgeRef,
   type Feature,
   type FeatureOf,
-  type FeatureType,
   type FileFormat,
   type Point2,
   type SketchConstraint,
@@ -32,8 +31,12 @@ import {
 } from '../utils/sketchConstraints';
 import { isSameEntity } from '../utils/sketchEntities';
 import { isIndependent, solveSketch } from '../utils/sketchSolver';
-import { createEdgeRef, createFaceRef } from '../utils/topologyRefs';
-import { createFeature, getFeatureName } from './createFeature';
+import { createEdgeRefs, createFaceRef } from '../utils/topologyRefs';
+import {
+  createFeature,
+  getFeatureName,
+  type StartableType,
+} from './createFeature';
 import { inferConstraints } from './inferConstraints';
 import { type SketchTool, useCADStore } from './useCADStore';
 
@@ -337,6 +340,29 @@ export function redoLast(): void {
   moveInHistory(redo);
 }
 
+/** Renames a sketch or a body. */
+export function renameItem(id: string, name: string): void {
+  const { draft, history } = getState();
+  const [featureId] = id.split('/');
+  const rename = (feature: Feature): Feature =>
+    feature.type === 'sketch'
+      ? { ...feature, name }
+      : { ...feature, bodyNames: { ...feature.bodyNames, [id]: name } };
+
+  if (draft?.present.id === featureId) {
+    updateDraft(rename(draft.present));
+  } else {
+    setState({
+      history: commit(
+        history,
+        history.present.map((feature) =>
+          feature.id === featureId ? rename(feature) : feature,
+        ),
+      ),
+    });
+  }
+}
+
 /** Opens the value of a size, and selects any other constraint. */
 export function selectConstraint(index: number): void {
   const { draft } = getState();
@@ -377,7 +403,7 @@ export function selectItem(
   const feature = draft?.present;
 
   if (item && feature && 'edges' in feature) {
-    const ref = createEdgeRef(item, model?.pickableBodies ?? []);
+    const ref = createEdgeRefs([item], model?.pickableBodies ?? []).at(0);
 
     if (ref) {
       const isSame = ({ bodyId, index }: EdgeRef) =>
@@ -454,7 +480,7 @@ export function setSizeValue(value: number): void {
   }
 }
 
-export function startFeature(type: Exclude<FeatureType, 'import'>): void {
+export function startFeature(type: StartableType): void {
   const { history, model, selection } = getState();
 
   if (type === 'sketch') {

@@ -1,15 +1,11 @@
-import { faEye } from '@fortawesome/free-regular-svg-icons/faEye';
-import { faEyeSlash } from '@fortawesome/free-regular-svg-icons/faEyeSlash';
-import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 
-import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
-
 import { BODY_COLORS } from '../../constants';
-import { editFeature, selectItem, toggleVisibility } from '../../store/actions';
+import { editFeature, selectItem } from '../../store/actions';
 import { useCADStore } from '../../store/useCADStore';
 import { applyDraft, getBodyName, isVisible } from '../../utils/features';
 import classes from './Browser.module.css';
+import { BrowserItem } from './components/BrowserItem';
 
 /** Lists the bodies and the sketches of the document. */
 export const Browser: FunctionComponent = () => {
@@ -48,41 +44,13 @@ export const Browser: FunctionComponent = () => {
             <span>{items.length}</span>
           </h2>
           <ul className={classes.list}>
-            {items.map(({ color, id, isSelected, name, onClick, title }) => {
-              const visible = isVisible(features, toggledIds, id);
-
-              return (
-                <li
-                  className={cn(classes.item, {
-                    [classes.hidden]: !visible,
-                    [classes.selected]: isSelected,
-                  })}
-                  key={id}
-                >
-                  <button
-                    className={classes.name}
-                    onClick={onClick}
-                    title={title}
-                    type="button"
-                  >
-                    <span
-                      className={classes.swatch}
-                      style={{ background: color }}
-                    />
-                    <span className={classes.text}>{name}</span>
-                  </button>
-                  <button
-                    aria-label={`${visible ? 'Hide' : 'Show'} ${name}`}
-                    className={classes.visibility}
-                    onClick={() => toggleVisibility(id)}
-                    title={visible ? 'Hide' : 'Show'}
-                    type="button"
-                  >
-                    <FontAwesomeIcon icon={visible ? faEye : faEyeSlash} />
-                  </button>
-                </li>
-              );
-            })}
+            {items.map((item) => (
+              <BrowserItem
+                isVisible={isVisible(features, toggledIds, item.id)}
+                key={item.id}
+                {...item}
+              />
+            ))}
           </ul>
         </section>
       ))}

@@ -21,7 +21,7 @@ export async function rebuildTimeline<State>(
   const changedIndex = features.findIndex(
     (feature, index) =>
       index >= previousSteps.length ||
-      JSON.stringify(feature) !== JSON.stringify(previousSteps[index].feature),
+      serialise(feature) !== serialise(previousSteps[index].feature),
   );
   const steps = previousSteps.slice(
     0,
@@ -41,4 +41,9 @@ export async function rebuildTimeline<State>(
     }
   }
   return steps;
+}
+
+/** The names do not change the shapes. */
+function serialise(feature: Feature): string {
+  return JSON.stringify({ ...feature, bodyNames: undefined, name: undefined });
 }

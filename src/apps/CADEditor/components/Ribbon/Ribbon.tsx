@@ -10,12 +10,11 @@ import { faXmark } from '@fortawesome/free-solid-svg-icons/faXmark';
 import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 import { type PropsWithChildren } from 'preact/compat';
-import { useRef } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
 
 import { FEATURE_LABELS } from '../../constants';
-import licensesUrl from '../../licenses.txt?url';
 import {
   addConstraint,
   cancelDraft,
@@ -28,28 +27,26 @@ import {
   startFeature,
   undoLast,
 } from '../../store/actions';
+import { type StartableType } from '../../store/createFeature';
 import { SAMPLE_FEATURES } from '../../store/sampleFeatures';
 import { type SketchTool, useCADStore } from '../../store/useCADStore';
-import { type FeatureType } from '../../types/Feature';
 import {
   CONSTRAINT_RULES,
   type ConstraintType,
 } from '../../utils/sketchConstraints';
 import { Icon } from '../Icon';
+import { AboutDialog } from './components/AboutDialog';
 import classes from './Ribbon.module.css';
 
 type FeatureTool = {
   key?: string;
-  type: Exclude<FeatureType, 'import'>;
+  type: StartableType;
 };
 
 const CREATION_TOOLS: FeatureTool[] = [
   { key: 'S', type: 'sketch' },
   { key: 'E', type: 'extrude' },
   { type: 'revolve' },
-  { type: 'box' },
-  { type: 'cylinder' },
-  { type: 'sphere' },
 ];
 const MODIFICATION_TOOLS: FeatureTool[] = [
   { key: 'F', type: 'fillet' },
@@ -81,6 +78,7 @@ const CONSTRAINTS: ConstraintType[] = [
 export const Ribbon: FunctionComponent = () => {
   const { draft, history, isPickingPlane, sketchTool } = useCADStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isAboutOpen, setIsAboutOpen] = useState(false);
 
   const activeType = isPickingPlane ? 'sketch' : draft?.present.type;
   const { future, past } = draft ?? history;
@@ -244,16 +242,15 @@ export const Ribbon: FunctionComponent = () => {
           <FontAwesomeIcon icon={faDownload} />
           STL
         </button>
-        <a
+        <button
           className={classes.tool}
-          href={licensesUrl}
-          rel="noopener noreferrer"
-          target="_blank"
-          title="Uses Open CASCADE Technology (LGPL 2.1): licenses and source code"
+          onClick={() => setIsAboutOpen(true)}
+          title="About, and licenses"
+          type="button"
         >
           <FontAwesomeIcon icon={faCircleInfo} />
           About
-        </a>
+        </button>
       </Group>
       <input
         accept=".step,.stl,.stp"
@@ -264,6 +261,7 @@ export const Ribbon: FunctionComponent = () => {
         tabIndex={-1}
         type="file"
       />
+      {isAboutOpen && <AboutDialog onClose={() => setIsAboutOpen(false)} />}
     </div>
   );
 };

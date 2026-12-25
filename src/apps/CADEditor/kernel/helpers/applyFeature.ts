@@ -1,18 +1,22 @@
 import {
+  basicFaceExtrusion,
   draw,
   type Drawing,
   drawRectangle,
   drawSingleCircle,
+  type Face,
   Plane as KernelPlane,
   makeBaseBox,
   makeCylinder,
   makeSphere,
   measureVolume,
   type Shape3D,
+  Vector,
 } from 'replicad';
 
 import {
   type BooleanOperation,
+  type FaceRef,
   type Feature,
   type FeatureOf,
   type SketchShape,
@@ -83,19 +87,28 @@ export async function applyFeature(
       );
 
     case 'extrude': {
-      const { distance, throughAll } = feature;
-      const { plane, sketch } = getSketch(state, feature.sketchId);
+      const { distance, face, sketchId, throughAll } = feature;
+      const getLength = (plane: Plane) =>
+        throughAll ? Math.sign(distance) * getReach(state, plane) : distance;
+
+      if (face && sketchId === '') {
+        const plane = resolvePlane(state, { offset: 0, plane: face });
+
+        return addSolid(
+          state,
+          feature,
+          basicFaceExtrusion(
+            getFace(getBody(state, face.bodyId), face),
+            new Vector(plane.normal).multiply(getLength(plane)),
+          ),
+        );
+      }
+      const { plane, sketch } = getSketch(state, sketchId);
 
       return addSolid(
         state,
         feature,
-        sketch
-          .extrude(
-            throughAll
-              ? Math.sign(distance) * getReach(state, plane)
-              : distance,
-          )
-          .asShape3D(),
+        sketch.extrude(getLength(plane)).asShape3D(),
       );
     }
 
@@ -262,6 +275,12 @@ function getBody({ bodies }: KernelState, id: string): Shape3D {
   return body;
 }
 
+function getFace(body: Shape3D, ref: FaceRef): Face {
+  const hashCode = resolveFace(ref, meshShape(body))?.hashCode;
+
+  return body.faces.find((face) => face.hashCode === hashCode)!;
+}
+
 /** Distance that goes through every body from a plane. */
 function getReach({ bodies }: KernelState, { origin }: Plane): number {
   const coordinates = [...bodies.values()].flatMap((body) =>
@@ -304,7 +323,7 @@ function getVolume(shape: Shape3D): number {
 
 function resolvePlane(
   state: KernelState,
-  { offset, plane }: FeatureOf<'sketch'>,
+  { offset, plane }: Pick<FeatureOf<'sketch'>, 'offset' | 'plane'>,
 ): Plane {
   if (typeof plane === 'string') {
     return createPlane(plane, offset);

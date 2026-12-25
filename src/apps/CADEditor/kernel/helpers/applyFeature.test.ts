@@ -16,7 +16,9 @@ import {
   type Point2,
   type SketchShape,
 } from '../../types/Feature';
+import { createFaceRef } from '../../utils/topologyRefs';
 import { applyFeature, type KernelState } from './applyFeature';
+import { meshShape } from './meshShape';
 import { rebuildTimeline } from './rebuildTimeline';
 
 describe('applyFeature', () => {
@@ -78,6 +80,47 @@ describe('applyFeature', () => {
     expect(getErrors(await rebuild(createPart(shapes.slice(1))))).toEqual([
       'Extrude: The lines of the sketch it uses do not form a closed shape.',
     ]);
+  });
+
+  it('extrudes a face of a body, both ways', async () => {
+    const box: Feature = {
+      depth: 20,
+      height: 10,
+      id: 'box',
+      name: 'Box',
+      operation: 'new',
+      targetId: '',
+      type: 'box',
+      width: 30,
+      x: 0,
+      y: 0,
+      z: 0,
+    };
+    const mesh = meshShape((await rebuild([box]))[0].state.bodies.get('box')!);
+    const index = mesh.faces.findIndex(({ normal }) => normal?.[2] === 1);
+    const extrude: FeatureOf<'extrude'> = {
+      distance: 5,
+      face: createFaceRef({ bodyId: 'box', index, kind: 'face' }, [
+        { ...mesh, id: 'box' },
+      ]),
+      id: 'extrude',
+      name: 'Extrude',
+      operation: 'join',
+      sketchId: '',
+      targetId: 'box',
+      throughAll: false,
+      type: 'extrude',
+    };
+    const getVolume = async (feature: Feature) =>
+      measureVolume(
+        (await rebuild([box, feature]))[1].state.bodies.get('box')!,
+      );
+
+    expect(mesh.faces[index].edges).toHaveLength(4);
+    expect(await getVolume(extrude)).toBeCloseTo(9000, 3);
+    expect(
+      await getVolume({ ...extrude, distance: -4, operation: 'cut' }),
+    ).toBeCloseTo(3600, 3);
   });
 
   it('rebuilds the sample part when its first sketch changes', async () => {

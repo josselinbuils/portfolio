@@ -36,6 +36,8 @@ export type Feature = (
     })
   | (SolidResult & {
       distance: number;
+      /** What is extruded when no sketch is set. */
+      face?: FaceRef;
       sketchId: string;
       throughAll: boolean;
       type: 'extrude';
@@ -61,6 +63,8 @@ export type Feature = (
       type: 'combine';
     }
 ) & {
+  /** Given by the user, the others come from the name of the feature. */
+  bodyNames?: Record<string, string>;
   id: string;
   name: string;
   suppressed?: boolean;

@@ -26,23 +26,37 @@ export function meshShape(shape: AnyShape): BodyMesh {
   const { edgeGroups, lines } = shape.meshEdges(options);
   const seams = getSeams(shape);
   const visibleLines: number[] = [];
+  const edges = edgeGroups
+    .filter(({ count, edgeId }) => count > 0 && !seams.has(edgeId))
+    .map(({ count, edgeId, start }) => {
+      const edge = {
+        center: getLineCenter(lines, start, count),
+        count,
+        hashCode: edgeId,
+        start: visibleLines.length / 3,
+      };
+      visibleLines.push(...lines.slice(start * 3, (start + count) * 3));
+      return edge;
+    });
+  const edgeIndices = new Map(
+    edges.map(({ hashCode }, index) => [hashCode, index]),
+  );
+  const faces = new Map(
+    [...explore(shape.wrapped, 'TopAbs_FACE')].map((face) => [
+      getHashCode(face),
+      face,
+    ]),
+  );
 
   const mesh: BodyMesh = {
-    edges: edgeGroups
-      .filter(({ count, edgeId }) => count > 0 && !seams.has(edgeId))
-      .map(({ count, edgeId, start }) => {
-        const edge = {
-          center: getLineCenter(lines, start, count),
-          count,
-          hashCode: edgeId,
-          start: visibleLines.length / 3,
-        };
-        visibleLines.push(...lines.slice(start * 3, (start + count) * 3));
-        return edge;
-      }),
-    faces: faceGroups.map(({ count, start }) => ({
+    edges,
+    faces: faceGroups.map(({ count, faceId, start }) => ({
       ...getFacePlane(vertices, normals, triangles.slice(start, start + count)),
       count,
+      edges: [...explore(faces.get(faceId)!, 'TopAbs_EDGE')].flatMap(
+        (edge) => edgeIndices.get(getHashCode(edge)) ?? [],
+      ),
+      hashCode: faceId,
       start,
     })),
     lines: new Float32Array(visibleLines),

@@ -13,8 +13,12 @@ export function applyDraft(features: Feature[], draft?: Feature): Feature[] {
 /** A feature that creates several bodies numbers them after its id. */
 export function getBodyName(features: Feature[], bodyId: string): string {
   const [featureId, number] = bodyId.split('/');
-  const name = features.find(({ id }) => id === featureId)?.name ?? 'Body';
+  const feature = features.find(({ id }) => id === featureId);
+  const name = feature?.name ?? 'Body';
 
+  if (feature?.bodyNames?.[bodyId]) {
+    return feature.bodyNames[bodyId];
+  }
   return number ? `${name} (${number})` : name;
 }
 

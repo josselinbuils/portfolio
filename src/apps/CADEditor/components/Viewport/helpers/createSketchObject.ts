@@ -1,10 +1,9 @@
 import {
   type BufferGeometry,
-  DoubleSide,
   Group,
+  type Material,
   Matrix4,
   Mesh,
-  MeshBasicMaterial,
   Path,
   Shape,
   ShapeGeometry,
@@ -30,18 +29,11 @@ import {
   isInside,
 } from '../../../utils/sketchProfile';
 
-const fillMaterial = new MeshBasicMaterial({
-  color: '#4fb3ff',
-  depthWrite: false,
-  opacity: 0.16,
-  side: DoubleSide,
-  transparent: true,
-});
-
 /** Outlines and filled profile of a sketch, placed on its plane. */
 export function createSketchObject(
   plane: Plane,
   shapes: SketchShape[],
+  fillMaterial: Material,
   getMaterial: (edge: SketchEntity) => LineMaterial,
 ): Group {
   const group = new Group();

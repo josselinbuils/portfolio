@@ -145,13 +145,15 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
     if (!feature) {
       return;
     }
-    const isOnFace = previousFeatures.some(
-      (other) =>
-        'sketchId' in feature &&
-        other.id === feature.sketchId &&
-        other.type === 'sketch' &&
-        typeof other.plane !== 'string',
-    );
+    const isOnFace =
+      'sketchId' in feature &&
+      (feature.sketchId === '' ||
+        previousFeatures.some(
+          (other) =>
+            other.id === feature.sketchId &&
+            other.type === 'sketch' &&
+            typeof other.plane !== 'string',
+        ));
     const change = { ...feature, operation } as Feature;
 
     // From a face, cutting goes into the body and joining out of it
@@ -207,11 +209,16 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
       </h2>
       {'sketchId' in feature &&
         renderSelect(
-          'Sketch',
+          'Profile',
           feature.sketchId,
-          previousFeatures
-            .filter(({ type }) => type === 'sketch')
-            .map(({ id, name }) => [id, name]),
+          [
+            ...('face' in feature && feature.face
+              ? [['', `Face of ${getBodyName(features, feature.face.bodyId)}`]]
+              : []),
+            ...previousFeatures
+              .filter(({ type }) => type === 'sketch')
+              .map(({ id, name }) => [id, name]),
+          ],
           (value) => setValue('sketchId', value),
         )}
       {'edges' in feature && (
