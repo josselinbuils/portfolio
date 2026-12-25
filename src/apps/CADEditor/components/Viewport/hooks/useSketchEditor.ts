@@ -6,6 +6,7 @@ import {
   addConstraint,
   addFillet,
   addShape,
+  selectConstraint,
   selectEntity,
   selectNothing,
   trimEdge,
@@ -33,11 +34,19 @@ import {
 import {
   findEntityAt,
   getDistance,
+  getDistanceTo,
   getEntityType,
   getPoints,
   isSameEntity,
   ORIGIN,
 } from '../../../utils/sketchEntities';
+import {
+  type Fillet,
+  findFilletAt,
+  getFillets,
+  isPartOf,
+  type SketchPart,
+} from '../../../utils/sketchFillets';
 import { createSize, isFillet } from '../../../utils/sketchSizes';
 import {
   analyseSketch,
@@ -56,7 +65,8 @@ const SNAP_TOLERANCE_PX = 9;
 
 export type SketchEditor = {
   cursor: Point2 | undefined;
-  getLook: (entity: SketchEntity) => SketchLook;
+  fillets: Fillet[];
+  getLook: (part: SketchPart) => SketchLook;
   /** Shapes whose dimensions are shown: the drawn, the dragged and the selected ones. */
   labelledShapes: SketchShape[];
   movePointer: (event: PointerEvent) => void;
@@ -92,7 +102,7 @@ export function useSketchEditor(
   const [cursor, setCursor] = useState<Point2>();
   const [clicks, setClicks] = useState<{ points: Point2[]; tool: string }>();
   const [lastDrag, setLastDrag] = useState<Drag>();
-  const [hovered, setHovered] = useState<SketchEntity>();
+  const [hovered, setHovered] = useState<SketchPart>();
   /** Edge of a body under the pointer, not yet in the sketch. */
   const [projection, setProjection] = useState<SketchShape>();
 
@@ -103,6 +113,10 @@ export function useSketchEditor(
   const shapes = useMemo(
     () => (projection ? [...sketchShapes, projection] : sketchShapes),
     [projection, sketchShapes],
+  );
+  const fillets = useMemo(
+    () => getFillets({ constraints, shapes }),
+    [constraints, shapes],
   );
   // Changing tool gives up the shape being drawn
   const points = plane && clicks?.tool === sketchTool ? clicks.points : [];
@@ -138,28 +152,36 @@ export function useSketchEditor(
 
   const getLook = useMemo(() => {
     const { isDefined } = analyseSketch(shapes, constraints);
+    const constraint = constraints.at(
+      selectedConstraintIndex ?? constraints.length,
+    );
+    const selectedFillet = fillets.find(({ size }) => size === constraint);
     const selected = [
       ...selectedEntities,
-      ...(constraints.at(selectedConstraintIndex ?? constraints.length)
-        ?.entities ?? []),
+      ...(selectedFillet ? [selectedFillet] : (constraint?.entities ?? [])),
     ];
-    return (entity: SketchEntity): SketchLook => {
-      const isIn = (other: SketchEntity) =>
-        isSameEntity(other, entity) ||
-        (other.kind === 'shape' && other.shape === entity.shape);
-
-      if (hovered && isIn(hovered)) {
+    return (part: SketchPart): SketchLook => {
+      if (hovered && isPartOf(part, hovered)) {
         return 'hovered';
       }
-      if (selected.some(isIn)) {
+      if (selected.some((other) => isPartOf(part, other))) {
         return 'selected';
       }
-      if (entity.shape >= 0 && shapes[entity.shape].source) {
+      const entities = 'size' in part ? part.lines : [part];
+
+      if (entities.some(({ shape }) => shape >= 0 && shapes[shape].source)) {
         return 'projected';
       }
-      return isDefined(entity) ? 'defined' : 'default';
+      return entities.every(isDefined) ? 'defined' : 'default';
     };
-  }, [constraints, hovered, selectedConstraintIndex, selectedEntities, shapes]);
+  }, [
+    constraints,
+    fillets,
+    hovered,
+    selectedConstraintIndex,
+    selectedEntities,
+    shapes,
+  ]);
 
   function addPoint(point: Point2): void {
     if (sketchTool === 'polyline') {
@@ -237,14 +259,30 @@ export function useSketchEditor(
   }
 
   /**
-   * What is under the pointer: a point or an edge, otherwise a whole shape to
-   * select, or an edge of a body to measure from.
+   * What is under the pointer: a point, an edge or a fillet, otherwise a whole
+   * shape to select, or an edge of a body to measure from.
    */
   function findAt(
     event: PointerEvent,
     point: Point2,
-  ): { entity?: SketchEntity; projection?: SketchShape } {
+  ): { entity?: SketchEntity; fillet?: Fillet; projection?: SketchShape } {
     const entity = findEntity(sketchShapes, point);
+    const fillet =
+      scene &&
+      (sketchTool === 'select' ||
+        (sketchTool === 'fillet' && selectedEntities.length === 0))
+        ? findFilletAt(
+            fillets,
+            point,
+            entity
+              ? getDistanceTo(sketchShapes, entity, point)
+              : SNAP_TOLERANCE_PX * scene.unitsPerPixel,
+          )
+        : undefined;
+
+    if (fillet) {
+      return { fillet };
+    }
 
     if (entity || sketchTool === 'fillet' || sketchTool === 'trim') {
       return { entity };
@@ -390,6 +428,7 @@ export function useSketchEditor(
 
   return {
     cursor: plane && cursor,
+    fillets,
     getLook,
     labelledShapes:
       sketchTool === 'trim' ? NO_SHAPES : [...labelledShapes, ...pendingShapes],
@@ -403,7 +442,9 @@ export function useSketchEditor(
         const found =
           point && !isDrawingTool(sketchTool) ? findAt(event, point) : {};
         // Only the part to trim stands out
-        setHovered(sketchTool === 'trim' ? undefined : found.entity);
+        setHovered(
+          sketchTool === 'trim' ? undefined : (found.fillet ?? found.entity),
+        );
 
         if (JSON.stringify(found.projection) !== JSON.stringify(projection)) {
           setProjection(found.projection);
@@ -432,7 +473,9 @@ export function useSketchEditor(
         setProjection(undefined);
         updateDraft({ ...sketch, shapes: newShapes }, true);
       }
-      if (sketchTool === 'select') {
+      if (found.fillet) {
+        selectConstraint(constraints.indexOf(found.fillet.size), false);
+      } else if (sketchTool === 'select') {
         setLastDrag({
           entity: found.entity,
           hasMoved: false,

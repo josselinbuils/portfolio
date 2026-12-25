@@ -413,8 +413,8 @@ export function renameItem(id: string, name: string): void {
   }
 }
 
-/** Opens the value of a size, and selects any other constraint. */
-export function selectConstraint(index: number): void {
+/** Also opens its value when it is a size, unless told not to. */
+export function selectConstraint(index: number, isOpening = true): void {
   const { draft } = getState();
   const constraint =
     draft?.present.type === 'sketch'
@@ -424,7 +424,9 @@ export function selectConstraint(index: number): void {
   setState({
     ...NOTHING_SELECTED,
     editedSize:
-      constraint?.type === 'size' ? { index, size: constraint } : undefined,
+      isOpening && constraint?.type === 'size'
+        ? { index, size: constraint }
+        : undefined,
     selectedConstraintIndex: index,
   });
 }
@@ -529,9 +531,9 @@ export function selectSketchTool(sketchTool: SketchTool): void {
   });
 }
 
-/** Gives its value to the size being edited. */
+/** Gives its value to the size being edited, which stays selected if it was. */
 export function setSizeValue(value: number): void {
-  const { draft, editedSize } = getState();
+  const { draft, editedSize, selectedConstraintIndex } = getState();
   const sketch = draft?.present;
 
   if (sketch?.type !== 'sketch' || !editedSize) {
@@ -551,6 +553,7 @@ export function setSizeValue(value: number): void {
         index,
       ),
     );
+    setState({ selectedConstraintIndex });
   } catch (error) {
     showError(error);
   }

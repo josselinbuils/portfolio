@@ -30,7 +30,6 @@ import {
   type Point2,
   type Point3,
   type SketchContent,
-  type SketchEntity,
   type SketchShape,
 } from '../../../types/Feature';
 import { type MeasuredItem } from '../../../types/Measure';
@@ -46,6 +45,7 @@ import {
   worldToPlane,
 } from '../../../utils/plane';
 import { projectEdge } from '../../../utils/projectEdge';
+import { type SketchPart } from '../../../utils/sketchFillets';
 import { getClosedShapes } from '../../../utils/sketchProfile';
 import { createEdgeRefs } from '../../../utils/topologyRefs';
 import { BodyEdges, BodyFaces } from './createBodyObjects';
@@ -92,7 +92,7 @@ export type SketchLook =
   'default' | 'defined' | 'hovered' | 'projected' | 'removed' | 'selected';
 
 export type SketchView = SketchContent & {
-  getLook?: (edge: SketchEntity) => SketchLook;
+  getLook?: (part: SketchPart) => SketchLook;
   hoveredProfiles?: number[];
   id: string;
   plane: Plane;
@@ -534,10 +534,11 @@ export class Scene3D {
             { material: selected, profiles: selectedProfiles },
             { material: hovered, profiles: hoveredProfiles },
           ],
-          (edge) =>
-            (sketch.shapes[edge.shape].construction
+          (part) =>
+            (sketch.shapes[('size' in part ? part.lines[0] : part).shape]
+              .construction
               ? this.dashedLineMaterials
-              : this.sketchLineMaterials)[getLook?.(edge) ?? 'default'],
+              : this.sketchLineMaterials)[getLook?.(part) ?? 'default'],
         ),
       );
     }

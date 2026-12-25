@@ -13,7 +13,6 @@ import {
   getPosition,
   ORIGIN,
 } from '../../../utils/sketchEntities';
-import { getFillets } from '../../../utils/sketchFillets';
 import { Icon } from '../../Icon';
 import { drawSize } from '../helpers/drawSize';
 import { getGlyphs } from '../helpers/getGlyphs';
@@ -34,7 +33,7 @@ export type SketchOverlayProps = {
 /** Points, sizes and constraints of the edited sketch. */
 export const SketchOverlay: FunctionComponent<SketchOverlayProps> = ({
   constraints,
-  editor: { getLook, labelledShapes, pendingSize, shapes },
+  editor: { fillets, getLook, labelledShapes, pendingSize, shapes },
   plane,
   scene,
 }) => {
@@ -44,7 +43,6 @@ export const SketchOverlay: FunctionComponent<SketchOverlayProps> = ({
 
   const isPicking = !isDrawingTool(sketchTool);
   const typedSize = editedSize?.size ?? pendingSize;
-  const fillets = getFillets({ constraints, shapes });
   const sizes = [
     ...constraints.flatMap((constraint, index) =>
       constraint.type === 'size' && index !== editedSize?.index

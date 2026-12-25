@@ -31,6 +31,7 @@ import {
   type Fillet,
   getFillets,
   getShortenedEnds,
+  type SketchPart,
 } from '../../../utils/sketchFillets';
 import {
   getClosedShapes,
@@ -50,7 +51,7 @@ export function createSketchObject(
   plane: Plane,
   sketch: SketchContent,
   fills: SketchFill[],
-  getMaterial: (edge: SketchEntity) => LineMaterial,
+  getMaterial: (part: SketchPart) => LineMaterial,
 ): Group {
   const group = new Group();
   const { x, y } = getPlaneAxes(plane);
@@ -60,18 +61,25 @@ export function createSketchObject(
     ...shapes
       .flatMap(getEntities)
       .filter(({ kind }) => kind === 'edge')
-      .map((edge) => ({ edge, points: getEdgePoints(shapes, edge, fillets) })),
-    ...fillets.map(({ ends, height, lines: [edge] }) => ({
-      edge,
-      points: getOutline({ height, points: ends, type: 'arc' }),
+      .map((edge) => ({
+        part: edge as SketchPart,
+        points: getEdgePoints(shapes, edge, fillets),
+      })),
+    ...fillets.map((fillet) => ({
+      part: fillet,
+      points: getOutline({
+        height: fillet.height,
+        points: fillet.ends,
+        type: 'arc',
+      }),
     })),
   ];
 
   group.add(
-    ...lines.map(({ edge, points }) =>
+    ...lines.map(({ part, points }) =>
       new LineSegments2(
         createLine(points),
-        getMaterial(edge),
+        getMaterial(part),
       ).computeLineDistances(),
     ),
     ...fills.map(

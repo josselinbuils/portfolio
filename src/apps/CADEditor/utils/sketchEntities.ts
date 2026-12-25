@@ -72,6 +72,42 @@ export function getDistance(a: Point2, b: Point2): number {
   return Math.hypot(a[0] - b[0], a[1] - b[1]);
 }
 
+export function getDistanceTo(
+  shapes: SketchShape[],
+  entity: SketchEntity,
+  point: Point2,
+): number {
+  const distance = getDistance(getPosition(shapes, entity), point);
+
+  switch (getEntityType(shapes, entity)) {
+    case 'circle': {
+      const curve = getCurve(shapes, entity);
+
+      return getArcRatio(curve, point) > 1
+        ? Math.min(
+            getDistance(getArcPoint(curve, 0), point),
+            getDistance(getArcPoint(curve, 1), point),
+          )
+        : Math.abs(distance - curve.radius);
+    }
+    case 'line': {
+      const [start, end] = getEnds(shapes, entity);
+      const [dx, dy] = [end[0] - start[0], end[1] - start[1]];
+      const ratio =
+        ((point[0] - start[0]) * dx + (point[1] - start[1]) * dy) /
+        (dx * dx + dy * dy || 1);
+      const clamped = Math.min(Math.max(ratio, 0), 1);
+
+      return getDistance(
+        [start[0] + clamped * dx, start[1] + clamped * dy],
+        point,
+      );
+    }
+    case 'point':
+      return distance;
+  }
+}
+
 /** Shapes that some entities are parts of, without the ones that follow a body. */
 export function getDrawnShapes(
   shapes: SketchShape[],
@@ -221,42 +257,6 @@ function getArcPoints(arc: Arc): Point2[] {
   return Array.from({ length: count }, (_, index) =>
     getArcPoint(arc, index / count),
   );
-}
-
-function getDistanceTo(
-  shapes: SketchShape[],
-  entity: SketchEntity,
-  point: Point2,
-): number {
-  const distance = getDistance(getPosition(shapes, entity), point);
-
-  switch (getEntityType(shapes, entity)) {
-    case 'circle': {
-      const curve = getCurve(shapes, entity);
-
-      return getArcRatio(curve, point) > 1
-        ? Math.min(
-            getDistance(getArcPoint(curve, 0), point),
-            getDistance(getArcPoint(curve, 1), point),
-          )
-        : Math.abs(distance - curve.radius);
-    }
-    case 'line': {
-      const [start, end] = getEnds(shapes, entity);
-      const [dx, dy] = [end[0] - start[0], end[1] - start[1]];
-      const ratio =
-        ((point[0] - start[0]) * dx + (point[1] - start[1]) * dy) /
-        (dx * dx + dy * dy || 1);
-      const clamped = Math.min(Math.max(ratio, 0), 1);
-
-      return getDistance(
-        [start[0] + clamped * dx, start[1] + clamped * dy],
-        point,
-      );
-    }
-    case 'point':
-      return distance;
-  }
 }
 
 /** Without the last one. A side without any height is straight. */

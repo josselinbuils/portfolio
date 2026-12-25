@@ -7,6 +7,7 @@ import {
 } from '../types/Feature';
 import {
   getDistance,
+  getDistanceTo,
   getEnds,
   getOutline,
   isSameEntity,
@@ -27,12 +28,35 @@ export type Fillet = {
   size: SketchSize;
 };
 
+/** What can be picked in a sketch. */
+export type SketchPart = Fillet | SketchEntity;
+
 /** Line that starts from a corner. */
 type Arm = { corner: Point2; end: Point2; line: SketchEntity };
 
 /** Whether the lines are long enough for their fillets. */
 export function doFilletsFit(sketch: SketchContent): boolean {
   return getCuts(sketch).every(({ ratio }) => ratio === 1);
+}
+
+/** The closest one to a point, when it is closer than the distance. */
+export function findFilletAt(
+  fillets: Fillet[],
+  point: Point2,
+  distanceMax: number,
+): Fillet | undefined {
+  return fillets
+    .map((fillet) => ({
+      distance: getDistanceTo(
+        [{ height: fillet.height, points: fillet.ends, type: 'arc' }],
+        { index: 0, kind: 'edge', shape: 0 },
+        point,
+      ),
+      fillet,
+    }))
+    .filter(({ distance }) => distance < distanceMax)
+    .sort((a, b) => a.distance - b.distance)
+    .at(0)?.fillet;
 }
 
 /** Lines that a corner links, unless they no longer meet. */
@@ -113,6 +137,18 @@ export function getShortenedEnds(
         )
         .at(0) ?? point,
   );
+}
+
+/** A whole shape contains its edges, its points and its fillets. */
+export function isPartOf(part: SketchPart, other: SketchPart): boolean {
+  if ('size' in other) {
+    return 'size' in part && part.size === other.size;
+  }
+  return 'size' in part
+    ? other.kind === 'shape' &&
+        part.lines.some(({ shape }) => shape === other.shape)
+    : isSameEntity(part, other) ||
+        (other.kind === 'shape' && other.shape === part.shape);
 }
 
 /** What each fillet takes from its two lines. */
