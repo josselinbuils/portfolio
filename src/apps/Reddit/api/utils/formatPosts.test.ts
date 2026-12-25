@@ -13,7 +13,6 @@ describe('formatPosts', () => {
     permalink: '/r/test/comments/1',
     score: 42,
     selftext: '**Hello**',
-    stickied: false,
     subreddit_name_prefixed: 'r/test',
     title: 'Title',
   };
@@ -38,7 +37,6 @@ describe('formatPosts', () => {
         permalink: '/r/test/comments/1',
         score: 42,
         since: '3 hours ago',
-        stickied: false,
         subreddit: 'r/test',
         text: 'Hello',
         title: 'Title',

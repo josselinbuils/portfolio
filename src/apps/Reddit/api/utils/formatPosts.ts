@@ -1,10 +1,10 @@
-import {
-  type Image,
-  type RedditImage,
-  type RedditPost,
-} from '../../interfaces/RedditPost';
+import { type RedditImage, type RedditPost } from '../../interfaces/RedditPost';
 import { formatSince } from './formatSince';
-import { type RedditApiPost, type RedditListing } from './RedditListing';
+import {
+  type RedditApiImage,
+  type RedditApiPost,
+  type RedditListing,
+} from './RedditListing';
 import { toPlainText } from './toPlainText';
 
 const THUMBNAIL_MIN_WIDTH = 108;
@@ -21,17 +21,18 @@ export function formatPosts(
       images: getImages(post).map(formatImage),
       numComments: post.num_comments,
       permalink: post.permalink,
-      preview: post.preview?.images[0],
       score: post.score,
       since: formatSince(post.created_utc),
-      stickied: post.stickied,
       subreddit: post.subreddit_name_prefixed,
       text: toPlainText(post.selftext),
       title: post.title,
     }));
 }
 
-function formatImage({ resolutions = [], source }: Image): RedditImage {
+function formatImage({
+  resolutions = [],
+  source,
+}: RedditApiImage): RedditImage {
   return {
     photoUrl: (resolutions.at(-1) ?? source).url,
     thumbnailUrl: (
@@ -40,7 +41,7 @@ function formatImage({ resolutions = [], source }: Image): RedditImage {
   };
 }
 
-function getImages(post: RedditApiPost): Image[] {
+function getImages(post: RedditApiPost): RedditApiImage[] {
   if (!post.gallery_data) {
     return post.preview?.images.slice(0, 1) ?? [];
   }

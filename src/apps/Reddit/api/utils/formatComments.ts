@@ -5,7 +5,10 @@ import { toPlainText } from './toPlainText';
 
 const REMOVED = ['[deleted]', '[removed]'];
 
-/** Lists the comments, each followed by its replies. */
+/**
+ * Lists the comments, each followed by its replies. A removed comment only stays
+ * above its replies.
+ */
 export function formatComments({
   data: { children },
 }: RedditListing<RedditApiComment>): RedditComment[] {
@@ -17,7 +20,7 @@ export function formatComments({
       return [];
     }
     return [
-      ...(REMOVED.includes(body)
+      ...(REMOVED.includes(body) && !replies
         ? []
         : [
             {

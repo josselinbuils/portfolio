@@ -35,11 +35,6 @@
   --ce-toolbar-width: 5rem;
   --ce-button-size: calc(5rem - 0.8rem);
 
-  /* Reddit */
-  --reddit: #ff4501;
-  --reddit-secondary: lightgrey;
-  --reddit-text-secondary: #7b7b7b;
-
   /* Terminal */
   --term-bg: rgba(30, 30, 30, 0.9);
   --term-secondary: #c5c5c5;

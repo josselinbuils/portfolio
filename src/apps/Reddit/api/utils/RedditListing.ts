@@ -1,5 +1,3 @@
-import { type Image, type ImageResolution } from '../../interfaces/RedditPost';
-
 export type RedditApiComment = {
   author: string;
   body?: string;
@@ -8,6 +6,11 @@ export type RedditApiComment = {
   replies?: '' | RedditListing<RedditApiComment>;
   score: number;
   stickied?: boolean;
+};
+
+export type RedditApiImage = {
+  resolutions?: RedditApiImageResolution[];
+  source: RedditApiImageResolution;
 };
 
 export type RedditApiPost = {
@@ -19,22 +22,23 @@ export type RedditApiPost = {
   num_comments: number;
   over_18: boolean;
   permalink: string;
-  preview?: { images: Image[] };
+  preview?: { images: RedditApiImage[] };
   score: number;
   selftext: string;
-  stickied: boolean;
   subreddit_name_prefixed: string;
   title: string;
-};
-
-export type RedditApiSubreddit = {
-  icon_img?: string;
 };
 
 export type RedditListing<T> = {
   data: {
     children: { data: T }[];
   };
+};
+
+type RedditApiImageResolution = {
+  height: number;
+  url: string;
+  width: number;
 };
 
 /** Picture of a gallery, "u" is missing from the animated ones. */
@@ -45,6 +49,6 @@ type RedditApiMedia = {
 
 type RedditApiMediaResolution = {
   u: string;
-  x: ImageResolution['width'];
-  y: ImageResolution['height'];
+  x: number;
+  y: number;
 };

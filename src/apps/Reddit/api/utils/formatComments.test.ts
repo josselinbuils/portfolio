@@ -21,12 +21,13 @@ describe('formatComments', () => {
     };
   }
 
-  it('lists the comments with their replies, without the removed ones', () => {
+  it('lists the comments with their replies, without the removed ones left alone', () => {
     const comments = formatComments({
       data: {
         children: [
           comment('First', 0, comment('Reply', 1), comment(undefined, 1)),
           comment('[deleted]', 0, comment('Orphan', 1)),
+          comment('[removed]', 0),
           comment('Last', 0),
         ],
       },
@@ -35,6 +36,7 @@ describe('formatComments', () => {
     expect(comments.map(({ depth, text }) => [depth, text])).toEqual([
       [0, 'First'],
       [1, 'Reply'],
+      [0, '[deleted]'],
       [1, 'Orphan'],
       [0, 'Last'],
     ]);

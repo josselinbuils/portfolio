@@ -4,11 +4,9 @@ import { asyncRoute } from '@/platform/api/asyncRoute';
 
 import { getComments } from './getComments';
 import { getPosts } from './getPosts';
-import { getSubreddit } from './getSubreddit';
 import { getThumbnail } from './getThumbnail';
 
 export default (router: Router) => {
-  router.get('/r/:subreddit', asyncRoute(getSubreddit));
   router.get(
     '/r/:subreddit/hot',
     asyncRoute((req) => getPosts(req, 'hot')),
