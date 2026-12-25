@@ -7,31 +7,39 @@ import { useObjectStore } from '../../useObjectStore';
 import classes from './ObjectPanel.module.css';
 
 export type ObjectPanelProps = {
+  /** Otherwise, the panel only shows what the models do. */
+  isWand: boolean;
   onCutOut: () => void;
   onErase: () => void;
 };
 
 export const ObjectPanel: FunctionComponent<ObjectPanelProps> = ({
+  isWand,
   onCutOut,
   onErase,
 }) => {
   const downloadedMB = useObjectStore((state) => toMB(state.downloadedBytes));
   const downloadMB = useObjectStore((state) => toMB(state.downloadSize));
   const failure = useObjectStore((state) => state.failure);
+  const ratio = useObjectStore((state) => state.ratio);
   const status = useObjectStore((state) => state.status);
   const hasSelection = useSelectionStore((state) => state.selection !== null);
   const isDownloading = status === 'loading' && downloadedMB < downloadMB;
 
   return (
-    <div aria-label="Magic wand" className={classes.panel} role="group">
+    <div
+      aria-label={isWand ? 'Magic wand' : 'Progress'}
+      className={classes.panel}
+      role="group"
+    >
       {status === 'consent' && (
         <>
           <p className={classes.message} role="status">
             <strong>
               This tool needs a download of {downloadMB} MB, once.
             </strong>{' '}
-            The models come from Hugging Face and are checked by hash. They run
-            on this device: your image is not sent.{' '}
+            The models come from Hugging Face or from this site and are checked
+            by hash. They run on this device: your image is not sent.{' '}
             <a href="/paint-licenses.txt" rel="noreferrer" target="_blank">
               Licenses
             </a>
@@ -72,25 +80,44 @@ export const ObjectPanel: FunctionComponent<ObjectPanelProps> = ({
           </button>
         </>
       )}
-      {!['consent', 'loading'].includes(status) && (
+      {status === 'enlarging' && (
         <>
-          <button
-            className={cn(classes.button, classes.primary)}
-            disabled={!hasSelection || status !== 'idle'}
-            onClick={onErase}
-            type="button"
-          >
-            Erase
+          <p className={classes.message} role="status">
+            Enlarging the image…
+          </p>
+          <progress
+            aria-label="Enlargement"
+            className={classes.progress}
+            value={ratio}
+          />
+          <button className={classes.button} onClick={stopVision} type="button">
+            Cancel
           </button>
-          <button
-            className={classes.button}
-            disabled={!hasSelection || status !== 'idle'}
-            onClick={onCutOut}
-            title="Make everything transparent except the selection"
-            type="button"
-          >
-            Cut out
-          </button>
+        </>
+      )}
+      {!['consent', 'enlarging', 'loading'].includes(status) && (
+        <>
+          {isWand && (
+            <>
+              <button
+                className={cn(classes.button, classes.primary)}
+                disabled={!hasSelection || status !== 'idle'}
+                onClick={onErase}
+                type="button"
+              >
+                Erase
+              </button>
+              <button
+                className={classes.button}
+                disabled={!hasSelection || status !== 'idle'}
+                onClick={onCutOut}
+                title="Make everything transparent except the selection"
+                type="button"
+              >
+                Cut out
+              </button>
+            </>
+          )}
           {failure ? (
             <>
               <p className={cn(classes.message, classes.failure)} role="alert">

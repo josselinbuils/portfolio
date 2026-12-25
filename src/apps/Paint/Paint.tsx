@@ -22,8 +22,10 @@ import { isTyping } from './helpers/isTyping';
 import classes from './Paint.module.css';
 import { ObjectPanel } from './tools/object/components/ObjectPanel/ObjectPanel';
 import { ObjectPoints } from './tools/object/components/ObjectPoints/ObjectPoints';
+import { enlargeImage } from './tools/object/enlargeImage';
 import { stopVision } from './tools/object/helpers/vision/vision';
 import { cutOut, eraseSelection, removePoint } from './tools/object/object';
+import { useObjectStore } from './tools/object/useObjectStore';
 import { Palette } from './tools/palette/components/Palette/Palette';
 import { useSelectionStore } from './tools/selection/useSelectionStore';
 import { clearSelection } from './tools/selection/utils/clearSelection';
@@ -74,6 +76,12 @@ export const Paint: WindowComponent = ({
   const toolDescriptor = tools.find(
     ({ name }) => name === currentTool,
   ) as ToolDescriptor;
+
+  const isUsingModels = useObjectStore(
+    ({ failure, status: modelStatus }) =>
+      failure !== null || modelStatus !== 'idle',
+  );
+  const isWand = currentTool === 'object';
 
   function resetPanOffset() {
     panOffsetRef.current = { x: 0, y: 0 };
@@ -228,6 +236,7 @@ export const Paint: WindowComponent = ({
 
   function setTool(name: Tool) {
     toolDescriptor.onDeactivate?.(createListenerData());
+    useObjectStore.setState({ failure: null });
     setCurrentTool(name);
   }
 
@@ -268,6 +277,13 @@ export const Paint: WindowComponent = ({
     setStatus(`${width} × ${height}`);
     setZoom(computeFitZoom(viewportRef.current!, width, height));
     resetPanOffset();
+  }
+
+  function enlarge() {
+    resetTool();
+    void enlargeImage(createListenerData(), (image) =>
+      showImage(image, image.height, image.width),
+    );
   }
 
   function saveImage() {
@@ -597,6 +613,7 @@ export const Paint: WindowComponent = ({
           canRedo={undoRedoState.redoStack.length > 0}
           canUndo={undoRedoState.undoStack.length > 0}
           onClear={clearCanvas}
+          onEnlarge={enlarge}
           onOpenImage={openImage}
           onRedo={redo}
           onResetZoom={resetZoom}
@@ -639,7 +656,7 @@ export const Paint: WindowComponent = ({
                 toolDescriptor.dragsSelection ? onMouseDown : undefined
               }
             />
-            {currentTool === 'object' && (
+            {isWand && (
               <ObjectPoints
                 {...canvasSize}
                 onRemove={(point) => removePoint(point, createListenerData())}
@@ -648,8 +665,9 @@ export const Paint: WindowComponent = ({
           </div>
         </div>
         <Palette status={status}>
-          {currentTool === 'object' && (
+          {(isWand || isUsingModels) && (
             <ObjectPanel
+              isWand={isWand}
               onCutOut={() => cutOut(createListenerData())}
               onErase={() => eraseSelection(createListenerData())}
             />

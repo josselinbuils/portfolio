@@ -18,7 +18,7 @@ export type ModelFile = {
 
 export type ModelFiles = Record<'runtime' | ModelName, ModelFile>;
 
-export type ModelName = 'decoder' | 'encoder' | 'inpainter';
+export type ModelName = 'decoder' | 'encoder' | 'inpainter' | 'upscaler';
 
 const commonFiles = {
   inpainter: {
@@ -31,6 +31,11 @@ const commonFiles = {
     downloadBytes: 6_000_000,
     sha256: 'ca319e9539cd0f1e291cf56074760121eaf39650f5dbf84b6e52c07f4b2944ec',
     url: runtimeUrl,
+  },
+  upscaler: {
+    bytes: 2_392_280,
+    sha256: '5100a05629b5d9853d47268fc2fcdd549d70617176fe764aa525f157fd10054e',
+    url: '/assets/models/realesr-general-x2.onnx',
   },
 };
 

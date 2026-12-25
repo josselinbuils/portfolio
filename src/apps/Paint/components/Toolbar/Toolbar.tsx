@@ -7,6 +7,7 @@ import { faMagnifyingGlassMinus } from '@fortawesome/free-solid-svg-icons/faMagn
 import { faMagnifyingGlassPlus } from '@fortawesome/free-solid-svg-icons/faMagnifyingGlassPlus';
 import { faRotateLeft } from '@fortawesome/free-solid-svg-icons/faRotateLeft';
 import { faRotateRight } from '@fortawesome/free-solid-svg-icons/faRotateRight';
+import { faUpRightAndDownLeftFromCenter } from '@fortawesome/free-solid-svg-icons/faUpRightAndDownLeftFromCenter';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
@@ -25,6 +26,7 @@ export type ToolbarProps = {
   canRedo: boolean;
   canUndo: boolean;
   onClear: () => void;
+  onEnlarge: () => void;
   onOpenImage: () => void;
   onRedo: () => void;
   onResetZoom: () => void;
@@ -41,6 +43,7 @@ export const Toolbar: FunctionComponent<ToolbarProps> = ({
   canRedo,
   canUndo,
   onClear,
+  onEnlarge,
   onOpenImage,
   onRedo,
   onResetZoom,
@@ -343,6 +346,15 @@ export const Toolbar: FunctionComponent<ToolbarProps> = ({
           type="button"
         >
           <FontAwesomeIcon icon={faFloppyDisk} />
+        </button>
+        <button
+          aria-label="Enlarge the image"
+          className={classes.actionBtn}
+          onClick={onEnlarge}
+          title="Enlarge the image twice, with AI"
+          type="button"
+        >
+          <FontAwesomeIcon icon={faUpRightAndDownLeftFromCenter} />
         </button>
         <button
           aria-label="Undo"

@@ -13,13 +13,9 @@ import { cutOutSelection } from '../selection/utils/deleteSelection';
 import { dragSelection } from '../selection/utils/dragSelection';
 import { liftDropped } from '../selection/utils/liftDropped';
 import { selectMask } from '../selection/utils/selectMask';
+import { runModels } from './helpers/runModels';
 import { type ModelName } from './helpers/vision/modelFiles';
-import {
-  fillHole,
-  segment,
-  startVision,
-  VisionStoppedError,
-} from './helpers/vision/vision';
+import { fillHole, segment } from './helpers/vision/vision';
 import { type ObjectPoint, useObjectStore } from './useObjectStore';
 
 const POINT_RADIUS_PX = 8;
@@ -97,7 +93,7 @@ async function fillSelection(
 
   if (!liftDropped(data)) {
     const revision = getRevision();
-    const filling = await run('filling', WAND_MODELS, retry, () =>
+    const filling = await runModels('filling', WAND_MODELS, retry, () =>
       fillHole(mainCanvas, selection),
     );
 
@@ -139,33 +135,6 @@ function handleObject(event: MouseEvent, data: ToolListenerData): void {
   }
 }
 
-/** Runs a task once the models are there. `retry` is offered if it fails. */
-async function run<T>(
-  status: 'filling' | 'segmenting',
-  models: ModelName[],
-  retry: (() => void) | undefined,
-  task: () => Promise<T>,
-): Promise<T | undefined> {
-  useObjectStore.setState({ failure: null });
-
-  try {
-    await startVision(models);
-    useObjectStore.setState({ status });
-    return await task();
-  } catch (error) {
-    if (error instanceof VisionStoppedError) {
-      forgetPoints();
-    } else {
-      useObjectStore.setState({
-        failure: { message: (error as Error).message, retry },
-      });
-    }
-    return undefined;
-  } finally {
-    useObjectStore.setState({ status: 'idle' });
-  }
-}
-
 /** Returns what each point to add shows, without what is to be left out of it. */
 async function segmentParts(
   data: ToolListenerData,
@@ -195,7 +164,7 @@ async function segmentPoints(data: ToolListenerData): Promise<void> {
   }
   segmenting = true;
 
-  await run(
+  await runModels(
     'segmenting',
     WAND_MODELS,
     () => void segmentPoints(data),

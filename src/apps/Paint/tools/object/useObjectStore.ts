@@ -8,7 +8,10 @@ type ObjectState = {
   downloadSize: number;
   failure: null | { message: string; retry?: () => void };
   points: ObjectPoint[];
-  status: 'consent' | 'filling' | 'idle' | 'loading' | 'segmenting';
+  /** Part of the enlargement that is done. */
+  ratio: number;
+  status:
+    'consent' | 'enlarging' | 'filling' | 'idle' | 'loading' | 'segmenting';
 };
 
 export const useObjectStore = create<ObjectState>(() => ({
@@ -16,5 +19,6 @@ export const useObjectStore = create<ObjectState>(() => ({
   downloadSize: 0,
   failure: null,
   points: [],
+  ratio: 0,
   status: 'idle',
 }));

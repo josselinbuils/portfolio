@@ -26,6 +26,12 @@ import {
 const ENCODER_SIZE = 1024;
 const FILL_SIZE = 512;
 
+/** So that it takes a few seconds with a graphics card, about a minute without. */
+const ENLARGED_PIXELS_MAX: Record<Backend, number> = {
+  wasm: 1_000_000,
+  webgpu: 2_100_000,
+};
+
 /** The user refused or cancelled the download, or closed the app. */
 export class VisionStoppedError extends Error {}
 
@@ -38,6 +44,18 @@ let worker: undefined | Worker;
 
 export function acceptDownload(): void {
   consent?.resolve();
+}
+
+/** Returns the image twice as large. */
+export async function enlarge(
+  mainCanvas: HTMLCanvasElement,
+): Promise<ImageData> {
+  const { height, width } = mainCanvas;
+
+  return call(
+    'enlarge',
+    getCanvasContext(mainCanvas).getImageData(0, 0, width, height),
+  );
 }
 
 /**
@@ -73,6 +91,13 @@ export async function fillHole(
   context.putImageData(await call('fill', pixels), 0, 0);
 
   return { crop, patch };
+}
+
+/** Largest number of pixels that this device can enlarge. */
+export async function getEnlargedPixelsMax(): Promise<number> {
+  backend ??= await detectBackend();
+
+  return ENLARGED_PIXELS_MAX[backend];
 }
 
 /** Returns the mask of the object under the points, in canvas pixels. */
@@ -162,6 +187,11 @@ function handleMessage({ data }: MessageEvent<VisionResponse>): void {
     useObjectStore.setState(({ downloadedBytes }) => ({
       downloadedBytes: downloadedBytes + data.bytes,
     }));
+    return;
+  }
+
+  if (data.type === 'advance') {
+    useObjectStore.setState({ ratio: data.ratio });
     return;
   }
 

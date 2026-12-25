@@ -1,6 +1,7 @@
 import { env, InferenceSession, Tensor } from 'onnxruntime-web/webgpu';
 
 import { type ObjectPoint } from '../../useObjectStore';
+import { enlarge } from './helpers/enlarge';
 import { DownloadError, loadFile } from './helpers/loadFile';
 import { pickMask, toPixelValues, upscaleMask } from './helpers/slimSam';
 import { type Backend, type ModelFiles, type ModelName } from './modelFiles';
@@ -10,6 +11,7 @@ export type VisionHandlers = typeof handlers;
 export type VisionResponse =
   | { bytes: number; type: 'progress' }
   | { message: string; type: 'download-failure' | 'failure' }
+  | { ratio: number; type: 'advance' }
   | { result: any; type: 'result'; uuid: string };
 
 type VisionRequest = {
@@ -18,7 +20,16 @@ type VisionRequest = {
   uuid: string;
 };
 
-const handlers = { encode, fill, load, segment };
+const handlers = {
+  encode,
+  enlarge: async (image: ImageData) =>
+    enlarge(sessions.upscaler, image, (ratio) =>
+      respond({ ratio, type: 'advance' }),
+    ),
+  fill,
+  load,
+  segment,
+};
 let embeddings: InferenceSession.OnnxValueMapType;
 const sessions = {} as Record<ModelName, InferenceSession>;
 
