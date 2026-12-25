@@ -18,7 +18,7 @@ taskbar, and a set of apps written from scratch.
 | Blog        | My blog, [josselinbuils.dev/blog](https://josselinbuils.dev/blog)                                |
 | CADEditor   | A parametric 3D CAD editor: constrained sketches, extrusions, fillets, timeline, STEP, STL files |
 | CodeEditor  | A collaborative editor with TypeScript type info, and games where your code plays the computer   |
-| DICOMViewer | A medical image viewer with 3 layouts: slices, linked planes and 3D views, from skin to bones    |
+| DICOMViewer | A medical image viewer: slices, a tilted cut linked to 3 planes, 3D views from skin to bones     |
 | MP3Player   | A royalty-free music player backed by the Jamendo API, with 16 Winamp-inspired themes            |
 | Paint       | A raster image editor: shapes, pencil, lasso, text, and an AI object eraser run in the browser   |
 | Reddit      | Reddit in pictures on a Minitel, the French terminal of the 1980s: type 3615 and a subreddit     |

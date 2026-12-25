@@ -28,3 +28,9 @@
     padding: 0 1rem;
   }
 }
+
+@container (max-width: 500px) {
+  .viewSelector button {
+    padding: 0 0.5rem;
+  }
+}

@@ -3,6 +3,7 @@ import { type Camera } from '../../models/Camera';
 import { type Viewport } from '../../models/Viewport';
 import { areFloatEquals } from '../areFloatEquals';
 import { changePointSpace } from '../changePointSpace';
+import { getRotationMatrix } from '../math/getRotationMatrix';
 import { M3 } from '../math/Matrix3';
 import { V } from '../math/Vector';
 
@@ -14,21 +15,20 @@ export function startRotate(
     throw new Error('Unable to rotate on a 2D dataset');
   }
 
-  const { height, width } = viewport;
-  const imageCenter = changePointSpace(
-    viewport.dataset.volume!.center,
-    viewport.dataset,
-    viewport,
-  );
-
-  imageCenter[2] = 0; // We want the point to be on the viewport
+  const { camera, dataset, height, width } = viewport;
+  const volume = dataset.volume!;
+  const trackballCenter = projectOnViewport(volume.center, viewport);
+  // Point of the volume that keeps its place
+  const pivot = viewport.is3D()
+    ? volume.center
+    : changePointSpace(trackballCenter, viewport, dataset);
 
   const trackballRadius = Math.min(width, height) / 2;
   const cursorStartPosition = [downEvent.offsetX, downEvent.offsetY, 0];
   const left = downEvent.clientX - downEvent.offsetX;
   const top = downEvent.clientY - downEvent.offsetY;
   let previousVector = computeTrackball(
-    imageCenter,
+    trackballCenter,
     trackballRadius,
     cursorStartPosition,
   );
@@ -36,7 +36,7 @@ export function startRotate(
   return (moveEvent: MouseEvent) => {
     const cursorOffset = [moveEvent.clientX - left, moveEvent.clientY - top, 0];
     const currentVector = computeTrackball(
-      imageCenter,
+      trackballCenter,
       trackballRadius,
       cursorOffset,
     );
@@ -46,23 +46,15 @@ export function startRotate(
     }
 
     const { angle, axis } = computeRotation(previousVector, currentVector);
-    const { camera, dataset } = viewport;
-    const volume = dataset.volume!;
+    // The viewport may be resized meanwhile
+    const imageCenter = projectOnViewport(pivot, viewport);
 
-    let direction = camera.getDirection();
-
-    // Centers the volume on the viewport
-    if (viewport.is3D()) {
-      camera.lookPoint = volume.center.slice();
-      camera.eyePoint = V(camera.lookPoint).sub(direction);
-    } else {
-      camera.lookPoint = changePointSpace(imageCenter, viewport, dataset);
-      camera.eyePoint = V(camera.lookPoint).sub(direction);
-    }
-
+    // Centers the pivot on the viewport
+    camera.eyePoint = V(pivot).sub(camera.getDirection());
+    camera.lookPoint = pivot.slice();
     rotateCamera(camera, axis, angle);
 
-    direction = camera.getDirection();
+    const direction = camera.getDirection();
 
     // Applies the initial pan again
     camera.lookPoint = changePointSpace(
@@ -99,18 +91,6 @@ function computeRotation(
   return { angle, axis };
 }
 
-function computeRotationMatrix(axis: number[], angle: number): number[][] {
-  const [x, y, z] = axis;
-  const cos = Math.cos(angle);
-  const invCos = 1 - cos;
-  const sin = Math.sin(angle);
-  return [
-    [cos + x * x * invCos, x * y * invCos - z * sin, x * z * invCos + y * sin],
-    [y * x * invCos + z * sin, cos + y * y * invCos, y * z * invCos - x * sin],
-    [z * x * invCos - y * sin, z * y * invCos + x * sin, cos + z * z * invCos],
-  ];
-}
-
 function computeTrackball(
   center: number[],
   radius: number,
@@ -134,10 +114,16 @@ function computeTrackball(
   return fromCenter;
 }
 
+/** In viewport pixels. */
+function projectOnViewport(point: number[], viewport: Viewport): number[] {
+  const [x, y] = changePointSpace(point, viewport.dataset, viewport);
+  return [x, y, 0];
+}
+
 function rotateCamera(camera: Camera, axis: number[], angle: number): void {
   const newCameraBasis = M3(camera.getWorldBasis())
     .transpose()
-    .mulMat(computeRotationMatrix(axis, angle))
+    .mulMat(getRotationMatrix(axis, angle))
     .transpose();
 
   camera.eyePoint = V(camera.lookPoint).sub(V(newCameraBasis[2]).normalize());

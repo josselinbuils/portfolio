@@ -1,10 +1,8 @@
-import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 
 import classes from './Slider.module.css';
 
 export type SliderProps = {
-  className?: string;
   end: string;
   label: string;
   max: number;
@@ -15,7 +13,6 @@ export type SliderProps = {
 };
 
 export const Slider: FunctionComponent<SliderProps> = ({
-  className,
   end,
   label,
   max,
@@ -24,7 +21,7 @@ export const Slider: FunctionComponent<SliderProps> = ({
   step,
   value,
 }) => (
-  <label className={cn(classes.slider, className)}>
+  <label className={classes.slider}>
     {start}
     <input
       aria-label={label}

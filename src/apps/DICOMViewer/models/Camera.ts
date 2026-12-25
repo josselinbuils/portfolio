@@ -17,6 +17,8 @@ const MANDATORY_FIELDS: readonly (keyof Camera)[] = [
 /** The plane of the cut is horizontal, hence hidden from the front. */
 const CUT_ELEVATION = Math.PI / 6;
 const DEFAULT_VIEWPORT_FIELD_OF_VIEW_FACTOR = 1.2;
+/** From the axial plane, around the X then the Y axis. */
+const OBLIQUE_TILTS = [Math.PI / 9, Math.PI / 26];
 
 export class Camera extends Renderable implements CoordinateSpace {
   declare baseFieldOfView: number; // Volume size along the vertical axis of the camera
@@ -74,8 +76,15 @@ export class Camera extends Renderable implements CoordinateSpace {
         break;
 
       case 'native':
-      case 'oblique':
         throw new Error(`No default camera for this view type: ${viewType}`);
+
+      case 'oblique': {
+        const [cosX, cosY] = OBLIQUE_TILTS.map(Math.cos);
+        const [sinX, sinY] = OBLIQUE_TILTS.map(Math.sin);
+        direction = [cosX * sinY, sinX, cosX * cosY];
+        upVector = [sinX * sinY, -cosX, sinX * cosY];
+        break;
+      }
 
       case 'sagittal':
         direction = [-1, 0, 0];
@@ -88,7 +97,12 @@ export class Camera extends Renderable implements CoordinateSpace {
     }
 
     const baseFieldOfView = volume.getOrientedDimensionMm(upVector);
-    const fieldOfView = baseFieldOfView * DEFAULT_VIEWPORT_FIELD_OF_VIEW_FACTOR;
+    // The corners of the volume are far from an oblique slice through its center
+    const visibleHeight =
+      viewType === 'oblique'
+        ? volume.getOrientedDimensionMm([0, 1, 0])
+        : baseFieldOfView;
+    const fieldOfView = visibleHeight * DEFAULT_VIEWPORT_FIELD_OF_VIEW_FACTOR;
     let lookPoint = volume.center;
 
     if (VIEW_TYPES_3D.includes(viewType)) {

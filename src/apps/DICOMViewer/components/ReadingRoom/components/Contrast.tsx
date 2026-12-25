@@ -40,7 +40,7 @@ export const Contrast: FunctionComponent<ContrastProps> = ({
   }, [viewport]);
 
   return (
-    <section>
+    <section className={classes.contrast}>
       <h2>Contrast</h2>
       <div className={classes.presets}>
         {presets.map(({ name, thumbnail, windowCenter, windowWidth }) => (

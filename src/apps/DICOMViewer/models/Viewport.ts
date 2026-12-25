@@ -102,10 +102,8 @@ export class Viewport extends Renderable implements CoordinateSpace {
       const sliceHeight =
         this.viewType === 'native'
           ? this.dataset.findClosestFrame(this.camera.lookPoint).rows
-          : Math.abs(
-              V((this.dataset.volume as Volume).dimensionsVoxels).dot(
-                this.camera.upVector,
-              ),
+          : (this.dataset.volume as Volume).getOrientedDimensionVoxels(
+              this.camera.upVector,
             );
 
       this.imageZoom =

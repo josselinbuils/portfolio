@@ -17,6 +17,7 @@ describe('getAvailableViewTypes', () => {
   it('offers the vessels once a contrast product is found', () => {
     const dataset = createDataset(true);
     expect(getAvailableViewTypes(dataset)).toContain('bones');
+    expect(getAvailableViewTypes(dataset)).toContain('oblique');
     expect(getAvailableViewTypes(dataset)).not.toContain('vessels');
 
     dataset.setHasContrast(true);

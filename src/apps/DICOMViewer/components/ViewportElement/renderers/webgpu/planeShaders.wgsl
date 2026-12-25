@@ -70,7 +70,7 @@ fn fragment(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     position[1],
   );
 
-  // Leaves the surroundings of the slice to the volume box
+  // The surroundings of the volume stay black, whatever the colors
   if (!isInVolume(pointLPS)) {
     discard;
   }

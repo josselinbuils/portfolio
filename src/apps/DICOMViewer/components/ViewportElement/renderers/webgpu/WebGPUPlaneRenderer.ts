@@ -4,15 +4,6 @@ import { type Viewport } from '@/apps/DICOMViewer/models/Viewport';
 import { V } from '@/apps/DICOMViewer/utils/math/Vector';
 
 import { type Renderer } from '../Renderer';
-import {
-  BOX_LINE_WIDTH,
-  BOX_OPACITY_BEHIND,
-  BOX_OPACITY_FRONT,
-  BOX_POINT_RADIUS,
-  computeVolumeBox,
-  type Line,
-  type Point,
-} from '../utils/computeVolumeBox';
 import { getImageWorldBasis } from '../utils/getImageWorldBasis';
 import { getRenderingProperties } from '../utils/getRenderingProperties';
 import { getVOILUT } from '../utils/getVOILUT';
@@ -22,11 +13,9 @@ import {
   releaseSharedResources,
   type SharedResources,
 } from './utils/sharedResources';
-import boxShaders from './volumeBoxShaders.wgsl?raw';
 
-/** Draws the slices, and the volume around an oblique one. */
+/** Draws the slices, whatever their angle. */
 export class WebGPUPlaneRenderer implements Renderer {
-  private boxPipeline?: GPURenderPipeline;
   private context?: GPUCanvasContext;
   private dataset?: Dataset;
   private device?: GPUDevice;
@@ -42,7 +31,6 @@ export class WebGPUPlaneRenderer implements Renderer {
       releaseSharedResources(this.dataset);
     }
     this.unsubscribeToViewportUpdates?.();
-    delete this.boxPipeline;
     delete this.context;
     delete this.dataset;
     delete this.device;
@@ -107,39 +95,8 @@ export class WebGPUPlaneRenderer implements Renderer {
       },
     });
 
-    const boxShaderModule = this.device.createShaderModule({
-      code: boxShaders,
-      label: 'Volume box shaders',
-    });
-
-    this.boxPipeline = this.device.createRenderPipeline({
-      fragment: {
-        entryPoint: 'fragment',
-        module: boxShaderModule,
-        targets: [
-          {
-            blend: {
-              alpha: {},
-              color: {
-                dstFactor: 'one-minus-src-alpha',
-                srcFactor: 'src-alpha',
-              },
-            },
-            format: 'bgra8unorm',
-          },
-        ],
-      },
-      label: 'Volume box pipeline',
-      layout: 'auto',
-      primitive: { topology: 'triangle-strip' },
-      vertex: {
-        entryPoint: 'vertex',
-        module: boxShaderModule,
-      },
-    });
-
     this.unsubscribeToViewportUpdates = viewport.onUpdate.subscribe((key) => {
-      if (['lutComponents', 'viewType'].includes(key)) {
+      if (key === 'lutComponents') {
         delete this.lut;
       }
     });
@@ -147,7 +104,6 @@ export class WebGPUPlaneRenderer implements Renderer {
 
   render(viewport: Viewport): void {
     if (
-      this.context === undefined ||
       this.device === undefined ||
       this.pipeline === undefined ||
       this.resources === undefined
@@ -166,6 +122,7 @@ export class WebGPUPlaneRenderer implements Renderer {
     const renderingProperties = getRenderingProperties(viewport);
 
     if (renderingProperties === undefined) {
+      this.draw();
       return;
     }
 
@@ -231,30 +188,7 @@ export class WebGPUPlaneRenderer implements Renderer {
       layout: this.pipeline.getBindGroupLayout(0),
     });
 
-    const encoder = this.device.createCommandEncoder();
-    const pass = encoder.beginRenderPass({
-      colorAttachments: [
-        {
-          clearValue: { a: 1, b: 0, g: 0, r: 0 },
-          loadOp: 'clear',
-          storeOp: 'store',
-          view: this.context.getCurrentTexture().createView(),
-        },
-      ],
-    });
-    const renderImage = () => {
-      pass.setPipeline(this.pipeline!);
-      pass.setBindGroup(0, bindGroup);
-      pass.draw(6);
-    };
-
-    if (viewport.viewType === 'oblique') {
-      this.renderVolumeBox(viewport, pass, renderImage);
-    } else {
-      renderImage();
-    }
-    pass.end();
-    this.device.queue.submit([encoder.finish()]);
+    this.draw(bindGroup);
   }
 
   private createBufferResource(
@@ -314,45 +248,27 @@ export class WebGPUPlaneRenderer implements Renderer {
     return texture;
   }
 
-  private renderVolumeBox(
-    viewport: Viewport,
-    pass: GPURenderPassEncoder,
-    renderImage: () => void,
-  ): void {
-    const { linesBehindImage, linesInFrontOfImage, points } =
-      computeVolumeBox(viewport);
-    const shapes = [
-      ...linesBehindImage.map((line) => getLineShape(line, BOX_OPACITY_BEHIND)),
-      ...linesInFrontOfImage.map((line) =>
-        getLineShape(line, BOX_OPACITY_FRONT),
-      ),
-      ...points.map(getPointShape),
-    ];
-    const bindGroup = this.device!.createBindGroup({
-      entries: [
-        this.createBufferResource(
-          new Float32Array([viewport.width, viewport.height]),
-        ),
-        this.createBufferResource(
-          new Float32Array(shapes.flat()),
-          GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-        ),
-      ].map((resource, binding) => ({ binding, resource })),
-      layout: this.boxPipeline!.getBindGroupLayout(0),
+  /** Without a slice to draw, the canvas is black. */
+  private draw(bindGroup?: GPUBindGroup): void {
+    const encoder = this.device!.createCommandEncoder();
+    const pass = encoder.beginRenderPass({
+      colorAttachments: [
+        {
+          clearValue: { a: 1, b: 0, g: 0, r: 0 },
+          loadOp: 'clear',
+          storeOp: 'store',
+          view: this.context!.getCurrentTexture().createView(),
+        },
+      ],
     });
 
-    const renderShapes = (count: number, first: number) => {
-      pass.setPipeline(this.boxPipeline!);
+    if (bindGroup !== undefined) {
+      pass.setPipeline(this.pipeline!);
       pass.setBindGroup(0, bindGroup);
-      pass.draw(4, count, 0, first);
-    };
-
-    renderShapes(linesBehindImage.length, 0);
-    renderImage();
-    renderShapes(
-      shapes.length - linesBehindImage.length,
-      linesBehindImage.length,
-    );
+      pass.draw(6);
+    }
+    pass.end();
+    this.device!.queue.submit([encoder.finish()]);
   }
 }
 
@@ -389,17 +305,4 @@ function align(input: (number | number[])[]): number[] {
     aligned.push(0);
   }
   return aligned;
-}
-
-/*
- * Shapes follow the Shape struct of volumeBoxShaders.wgsl: start, end, color,
- * half width, whether it is a disc.
- */
-function getLineShape([[x0, y0], [x1, y1]]: Line, opacity: number): number[] {
-  return align([x0, y0, x1, y1, [1, 1, 1], opacity, BOX_LINE_WIDTH / 2, 0]);
-}
-
-function getPointShape([x, y]: Point): number[] {
-  const radius = BOX_POINT_RADIUS;
-  return align([x - radius, y, x + radius, y, [1, 0, 0], 1, radius, 1]);
 }

@@ -24,7 +24,6 @@ export const ViewSelector: FunctionComponent<ViewSelectorProps> = ({
     {viewTypes.map((type) => (
       <button
         aria-pressed={type === viewType}
-        disabled={type === 'oblique'}
         key={type}
         onClick={() => onSelect(type)}
         type="button"

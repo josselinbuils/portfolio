@@ -5,12 +5,6 @@
     'nav nav' auto
     'view panel' minmax(0, 1fr)
     'footer footer' 5.2rem / minmax(0, 1fr) 23.6rem;
-
-  h2 {
-    font-size: 1.4rem;
-    font-weight: 600;
-    margin: 0 0 0.8rem;
-  }
 }
 
 .nav,
@@ -53,10 +47,146 @@
 
 .view {
   position: relative;
+  display: grid;
   grid-area: view;
   min-width: 0;
   min-height: 0;
+  gap: 0.2rem;
+
+  .linked & {
+    grid-template: repeat(3, minmax(0, 1fr)) / minmax(0, 1fr) min(22rem, 28%);
+
+    .main {
+      grid-area: 1 / 1 / -1 / 2;
+    }
+  }
+}
+
+.pane {
+  position: relative;
+  overflow: hidden;
   background: black;
+  isolation: isolate;
+  container-type: inline-size;
+
+  .linked & {
+    border-top: 0.3rem solid var(--plane-color);
+  }
+
+  header {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    height: 4rem;
+    padding-left: 0.8rem;
+    pointer-events: none;
+    gap: 0.4rem;
+  }
+
+  /* Legible over the image */
+  h2,
+  header span {
+    margin: 0;
+    padding: 0.2rem 0.6rem;
+    white-space: nowrap;
+    border-radius: var(--dv-radius-sm);
+    background: rgb(0 0 0 / 65%);
+  }
+
+  h2 {
+    font-size: 1.4rem;
+    font-weight: 600;
+    color: var(--plane-color);
+  }
+
+  header button {
+    font-size: 1.6rem;
+    position: relative;
+    z-index: 2; /* Above the handles */
+    width: 4rem;
+    height: 4rem;
+    margin-left: auto;
+    pointer-events: auto;
+    filter: drop-shadow(0 0 0.2rem black);
+  }
+}
+
+.plane canvas {
+  cursor: crosshair;
+}
+
+.axial {
+  --plane-color: #ff8a4c;
+}
+
+.coronal {
+  --plane-color: #4fb8ff;
+}
+
+.oblique {
+  --plane-color: #ff8ae2;
+}
+
+.sagittal {
+  --plane-color: #f2d14b;
+}
+
+.lines,
+.handles {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  inset: 0;
+}
+
+.lines line {
+  opacity: 0.75;
+  stroke: var(--plane-color);
+
+  &.oblique {
+    opacity: 1;
+    stroke-width: 2;
+  }
+}
+
+.handles {
+  z-index: 1; /* Above the header */
+
+  input {
+    position: absolute;
+    pointer-events: none;
+    opacity: 0;
+  }
+
+  span {
+    position: absolute;
+    box-sizing: border-box;
+    width: 1.6rem;
+    height: 1.6rem;
+    margin: -0.8rem;
+    cursor: grab;
+    pointer-events: auto;
+    border: 0.25rem solid var(--plane-color);
+    border-radius: 50%;
+    background: var(--dv-bg);
+    touch-action: none;
+
+    /* Easier to grab */
+    &::before {
+      position: absolute;
+      content: '';
+      border-radius: 50%;
+      inset: -1.4rem;
+    }
+  }
+
+  &:has(:focus-visible) span {
+    outline: 0.2rem solid var(--dv-accent);
+  }
 }
 
 .palette {
@@ -66,6 +196,7 @@
 }
 
 .letter,
+.pane header span,
 .scale,
 .sliceNumber,
 .values {
@@ -180,6 +311,12 @@
   background: #151a1f;
   gap: 1.6rem;
   scrollbar-width: none;
+
+  h2 {
+    font-size: 1.4rem;
+    font-weight: 600;
+    margin: 0 0 0.8rem;
+  }
 }
 
 .tools {
@@ -263,10 +400,6 @@
       'view' minmax(0, 1fr)
       'panel' auto
       'footer' 5.2rem / minmax(0, 1fr);
-
-    h2 {
-      display: none;
-    }
   }
 
   .summary {
@@ -280,6 +413,15 @@
     border-top: 0.1rem solid var(--dv-border);
     border-left: none;
     gap: 1rem;
+
+    h2 {
+      display: none;
+    }
+  }
+
+  /* Leaves room for the planes */
+  .linked .contrast {
+    display: none;
   }
 
   .tools {
@@ -292,5 +434,26 @@
 
   .rendering {
     margin: 0;
+  }
+}
+
+@container (max-width: 500px) {
+  .linked .view {
+    grid-template: minmax(0, 1fr) 30% / repeat(3, minmax(0, 1fr));
+
+    .main {
+      grid-area: 1 / 1 / 2 / -1;
+    }
+  }
+
+  .linked .palette {
+    bottom: calc(30% + 1rem);
+  }
+}
+
+/* A pane is a container too */
+@container (max-width: 215px) {
+  .pane header span {
+    display: none;
   }
 }

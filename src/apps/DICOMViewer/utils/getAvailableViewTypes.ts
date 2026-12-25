@@ -14,6 +14,7 @@ export function getAvailableViewTypes({
     'axial',
     'coronal',
     'sagittal',
+    'oblique',
     ...VIEW_TYPES_3D.filter(
       (viewType) => viewType !== 'vessels' || hasContrast,
     ),

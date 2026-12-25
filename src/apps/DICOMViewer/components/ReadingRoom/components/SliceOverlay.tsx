@@ -8,16 +8,18 @@ import { getScale } from '../helpers/getScale';
 import classes from '../ReadingRoom.module.css';
 
 export type SliceOverlayProps = {
+  hasLetters: boolean;
   viewport: Viewport;
 };
 
 export const SliceOverlay: FunctionComponent<SliceOverlayProps> = ({
+  hasLetters,
   viewport,
 }) => {
   const { dicom } = viewport.dataset.frames[0];
   const { count, index } = getSlices(viewport);
   const letters: Record<string, string> =
-    dicom.imageOrientation && viewport.viewType !== 'oblique'
+    dicom.imageOrientation && hasLetters
       ? getOrientationLetters(viewport.camera)
       : {};
   const scale =

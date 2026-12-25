@@ -7,7 +7,6 @@ import { lazy } from '@/platform/utils/lazy';
 
 import { VIEW_TYPES_3D } from '../../constants';
 import { useAvailableViewTypes } from '../../hooks/useAvailableViewTypes';
-import { useViewportUpdates } from '../../hooks/useViewportUpdates';
 import { type LayoutProps } from '../../interfaces/LayoutProps';
 import { type MouseTool } from '../../interfaces/MouseTool';
 import { type ViewportStats } from '../../interfaces/ViewportStats';
@@ -18,12 +17,12 @@ import { switchViewType } from '../../utils/switchViewType';
 import { Button } from '../Button';
 import { DatasetMenu } from '../DatasetMenu';
 import { DepthSlider } from '../DepthSlider';
-import { ViewportElement } from '../ViewportElement/ViewportElement';
 import { ViewSelector } from '../ViewSelector';
 import { Contrast } from './components/Contrast';
-import { SliceOverlay } from './components/SliceOverlay';
+import { Pane } from './components/Pane';
 import { Toolbox } from './components/Toolbox';
 import { getDatasetSummary } from './helpers/getDatasetSummary';
+import { usePanes } from './hooks/usePanes';
 import classes from './ReadingRoom.module.css';
 
 const ColorPalette = lazy(
@@ -44,37 +43,41 @@ export const ReadingRoom: FunctionComponent<LayoutProps> = ({
   onViewportChange,
   viewport,
 }) => {
-  const { dataset, viewType } = viewport;
+  const { dataset } = viewport;
+  const panes = usePanes(viewport);
+  const [firstPane] = panes;
+  const isLinked = panes.length > 1;
+  // The planes linked to an oblique slice belong to its view
+  const { viewType } = firstPane;
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const [stats, setStats] = useState<ViewportStats>();
-  const [selection, setSelection] = useState<ToolSelection>({ viewport });
-  useViewportUpdates(viewport);
+  const [selection, setSelection] = useState<ToolSelection>({
+    viewport: firstPane,
+  });
 
   const isSlice = !viewport.is3D();
   const viewTypes = useAvailableViewTypes(dataset);
   const sliceTypes = viewTypes.filter((type) => !VIEW_TYPES_3D.includes(type));
 
-  if (viewType === 'oblique') {
-    sliceTypes.push(viewType);
-  }
-
-  // A new viewport gets the default tools
+  // A new view gets the default tools
   const currentSelection: ToolSelection =
-    selection.viewport === viewport ? selection : { viewport };
+    selection.viewport === firstPane ? selection : { viewport: firstPane };
   const { left = getDefaultTool(viewport), right = 'zoom' } = currentSelection;
 
   function resetView(): void {
-    onViewportChange(
-      Viewport.create(dataset, viewType === 'oblique' ? 'axial' : viewType),
-    );
+    onViewportChange(Viewport.create(dataset, viewType));
   }
 
   function selectView(newViewType: ViewType): void {
-    onViewportChange(switchViewType(viewport, newViewType));
+    onViewportChange(
+      isLinked && newViewType === viewType
+        ? firstPane
+        : switchViewType(viewport, newViewType),
+    );
   }
 
   return (
-    <div className={classes.readingRoom}>
+    <div className={cn(classes.readingRoom, { [classes.linked]: isLinked })}>
       <nav aria-label="Views" className={classes.nav}>
         <DatasetMenu
           descriptors={descriptors}
@@ -107,19 +110,25 @@ export const ReadingRoom: FunctionComponent<LayoutProps> = ({
         )}
       </nav>
       <main className={classes.view}>
-        <ViewportElement
-          onError={onError}
-          onStatsUpdate={setStats}
-          tools={[left, 'pan', right]}
-          viewport={viewport}
-        />
-        {isSlice && <SliceOverlay viewport={viewport} />}
+        {panes.map((pane) => (
+          <Pane
+            key={pane === firstPane ? 'first' : pane.viewType}
+            onEnlarge={
+              pane === viewport ? undefined : () => onViewportChange(pane)
+            }
+            onError={onError}
+            onStatsUpdate={pane === firstPane ? setStats : undefined}
+            panes={panes}
+            tools={[left, 'pan', right]}
+            viewport={pane}
+          />
+        ))}
         {isSlice && (
           <Suspense fallback={null}>
             <ColorPalette
               className={classes.palette}
               open={isPaletteOpen}
-              viewport={viewport}
+              viewport={firstPane}
             />
           </Suspense>
         )}

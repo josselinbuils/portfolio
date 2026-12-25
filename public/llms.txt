@@ -21,9 +21,9 @@ Each app opens on its own URL, `https://josselinbuils.dev/app/<name>`. They need
 - [CodeEditor](https://josselinbuils.dev/app/CodeEditor): a collaborative code editor with TypeScript type info,
   Prettier formatting, a console, and two games, Tic Tac Toe and Battleship, where the code of the visitor plays the
   computer on several levels, one move at a time or at full speed
-- [DICOMViewer](https://josselinbuils.dev/app/DICOMViewer): a medical image viewer with 3 layouts, 2D slices, linked
-  axial, coronal and sagittal planes and 3D volume rendering (bones, skin, tissues, peeling, cut, layers, hologram,
-  X-ray), in WebGPU
+- [DICOMViewer](https://josselinbuils.dev/app/DICOMViewer): a medical image viewer with 2 layouts, 2D slices, an
+  oblique cut linked to the axial, coronal and sagittal planes, and 3D volume rendering (bones, skin, tissues, peeling,
+  cut, layers, hologram, X-ray), in WebGPU
 - [MP3Player](https://josselinbuils.dev/app/MP3Player): a royalty-free music player backed by the Jamendo API, with 16 Winamp-inspired themes
 - [Paint](https://josselinbuils.dev/app/Paint): a raster image editor, with an object eraser whose AI models run in the browser
 - [Reddit](https://josselinbuils.dev/app/Reddit): Reddit in pictures on a Minitel, the French terminal of the 1980s
