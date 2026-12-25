@@ -1,5 +1,7 @@
 import runtimeUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url';
 
+import upscalerUrl from './realesr-general-x2.onnx?url';
+
 const MIGAN_URL =
   'https://huggingface.co/andraniksargsyan/migan/resolve/406830d0fa60666da0071c342ad2fbc8f30c5c64';
 const SLIMSAM_URL =
@@ -35,7 +37,7 @@ const commonFiles = {
   upscaler: {
     bytes: 2_392_280,
     sha256: '5100a05629b5d9853d47268fc2fcdd549d70617176fe764aa525f157fd10054e',
-    url: '/assets/models/realesr-general-x2.onnx',
+    url: upscalerUrl,
   },
 };
 
