@@ -1,40 +1,84 @@
 import { describe, expect, it } from 'vitest';
 
 import { formatPosts } from './formatPosts';
+import { type RedditApiPost } from './RedditListing';
 
 describe('formatPosts', () => {
+  const apiPost: RedditApiPost = {
+    author: 'someone',
+    created_utc: Date.now() / 1000 - 3 * 3600,
+    id: 'abc',
+    num_comments: 12,
+    over_18: false,
+    permalink: '/r/test/comments/1',
+    score: 42,
+    selftext: '**Hello**',
+    stickied: false,
+    subreddit_name_prefixed: 'r/test',
+    title: 'Title',
+  };
+
+  function format(post: Partial<RedditApiPost>) {
+    return formatPosts({
+      data: { children: [{ data: { ...apiPost, ...post } }] },
+    });
+  }
+
+  function resolution(width: number) {
+    return { height: width, url: `https://preview/${width}`, width };
+  }
+
   it('maps the Reddit API format to the app format', () => {
-    const source = { height: 100, url: 'https://preview/1.jpg', width: 200 };
-    const [post] = formatPosts({
-      data: {
-        children: [
+    expect(format({})).toEqual([
+      {
+        author: 'u/someone',
+        id: 'abc',
+        images: [],
+        numComments: 12,
+        permalink: '/r/test/comments/1',
+        score: 42,
+        since: '3 hours ago',
+        stickied: false,
+        subreddit: 'r/test',
+        text: 'Hello',
+        title: 'Title',
+      },
+    ]);
+  });
+
+  it('picks a small and a large picture', () => {
+    const [post] = format({
+      preview: {
+        images: [
           {
-            data: {
-              author: 'someone',
-              created_utc: Date.now() / 1000 - 3 * 3600,
-              num_comments: 12,
-              permalink: '/r/test/comments/1',
-              preview: { images: [{ source }] },
-              score: 42,
-              stickied: false,
-              subreddit_name_prefixed: 'r/test',
-              title: 'Title',
-            },
+            resolutions: [resolution(108), resolution(320), resolution(1080)],
+            source: resolution(4000),
           },
         ],
       },
     });
 
-    expect(post).toEqual({
-      author: 'u/someone',
-      numComments: 12,
-      permalink: '/r/test/comments/1',
-      preview: { source },
-      score: 42,
-      since: '3 hours ago',
-      stickied: false,
-      subreddit: 'r/test',
-      title: 'Title',
+    expect(post.images).toEqual([
+      {
+        photoUrl: 'https://preview/1080',
+        thumbnailUrl: 'https://preview/108',
+      },
+    ]);
+  });
+
+  it('lists the pictures of a gallery in its order', () => {
+    const media = (u: string) => ({ s: { u, x: 10, y: 10 } });
+    const [post] = format({
+      gallery_data: {
+        items: [{ media_id: 'b' }, { media_id: 'gone' }, { media_id: 'a' }],
+      },
+      media_metadata: { a: media('A'), b: media('B') },
     });
+
+    expect(post.images.map(({ photoUrl }) => photoUrl)).toEqual(['B', 'A']);
+  });
+
+  it('leaves the adult posts out', () => {
+    expect(format({ over_18: true })).toEqual([]);
   });
 });

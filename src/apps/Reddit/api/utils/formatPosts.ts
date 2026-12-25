@@ -1,23 +1,60 @@
-import dayjs from 'dayjs';
-import relativeTime from 'dayjs/plugin/relativeTime';
-
-import { type RedditPost } from '../../interfaces/RedditPost';
+import {
+  type Image,
+  type RedditImage,
+  type RedditPost,
+} from '../../interfaces/RedditPost';
+import { formatSince } from './formatSince';
 import { type RedditApiPost, type RedditListing } from './RedditListing';
+import { toPlainText } from './toPlainText';
 
-dayjs.extend(relativeTime);
+const THUMBNAIL_MIN_WIDTH = 108;
 
+/** Any subreddit can be asked for, so the adult posts are left out. */
 export function formatPosts(
   listing: RedditListing<RedditApiPost>,
 ): RedditPost[] {
-  return listing.data.children.map(({ data: post }) => ({
-    author: `u/${post.author}`,
-    numComments: post.num_comments,
-    permalink: post.permalink,
-    preview: post.preview?.images[0],
-    score: post.score,
-    since: dayjs(post.created_utc * 1000).fromNow(),
-    stickied: post.stickied,
-    subreddit: post.subreddit_name_prefixed,
-    title: post.title,
-  }));
+  return listing.data.children
+    .filter(({ data: post }) => !post.over_18)
+    .map(({ data: post }) => ({
+      author: `u/${post.author}`,
+      id: post.id,
+      images: getImages(post).map(formatImage),
+      numComments: post.num_comments,
+      permalink: post.permalink,
+      preview: post.preview?.images[0],
+      score: post.score,
+      since: formatSince(post.created_utc),
+      stickied: post.stickied,
+      subreddit: post.subreddit_name_prefixed,
+      text: toPlainText(post.selftext),
+      title: post.title,
+    }));
+}
+
+function formatImage({ resolutions = [], source }: Image): RedditImage {
+  return {
+    photoUrl: (resolutions.at(-1) ?? source).url,
+    thumbnailUrl: (
+      resolutions.find(({ width }) => width >= THUMBNAIL_MIN_WIDTH) ?? source
+    ).url,
+  };
+}
+
+function getImages(post: RedditApiPost): Image[] {
+  if (!post.gallery_data) {
+    return post.preview?.images.slice(0, 1) ?? [];
+  }
+  return post.gallery_data.items.flatMap(({ media_id }) => {
+    const { p = [], s } = post.media_metadata?.[media_id] ?? {};
+    const resolutions = p.map(({ u, x, y }) => ({
+      height: y,
+      url: u,
+      width: x,
+    }));
+    const source = s?.u
+      ? { height: s.y ?? 0, url: s.u, width: s.x ?? 0 }
+      : resolutions.at(-1);
+
+    return source ? [{ resolutions, source }] : [];
+  });
 }

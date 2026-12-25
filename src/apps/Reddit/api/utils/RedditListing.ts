@@ -1,10 +1,27 @@
+import { type Image, type ImageResolution } from '../../interfaces/RedditPost';
+
+export type RedditApiComment = {
+  author: string;
+  body?: string;
+  created_utc: number;
+  depth: number;
+  replies?: '' | RedditListing<RedditApiComment>;
+  score: number;
+  stickied?: boolean;
+};
+
 export type RedditApiPost = {
   author: string;
   created_utc: number;
+  gallery_data?: { items: { media_id: string }[] } | null;
+  id: string;
+  media_metadata?: Record<string, RedditApiMedia> | null;
   num_comments: number;
+  over_18: boolean;
   permalink: string;
-  preview?: { images: RedditApiImage[] };
+  preview?: { images: Image[] };
   score: number;
+  selftext: string;
   stickied: boolean;
   subreddit_name_prefixed: string;
   title: string;
@@ -20,13 +37,14 @@ export type RedditListing<T> = {
   };
 };
 
-type RedditApiImage = {
-  resolutions?: RedditApiImageResolution[];
-  source: RedditApiImageResolution;
+/** Picture of a gallery, "u" is missing from the animated ones. */
+type RedditApiMedia = {
+  p?: RedditApiMediaResolution[];
+  s?: Partial<RedditApiMediaResolution>;
 };
 
-type RedditApiImageResolution = {
-  height: number;
-  url: string;
-  width: number;
+type RedditApiMediaResolution = {
+  u: string;
+  x: ImageResolution['width'];
+  y: ImageResolution['height'];
 };

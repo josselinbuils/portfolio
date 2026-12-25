@@ -9,16 +9,22 @@ export type ImageResolution = {
   width: number;
 };
 
+export type RedditImage = {
+  photoUrl: string;
+  thumbnailUrl: string;
+};
+
 export type RedditPost = {
   author: string;
+  id: string;
+  images: RedditImage[];
   numComments: number;
   permalink: string;
   preview: Image | undefined;
-  previewUrl?: string;
-  previewWidth?: number;
   score: number;
   since: string;
   stickied: boolean;
   subreddit: string;
+  text: string;
   title: string;
 };

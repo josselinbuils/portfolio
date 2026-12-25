@@ -1,4 +1,6 @@
 import { config } from '@/platform/api/config';
+import { HTTP_NOT_FOUND } from '@/platform/api/constants';
+import { HttpError } from '@/platform/api/HttpError';
 
 const API_URL = 'https://oauth.reddit.com';
 const TOKEN_URL = 'https://www.reddit.com/api/v1/access_token';
@@ -39,6 +41,10 @@ export async function fetchReddit<T>(
 
   if (response.status === 401) {
     accessTokenPromise = undefined;
+  }
+  // An unknown subreddit redirects to a search
+  if (response.redirected || [403, HTTP_NOT_FOUND].includes(response.status)) {
+    throw new HttpError(HTTP_NOT_FOUND, `${url.pathname} not found or private`);
   }
   if (!response.ok) {
     throw new Error(

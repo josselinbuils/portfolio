@@ -95,4 +95,20 @@ describe('fetchReddit', () => {
     );
     expect(tokenCalls).toHaveLength(2);
   });
+
+  it('answers with a 404 when Reddit refuses the subreddit', async () => {
+    const fetchReddit = await importFetchReddit();
+
+    fetchMock.mockImplementation((input) =>
+      Promise.resolve(
+        urlOf(input) === TOKEN_URL
+          ? jsonResponse({ access_token: 'token', expires_in: 3600 })
+          : jsonResponse({}, 403),
+      ),
+    );
+
+    await expect(fetchReddit('/r/private/hot')).rejects.toMatchObject({
+      status: 404,
+    });
+  });
 });
