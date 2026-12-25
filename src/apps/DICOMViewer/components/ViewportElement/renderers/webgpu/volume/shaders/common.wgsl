@@ -264,8 +264,13 @@ fn getBrickExit(p: vec3f, direction: vec3f) -> f32 {
   return max(min(t.x, min(t.y, t.z)), 0.0) + 0.02;
 }
 
+fn getLuminance(color: vec3f) -> f32 {
+  return dot(color, vec3f(0.2126, 0.7152, 0.0722));
+}
+
+// The mean of the frames, and the one of their squared luminance
 fn accumulate(position: vec4f, color: vec3f) -> vec4f {
-  let current = vec4f(color, 1.0);
+  let current = vec4f(color, pow(getLuminance(color), 2.0));
   if (U.frame < 1.0) {
     return current;
   }

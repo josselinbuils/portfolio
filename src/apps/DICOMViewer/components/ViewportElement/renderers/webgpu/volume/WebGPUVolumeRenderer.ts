@@ -21,8 +21,8 @@ const FRAME_BUDGET_MS = 12;
 /** To the right of the camera, above it and behind it. */
 const LIGHT_POSITION = [-0.75, 0.75, 0.6];
 const MIN_MOVING_SCALE = 0.35;
-/** The path tracing is noisy: the moving image stays until these samples. */
-const MIN_NOISY_SAMPLES = 8;
+/** The path tracing is noisy: each image has these samples more than the last one. */
+const NOISY_SAMPLES_STEP = 8;
 /** The wheel and the sliders do not tell when they stop. */
 const SETTLE_DELAY_MS = 150;
 
@@ -97,10 +97,10 @@ export class WebGPUVolumeRenderer implements Renderer {
     await Promise.all([
       shaders.loadPipelines('bgra8unorm', ['present']),
       shaders.loadPipelines('r8unorm', ['downsample', 'opacity']),
-      shaders.loadPipelines(
-        'rgba32float',
-        [view, view.movingView ?? view].map(({ entryPoint }) => entryPoint),
-      ),
+      shaders.loadPipelines('rgba32float', [
+        view.entryPoint,
+        ...(view.movingView ? [view.movingView.entryPoint, 'denoise'] : []),
+      ]),
     ]);
 
     this.uniforms = shaders.createUniforms();
@@ -219,10 +219,13 @@ export class WebGPUVolumeRenderer implements Renderer {
     const { bottom, isShown, scale, top, view } = drawing;
     const { shaders, ...textures } = this.volume!;
     const { queue } = this.device!;
-    const { height, width } = viewport;
-    const [image, previousImage] = [0, 1].map((offset) =>
-      this.images[(this.sample + offset) % 2].createView(),
+    const [image, otherImage] = [0, 1].map(
+      (offset) => this.images[(this.sample + offset) % 2],
     );
+    const width = Math.floor(viewport.width * scale);
+    const height = Math.floor(viewport.height * scale);
+    const firstLine = Math.round(height * top);
+    const lineCount = Math.round(height * bottom) - firstLine;
     const bindings: VolumeBindings = {
       bricks: textures.bricks.createView(),
       depth: textures.depth.createView(),
@@ -231,6 +234,28 @@ export class WebGPUVolumeRenderer implements Renderer {
       volume: textures.volume.createView(),
     };
     const encoder = this.device!.createCommandEncoder();
+    const startPass = (
+      entryPoint: string,
+      source: GPUTexture,
+      target: GPUTexture,
+      loadOp: GPULoadOp = 'clear',
+    ) => {
+      const pass = encoder.beginRenderPass({
+        colorAttachments: [
+          { loadOp, storeOp: 'store', view: target.createView() },
+        ],
+      });
+      pass.setPipeline(shaders.getPipeline(entryPoint, target.format));
+      pass.setBindGroup(
+        0,
+        shaders.createBindGroup({
+          ...bindings,
+          opacity: textures.opacity.createView(),
+          previous: source.createView(),
+        }),
+      );
+      return pass;
+    };
 
     queue.writeBuffer(
       this.uniforms!,
@@ -239,30 +264,13 @@ export class WebGPUVolumeRenderer implements Renderer {
     );
     this.drawOpacity(encoder, viewport, view, bindings);
 
-    const pass = encoder.beginRenderPass({
-      colorAttachments: [
-        {
-          loadOp: top === 0 ? 'clear' : 'load',
-          storeOp: 'store',
-          view: image,
-        },
-      ],
-    });
-    const scaledHeight = Math.floor(height * scale);
-    const firstLine = Math.round(scaledHeight * top);
-    const lineCount = Math.round(scaledHeight * bottom) - firstLine;
-
-    pass.setViewport(0, 0, Math.floor(width * scale), scaledHeight, 0, 1);
-    pass.setScissorRect(0, firstLine, width, lineCount);
-    pass.setPipeline(shaders.getPipeline(view.entryPoint, 'rgba32float'));
-    pass.setBindGroup(
-      0,
-      shaders.createBindGroup({
-        ...bindings,
-        opacity: textures.opacity.createView(),
-        previous: previousImage,
-      }),
+    const pass = startPass(
+      view.entryPoint,
+      otherImage,
+      image,
+      top === 0 ? 'clear' : 'load',
     );
+    pass.setScissorRect(0, firstLine, width, lineCount);
     pass.draw(3);
     pass.end();
 
@@ -270,19 +278,17 @@ export class WebGPUVolumeRenderer implements Renderer {
       // Not in `init`, as another renderer may use the canvas by then
       this.context ??= this.configureCanvas();
 
-      const presentPass = encoder.beginRenderPass({
-        colorAttachments: [
-          {
-            loadOp: 'clear',
-            storeOp: 'store',
-            view: this.context.getCurrentTexture().createView(),
-          },
-        ],
-      });
-      presentPass.setPipeline(shaders.getPipeline('present', 'bgra8unorm'));
-      presentPass.setBindGroup(
-        0,
-        shaders.createBindGroup({ ...bindings, previous: image }),
+      if (view.movingView !== undefined) {
+        // The next sample overwrites the other image anyway
+        const denoisePass = startPass('denoise', image, otherImage);
+        denoisePass.setScissorRect(0, 0, width, height);
+        denoisePass.draw(3);
+        denoisePass.end();
+      }
+      const presentPass = startPass(
+        'present',
+        view.movingView === undefined ? image : otherImage,
+        this.context.getCurrentTexture(),
       );
       presentPass.draw(3);
       presentPass.end();
@@ -329,7 +335,8 @@ export class WebGPUVolumeRenderer implements Renderer {
       isMoving: false,
       isShown:
         isLastBand &&
-        (view.movingView === undefined || this.sample >= MIN_NOISY_SAMPLES - 1),
+        (view.movingView === undefined ||
+          (this.sample + 1) % NOISY_SAMPLES_STEP === 0),
       scale,
       top: this.band / bands,
       view,
