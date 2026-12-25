@@ -6,14 +6,12 @@ import { objectDescriptor } from './object/object';
 import { paintBucketDescriptor } from './paintBucket';
 import { colorPickerDescriptor } from './palette/colorPicker';
 import { lassoDescriptor } from './selection/lasso';
-import { magicWandDescriptor } from './selection/magicWand';
 import { selectDescriptor } from './selection/selection';
 import { textDescriptor } from './text';
 
 export const tools = [
   selectDescriptor,
   lassoDescriptor,
-  magicWandDescriptor,
   objectDescriptor,
   pencilDescriptor,
   rectDescriptor,

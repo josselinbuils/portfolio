@@ -7,7 +7,6 @@ type ObjectState = {
   downloadedBytes: number;
   downloadSize: number;
   failure: null | { message: string; retry?: () => void };
-  mode: 'add' | 'new' | 'remove';
   points: ObjectPoint[];
   status: 'consent' | 'filling' | 'idle' | 'loading' | 'segmenting';
 };
@@ -16,7 +15,6 @@ export const useObjectStore = create<ObjectState>(() => ({
   downloadedBytes: 0,
   downloadSize: 0,
   failure: null,
-  mode: 'new',
   points: [],
   status: 'idle',
 }));

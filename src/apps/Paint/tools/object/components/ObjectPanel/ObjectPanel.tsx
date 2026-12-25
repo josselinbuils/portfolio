@@ -6,20 +6,6 @@ import { acceptDownload, stopVision } from '../../helpers/vision/vision';
 import { useObjectStore } from '../../useObjectStore';
 import classes from './ObjectPanel.module.css';
 
-const MODES = [
-  { label: 'New', mode: 'new', title: 'Click an object to select it' },
-  {
-    label: 'Add',
-    mode: 'add',
-    title: 'Click what is missing, or a point to remove it (Shift)',
-  },
-  {
-    label: 'Remove',
-    mode: 'remove',
-    title: 'Click what is in excess, or a point to remove it (Alt)',
-  },
-] as const;
-
 export type ObjectPanelProps = {
   onErase: () => void;
 };
@@ -30,13 +16,12 @@ export const ObjectPanel: FunctionComponent<ObjectPanelProps> = ({
   const downloadedMB = useObjectStore((state) => toMB(state.downloadedBytes));
   const downloadMB = useObjectStore((state) => toMB(state.downloadSize));
   const failure = useObjectStore((state) => state.failure);
-  const mode = useObjectStore((state) => state.mode);
   const status = useObjectStore((state) => state.status);
   const hasSelection = useSelectionStore((state) => state.selection !== null);
   const isDownloading = status === 'loading' && downloadedMB < downloadMB;
 
   return (
-    <div aria-label="Smart select" className={classes.panel} role="group">
+    <div aria-label="Magic wand" className={classes.panel} role="group">
       {status === 'consent' && (
         <>
           <p className={classes.message} role="status">
@@ -87,22 +72,6 @@ export const ObjectPanel: FunctionComponent<ObjectPanelProps> = ({
       )}
       {!['consent', 'loading'].includes(status) && (
         <>
-          <div aria-label="Click mode" className={classes.modes} role="group">
-            {MODES.map(({ label, mode: value, title }) => (
-              <button
-                aria-pressed={mode === value}
-                className={cn(classes.button, {
-                  [classes.active]: mode === value,
-                })}
-                key={value}
-                onClick={() => useObjectStore.setState({ mode: value })}
-                title={title}
-                type="button"
-              >
-                {label}
-              </button>
-            ))}
-          </div>
           <button
             className={cn(classes.button, classes.primary)}
             disabled={!hasSelection || status !== 'idle'}
@@ -132,7 +101,7 @@ export const ObjectPanel: FunctionComponent<ObjectPanelProps> = ({
               {status === 'filling' && 'Filling the hole…'}
               {status === 'idle' &&
                 (hasSelection
-                  ? 'Drag the object to move it, or erase it.'
+                  ? 'Drag it to move it. Shift+click adds a part, Alt+click removes one.'
                   : 'Click an object to select it, then move it or erase it.')}
             </p>
           )}

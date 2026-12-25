@@ -1,5 +1,5 @@
-import { floodFill } from '../../../../selection/utils/floodFill';
 import { type ObjectPoint } from '../../../useObjectStore';
+import { floodFill } from './floodFill';
 
 const MASK_SIZE = 256;
 const MASK_SCALE = 4; // input pixels per mask pixel

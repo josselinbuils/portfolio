@@ -24,13 +24,6 @@
   color: #c00000;
 }
 
-.modes {
-  display: flex;
-  flex-shrink: 0;
-
-  gap: var(--spacing-4);
-}
-
 .button {
   font-family: inherit;
   font-size: inherit;
@@ -55,11 +48,6 @@
   &:focus-visible {
     outline: 0.2rem solid var(--primary-color);
     outline-offset: 0.2rem;
-  }
-
-  &.active {
-    color: var(--primary-color);
-    border-color: var(--primary-color);
   }
 
   &.primary {
