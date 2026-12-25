@@ -4,7 +4,7 @@ import { startVision, VisionStoppedError } from './vision/vision';
 
 /** Runs a task once the models are there. `retry` is offered if it fails. */
 export async function runModels<T>(
-  status: 'enlarging' | 'filling' | 'segmenting',
+  status: 'blurring' | 'enlarging' | 'filling' | 'segmenting',
   models: ModelName[],
   retry: (() => void) | undefined,
   task: () => Promise<T>,

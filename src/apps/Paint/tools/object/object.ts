@@ -13,9 +13,11 @@ import { cutOutSelection } from '../selection/utils/deleteSelection';
 import { dragSelection } from '../selection/utils/dragSelection';
 import { liftDropped } from '../selection/utils/liftDropped';
 import { selectMask } from '../selection/utils/selectMask';
+import { toPath } from '../selection/utils/toPath';
+import { createBlurLayer } from './helpers/createBlurLayer';
 import { runModels } from './helpers/runModels';
 import { type ModelName } from './helpers/vision/modelFiles';
-import { fillHole, segment } from './helpers/vision/vision';
+import { estimateDepth, fillHole, segment } from './helpers/vision/vision';
 import { type ObjectPoint, useObjectStore } from './useObjectStore';
 
 const POINT_RADIUS_PX = 8;
@@ -32,6 +34,46 @@ export const objectDescriptor = {
 } satisfies ToolDescriptor;
 
 let segmenting = false;
+
+/** Blurs what is not at the distance of the selection, as a camera does. */
+export async function blurBackground(data: ToolListenerData): Promise<void> {
+  const { getRevision, mainCanvas, snapshot } = data;
+  const { height, width } = mainCanvas;
+  const { selection } = useSelectionStore.getState();
+
+  if (!selection || useObjectStore.getState().status !== 'idle') {
+    return;
+  }
+
+  const revision = getRevision();
+  const layer = await runModels(
+    'blurring',
+    ['depth'],
+    () => void blurBackground(data),
+    async () =>
+      createBlurLayer(
+        mainCanvas,
+        toPath(selection),
+        await estimateDepth(mainCanvas),
+      ),
+  );
+
+  if (!layer || revision !== getRevision()) {
+    return;
+  }
+
+  const context = getCanvasContext(mainCanvas);
+
+  snapshot();
+  context.save();
+  // Leaves what is transparent as it is
+  context.globalCompositeOperation = 'source-atop';
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(layer, 0, 0, width, height);
+  context.restore();
+  forgetPoints();
+  clearSelection();
+}
 
 export function cutOut(data: ToolListenerData): void {
   cutOutSelection(data);

@@ -11,7 +11,13 @@ type ObjectState = {
   /** Part of the enlargement that is done. */
   ratio: number;
   status:
-    'consent' | 'enlarging' | 'filling' | 'idle' | 'loading' | 'segmenting';
+    | 'blurring'
+    | 'consent'
+    | 'enlarging'
+    | 'filling'
+    | 'idle'
+    | 'loading'
+    | 'segmenting';
 };
 
 export const useObjectStore = create<ObjectState>(() => ({

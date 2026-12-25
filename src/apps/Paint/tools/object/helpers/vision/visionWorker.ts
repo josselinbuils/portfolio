@@ -1,9 +1,11 @@
 import { env, InferenceSession, Tensor } from 'onnxruntime-web/webgpu';
 
 import { type ObjectPoint } from '../../useObjectStore';
+import { type DepthMap } from './helpers/depth';
 import { enlarge } from './helpers/enlarge';
 import { DownloadError, loadFile } from './helpers/loadFile';
-import { pickMask, toPixelValues, upscaleMask } from './helpers/slimSam';
+import { pickMask, upscaleMask } from './helpers/slimSam';
+import { toPixelValues } from './helpers/toPixelValues';
 import { type Backend, type ModelFiles, type ModelName } from './modelFiles';
 
 export type VisionHandlers = typeof handlers;
@@ -26,6 +28,7 @@ const handlers = {
     enlarge(sessions.upscaler, image, (ratio) =>
       respond({ ratio, type: 'advance' }),
     ),
+  estimateDepth,
   fill,
   load,
   segment,
@@ -41,10 +44,24 @@ async function encode(image: ImageData): Promise<void> {
   embeddings = await sessions.encoder.run({
     pixel_values: new Tensor(
       'float32',
-      toPixelValues(image),
+      toPixelValues(image, 1024, 1024),
       [1, 3, 1024, 1024],
     ),
   });
+}
+
+async function estimateDepth(image: ImageData): Promise<DepthMap> {
+  const { height, width } = image;
+  const { predicted_depth: depth } = await sessions.depth.run({
+    pixel_values: new Tensor('float32', toPixelValues(image), [
+      1,
+      3,
+      height,
+      width,
+    ]),
+  });
+
+  return { data: depth.data as Float32Array, height, width };
 }
 
 /** Paints the pixels that have an alpha, the other ones being the context. */

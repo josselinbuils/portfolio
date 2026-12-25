@@ -9,12 +9,14 @@ import classes from './ObjectPanel.module.css';
 export type ObjectPanelProps = {
   /** Otherwise, the panel only shows what the models do. */
   isWand: boolean;
+  onBlur: () => void;
   onCutOut: () => void;
   onErase: () => void;
 };
 
 export const ObjectPanel: FunctionComponent<ObjectPanelProps> = ({
   isWand,
+  onBlur,
   onCutOut,
   onErase,
 }) => {
@@ -116,6 +118,15 @@ export const ObjectPanel: FunctionComponent<ObjectPanelProps> = ({
               >
                 Cut out
               </button>
+              <button
+                className={classes.button}
+                disabled={!hasSelection || status !== 'idle'}
+                onClick={onBlur}
+                title="Blur the rest, more or less depending on its distance"
+                type="button"
+              >
+                Blur background
+              </button>
             </>
           )}
           {failure ? (
@@ -136,6 +147,7 @@ export const ObjectPanel: FunctionComponent<ObjectPanelProps> = ({
           ) : (
             <p className={classes.message} role="status">
               {status === 'segmenting' && 'Looking for the object…'}
+              {status === 'blurring' && 'Blurring the background…'}
               {status === 'filling' && 'Filling the hole…'}
               {status === 'idle' &&
                 (hasSelection

@@ -2,6 +2,8 @@ import runtimeUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url
 
 import upscalerUrl from './realesr-general-x2.onnx?url';
 
+const DEPTH_URL =
+  'https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/4472b7362082ad9968fee890ca0f1e5aca36b93d/onnx';
 const MIGAN_URL =
   'https://huggingface.co/andraniksargsyan/migan/resolve/406830d0fa60666da0071c342ad2fbc8f30c5c64';
 const SLIMSAM_URL =
@@ -20,9 +22,15 @@ export type ModelFile = {
 
 export type ModelFiles = Record<'runtime' | ModelName, ModelFile>;
 
-export type ModelName = 'decoder' | 'encoder' | 'inpainter' | 'upscaler';
+export type ModelName =
+  'decoder' | 'depth' | 'encoder' | 'inpainter' | 'upscaler';
 
 const commonFiles = {
+  depth: {
+    bytes: 19_126_267,
+    sha256: 'eca72971aea64216d767c70c534160de53b5435b588d362bac6dbd5a73f9bf1e',
+    url: `${DEPTH_URL}/model_q4f16.onnx`,
+  },
   inpainter: {
     bytes: 28_079_181,
     sha256: '6f1f3530a1a2324b19752018ce756088b07973cda8d7d890034ace5c8a48c40b',

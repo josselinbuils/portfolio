@@ -3,10 +3,7 @@ import { floodFill } from './floodFill';
 
 const MASK_SIZE = 256;
 const MASK_SCALE = 4; // input pixels per mask pixel
-const INPUT_SIZE = MASK_SIZE * MASK_SCALE;
 const MIN_HOLE_RATIO = 0.01; // of the object
-const MEAN = [0.485, 0.456, 0.406];
-const STD = [0.229, 0.224, 0.225];
 
 /**
  * Picks one of the proposed masks, given as logits. A single click often
@@ -36,28 +33,6 @@ export function pickMask(
           Math.floor((x * scale) / MASK_SCALE),
       ),
   );
-}
-
-/** Lays the image out as the encoder expects it, padded at the end. */
-export function toPixelValues({
-  data,
-  height,
-  width,
-}: ImageData): Float32Array {
-  const values = new Float32Array(3 * INPUT_SIZE ** 2);
-
-  for (let channel = 0; channel < 3; channel++) {
-    for (let y = 0; y < height; y++) {
-      const start = (channel * INPUT_SIZE + y) * INPUT_SIZE;
-
-      for (let x = 0; x < width; x++) {
-        const value = data[(y * width + x) * 4 + channel] / 255;
-
-        values[start + x] = (value - MEAN[channel]) / STD[channel];
-      }
-    }
-  }
-  return values;
 }
 
 export function upscaleMask(

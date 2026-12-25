@@ -14,6 +14,7 @@ import { type Selection } from '../../../selection/useSelectionStore';
 import { toPath } from '../../../selection/utils/toPath';
 import { type ObjectPoint, useObjectStore } from '../../useObjectStore';
 import { computeCrop, type Rect } from './helpers/computeCrop';
+import { type DepthMap, getDepthSize } from './helpers/depth';
 import {
   type Backend,
   getDownloadBytes,
@@ -55,6 +56,24 @@ export async function enlarge(
   return call(
     'enlarge',
     getCanvasContext(mainCanvas).getImageData(0, 0, width, height),
+  );
+}
+
+/** Returns how close each part of the image is. */
+export async function estimateDepth(
+  mainCanvas: HTMLCanvasElement,
+): Promise<DepthMap> {
+  const { height, width } = mainCanvas;
+  const size = getDepthSize(width, height);
+
+  return call(
+    'estimateDepth',
+    readPixels(
+      mainCanvas,
+      { height, width, x: 0, y: 0 },
+      size.width,
+      size.height,
+    ),
   );
 }
 

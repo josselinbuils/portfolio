@@ -24,7 +24,12 @@ import { ObjectPanel } from './tools/object/components/ObjectPanel/ObjectPanel';
 import { ObjectPoints } from './tools/object/components/ObjectPoints/ObjectPoints';
 import { enlargeImage } from './tools/object/enlargeImage';
 import { stopVision } from './tools/object/helpers/vision/vision';
-import { cutOut, eraseSelection, removePoint } from './tools/object/object';
+import {
+  blurBackground,
+  cutOut,
+  eraseSelection,
+  removePoint,
+} from './tools/object/object';
 import { useObjectStore } from './tools/object/useObjectStore';
 import { Palette } from './tools/palette/components/Palette/Palette';
 import { useSelectionStore } from './tools/selection/useSelectionStore';
@@ -668,6 +673,7 @@ export const Paint: WindowComponent = ({
           {(isWand || isUsingModels) && (
             <ObjectPanel
               isWand={isWand}
+              onBlur={() => blurBackground(createListenerData())}
               onCutOut={() => cutOut(createListenerData())}
               onErase={() => eraseSelection(createListenerData())}
             />
