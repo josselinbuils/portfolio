@@ -39,52 +39,62 @@ fn getTissue(p: vec3f, value: f32) -> Tissue {
   );
 }
 
+// Color on the screen and opacity of a voxel: the flesh glows, and lets the bones
+// and the organs show through
+fn getGlow(value: f32) -> vec4f {
+  if (value < -600.0) { // Lungs
+    return vec4f(0.42, 0.52, 0.68, 0.0055 * smoothstep(-980.0, -600.0, value));
+  }
+  if (value < -30.0) { // Fat
+    return vec4f(0.94, 0.82, 0.46, mix(0.0022, 0.0099, smoothstep(-200.0, -40.0, value)));
+  }
+  if (value < 90.0) { // Muscles and organs
+    return vec4f(0.84, 0.34, 0.30, 0.0154);
+  }
+  if (value < 300.0) { // Blood with a contrast product
+    return vec4f(0.93, 0.46, 0.34, mix(0.045, 0.085, smoothstep(90.0, 300.0, value)));
+  }
+  return vec4f(0.98, 0.95, 0.88, mix(0.32, 0.85, smoothstep(300.0, 1400.0, value)));
+}
+
 @fragment
 fn tissues(input: VertexOutput) -> @location(0) vec4f {
   let ray = createPrimaryRay(input.position);
-  let step = U.spacing.x * select(1.0, 1.8, U.isMoving > 0.0);
-  let blur = U.spacing * select(1.0, 0.0, U.isMoving > 0.0);
+  // The opacities are those of a voxel
+  let step = length(U.spacing * ray.direction);
+  let blur = U.spacing * select(0.5, 0.0, U.isMoving > 0.0);
   let v = -U.direction;
   var state = createRandomState(input.position);
   var transmittance = 1.0;
   var color = vec3f(0.0);
   var t = ray.near + step * getDither(input.position);
 
-  for (var i = 0; i < 1500 && t < ray.far && transmittance > 0.02; i++) {
+  for (var i = 0; i < 1500 && t < ray.far && transmittance > 0.03; i++) {
     let p = ray.origin + ray.direction * t;
-    if (getBrick(p).y < -720.0) {
+    if (getBrick(p).y < -980.0) {
       t += ceil(getBrickExit(p, ray.direction) / step) * step;
       continue;
     }
     t += step;
 
-    let tissue = getTissue(p, getHU(p + getRandomOffset(&state) * blur, 0.0));
-    if (tissue.extinction <= 0.0004) {
+    let glow = getGlow(getHU(p + getRandomOffset(&state) * blur, 0.0));
+    if (glow.a <= 0.002) {
       continue;
     }
-    let alpha = 1.0 - exp(-tissue.extinction * step);
-    let around = 1.0 - getOpacity(p + v * 6.0, 2.0) * 0.75;
-    let shadow = 1.0 - getOpacity(p + U.lightDirection * 11.0, 2.5) * 0.85;
-    var light = getEnvironment(v) * around * 0.8 + LIGHT_COLOR * 0.25 * shadow;
-    var gloss = 0.0;
+    let gradient = getGradient(p);
+    let strength = length(gradient);
+    let n = -gradient / max(strength, 1e-3);
+    let surface = smoothstep(10.0, 90.0, strength);
+    let around = 1.0 - getOpacity(p + v * 6.0, 2.0) * 0.45;
+    let shadow = 1.0 - getOpacity(p + U.lightDirection * 11.0, 2.5) * 0.45;
+    let diffuse = clamp(dot(n, U.lightDirection) * 0.6 + 0.4, 0.0, 1.0);
+    let light = mix(1.0, 0.42 * around + 0.78 * diffuse * shadow, surface);
+    let gloss = getSpecular(n, v, U.lightDirection, 0.4) * surface * shadow * 0.35;
 
-    if (tissue.extinction > 0.006) {
-      let gradient = getGradient(p);
-      let strength = length(gradient);
-      let n = -gradient / max(strength, 1e-3);
-      let surface = smoothstep(6.0, 60.0, strength);
-      let diffuse = clamp(dot(n, U.lightDirection) * 0.62 + 0.38, 0.0, 1.0);
-      light = mix(
-        light,
-        getEnvironment(n) * around + LIGHT_COLOR * 0.95 * diffuse * diffuse * shadow,
-        surface,
-      );
-      gloss = getSpecular(n, v, U.lightDirection, tissue.roughness) * surface * shadow;
-    }
-    color += transmittance * alpha * (tissue.albedo * light + gloss * LIGHT_COLOR * 0.8);
-    transmittance *= 1.0 - alpha;
+    color += transmittance * glow.a * (glow.rgb * light + gloss);
+    transmittance *= 1.0 - glow.a;
   }
-  return accumulate(input.position, color);
+  return accumulate(input.position, pow(min(color, vec3f(1.0)), vec3f(2.2)));
 }
 
 @fragment

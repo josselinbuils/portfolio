@@ -53,7 +53,6 @@ export const VOLUME_VIEWS: Partial<Record<ViewType, VolumeView>> = {
   skin: surfaces(MODES.skin),
   tissues: {
     entryPoint: 'tissues',
-    exposure: 1.2,
     mode: MODES.tissues,
     samples: 32,
   },
