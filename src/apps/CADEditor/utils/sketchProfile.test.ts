@@ -59,6 +59,20 @@ describe('getClosedShapes', () => {
     expect(getClosedShapes([...branch, ...TRIANGLE])).toHaveLength(1);
   });
 
+  it('leaves out the construction shapes', () => {
+    const circle: SketchShape = { diameter: 5, type: 'circle', x: 0, y: 0 };
+    const [first, ...others] = TRIANGLE;
+
+    expect(
+      getClosedShapes([
+        circle,
+        { ...circle, construction: true },
+        { ...first, construction: true },
+        ...others,
+      ]),
+    ).toEqual([circle]);
+  });
+
   it('finds several shapes, even with a common point', () => {
     const mirrored = TRIANGLE.map((shape) => ({
       points:

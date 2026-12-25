@@ -40,6 +40,7 @@
 
 .ribbon {
   position: relative;
+  container-type: inline-size;
   display: flex;
   overflow-x: auto;
   flex-shrink: 0;
@@ -57,6 +58,11 @@
   min-width: 5.2rem;
   height: 4.8rem;
   padding: 0 var(--spacing-4);
+
+  /* The tools of a sketch then fit in the smallest window */
+  @container (max-width: 120rem) {
+    min-width: 4.4rem;
+  }
 
   svg {
     font-size: 2.2rem;

@@ -50,9 +50,11 @@ export function createSketchObject(
     ...shapes.flatMap((shape, index) =>
       getEntities(shape, index)
         .filter(({ kind }) => kind === 'edge')
-        .map(
-          (edge) =>
-            new LineSegments2(createEdge(shapes, edge), getMaterial(edge)),
+        .map((edge) =>
+          new LineSegments2(
+            createEdge(shapes, edge),
+            getMaterial(edge),
+          ).computeLineDistances(),
         ),
     ),
     ...fills.map(

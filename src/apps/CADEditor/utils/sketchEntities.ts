@@ -54,6 +54,17 @@ export function getDistance(a: Point2, b: Point2): number {
   return Math.hypot(a[0] - b[0], a[1] - b[1]);
 }
 
+/** Shapes that some entities are parts of, without the ones that follow a body. */
+export function getDrawnShapes(
+  shapes: SketchShape[],
+  entities: SketchEntity[],
+): SketchShape[] {
+  return shapes.filter(
+    ({ source }, index) =>
+      !source && entities.some(({ shape }) => shape === index),
+  );
+}
+
 /** Ends of a line. */
 export function getEnds(
   shapes: SketchShape[],

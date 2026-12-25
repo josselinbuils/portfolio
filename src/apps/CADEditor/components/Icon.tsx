@@ -5,6 +5,7 @@ import { type ConstraintType } from '../utils/sketchConstraints';
 
 export type IconName =
   | 'circle'
+  | 'construction'
   | 'line'
   | 'measure'
   | 'polyline'
@@ -63,6 +64,13 @@ const ICONS: Record<IconName, ComponentChildren> = {
     <>
       <circle cx="12" cy="12" r="9" />
       <circle cx="12" cy="12" r="4.5" {...ACCENT} {...ACCENT_LINE} />
+    </>
+  ),
+  construction: (
+    <>
+      <path d="M5 19L19 5" {...ACCENT_LINE} strokeDasharray="3.4 3.2" />
+      <circle cx="5" cy="19" fill="currentColor" r="1.3" />
+      <circle cx="19" cy="5" fill="currentColor" r="1.3" />
     </>
   ),
   cylinder: (

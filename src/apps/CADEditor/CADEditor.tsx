@@ -20,6 +20,7 @@ import {
   redoLast,
   selectSketchTool,
   startFeature,
+  toggleConstruction,
   toggleMeasuring,
   undoLast,
 } from './store/actions';
@@ -60,6 +61,7 @@ const CADEditor: WindowComponent = ({
             P: () => selectSketchTool('polyline'),
             R: () => selectSketchTool('rectangle'),
             V: () => selectSketchTool('select'),
+            X: toggleConstruction,
           }
         : {
             E: ignoreTyping(() => startFeature('extrude')),

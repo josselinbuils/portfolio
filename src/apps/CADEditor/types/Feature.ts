@@ -130,6 +130,8 @@ export type SketchProfile = {
 };
 
 export type SketchShape = {
+  /** Only there to place the other shapes, or as an axis. */
+  construction?: boolean;
   /** Edge of a body it follows: it is only there to be measured from. */
   source?: EdgeRef;
 } & (

@@ -25,6 +25,7 @@ import {
   redoLast,
   selectSketchTool,
   startFeature,
+  toggleConstruction,
   toggleMeasuring,
   undoLast,
 } from '../../store/actions';
@@ -35,6 +36,7 @@ import {
   CONSTRAINT_RULES,
   type ConstraintType,
 } from '../../utils/sketchConstraints';
+import { getDrawnShapes } from '../../utils/sketchEntities';
 import { Icon } from '../Icon';
 import { AboutDialog } from './components/AboutDialog';
 import classes from './Ribbon.module.css';
@@ -77,13 +79,23 @@ const CONSTRAINTS: ConstraintType[] = [
 ];
 
 export const Ribbon: FunctionComponent = () => {
-  const { draft, history, isPickingPlane, measurement, sketchTool } =
-    useCADStore();
+  const {
+    draft,
+    history,
+    isPickingPlane,
+    measurement,
+    selectedEntities,
+    sketchTool,
+  } = useCADStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
 
   const activeType = isPickingPlane ? 'sketch' : draft?.present.type;
   const { future, past } = draft ?? history;
+  const selectedShapes =
+    draft?.present.type === 'sketch'
+      ? getDrawnShapes(draft.present.shapes, selectedEntities)
+      : [];
 
   function handleFile(event: Event): void {
     const input = event.currentTarget as HTMLInputElement;
@@ -129,6 +141,19 @@ export const Ribbon: FunctionComponent = () => {
                 {label}
               </button>
             ))}
+            <button
+              aria-pressed={
+                selectedShapes.length > 0 &&
+                selectedShapes.every(({ construction }) => construction)
+              }
+              className={classes.tool}
+              onClick={toggleConstruction}
+              title="Construction (X)"
+              type="button"
+            >
+              <Icon name="construction" />
+              Construction
+            </button>
           </Group>
           <Group className={classes.constraints} label="Constrain">
             {CONSTRAINTS.map((type) => {

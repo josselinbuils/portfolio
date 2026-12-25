@@ -131,6 +131,8 @@ export class Scene3D {
   );
   private readonly camera = new OrthographicCamera();
   private readonly controls: OrbitControls;
+  /** Lines of the construction shapes. */
+  private readonly dashedLineMaterials = createSketchLineMaterials(true);
   private readonly edgeMaterial = new LineMaterial({
     color: '#18202a',
     linewidth: 1.4,
@@ -192,13 +194,7 @@ export class Scene3D {
     hovered: createSketchFillMaterial('#ffd999', 0.35),
     selected: createSketchFillMaterial('#ffb02e', 0.45),
   };
-  private readonly sketchLineMaterials: Record<SketchLook, LineMaterial> = {
-    default: createSketchLineMaterial('#4fb3ff', 2),
-    defined: createSketchLineMaterial('#f4f7fa', 2),
-    hovered: createSketchLineMaterial('#ffe0ad', 2.5),
-    projected: createSketchLineMaterial('#c9a0ff', 2),
-    selected: createSketchLineMaterial('#ffb02e', 2.5),
-  };
+  private readonly sketchLineMaterials = createSketchLineMaterials();
 
   constructor(private readonly container: HTMLElement) {
     this.renderer = new WebGLRenderer({ alpha: true, antialias: true });
@@ -538,13 +534,17 @@ export class Scene3D {
             { material: selected, profiles: selectedProfiles },
             { material: hovered, profiles: hoveredProfiles },
           ],
-          (edge) => this.sketchLineMaterials[getLook?.(edge) ?? 'default'],
+          (edge) =>
+            (shapes[edge.shape].construction
+              ? this.dashedLineMaterials
+              : this.sketchLineMaterials)[getLook?.(edge) ?? 'default'],
         ),
       );
     }
     [
       ...Object.values(this.sketchFillMaterials),
       ...Object.values(this.sketchLineMaterials),
+      ...Object.values(this.dashedLineMaterials),
     ].forEach((sketchMaterial) => {
       sketchMaterial.depthTest = !areOnTop;
     });
@@ -692,6 +692,10 @@ export class Scene3D {
       this.isRenderRequested = true;
       requestAnimationFrame(() => {
         this.isRenderRequested = false;
+        // The dashes keep the same size on the screen
+        Object.values(this.dashedLineMaterials).forEach((material) => {
+          material.dashScale = this.camera.zoom;
+        });
         this.renderer.render(this.scene, this.camera);
       });
     }
@@ -758,11 +762,26 @@ function createSketchFillMaterial(
 }
 
 /** Transparent so that it is drawn after the bodies. */
-function createSketchLineMaterial(
-  color: string,
-  linewidth: number,
-): LineMaterial {
-  return new LineMaterial({ color, linewidth, transparent: true });
+function createSketchLineMaterials(
+  dashed = false,
+): Record<SketchLook, LineMaterial> {
+  const create = (color: string, linewidth: number) =>
+    new LineMaterial({
+      color,
+      dashed,
+      dashSize: 7,
+      gapSize: 5,
+      linewidth,
+      transparent: true,
+    });
+
+  return {
+    default: create('#4fb3ff', 2),
+    defined: create('#f4f7fa', 2),
+    hovered: create('#ffe0ad', 2.5),
+    projected: create('#c9a0ff', 2),
+    selected: create('#ffb02e', 2.5),
+  };
 }
 
 /** Index of the edge or of the face that contains a point of the mesh. */

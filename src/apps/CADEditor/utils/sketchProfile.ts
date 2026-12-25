@@ -6,10 +6,12 @@ const GAP_MAX = 1e-3;
 
 /**
  * Closed shapes of a sketch: the lines whose ends meet form polylines, the
- * others are left out, like what only follows a body.
+ * others are left out, like the construction ones and what only follows a body.
  */
 export function getClosedShapes(sketchShapes: SketchShape[]): SketchShape[] {
-  const shapes = sketchShapes.filter(({ source }) => !source);
+  const shapes = sketchShapes.filter(
+    ({ construction, source }) => !construction && !source,
+  );
   const closedShapes = shapes.filter(({ type }) => type !== 'line');
   let lines = removeOpenLines(
     shapes.flatMap((shape) => (shape.type === 'line' ? [shape.points] : [])),

@@ -1,3 +1,4 @@
+import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 
 import {
@@ -69,7 +70,7 @@ export const MeasureOverlay: FunctionComponent<MeasureOverlayProps> = ({
       </svg>
       {lines.map(({ ends: [[startX, startY], [endX, endY]], kind, value }) => (
         <span
-          className={classes.label}
+          className={cn(classes.value, classes.passive)}
           key={kind}
           style={{
             transform: `translate(${(startX + endX) / 2}px, ${(startY + endY) / 2}px) translate(-50%, -50%)`,

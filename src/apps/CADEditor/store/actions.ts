@@ -31,7 +31,7 @@ import {
   removeShapes,
   removeUnusedSources,
 } from '../utils/sketchConstraints';
-import { isSameEntity } from '../utils/sketchEntities';
+import { getDrawnShapes, isSameEntity } from '../utils/sketchEntities';
 import { getClosedShapes, getDefaultProfiles } from '../utils/sketchProfile';
 import { isIndependent, solveSketch } from '../utils/sketchSolver';
 import { createEdgeRefs, createFaceRef } from '../utils/topologyRefs';
@@ -569,6 +569,29 @@ export function startSketch(support: BasePlane | Selection): void {
     });
     setState({ sketchTool: 'rectangle' });
   }
+}
+
+/** Makes construction shapes of the selected ones, or the opposite if they all are. */
+export function toggleConstruction(): void {
+  const { draft, selectedEntities } = getState();
+  const sketch = draft?.present;
+
+  if (sketch?.type !== 'sketch') {
+    return;
+  }
+  const selected = getDrawnShapes(sketch.shapes, selectedEntities);
+  const construction = selected.some((shape) => !shape.construction);
+
+  if (selected.length === 0) {
+    setState({ message: 'Select a line or a shape of the sketch first.' });
+    return;
+  }
+  updateSketch({
+    shapes: sketch.shapes.map((shape) =>
+      selected.includes(shape) ? { ...shape, construction } : shape,
+    ),
+  });
+  setState({ selectedEntities });
 }
 
 /** Starts with what is selected. */
