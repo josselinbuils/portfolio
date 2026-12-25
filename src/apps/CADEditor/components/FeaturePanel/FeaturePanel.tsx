@@ -158,7 +158,10 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
     updateDraft(change);
   }
 
-  function setValue(key: string, value: boolean | number | string): void {
+  function setValue(
+    key: string,
+    value: boolean | number | string | undefined,
+  ): void {
     updateDraft(
       feature?.type === 'extrude' && key === 'distance'
         ? setDistance(feature, value as number, previousFeatures)
@@ -217,7 +220,14 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
               .filter(({ type }) => type === 'sketch')
               .map(({ id, name }) => [id, name]),
           ],
-          (value) => setValue('sketchId', value),
+          (value) =>
+            updateDraft({
+              ...feature,
+              // The line belongs to the previous sketch
+              ...('axis' in feature &&
+                typeof feature.axis === 'object' && { axis: undefined }),
+              sketchId: value,
+            }),
         )}
       {'edges' in feature && (
         <p className={fieldClasses.field}>
@@ -252,12 +262,16 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
       {feature.type === 'revolve' &&
         renderSelect(
           'Axis',
-          feature.axis,
+          typeof feature.axis === 'object' ? 'line' : (feature.axis ?? ''),
           [
+            ['', 'Click it'],
             ['vertical', 'Vertical'],
             ['horizontal', 'Horizontal'],
+            ...(typeof feature.axis === 'object'
+              ? [['line', 'Line of the sketch']]
+              : []),
           ],
-          (value) => setValue('axis', value),
+          (value) => setValue('axis', value || undefined),
         )}
       {'operation' in feature &&
         renderSelect(

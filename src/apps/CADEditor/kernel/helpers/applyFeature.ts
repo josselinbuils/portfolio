@@ -19,11 +19,13 @@ import {
   type FaceRef,
   type Feature,
   type FeatureOf,
+  type Point3,
   type SketchShape,
   type SolidResult,
 } from '../../types/Feature';
 import { type Plane } from '../../types/Model';
-import { createPlane, getPlaneAxes } from '../../utils/plane';
+import { createPlane, getPlaneAxes, planeToWorld } from '../../utils/plane';
+import { getAxisPoints } from '../../utils/sketchEntities';
 import { getClosedShapes, getNestingDepths } from '../../utils/sketchProfile';
 import { resolveEdge, resolveFace } from '../../utils/topologyRefs';
 import { FeatureError } from './FeatureError';
@@ -147,16 +149,26 @@ export async function applyFeature(
     }
 
     case 'revolve': {
-      const { plane, sketch } = getSketch(state, feature.sketchId);
-      const axes = getPlaneAxes(plane);
+      const { angle, axis, sketchId } = feature;
+      const { plane, sketch } = getSketch(state, sketchId);
+
+      if (!axis) {
+        return state;
+      }
+      const points = getAxisPoints(state.sketches.get(sketchId)!.shapes, axis);
+
+      if (!points) {
+        throw new FeatureError('The axis it uses no longer exists.');
+      }
+      const [origin, end] = points.map((point) => planeToWorld(plane, point));
 
       return addSolid(
         state,
         feature,
         sketch
-          .revolve(feature.axis === 'horizontal' ? axes.x : axes.y, {
-            angle: feature.angle,
-            origin: plane.origin,
+          .revolve(end.map((value, index) => value - origin[index]) as Point3, {
+            angle,
+            origin,
           })
           .asShape3D(),
       );

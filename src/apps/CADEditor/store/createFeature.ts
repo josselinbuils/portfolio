@@ -98,7 +98,7 @@ export function createFeature(
 
       return type === 'extrude'
         ? { ...base, ...result, distance: 10, throughAll: false, type }
-        : { ...base, ...result, angle: 360, axis: 'vertical', type };
+        : { ...base, ...result, angle: 360, type };
     }
 
     case 'move':

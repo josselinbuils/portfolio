@@ -30,7 +30,8 @@ export type Feature = (
     })
   | (SolidResult & {
       angle: number;
-      axis: 'horizontal' | 'vertical';
+      /** Undefined as long as the user has not picked it. */
+      axis?: RevolveAxis;
       sketchId: string;
       type: 'revolve';
     })
@@ -84,6 +85,9 @@ export type Point2 = [number, number];
 export type Point3 = [number, number, number];
 
 export type Position = { x: number; y: number; z: number };
+
+/** One of the axes of the sketch, or one of its lines. */
+export type RevolveAxis = 'horizontal' | 'vertical' | SketchEntity;
 
 export type SketchConstraint =
   | SketchSize

@@ -147,7 +147,8 @@ export function confirmDraft(): void {
   const feature = draft.present;
   const isEmpty =
     (feature.type === 'sketch' && feature.shapes.length === 0) ||
-    ('edges' in feature && feature.edges.length === 0);
+    ('edges' in feature && feature.edges.length === 0) ||
+    (feature.type === 'revolve' && feature.axis === undefined);
 
   if (isEmpty) {
     cancelDraft();

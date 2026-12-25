@@ -14,6 +14,7 @@ import {
   type Feature,
   type FeatureOf,
   type Point2,
+  type RevolveAxis,
   type SketchShape,
 } from '../../types/Feature';
 import { createFaceRef } from '../../utils/topologyRefs';
@@ -121,6 +122,42 @@ describe('applyFeature', () => {
     expect(
       await getVolume({ ...extrude, distance: -4, operation: 'cut' }),
     ).toBeCloseTo(3600, 3);
+  });
+
+  it('revolves a sketch once its axis is picked', async () => {
+    const sketch: Feature = {
+      id: 'sketch',
+      name: 'Sketch',
+      offset: 0,
+      plane: 'XY',
+      shapes: [{ height: 10, type: 'rectangle', width: 4, x: 5, y: 0 }],
+      type: 'sketch',
+    };
+    const revolve: FeatureOf<'revolve'> = {
+      angle: 360,
+      id: 'revolve',
+      name: 'Revolve',
+      operation: 'new',
+      sketchId: 'sketch',
+      targetId: '',
+      type: 'revolve',
+    };
+    const revolveAround = async (axis?: RevolveAxis) => {
+      const steps = await rebuild([sketch, { ...revolve, axis }]);
+      const body = steps[1].state.bodies.get('revolve');
+
+      return body ? measureVolume(body) : getErrors(steps);
+    };
+
+    expect(await revolveAround()).toEqual([]);
+    // A tube, then a cylinder around a side of the rectangle
+    expect(await revolveAround('vertical')).toBeCloseTo(400 * Math.PI, 3);
+    expect(
+      await revolveAround({ index: 1, kind: 'edge', shape: 0 }),
+    ).toBeCloseTo(160 * Math.PI, 3);
+    expect(await revolveAround({ index: 0, kind: 'edge', shape: 1 })).toEqual([
+      'Revolve: The axis it uses no longer exists.',
+    ]);
   });
 
   it('rebuilds the sample part when its first sketch changes', async () => {

@@ -1,5 +1,6 @@
 import {
   type Point2,
+  type RevolveAxis,
   type SketchEntity,
   type SketchShape,
 } from '../types/Feature';
@@ -30,6 +31,23 @@ export function findEntityAt(
           .at(0)?.entity,
     )
     .find((entity) => entity !== undefined);
+}
+
+/** Two points of an axis, unless its line no longer exists. */
+export function getAxisPoints(
+  shapes: SketchShape[],
+  axis: RevolveAxis,
+): [Point2, Point2] | undefined {
+  if (axis === 'horizontal' || axis === 'vertical') {
+    return [[0, 0], axis === 'horizontal' ? [1, 0] : [0, 1]];
+  }
+  const shape = shapes.at(axis.shape);
+  const isLine =
+    shape &&
+    shape.type !== 'circle' &&
+    getEntities(shape, axis.shape).some((entity) => isSameEntity(entity, axis));
+
+  return isLine ? getEnds(shapes, axis) : undefined;
 }
 
 export function getDistance(a: Point2, b: Point2): number {

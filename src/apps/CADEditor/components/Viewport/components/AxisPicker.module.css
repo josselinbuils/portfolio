@@ -1,0 +1,25 @@
+/* Thicker than the line it shows, to be easy to click */
+.axis.axis {
+  position: absolute;
+  top: -0.7rem;
+  left: 0;
+  height: 1.4rem;
+  padding: 0;
+  transform-origin: left center;
+  transition: none;
+  border: 0;
+  background: none;
+
+  &::before {
+    width: 100%;
+    height: 0.2rem;
+    content: '';
+    border-radius: 0.1rem;
+    background: #4fb3ff;
+  }
+
+  &:is(:hover, :focus-visible)::before {
+    height: 0.4rem;
+    background: var(--cad-accent);
+  }
+}

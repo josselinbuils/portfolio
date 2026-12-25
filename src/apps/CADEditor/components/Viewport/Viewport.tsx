@@ -24,6 +24,7 @@ import {
   updateDraft,
 } from '../../store/actions';
 import { type SketchTool, useCADStore } from '../../store/useCADStore';
+import { type Feature } from '../../types/Feature';
 import { type Plane } from '../../types/Model';
 import { setDistance } from '../../utils/extrusion';
 import { applyDraft, isVisible } from '../../utils/features';
@@ -35,6 +36,7 @@ import {
   isConstraintType,
 } from '../../utils/sketchConstraints';
 import { resolveEdge } from '../../utils/topologyRefs';
+import { AxisPicker } from './components/AxisPicker';
 import { DistanceArrow } from './components/DistanceArrow';
 import { SketchOverlay } from './components/SketchOverlay';
 import { ViewCube } from './components/ViewCube';
@@ -91,6 +93,15 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     extrusion &&
     getExtrusionAxis(extrusion, features, model?.sketchPlanes ?? {});
 
+  // The axis of a revolution comes before its preview
+  const axisSketch =
+    feature?.type === 'revolve' && !feature.axis
+      ? features
+          .filter((item) => item.type === 'sketch')
+          .find(({ id }) => id === feature.sketchId)
+      : undefined;
+  const axisPlane = axisSketch && model?.sketchPlanes[axisSketch.id];
+
   // Keeps the same object as long as the plane does not change
   const planeJson = sketchId && JSON.stringify(model?.sketchPlanes[sketchId]);
   const sketchPlane = useMemo(
@@ -127,7 +138,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
         return item.type === 'sketch' &&
           plane &&
           item.id !== sketchId &&
-          isVisible(features, toggledIds, item.id)
+          (item === axisSketch || isVisible(features, toggledIds, item.id))
           ? [{ plane, shapes: item.shapes }]
           : [];
       }),
@@ -143,6 +154,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
         : []),
     ],
     [
+      axisSketch,
       features,
       getLook,
       model,
@@ -233,6 +245,9 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     if (isPickingEdges) {
       return 'Click the edges to modify';
     }
+    if (axisSketch) {
+      return 'Click the axis: a line of the sketch, or one of its two axes';
+    }
     if (features.length === 0) {
       return 'Start with a sketch, or import a STEP or STL file';
     }
@@ -322,6 +337,14 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
           editor={editor}
           plane={sketchPlane}
           scene={scene}
+        />
+      )}
+      {scene && axisSketch && axisPlane && (
+        <AxisPicker
+          onPick={(axis) => updateDraft({ ...feature, axis } as Feature)}
+          plane={axisPlane}
+          scene={scene}
+          shapes={axisSketch.shapes}
         />
       )}
       {scene && extrusion && extrusionAxis && (
