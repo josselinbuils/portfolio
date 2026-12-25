@@ -1,6 +1,8 @@
 export type RedditImage = {
+  height: number;
   photoUrl: string;
   thumbnailUrl: string;
+  width: number;
 };
 
 export type RedditPost = {

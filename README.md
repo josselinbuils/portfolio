@@ -21,7 +21,7 @@ taskbar, and a set of apps written from scratch.
 | DICOMViewer | A medical image viewer with 3 layouts: slices, linked planes and 3D views, from skin to bones    |
 | MP3Player   | A royalty-free music player backed by the Jamendo API, with 16 Winamp-inspired themes            |
 | Paint       | A raster image editor: shapes, pencil, lasso, text, and an AI object eraser run in the browser   |
-| Reddit      | A Reddit reader on a Minitel, the French terminal of the 1980s: type 3615 and a subreddit        |
+| Reddit      | Reddit in pictures on a Minitel, the French terminal of the 1980s: type 3615 and a subreddit     |
 
 DICOMViewer needs WebGPU: without it, a message replaces its content.
 

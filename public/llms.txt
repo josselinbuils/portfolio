@@ -26,7 +26,7 @@ Each app opens on its own URL, `https://josselinbuils.dev/app/<name>`. They need
   X-ray), in WebGPU
 - [MP3Player](https://josselinbuils.dev/app/MP3Player): a royalty-free music player backed by the Jamendo API, with 16 Winamp-inspired themes
 - [Paint](https://josselinbuils.dev/app/Paint): a raster image editor, with an object eraser whose AI models run in the browser
-- [Reddit](https://josselinbuils.dev/app/Reddit): a Reddit reader that looks and works like a Minitel, the French terminal of the 1980s
+- [Reddit](https://josselinbuils.dev/app/Reddit): Reddit in pictures on a Minitel, the French terminal of the 1980s
 
 ## Optional
 

@@ -2,23 +2,22 @@ import { useEffect, useState } from 'preact/hooks';
 
 import { getBaseURL } from '@/platform/utils/getBaseURL';
 
-import { type TerminalData } from '../types/Terminal';
-
 const HTTP_NOT_FOUND = 404;
 
-type Answer<T> = Pick<TerminalData, 'error'> & { data?: T; path?: string };
+type Answer<T> = {
+  data?: T;
+  error?: 'missing' | 'unavailable';
+  path?: string;
+};
 
 /** Asks the server for something of Reddit, again when the attempt changes. */
 export function useReddit<T>(
-  path: string | undefined,
-  attempt: number,
+  path: string,
+  attempt = 0,
 ): Omit<Answer<T>, 'path'> {
   const [answer, setAnswer] = useState<Answer<T>>({});
 
   useEffect(() => {
-    if (path === undefined) {
-      return;
-    }
     const abortController = new AbortController();
     const { signal } = abortController;
 

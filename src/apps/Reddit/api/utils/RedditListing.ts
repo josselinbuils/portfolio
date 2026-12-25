@@ -3,6 +3,7 @@ export type RedditApiComment = {
   body?: string;
   created_utc: number;
   depth: number;
+  id: string;
   replies?: '' | RedditListing<RedditApiComment>;
   score: number;
   stickied?: boolean;

@@ -1,69 +1,48 @@
 import cn from 'classnames';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 
 import { Window } from '@/platform/components/Window/Window';
 import { type WindowComponent } from '@/platform/components/Window/WindowComponent';
-import { useElementSize } from '@/platform/hooks/useElementSize';
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
 import { useStoredState } from '@/platform/hooks/useStoredState';
 
-import { Keyboard } from './components/Keyboard/Keyboard';
-import { Screen } from './components/Screen/Screen';
-import { createPage } from './helpers/createPage';
-import { getKeyAction } from './helpers/getKeyAction';
-import { useTerminal } from './hooks/useTerminal';
-import { palettes } from './palettes';
+import { Post } from './components/Post/Post';
+import { PostList } from './components/PostList/PostList';
+import { useReddit } from './hooks/useReddit';
+import { type RedditFilter } from './interfaces/RedditFilter';
+import { type RedditPost } from './interfaces/RedditPost';
 import classes from './Reddit.module.css';
-
-/** Height of a cell of the screen divided by its width. */
-const CELL_RATIO = 1.25;
-const NARROW_GRID = { columns: 30, rows: 28 };
-const NARROW_WIDTH = 600;
-const WIDE_GRID = { columns: 40, rows: 25 };
+import { subreddits } from './subreddits';
 
 const Reddit: WindowComponent = ({
   active,
   windowRef,
   ...injectedWindowProps
 }) => {
-  const [isFolded, setIsFolded] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [filter, setFilter] = useState<RedditFilter>('hot');
+  const [isPostOpen, setIsPostOpen] = useState(false);
+  const [postIndex, setPostIndex] = useState(0);
   const [screen, setScreen] = useStoredState('reddit-screen');
-  const terminalRef = useRef<HTMLDivElement>(null);
-  const tubeRef = useRef<HTMLDivElement>(null);
-  const [terminalWidth] = useElementSize(terminalRef);
-  const [tubeWidth, tubeHeight] = useElementSize(tubeRef);
+  const [subreddit, setSubreddit] = useState(subreddits[0]);
 
-  const isNarrow = terminalWidth < NARROW_WIDTH;
-  const grid = isNarrow ? NARROW_GRID : WIDE_GRID;
-  const paletteName = screen === 'color' ? 'color' : 'grey';
-  const { data, onAction, state } = useTerminal(grid);
-  const isTypingCode = state.page === 'kiosk';
-
-  // Whole pixels keep the characters sharp
-  const cellWidth = Math.floor(
-    Math.min(tubeWidth / grid.columns, tubeHeight / grid.rows / CELL_RATIO),
-  );
-
-  // The title bar takes the focus first, and Enter would close the window
-  useEffect(focusTerminal, []);
+  const path = `r/${subreddit}/${filter}`;
+  const { data: posts, error } = useReddit<RedditPost[]>(path, attempt);
+  const post = isPostOpen ? posts?.[postIndex] : undefined;
 
   useKeyMap(
     {
-      '*': (event) => {
-        const isOnButton = event.target instanceof HTMLButtonElement;
-        const action = getKeyAction(event, isTypingCode);
-
-        if (!action || (event.key === 'Enter' && isOnButton)) {
-          return false;
-        }
-        onAction(action);
-      },
+      ArrowLeft: () => turn(-1),
+      ArrowRight: () => turn(1),
+      Escape: () => setIsPostOpen(false),
     },
-    active,
+    active && isPostOpen,
   );
 
-  function focusTerminal() {
-    terminalRef.current?.focus({ preventScroll: true });
+  function turn(step: -1 | 1) {
+    if (posts?.[postIndex + step]) {
+      setPostIndex(postIndex + step);
+    }
   }
 
   return (
@@ -78,10 +57,10 @@ const Reddit: WindowComponent = ({
         <div aria-label="Screen" className={classes.switch} role="group">
           {(['grey', 'color'] as const).map((name) => (
             <button
-              aria-pressed={name === paletteName}
+              aria-pressed={name === (screen ?? 'color')}
               key={name}
               onClick={() => setScreen(name)}
-              // The terminal keeps the focus
+              // The page keeps the focus
               onMouseDown={(event) => event.preventDefault()}
               type="button"
             >
@@ -93,46 +72,48 @@ const Reddit: WindowComponent = ({
       titleClassName={classes.titleBar}
       {...injectedWindowProps}
     >
-      <div
-        className={cn(classes.terminal, { [classes.narrow]: isNarrow })}
-        ref={terminalRef}
-        tabIndex={-1}
-      >
-        <div className={classes.stand}>
-          <div className={classes.front}>
-            <div className={classes.bezel}>
-              <div className={classes.tube}>
-                <div className={classes.tubeContent} ref={tubeRef}>
-                  {cellWidth > 0 && (
-                    <Screen
-                      cellHeight={Math.floor(cellWidth * CELL_RATIO)}
-                      cellWidth={cellWidth}
-                      entry={state.entry}
-                      grid={grid}
-                      isDrawing={state.isDrawing}
-                      key={`${state.drawCount}-${!isTypingCode && Boolean(data.comments ?? data.posts)}`}
-                      onAction={(action) => {
-                        // The button leaves with its page
-                        focusTerminal();
-                        onAction(action);
-                      }}
-                      page={createPage(state, data, grid)}
-                      palette={palettes[paletteName]}
-                    />
-                  )}
-                </div>
+      <div className={classes.terminal}>
+        <div className={classes.front}>
+          <div className={classes.bezel}>
+            <div className={classes.tube}>
+              <div
+                className={cn(classes.screen, {
+                  [classes.grey]: screen === 'grey',
+                })}
+              >
+                <PostList
+                  error={error}
+                  filter={filter}
+                  isBehind={post !== undefined}
+                  key={path}
+                  onOpenPost={(index) => {
+                    setPostIndex(index);
+                    setIsPostOpen(true);
+                  }}
+                  onOpenSubreddit={(newSubreddit, newFilter) => {
+                    setSubreddit(newSubreddit);
+                    setFilter(newFilter);
+                    setPostIndex(0);
+                  }}
+                  onRetry={() => setAttempt(attempt + 1)}
+                  postIndex={postIndex}
+                  posts={posts}
+                  subreddit={subreddit}
+                />
+                {posts && post && (
+                  <Post
+                    key={post.id}
+                    onClose={() => setIsPostOpen(false)}
+                    onNext={posts[postIndex + 1] && (() => turn(1))}
+                    onPrevious={posts[postIndex - 1] && (() => turn(-1))}
+                    position={`${postIndex + 1}/${posts.length}`}
+                    post={post}
+                  />
+                )}
               </div>
             </div>
           </div>
         </div>
-        {!isNarrow && <div className={classes.hinge} />}
-        <Keyboard
-          isFolded={isFolded}
-          isNarrow={isNarrow}
-          isTypingCode={isTypingCode}
-          onAction={onAction}
-          onFold={setIsFolded}
-        />
       </div>
     </Window>
   );

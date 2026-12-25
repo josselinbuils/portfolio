@@ -7,7 +7,7 @@ import {
 } from './RedditListing';
 import { toPlainText } from './toPlainText';
 
-const THUMBNAIL_MIN_WIDTH = 108;
+const THUMBNAIL_MIN_WIDTH = 320;
 
 /** Any subreddit can be asked for, so the adult posts are left out. */
 export function formatPosts(
@@ -33,11 +33,15 @@ function formatImage({
   resolutions = [],
   source,
 }: RedditApiImage): RedditImage {
+  const { height, url, width } = resolutions.at(-1) ?? source;
+
   return {
-    photoUrl: (resolutions.at(-1) ?? source).url,
+    height,
+    photoUrl: url,
     thumbnailUrl: (
-      resolutions.find(({ width }) => width >= THUMBNAIL_MIN_WIDTH) ?? source
+      resolutions.find((image) => image.width >= THUMBNAIL_MIN_WIDTH) ?? source
     ).url,
+    width,
   };
 }
 

@@ -4,7 +4,6 @@ import { asyncRoute } from '@/platform/api/asyncRoute';
 
 import { getComments } from './getComments';
 import { getPosts } from './getPosts';
-import { getThumbnail } from './getThumbnail';
 
 export default (router: Router) => {
   router.get(
@@ -16,5 +15,4 @@ export default (router: Router) => {
     asyncRoute((req) => getPosts(req, 'top')),
   );
   router.get('/r/:subreddit/comments/:id', asyncRoute(getComments));
-  router.get('/thumbnail', asyncRoute(getThumbnail));
 };

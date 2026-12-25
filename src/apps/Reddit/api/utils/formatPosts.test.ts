@@ -58,8 +58,10 @@ describe('formatPosts', () => {
 
     expect(post.images).toEqual([
       {
+        height: 1080,
         photoUrl: 'https://preview/1080',
-        thumbnailUrl: 'https://preview/108',
+        thumbnailUrl: 'https://preview/320',
+        width: 1080,
       },
     ]);
   });
