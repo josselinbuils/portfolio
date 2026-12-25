@@ -50,18 +50,26 @@ export function buildEdge(
 
   function createArc(axis: Surface): Curve {
     const profile = points.map((point) => getProfilePoint(axis, point));
-    const [radius, height] = profile[0];
+    const [radius, height] = [0, 1].map(
+      (index) => (profile[0][index] + profile.at(-1)![index]) / 2,
+    );
     const angles = points.map((point) => getAngle(axis, point));
     const angle = getSweep(angles);
     const direction = getAxis(axis).multiplyScalar(Math.sign(angle));
     const center = getOrigin(axis).addScaledVector(getAxis(axis), height);
-    const x = points[0].clone().sub(center).normalize();
-    const samples = Array.from({ length: SAMPLES }, (_, index) =>
+    const x = points[0]
+      .clone()
+      .sub(center)
+      .projectOnPlane(getAxis(axis))
+      .normalize();
+    const getPoint = (ratio: number) =>
       x
         .clone()
-        .applyAxisAngle(direction, (Math.abs(angle) * (index + 0.5)) / SAMPLES)
+        .applyAxisAngle(direction, Math.abs(angle) * ratio)
         .multiplyScalar(radius)
-        .add(center),
+        .add(center);
+    const samples = Array.from({ length: SAMPLES }, (_, index) =>
+      getPoint((index + 0.5) / SAMPLES),
     );
 
     // A plane almost tangent to a sphere crosses it on a much smaller circle
@@ -83,11 +91,25 @@ export function buildEdge(
       make: () =>
         makeEdge((register) => {
           const oc = getOC();
+          const createPoint = (point: Vector3) =>
+            register(new oc.gp_Pnt(point.x, point.y, point.z));
+
+          if (!isClosed) {
+            // Edges that do not end exactly at their vertices may cross there
+            const arc = register(
+              new oc.GC_MakeArcOfCircle(
+                createPoint(points[0]),
+                createPoint(getPoint(0.5)),
+                createPoint(points.at(-1)!),
+              ),
+            );
+            return register(arc.Value());
+          }
           const circle = register(
             new oc.gp_Circ(
               register(
                 new oc.gp_Ax2(
-                  register(new oc.gp_Pnt(center.x, center.y, center.z)),
+                  createPoint(center),
                   register(
                     new oc.gp_Dir(direction.x, direction.y, direction.z),
                   ),
