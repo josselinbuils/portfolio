@@ -1,9 +1,15 @@
-import { VIEW_SIZE } from '../../../shared/components/helpers/layout';
+import { SEA_SIZE } from '../../constants';
 
-const GAP = 12;
-const LABEL_HEIGHT = 18;
+export const CELL_SIZE = 20;
+export const GRID_SIZE = CELL_SIZE * SEA_SIZE;
 
-export const BOARD_HEIGHT = VIEW_SIZE + LABEL_HEIGHT;
-export const BOARD_WIDTH = VIEW_SIZE * 2 + GAP;
-export const GRID_Y = LABEL_HEIGHT;
-export const SHOTS_X = VIEW_SIZE + GAP;
+/** Space for the coordinates, on the left and above the cells. */
+export const AXIS_SIZE = 12;
+export const TITLE_HEIGHT = 16;
+
+const GAP = 8;
+
+export const RADAR_X = AXIS_SIZE + GRID_SIZE + GAP;
+
+export const BOARD_HEIGHT = TITLE_HEIGHT + AXIS_SIZE + GRID_SIZE + 4;
+export const BOARD_WIDTH = RADAR_X + AXIS_SIZE + GRID_SIZE + 4;

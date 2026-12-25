@@ -54,6 +54,21 @@ describe('playSeries', () => {
     expect(onProgress).toHaveBeenLastCalledWith(games);
   });
 
+  it('pauses before each move, and at the end of each game', async () => {
+    const pause = vi.fn<(game: Game) => Promise<void>>(() => Promise.resolve());
+    const moves: number[] = [];
+    await play(
+      ({ history }) => {
+        moves.push(pause.mock.calls.length);
+        return Promise.resolve(history.length === 2 ? 1 : 0);
+      },
+      { level: { ...level, gameCount: 2 }, pause },
+    );
+
+    expect(moves).toEqual([1, 3, 5, 7]);
+    expect(pause).toHaveBeenCalledTimes(8);
+  });
+
   it('is stopped by an illegal move', async () => {
     await expect(play(() => Promise.resolve(2))).rejects.toThrow(
       'Illegal move.\n    at level 7, game 1, move 1',
@@ -78,14 +93,14 @@ describe('playSeries', () => {
 
   it('is stopped by its signal', async () => {
     const controller = new AbortController();
-    const { signal } = controller;
+    const reason = new Error('Stopped.');
     const series = play(
       () => {
-        controller.abort();
+        controller.abort(reason);
         return Promise.resolve(0);
       },
-      { signal },
+      { signal: controller.signal },
     );
-    await expect(series).rejects.toBe(signal.reason);
+    await expect(series).rejects.toBe(reason);
   });
 });

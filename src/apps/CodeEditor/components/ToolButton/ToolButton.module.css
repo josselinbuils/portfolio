@@ -18,9 +18,14 @@
     opacity: 0.5;
   }
 
+  &[aria-pressed='true'],
   &:not(:disabled):hover {
     border-color: var(--ce-border-primary);
     background: hsl(from var(--ce-bg-primary) h s calc(l + 10));
+  }
+
+  &[aria-pressed='true'] {
+    color: #29b9ad;
   }
 }
 

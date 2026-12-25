@@ -58,6 +58,7 @@ export const battleship = defineGame<Move, Game, Level>({
     ];
   },
   levels: LEVELS,
+  moveIntervalMs: 320,
   rewind: (game, shotCount) => game.rewind(shotCount),
   storageKey: 'battleship',
 });

@@ -15,6 +15,8 @@ export type SeriesOptions<Move, Game extends Referee<Move>> = {
   level: Pick<Level, 'gameCount' | 'id'>;
   /** Called before each move, and at the end. */
   onProgress?: (games: PlayedGame<Game>[]) => void;
+  /** Lets the user see a game before its next move, or its end. */
+  pause?: (game: Game) => Promise<void>;
   players: Record<Player, (game: Game) => Promise<Move>>;
   signal?: AbortSignal;
   startGame: (index: number) => Game;
@@ -35,11 +37,18 @@ export function getSlowestTime(games: PlayedGame<unknown>[]): number {
 export async function playSeries<Move, Game extends Referee<Move>>({
   level,
   onProgress,
+  pause,
   players,
   signal,
   startGame,
 }: SeriesOptions<Move, Game>): Promise<PlayedGame<Game>[]> {
   const games: PlayedGame<Game>[] = [];
+
+  async function show(game: Game): Promise<void> {
+    onProgress?.([...games]);
+    await pause?.(game);
+    signal?.throwIfAborted();
+  }
 
   while (games.length < level.gameCount) {
     const game = startGame(games.length);
@@ -51,7 +60,7 @@ export async function playSeries<Move, Game extends Referee<Move>>({
     games.push(playedGame);
 
     while (game.result === undefined) {
-      onProgress?.([...games]);
+      await show(game);
       const isUserTurn = game.turn === 'user';
       const moveCount = game.history.length;
       const startTime = performance.now();
@@ -77,8 +86,8 @@ export async function playSeries<Move, Game extends Referee<Move>>({
         playedGame.times.push(time);
       }
     }
+    await show(game);
   }
-  onProgress?.([...games]);
 
   return games;
 }

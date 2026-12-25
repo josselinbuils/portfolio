@@ -30,6 +30,8 @@ export type GameDefinition<
   /** @returns The mark of the player and the text of a move of the history. */
   describeMove: (game: Game, index: number) => [mark: string, text: string];
   levels: GameLevel[];
+  /** Time between two moves, unless the user wants full speed. */
+  moveIntervalMs: number;
   /** @returns The same game after its first moves only. */
   rewind: (game: Game, moveCount: number) => Game;
   storageKey: string;

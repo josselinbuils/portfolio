@@ -47,7 +47,8 @@ function sleep(timeMs: number) {
  *
  * There are 6 levels, to choose above the grid. Each execution plays 20 games:
  * win more of them than you lose. On level 2, it plays 100: lose none of them.
- * An illegal move, or more than 1 second to play, stops everything.
+ * An illegal move, or more than 1 second to play, stops everything. The double
+ * arrow beside the console switches to full speed.
  *
  * Levels 5 and 6 have nine 3x3 grids in one. Where you play in a small grid
  * chooses the small grid where the computer has to play next, and vice versa. If
@@ -124,7 +125,7 @@ start();
  * There are 5 levels to choose. Each execution plays 100 games, where each
  * player starts in turn: win 60 of them. Your variables are kept from one game
  * to the next. An illegal fleet or shot, or more than 1 second to answer, stops
- * everything.
+ * everything. The double arrow beside the console switches to full speed.
  *
  * The goal is to implement an AI to beat the computer 🏅
  */

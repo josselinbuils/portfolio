@@ -1,13 +1,12 @@
 import { type FunctionComponent } from 'preact';
 
-import { BoardImage } from '../../shared/components/BoardImage';
-import { Cross } from '../../shared/components/Cross';
-import { Grid } from '../../shared/components/Grid';
-import { getGridPath, VIEW_SIZE } from '../../shared/components/helpers/layout';
-import { Round } from '../../shared/components/Round';
 import { type BoardProps } from '../../shared/interfaces';
 import { type TicTacToeLevel } from '../levels';
 import { type Game } from '../utils/Game';
+import { Cross } from './Cross';
+import { Grid } from './Grid';
+import { getGridPath, VIEW_SIZE } from './helpers/layout';
+import { Round } from './Round';
 
 const SMALL_GRID_SIZE = VIEW_SIZE / 3;
 const WON_GRID_COLORS = {
@@ -19,7 +18,14 @@ export const Board: FunctionComponent<BoardProps<Game, TicTacToeLevel>> = ({
   game,
   level: { nested, size },
 }) => (
-  <BoardImage height={VIEW_SIZE} label="Grid" width={VIEW_SIZE}>
+  <svg
+    aria-label="Grid"
+    fill="#29b9ad"
+    role="img"
+    stroke="#29b9ad"
+    strokeWidth={2}
+    viewBox={`0 0 ${VIEW_SIZE} ${VIEW_SIZE}`}
+  >
     {game?.getSmallGridWinners().map(
       (winner, index) =>
         winner && (
@@ -58,5 +64,5 @@ export const Board: FunctionComponent<BoardProps<Game, TicTacToeLevel>> = ({
         );
       })}
     </Grid>
-  </BoardImage>
+  </svg>
 );

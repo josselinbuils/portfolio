@@ -1,0 +1,99 @@
+.coordinate {
+  font-size: 8.5px;
+  text-anchor: middle;
+  fill: var(--ce-text-secondary);
+}
+
+.deck {
+  fill: var(--deck);
+  stroke: var(--deck);
+  stroke-width: 1.4;
+}
+
+.hit {
+  fill: #ff7043;
+}
+
+.label {
+  font-size: 11px;
+  fill: var(--ce-text-primary);
+}
+
+.lines,
+.waves {
+  fill: none;
+  stroke: var(--lines);
+}
+
+.miss {
+  fill: none;
+  stroke: rgb(255 255 255 / 28%);
+
+  .peg {
+    fill: #fff;
+    stroke: none;
+  }
+}
+
+.peg {
+  fill: #ffe9a8;
+}
+
+.seaGrid {
+  --deck: #56636f;
+  --hull: #aab7c2;
+  --lines: rgb(255 255 255 / 14%);
+  --outline: #dfe7ed;
+  --water: #1d5c86;
+}
+
+.radar {
+  --deck: #29b9ad;
+  --hull: rgb(41 185 173 / 25%);
+  --lines: rgb(41 185 173 / 32%);
+  --outline: #29b9ad;
+  --water: #0c2a2c;
+}
+
+.ship {
+  fill: var(--hull);
+  stroke: var(--outline);
+}
+
+.sunk {
+  --deck: #1c1416;
+  --hull: #4a2a2a;
+  --outline: #1c1416;
+
+  fill: #d9402b;
+}
+
+.ship.sunk {
+  fill: var(--hull);
+}
+
+.target {
+  animation: lock 0.25s ease-out;
+  fill: none;
+  stroke: #ffd54a;
+  stroke-width: 2;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+.water {
+  fill: var(--water);
+}
+
+.waves {
+  stroke-width: 1.5;
+}
+
+@keyframes lock {
+  from {
+    opacity: 0;
+    transform: scale(2);
+  }
+}

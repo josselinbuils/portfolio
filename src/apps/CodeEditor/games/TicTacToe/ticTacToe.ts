@@ -37,6 +37,7 @@ export const ticTacToe = defineGame<Position<number>, Game, TicTacToeLevel>({
     return [grid[y][x], `${x}, ${y}`];
   },
   levels: LEVELS,
+  moveIntervalMs: 1000,
   rewind: (game, moveCount) => game.rewind(moveCount),
   storageKey: 'tic-tac-toe',
 });

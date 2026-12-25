@@ -1,3 +1,4 @@
+import { faForward } from '@fortawesome/free-solid-svg-icons/faForward';
 import { faForwardStep } from '@fortawesome/free-solid-svg-icons/faForwardStep';
 import { faRotateLeft } from '@fortawesome/free-solid-svg-icons/faRotateLeft';
 import { type FunctionComponent } from 'preact';
@@ -20,6 +21,12 @@ export const MatchTools: FunctionComponent<MatchToolsProps> = ({ match }) => {
 
   return (
     <>
+      <ToolButton
+        aria-pressed={state.isFullSpeed}
+        icon={faForward}
+        onClick={match.toggleFullSpeed}
+        title="Full speed"
+      />
       <ToolButton
         disabled={isLive || !played?.times.length}
         icon={faRotateLeft}

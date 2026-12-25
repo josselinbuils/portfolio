@@ -5,15 +5,16 @@ import {
   type GameDefinition,
   type Level,
   type PlayedGame,
+  type Referee,
 } from '../interfaces';
 import { formatTime } from './formatTime';
 import { getShownGame } from './getShownGame';
 import { loadProgress, saveProgress } from './helpers/progress';
 import { getScore, getSlowestTime, playSeries } from './playSeries';
 
+const GAME_END_MS = 1500;
 /** Fast players make more moves than what can be displayed. */
 const PROGRESS_INTERVAL_MS = 16;
-const REPLAY_INTERVAL_MS = 320;
 
 /** Series of games played by the code of the user, shared by both layouts. */
 export type Match = SandboxGame &
@@ -22,12 +23,15 @@ export type Match = SandboxGame &
     replay: (gameIndex?: number) => void;
     selectLevel: (id: number) => void;
     selectMove: (moveCount: number) => void;
+    toggleFullSpeed: () => void;
   };
 
 export type MatchState = {
   beatenLevelIds: number[];
   /** Games of the current series, the last one being in progress if running. */
   games: PlayedGame[];
+  /** Moves are played as soon as they are known. */
+  isFullSpeed: boolean;
   isRunning: boolean;
   level: Level;
   /** Game chosen by the user, the last move being shown if there is none. */
@@ -44,17 +48,19 @@ export function createMatch(
   definition: GameDefinition,
   sandbox: Sandbox,
 ): Match {
-  const { api, levels, storageKey } = definition;
+  const { api, levels, moveIntervalMs, storageKey } = definition;
   const progress = loadProgress(storageKey);
 
   const store = createStore<MatchState>(() => ({
     beatenLevelIds: progress.beatenLevelIds,
     games: [],
+    isFullSpeed: false,
     isRunning: false,
     level: levels.find(({ id }) => id === progress.levelId) ?? levels[0],
   }));
   const { getState, setState } = store;
 
+  let endPause: (() => void) | undefined;
   let replayIntervalId: ReturnType<typeof setInterval> | undefined;
 
   function save(): void {
@@ -67,7 +73,7 @@ export function createMatch(
     setState({ view });
 
     if (view?.isReplaying) {
-      replayIntervalId = setInterval(showNextMove, REPLAY_INTERVAL_MS);
+      replayIntervalId = setInterval(showNextMove, moveIntervalMs);
     }
   }
 
@@ -108,6 +114,20 @@ export function createMatch(
   function selectMove(moveCount: number): void {
     const { gameIndex } = getShownGame(getState());
     show({ gameIndex, isReplaying: false, moveCount });
+  }
+
+  function toggleFullSpeed(): void {
+    setState(({ isFullSpeed }) => ({ isFullSpeed: !isFullSpeed }));
+    endPause?.();
+  }
+
+  async function pause({ result }: Referee<unknown>): Promise<void> {
+    if (!getState().isFullSpeed) {
+      await new Promise<void>((resolve) => {
+        endPause = resolve;
+        setTimeout(resolve, result ? GAME_END_MS : moveIntervalMs);
+      });
+    }
   }
 
   function logGame(played: PlayedGame, index: number): void {
@@ -189,6 +209,7 @@ export function createMatch(
             loggedGameCount++;
           }
         },
+        pause,
         players: {
           computer: computer.askMove,
           user: (game) => definition.askUser(game, level, sandbox.ask),
@@ -209,5 +230,14 @@ export function createMatch(
     }
   }
 
-  return { ...store, api, definition, play, replay, selectLevel, selectMove };
+  return {
+    ...store,
+    api,
+    definition,
+    play,
+    replay,
+    selectLevel,
+    selectMove,
+    toggleFullSpeed,
+  };
 }
