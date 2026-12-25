@@ -9,7 +9,6 @@ export type IconName =
   | 'construction'
   | 'line'
   | 'measure'
-  | 'polyline'
   | 'rectangle'
   | 'select'
   | 'size'
@@ -158,15 +157,6 @@ const ICONS: Record<IconName, ComponentChildren> = {
       <path d="M4 20h16" />
       <path d="M12 20V4" {...ACCENT_LINE} />
       <path d="M12 15h5v5" strokeOpacity="0.6" />
-    </>
-  ),
-  polyline: (
-    <>
-      <path d="M4 18L8 6l7 5 5-6v13z" {...ACCENT} />
-      <circle cx="4" cy="18" fill="currentColor" r="1.3" />
-      <circle cx="8" cy="6" fill="currentColor" r="1.3" />
-      <circle cx="15" cy="11" fill="currentColor" r="1.3" />
-      <circle cx="20" cy="5" fill="currentColor" r="1.3" />
     </>
   ),
   rectangle: (

@@ -63,7 +63,6 @@ const SKETCH_TOOLS: { key: string; label: string; tool: SketchTool }[] = [
   { key: 'C', label: 'Circle', tool: 'circle' },
   { key: 'L', label: 'Line', tool: 'line' },
   { key: 'U', label: 'Curve', tool: 'arc' },
-  { key: 'P', label: 'Polyline', tool: 'polyline' },
   { key: 'F', label: 'Fillet', tool: 'fillet' },
   { key: 'T', label: 'Trim', tool: 'trim' },
   { key: 'D', label: 'Dimension', tool: 'size' },

@@ -1,3 +1,4 @@
+import { type DrawingTool } from '../../../store/useCADStore';
 import {
   type Point2,
   type SketchShape,
@@ -17,7 +18,7 @@ export type SketchLabel = { offset: Point2; point: Point2; text: string };
 
 /** Shape drawn by clicking some points, the last one following the pointer. */
 export function createShape(
-  type: SketchShape['type'],
+  type: DrawingTool,
   points: Point2[],
 ): SketchShape | undefined {
   const [start, end, through] = points as [Point2, Point2, Point2?];
@@ -40,8 +41,6 @@ export function createShape(
       return getDistance(start, end) > 0
         ? { points: [start, end], type }
         : undefined;
-    case 'polyline':
-      return { points, type };
     case 'rectangle': {
       const height = round(Math.abs(end[1] - start[1]));
       const width = round(Math.abs(end[0] - start[0]));

@@ -14,8 +14,11 @@ import { loadDocument } from '../utils/savedDocument';
 import { type ConstraintType } from '../utils/sketchConstraints';
 import { SAMPLE_FEATURES } from './sampleFeatures';
 
+/** Only the sample still has a polyline, the sketches are drawn with lines. */
+export type DrawingTool = Exclude<SketchShape['type'], 'polyline'>;
+
 export type SketchTool =
-  'fillet' | 'select' | 'size' | 'trim' | ConstraintType | SketchShape['type'];
+  'fillet' | 'select' | 'size' | 'trim' | ConstraintType | DrawingTool;
 
 type CADState = {
   /** Feature being created or edited, with its own undo history. */

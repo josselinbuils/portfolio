@@ -55,7 +55,6 @@ const SKETCH_HINTS: Record<Exclude<SketchTool, ConstraintType>, string> = {
   circle: 'Click the center, then the edge of the circle',
   fillet: 'Click a corner or two lines, then type the radius',
   line: 'Click the start, then the end of the line',
-  polyline: 'Click each point, then the first one again to close the shape',
   rectangle: 'Click two opposite corners',
   select: 'Drag or select points and edges, or click inside a shape',
   size: 'Click a line, a circle or two items, then place the size',

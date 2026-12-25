@@ -143,7 +143,6 @@ export function useSketchEditor(
   useKeyMap(
     {
       'Backspace,CtrlCmd+Z': () => setPoints(points.slice(0, -1)),
-      Enter: () => finishShape(createShape('polyline', points), points),
       Escape: () => setPoints([]),
     },
     active && isDrawing,
@@ -184,13 +183,7 @@ export function useSketchEditor(
   ]);
 
   function addPoint(point: Point2): void {
-    if (sketchTool === 'polyline') {
-      if (points.every((other) => getDistance(other, point) > 0)) {
-        setPoints([...points, point]);
-      } else if (isOnFirstPoint(point)) {
-        finishShape(createShape(sketchTool, points), points);
-      }
-    } else if (!isDrawing) {
+    if (!isDrawing) {
       setPoints([point]);
     } else if (sketchTool === 'arc' && points.length === 1) {
       if (getDistance(points[0], point) > 0) {
@@ -198,7 +191,12 @@ export function useSketchEditor(
       }
     } else if (isDrawingTool(sketchTool)) {
       const clickedPoints = [...points, point];
-      finishShape(createShape(sketchTool, clickedPoints), clickedPoints);
+      const shape = createShape(sketchTool, clickedPoints);
+
+      if (shape) {
+        addShape(shape, clickedPoints);
+        setPoints([]);
+      }
     }
   }
 
@@ -311,17 +309,6 @@ export function useSketchEditor(
     );
   }
 
-  function finishShape(
-    shape: SketchShape | undefined,
-    clickedPoints: Point2[],
-  ): void {
-    if (shape && (shape.type !== 'polyline' || shape.points.length > 2)) {
-      addShape(shape, clickedPoints);
-      setPoints([]);
-    }
-  }
-
-  /** A polyline is only closed once the pointer is back on its first point. */
   function getPendingShapes(clickedPoints: Point2[]): SketchShape[] {
     if (sketchTool === 'trim' && cursor) {
       const edge = findEntity(sketchShapes, cursor);
@@ -331,19 +318,8 @@ export function useSketchEditor(
     if (!isDrawing || !isDrawingTool(sketchTool)) {
       return NO_SHAPES;
     }
-    if (sketchTool === 'polyline' && !isOnFirstPoint(cursor)) {
-      return clickedPoints
-        .slice(1)
-        .flatMap(
-          (point, index) =>
-            createShape('line', [clickedPoints[index], point]) ?? [],
-        );
-    }
     const shape =
-      createShape(
-        sketchTool,
-        sketchTool === 'polyline' ? points : clickedPoints,
-      ) ??
+      createShape(sketchTool, clickedPoints) ??
       // An arc is straight until its third point
       (sketchTool === 'arc' ? createShape('line', clickedPoints) : undefined);
 
@@ -358,14 +334,6 @@ export function useSketchEditor(
       : undefined;
   }
 
-  function isOnFirstPoint(point: Point2 | undefined): boolean {
-    return (
-      point !== undefined &&
-      points.length > 2 &&
-      getDistance(point, points[0]) === 0
-    );
-  }
-
   /** Position of the pointer, on what is close to it when drawing. */
   function getPoint(event: PointerEvent): Point2 | undefined {
     const point = scene && plane && scene.getPlanePoint(event, plane);
@@ -378,9 +346,7 @@ export function useSketchEditor(
       [...points, ...shapes.flatMap(getPoints)],
       scene.gridStep,
       SNAP_TOLERANCE_PX * scene.unitsPerPixel,
-      sketchTool === 'line' || sketchTool === 'polyline'
-        ? points.at(-1)
-        : undefined,
+      sketchTool === 'line' ? points.at(-1) : undefined,
     );
   }
 
@@ -508,10 +474,9 @@ export function useSketchEditor(
           selectNothing();
         }
       } else if (
-        // Anything but a polyline can also be drawn by dragging
+        // A shape can also be drawn by dragging
         point &&
         points.length === 1 &&
-        sketchTool !== 'polyline' &&
         getDistance(points[0], point) > 0
       ) {
         addPoint(point);
