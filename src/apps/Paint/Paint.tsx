@@ -68,7 +68,7 @@ export const Paint: WindowComponent = ({
   const viewportRef = useRef<HTMLDivElement>(null);
   const viewportInnerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const pendingImageRef = useRef<HTMLImageElement | null>(null);
+  const pendingImageRef = useRef<HTMLImageElement | ImageData | null>(null);
   const revisionRef = useRef<Revision>({});
   const resetToolRef = useDynamicRef(resetTool);
   const toolDescriptor = tools.find(
@@ -89,13 +89,15 @@ export const Paint: WindowComponent = ({
 
     revisionRef.current = {};
 
-    if (pendingImageRef.current) {
+    if (pendingImageRef.current instanceof ImageData) {
+      context.putImageData(pendingImageRef.current, 0, 0);
+    } else if (pendingImageRef.current) {
       context.drawImage(pendingImageRef.current, 0, 0);
-      pendingImageRef.current = null;
     } else {
       context.fillStyle = '#ffffff';
       context.fillRect(0, 0, canvasSize.width, canvasSize.height);
     }
+    pendingImageRef.current = null;
   }, [canvasSize]);
 
   // Tool sessions and the selection live outside the component. A layout effect
@@ -155,6 +157,13 @@ export const Paint: WindowComponent = ({
   }
 
   function restore(imageData: ImageData) {
+    const { height, width } = imageData;
+
+    if (height !== canvasSize.height || width !== canvasSize.width) {
+      showImage(imageData, height, width);
+      return;
+    }
+
     revisionRef.current = {};
     getCanvasContext(mainRef.current!).putImageData(imageData, 0, 0);
 
@@ -236,17 +245,8 @@ export const Paint: WindowComponent = ({
     const img = new Image();
 
     img.onload = () => {
-      resetToolRef.current();
       setUndoRedoState({ redoStack: [], undoStack: [] });
-      const fitZoom = computeFitZoom(
-        viewportRef.current!,
-        img.naturalWidth,
-        img.naturalHeight,
-      );
-      setZoom(fitZoom);
-      resetPanOffset();
-      pendingImageRef.current = img;
-      setCanvasSize({ height: img.naturalHeight, width: img.naturalWidth });
+      showImage(img, img.naturalHeight, img.naturalWidth);
       URL.revokeObjectURL(url);
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
@@ -254,6 +254,20 @@ export const Paint: WindowComponent = ({
     };
 
     img.src = url;
+  }
+
+  /** Resizes the canvas to the image, which it draws once it has its new size. */
+  function showImage(
+    image: HTMLImageElement | ImageData,
+    height: number,
+    width: number,
+  ) {
+    resetToolRef.current();
+    pendingImageRef.current = image;
+    setCanvasSize({ height, width });
+    setStatus(`${width} × ${height}`);
+    setZoom(computeFitZoom(viewportRef.current!, width, height));
+    resetPanOffset();
   }
 
   function saveImage() {

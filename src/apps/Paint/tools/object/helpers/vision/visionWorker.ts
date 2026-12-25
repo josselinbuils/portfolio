@@ -3,7 +3,7 @@ import { env, InferenceSession, Tensor } from 'onnxruntime-web/webgpu';
 import { type ObjectPoint } from '../../useObjectStore';
 import { DownloadError, loadFile } from './helpers/loadFile';
 import { pickMask, toPixelValues, upscaleMask } from './helpers/slimSam';
-import { type Backend, type ModelFiles } from './modelFiles';
+import { type Backend, type ModelFiles, type ModelName } from './modelFiles';
 
 export type VisionHandlers = typeof handlers;
 
@@ -11,8 +11,6 @@ export type VisionResponse =
   | { bytes: number; type: 'progress' }
   | { message: string; type: 'download-failure' | 'failure' }
   | { result: any; type: 'result'; uuid: string };
-
-type Sessions = Record<'decoder' | 'encoder' | 'inpainter', InferenceSession>;
 
 type VisionRequest = {
   args: unknown[];
@@ -22,7 +20,7 @@ type VisionRequest = {
 
 const handlers = { encode, fill, load, segment };
 let embeddings: InferenceSession.OnnxValueMapType;
-let sessions: Sessions;
+const sessions = {} as Record<ModelName, InferenceSession>;
 
 self.addEventListener('message', ({ data }: MessageEvent<VisionRequest>) => {
   void handle(data);
@@ -84,10 +82,14 @@ async function handle({ args, name, uuid }: VisionRequest): Promise<void> {
   }
 }
 
-async function load(backend: Backend, files: ModelFiles): Promise<void> {
-  const [runtime, decoder, encoder, inpainter] = await Promise.all(
-    [files.runtime, files.decoder, files.encoder, files.inpainter].map((file) =>
-      loadFile(file, (bytes) => respond({ bytes, type: 'progress' })),
+async function load(
+  backend: Backend,
+  files: ModelFiles,
+  models: ModelName[],
+): Promise<void> {
+  const [runtime, ...contents] = await Promise.all(
+    (['runtime', ...models] as const).map((name) =>
+      loadFile(files[name], (bytes) => respond({ bytes, type: 'progress' })),
     ),
   );
   const options = {
@@ -98,11 +100,9 @@ async function load(backend: Backend, files: ModelFiles): Promise<void> {
   env.wasm.numThreads = 1;
   env.wasm.wasmBinary = runtime;
 
-  sessions = {
-    decoder: await InferenceSession.create(decoder, options),
-    encoder: await InferenceSession.create(encoder, options),
-    inpainter: await InferenceSession.create(inpainter, options),
-  };
+  for (const [index, model] of models.entries()) {
+    sessions[model] = await InferenceSession.create(contents[index], options);
+  }
   env.wasm.wasmBinary = undefined;
 }
 

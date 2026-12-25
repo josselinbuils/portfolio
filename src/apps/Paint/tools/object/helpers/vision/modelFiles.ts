@@ -16,12 +16,9 @@ export type ModelFile = {
   url: string;
 };
 
-export type ModelFiles = {
-  decoder: ModelFile;
-  encoder: ModelFile;
-  inpainter: ModelFile;
-  runtime: ModelFile;
-};
+export type ModelFiles = Record<'runtime' | ModelName, ModelFile>;
+
+export type ModelName = 'decoder' | 'encoder' | 'inpainter';
 
 const commonFiles = {
   inpainter: {

@@ -20,6 +20,7 @@ import {
   getDownloadFailure,
   MODEL_CACHE,
   modelFiles,
+  type ModelName,
 } from './modelFiles';
 
 const ENCODER_SIZE = 1024;
@@ -32,7 +33,7 @@ const calls = new Map<string, Deferred<any>>();
 let backend: Backend | undefined;
 let consent: Deferred<void> | undefined;
 let encodedRevision: Revision | undefined;
-let start: Promise<void> | undefined;
+let loadedModels = new Set<ModelName>();
 let worker: undefined | Worker;
 
 export function acceptDownload(): void {
@@ -100,12 +101,13 @@ export async function segment(
 }
 
 /** Loads the models, after asking the user when they must be downloaded. */
-export function startVision(): Promise<void> {
-  start ??= load().catch((error: unknown) => {
+export async function startVision(models: ModelName[]): Promise<void> {
+  try {
+    await load(models.filter((model) => !loadedModels.has(model)));
+  } catch (error) {
     stop(error as Error);
     throw error;
-  });
-  return start;
+  }
 }
 
 export function stopVision(): void {
@@ -132,6 +134,19 @@ function createCanvas(width: number, height: number): HTMLCanvasElement {
   canvas.width = width;
 
   return canvas;
+}
+
+function createWorker(): Worker {
+  const newWorker = new Worker(new URL('./visionWorker.ts', import.meta.url), {
+    type: 'module',
+  });
+
+  newWorker.addEventListener('error', () =>
+    stop(new Error(getDownloadFailure())),
+  );
+  newWorker.addEventListener('message', handleMessage);
+
+  return newWorker;
 }
 
 async function detectBackend(): Promise<Backend> {
@@ -163,13 +178,18 @@ function handleMessage({ data }: MessageEvent<VisionResponse>): void {
   stop(new Error(data.message));
 }
 
-async function load(): Promise<void> {
+async function load(models: ModelName[]): Promise<void> {
+  if (models.length === 0) {
+    return;
+  }
+
   backend ??= await detectBackend();
 
   const cache = await caches.open(MODEL_CACHE);
+  const files = modelFiles[backend];
   let downloadSize = 0;
 
-  for (const file of Object.values(modelFiles[backend])) {
+  for (const file of [files.runtime, ...models.map((model) => files[model])]) {
     if (!(await cache.match(file.url))) {
       downloadSize += getDownloadBytes(file);
     }
@@ -184,12 +204,9 @@ async function load(): Promise<void> {
   }
 
   useObjectStore.setState({ status: 'loading' });
-  worker = new Worker(new URL('./visionWorker.ts', import.meta.url), {
-    type: 'module',
-  });
-  worker.addEventListener('error', () => stop(new Error(getDownloadFailure())));
-  worker.addEventListener('message', handleMessage);
-  await call('load', backend, modelFiles[backend]);
+  worker ??= createWorker();
+  await call('load', backend, files, models);
+  models.forEach((model) => loadedModels.add(model));
 }
 
 function readPixels(
@@ -226,6 +243,6 @@ function stop(error: Error): void {
   calls.clear();
   consent = undefined;
   encodedRevision = undefined;
-  start = undefined;
+  loadedModels = new Set();
   worker = undefined;
 }

@@ -13,6 +13,7 @@ import { cutOutSelection } from '../selection/utils/deleteSelection';
 import { dragSelection } from '../selection/utils/dragSelection';
 import { liftDropped } from '../selection/utils/liftDropped';
 import { selectMask } from '../selection/utils/selectMask';
+import { type ModelName } from './helpers/vision/modelFiles';
 import {
   fillHole,
   segment,
@@ -22,6 +23,7 @@ import {
 import { type ObjectPoint, useObjectStore } from './useObjectStore';
 
 const POINT_RADIUS_PX = 8;
+const WAND_MODELS: ModelName[] = ['decoder', 'encoder', 'inpainter'];
 
 export const objectDescriptor = {
   deleteContent: (data) => void eraseSelection(data),
@@ -95,7 +97,7 @@ async function fillSelection(
 
   if (!liftDropped(data)) {
     const revision = getRevision();
-    const filling = await run('filling', retry, () =>
+    const filling = await run('filling', WAND_MODELS, retry, () =>
       fillHole(mainCanvas, selection),
     );
 
@@ -140,13 +142,14 @@ function handleObject(event: MouseEvent, data: ToolListenerData): void {
 /** Runs a task once the models are there. `retry` is offered if it fails. */
 async function run<T>(
   status: 'filling' | 'segmenting',
+  models: ModelName[],
   retry: (() => void) | undefined,
   task: () => Promise<T>,
 ): Promise<T | undefined> {
   useObjectStore.setState({ failure: null });
 
   try {
-    await startVision();
+    await startVision(models);
     useObjectStore.setState({ status });
     return await task();
   } catch (error) {
@@ -194,6 +197,7 @@ async function segmentPoints(data: ToolListenerData): Promise<void> {
 
   await run(
     'segmenting',
+    WAND_MODELS,
     () => void segmentPoints(data),
     async () => {
       let mask: Uint8Array | undefined;
@@ -214,7 +218,8 @@ async function segmentPoints(data: ToolListenerData): Promise<void> {
 }
 
 function setPoints(points: ObjectPoint[], data: ToolListenerData): void {
-  if (useObjectStore.getState().status === 'filling') {
+  // Points can be added while the ones before are being looked at
+  if (!segmenting && useObjectStore.getState().status !== 'idle') {
     return;
   }
 
