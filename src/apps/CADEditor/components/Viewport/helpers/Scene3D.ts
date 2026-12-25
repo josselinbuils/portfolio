@@ -32,11 +32,11 @@ import {
   type SketchEntity,
   type SketchShape,
 } from '../../../types/Feature';
+import { type MeasuredItem } from '../../../types/Measure';
 import { type Body, type MeshGroup, type Plane } from '../../../types/Model';
 import {
   type BodySelection,
   type ProfileSelection,
-  type Selection,
 } from '../../../types/Selection';
 import {
   createPlane,
@@ -69,15 +69,19 @@ const EMPTY_VIEW_SIZE = 60;
 /** Number of small flat faces above which a body is seen as made of facets. */
 const FACETS_MIN = 300;
 const FIT_MARGIN = 1.6;
+const POINT_TOLERANCE_PX = 9;
 
 export type Highlight = {
   isHovered: boolean;
   item: BodySelection;
 };
 
-export type PickFilter = 'all' | 'body' | 'edge' | 'plane' | 'profile';
+/** Everything can be measured, even the ends of the edges. */
+export type PickFilter =
+  'all' | 'body' | 'edge' | 'measure' | 'plane' | 'profile';
 
-export type PickResult = Selection | { kind: 'plane'; plane: BasePlane };
+export type PickResult =
+  MeasuredItem | ProfileSelection | { kind: 'plane'; plane: BasePlane };
 
 /**
  * An entity is defined when its constraints leave it no way to move, projected
@@ -363,7 +367,7 @@ export class Scene3D {
     // What is on the surface is not always in front of it
     const margin = 2 * EDGE_TOLERANCE_PX * this.unitsPerPixel;
 
-    if (filter === 'all' || filter === 'edge') {
+    if (['all', 'edge', 'measure'].includes(filter)) {
       const edgeHit = raycaster
         .intersectObjects<BodyEdges>(
           children.filter((object) => object instanceof BodyEdges),
@@ -372,12 +376,15 @@ export class Scene3D {
 
       if (edgeHit && edgeHit.distance < faceDistance + margin) {
         const { body } = edgeHit.object;
+        const index = findGroup(body.edges, edgeHit.faceIndex! * 2);
+        const point =
+          filter === 'measure'
+            ? this.pickEnd(event, body, body.edges[index])
+            : undefined;
 
-        return {
-          bodyId: body.id,
-          index: findGroup(body.edges, edgeHit.faceIndex! * 2),
-          kind: 'edge',
-        };
+        return point
+          ? { kind: 'point', point }
+          : { bodyId: body.id, index, kind: 'edge' };
       }
     }
 
@@ -640,6 +647,29 @@ export class Scene3D {
     this.camera.updateMatrixWorld();
     this.listeners.forEach((listener) => listener());
     this.requestRender();
+  }
+
+  /** End of an edge under the pointer. A closed edge has none. */
+  private pickEnd(
+    { clientX, clientY }: MouseEvent,
+    { lines }: Body,
+    { count, start }: MeshGroup,
+  ): Point3 | undefined {
+    const { left, top } = this.container.getBoundingClientRect();
+    const ends = [start, start + count - 1].map(
+      (index) => [...lines.subarray(index * 3, index * 3 + 3)] as Point3,
+    );
+
+    if (ends[0].join() === ends[1].join()) {
+      return;
+    }
+    return ends.find((end) => {
+      const [x, y] = this.projectPoint(end);
+
+      return (
+        Math.hypot(clientX - left - x, clientY - top - y) < POINT_TOLERANCE_PX
+      );
+    });
   }
 
   private pickProfile(

@@ -6,6 +6,7 @@ import {
   type SketchShape,
   type SketchSize,
 } from '../types/Feature';
+import { type Measure, type MeasuredItem } from '../types/Measure';
 import { type Model } from '../types/Model';
 import { type Selection } from '../types/Selection';
 import { createHistory, type History } from '../utils/history';
@@ -26,6 +27,8 @@ type CADState = {
   isPickingPlane: boolean;
   isSelectingBodies: boolean;
   isWireframe: boolean;
+  /** Items being measured, only while the tool is open. */
+  measurement?: { items: MeasuredItem[]; result?: Measure };
   message?: string;
   /** Undefined until the kernel is loaded. */
   model?: Model;

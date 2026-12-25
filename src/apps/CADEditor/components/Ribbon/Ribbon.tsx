@@ -25,6 +25,7 @@ import {
   redoLast,
   selectSketchTool,
   startFeature,
+  toggleMeasuring,
   undoLast,
 } from '../../store/actions';
 import { type StartableType } from '../../store/createFeature';
@@ -76,7 +77,8 @@ const CONSTRAINTS: ConstraintType[] = [
 ];
 
 export const Ribbon: FunctionComponent = () => {
-  const { draft, history, isPickingPlane, sketchTool } = useCADStore();
+  const { draft, history, isPickingPlane, measurement, sketchTool } =
+    useCADStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
 
@@ -172,6 +174,18 @@ export const Ribbon: FunctionComponent = () => {
         <>
           <Group label="Create">{renderFeatureTools(CREATION_TOOLS)}</Group>
           <Group label="Modify">{renderFeatureTools(MODIFICATION_TOOLS)}</Group>
+          <Group label="Inspect">
+            <button
+              aria-pressed={measurement !== undefined}
+              className={classes.tool}
+              onClick={toggleMeasuring}
+              title="Measure (I)"
+              type="button"
+            >
+              <Icon name="measure" />
+              Measure
+            </button>
+          </Group>
         </>
       )}
       <Group className={classes.end} label="History">

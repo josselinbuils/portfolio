@@ -6,6 +6,7 @@ import { type ConstraintType } from '../utils/sketchConstraints';
 export type IconName =
   | 'circle'
   | 'line'
+  | 'measure'
   | 'polyline'
   | 'rectangle'
   | 'select'
@@ -103,6 +104,16 @@ const ICONS: Record<IconName, ComponentChildren> = {
       <path d="M5 19L19 5" {...ACCENT_LINE} />
       <circle cx="5" cy="19" fill="currentColor" r="1.3" />
       <circle cx="19" cy="5" fill="currentColor" r="1.3" />
+    </>
+  ),
+  measure: (
+    <>
+      <path d="M2.5 15.5l13-13 6 6-13 13z" {...ACCENT} />
+      <path
+        d="M6 12l2.5 2.5M9 9l3.5 3.5M12 6l2.5 2.5"
+        {...ACCENT_LINE}
+        strokeWidth="1.8"
+      />
     </>
   ),
   midpoint: (

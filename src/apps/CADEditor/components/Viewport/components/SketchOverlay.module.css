@@ -65,6 +65,13 @@
   pointer-events: none;
 }
 
+/* Readable on a body of any color as well as on the background */
+.measure {
+  filter: drop-shadow(0 0 0.1rem black) drop-shadow(0 0 0.1rem black);
+  stroke: white;
+  stroke-width: 2;
+}
+
 .projected {
   fill: #c9a0ff;
 }

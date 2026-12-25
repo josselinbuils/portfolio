@@ -10,6 +10,7 @@ let worker: Worker | undefined;
 export const kernelClient: Kernel = {
   exportFile: async (...args) => exec('exportFile', args),
   findRounding: async (...args) => exec('findRounding', args),
+  measure: async (...args) => exec('measure', args),
   rebuild: async (...args) => exec('rebuild', args),
 };
 

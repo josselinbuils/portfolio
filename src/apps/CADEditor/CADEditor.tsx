@@ -20,6 +20,7 @@ import {
   redoLast,
   selectSketchTool,
   startFeature,
+  toggleMeasuring,
   undoLast,
 } from './store/actions';
 import { useCADStore } from './store/useCADStore';
@@ -63,6 +64,7 @@ const CADEditor: WindowComponent = ({
         : {
             E: ignoreTyping(() => startFeature('extrude')),
             F: ignoreTyping(() => startFeature('fillet')),
+            I: ignoreTyping(toggleMeasuring),
             M: ignoreTyping(() => startFeature('move')),
             S: ignoreTyping(() => startFeature('sketch')),
           }),

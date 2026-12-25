@@ -18,6 +18,7 @@ import { getBodyName } from '../../utils/features';
 import fieldClasses from '../Field.module.css';
 import { Icon } from '../Icon';
 import { NumberField } from '../NumberField';
+import { MeasurePanel } from './components/MeasurePanel';
 import { MIN_LENGTH } from './constants';
 import classes from './FeaturePanel.module.css';
 
@@ -79,7 +80,7 @@ const OPERATIONS = [
 export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
   active,
 }) => {
-  const { draft, history, isPickingPlane, model } = useCADStore();
+  const { draft, history, isPickingPlane, measurement, model } = useCADStore();
   const feature = draft?.present;
   const featureId = feature?.id;
   const formRef = useRef<HTMLFormElement>(null);
@@ -118,6 +119,9 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
         </div>
       </div>
     );
+  }
+  if (measurement) {
+    return <MeasurePanel {...measurement} />;
   }
   if (!feature || feature.type === 'import' || feature.type === 'sketch') {
     return null;

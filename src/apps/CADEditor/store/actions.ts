@@ -13,6 +13,7 @@ import {
   type SketchEntity,
   type SketchShape,
 } from '../types/Feature';
+import { type MeasuredItem } from '../types/Measure';
 import { type Selection } from '../types/Selection';
 import { applyDraft, getBodyName, isVisible } from '../utils/features';
 import {
@@ -53,6 +54,7 @@ const IDLE = {
   ...NOTHING_SELECTED,
   draft: undefined,
   isPickingPlane: false,
+  measurement: undefined,
   message: undefined,
 };
 
@@ -73,6 +75,11 @@ useCADStore.subscribe((state, previousState) => {
     state.toggledIds !== previousState.toggledIds
   ) {
     save();
+
+    // What was measured may have changed
+    if (state.measurement) {
+      setState({ measurement: { items: [] } });
+    }
   }
 });
 
@@ -226,6 +233,7 @@ export function escape(): void {
     draft,
     editedSize,
     isPickingPlane,
+    measurement,
     selectedConstraintIndex,
     selectedEntities,
     sketchTool,
@@ -241,7 +249,9 @@ export function escape(): void {
     } else if (draft.past.length === 0) {
       cancelDraft();
     }
-  } else if (draft || isPickingPlane) {
+  } else if (measurement && measurement.items.length > 0) {
+    void measureItems([]);
+  } else if (draft || isPickingPlane || measurement) {
     cancelDraft();
   } else {
     setState({
@@ -404,11 +414,18 @@ export function selectEntity(entity: SketchEntity): void {
 }
 
 export function selectItem(
-  item: Selection | undefined,
+  item: MeasuredItem | Selection | undefined,
   isAdding: boolean,
 ): void {
-  const { draft, history, model, selection } = getState();
+  const { draft, history, measurement, model, selection } = getState();
   const feature = draft?.present;
+
+  if (measurement || item?.kind === 'point') {
+    if (item?.kind !== 'profile') {
+      measureItem(item);
+    }
+    return;
+  }
 
   if (item?.kind === 'profile' && feature && 'sketchId' in feature) {
     const { index } = item;
@@ -554,6 +571,19 @@ export function startSketch(support: BasePlane | Selection): void {
   }
 }
 
+/** Starts with what is selected. */
+export function toggleMeasuring(): void {
+  if (getState().measurement) {
+    cancelDraft();
+    return;
+  }
+  confirmDraft();
+  const items = getState().selection.filter((item) => item.kind !== 'profile');
+
+  setState({ ...IDLE, selectedFeatureId: undefined, selection: [] });
+  void measureItems(items.slice(0, 2));
+}
+
 export function toggleSuppressed(featureId: string): void {
   const { history } = getState();
 
@@ -660,6 +690,37 @@ function getTimeline(): Feature[] {
   return feature?.type === 'sketch'
     ? features.slice(0, features.indexOf(feature) + 1)
     : features;
+}
+
+/** The second item is measured from the first one, and a third one starts over. */
+function measureItem(item: MeasuredItem | undefined): void {
+  const { items = [] } = getState().measurement ?? {};
+  const key = JSON.stringify(item);
+  const others = items.filter((other) => JSON.stringify(other) !== key);
+
+  if (!item) {
+    void measureItems([]);
+  } else if (others.length < items.length) {
+    void measureItems(others);
+  } else {
+    void measureItems(items.length < 2 ? [...items, item] : [item]);
+  }
+}
+
+async function measureItems(items: MeasuredItem[]): Promise<void> {
+  const measurement = { items };
+  setState({ measurement });
+
+  try {
+    const result = await kernelClient.measure(items);
+
+    // Nothing else was clicked meanwhile
+    if (getState().measurement === measurement) {
+      setState({ measurement: { items, result } });
+    }
+  } catch (error) {
+    showError(error);
+  }
 }
 
 function moveInHistory(move: <T>(history: History<T>) => History<T>): void {

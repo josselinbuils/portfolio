@@ -39,6 +39,7 @@ import { getClosedShapes } from '../../utils/sketchProfile';
 import { resolveEdge } from '../../utils/topologyRefs';
 import { AxisPicker } from './components/AxisPicker';
 import { DistanceArrow } from './components/DistanceArrow';
+import { MeasureOverlay } from './components/MeasureOverlay';
 import { MoveHandles } from './components/MoveHandles';
 import { SketchOverlay } from './components/SketchOverlay';
 import { ViewCube } from './components/ViewCube';
@@ -68,6 +69,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     isPickingPlane,
     isSelectingBodies,
     isWireframe,
+    measurement,
     model,
     selection,
     sketchTool,
@@ -218,9 +220,8 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
 
   useEffect(() => {
     const bodies = model?.pickableBodies ?? model?.bodies ?? [];
-    const items: Highlight['item'][] = selection.filter(
-      (item) => item.kind !== 'profile',
-    );
+    const chosenItems: PickResult[] = measurement?.items ?? selection;
+    const items = chosenItems.filter(isHighlighted);
 
     if (feature && 'edges' in feature) {
       feature.edges.forEach((ref) => {
@@ -236,13 +237,13 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     const highlights = items.map((item) => ({ isHovered: false, item }));
 
     scene?.setHighlights(
-      hovered && hovered.kind !== 'plane' && hovered.kind !== 'profile'
+      hovered && isHighlighted(hovered)
         ? [...highlights, { isHovered: true, item: hovered }]
         : highlights,
       bodies,
       hovered?.kind === 'plane' ? hovered.plane : undefined,
     );
-  }, [feature, hovered, model, scene, selection]);
+  }, [feature, hovered, measurement, model, scene, selection]);
 
   useKeyMap(
     {
@@ -277,6 +278,11 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     if (profileSketch && getClosedShapes(profileSketch.shapes).length > 1) {
       return 'Click the parts of the sketch to use or leave out';
     }
+    if (measurement) {
+      return isSelectingBodies
+        ? 'Click a body, then another one to measure between them'
+        : 'Click a face, an edge or a corner, then another one to measure between them';
+    }
     if (features.length === 0) {
       return 'Start with a sketch, or import a STEP or STL file';
     }
@@ -310,8 +316,10 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
       const result = pick(event);
 
       if (isPickingPlane) {
-        if (result) {
-          startSketch(result.kind === 'plane' ? result.plane : result);
+        if (result?.kind === 'plane') {
+          startSketch(result.plane);
+        } else if (result?.kind === 'face') {
+          startSketch(result);
         }
       } else if (result?.kind !== 'plane') {
         selectItem(result, event.ctrlKey || event.metaKey || event.shiftKey);
@@ -333,6 +341,9 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
         'profile',
         sketches.filter(({ id }) => id === profileSketch.id),
       );
+    }
+    if (measurement) {
+      return scene?.pick(event, isSelectingBodies ? 'body' : 'measure');
     }
     return scene?.pick(
       event,
@@ -401,6 +412,14 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
           feature={feature}
           onChange={(change, isFirst) => updateDraft(change, !isFirst)}
           pivot={model.pivot}
+          scene={scene}
+        />
+      )}
+      {scene && measurement && (
+        <MeasureOverlay
+          distances={measurement.result?.distances ?? []}
+          hovered={hovered}
+          items={measurement.items}
           scene={scene}
         />
       )}
@@ -479,6 +498,10 @@ function getProfiles(sketchId: string, items: PickResult[]): number[] {
   return items.flatMap((item) =>
     item.kind === 'profile' && item.sketchId === sketchId ? [item.index] : [],
   );
+}
+
+function isHighlighted(item: PickResult): item is Highlight['item'] {
+  return ['body', 'edge', 'face'].includes(item.kind);
 }
 
 function reloadKernel(): void {

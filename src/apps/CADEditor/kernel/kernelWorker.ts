@@ -15,10 +15,12 @@ import {
   type FeatureType,
   type FileFormat,
 } from '../types/Feature';
+import { type Measure, type MeasuredItem } from '../types/Measure';
 import { type Body, type Model, type Pivot } from '../types/Model';
 import { applyFeature, type KernelState } from './helpers/applyFeature';
 import { FeatureError } from './helpers/FeatureError';
 import { findRounding } from './helpers/findRounding';
+import { measure } from './helpers/measure';
 import { meshShape } from './helpers/meshShape';
 import { rebuildTimeline, type TimelineStep } from './helpers/rebuildTimeline';
 
@@ -64,6 +66,10 @@ const kernel = {
         .map((face) => findRounding(steps, bodyId, face))
         .find((id) => id !== undefined),
     );
+  },
+
+  measure(items: MeasuredItem[]): Promise<Measure> {
+    return Promise.resolve(measure(getBodies(steps), items));
   },
 
   /** Also gives what the feature being created or edited needs to be shown. */
