@@ -1,7 +1,7 @@
 import { type FunctionComponent } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 
-import classes from '../FeaturePanel.module.css';
+import classes from './Field.module.css';
 
 export type NumberFieldProps = {
   /** Lets the user type the value straight away. */

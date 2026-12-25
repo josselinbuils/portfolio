@@ -14,9 +14,9 @@ import {
   type FeatureType,
 } from '../../types/Feature';
 import { getBodyName } from '../../utils/features';
+import fieldClasses from '../Field.module.css';
 import { Icon } from '../Icon';
-import { NumberField } from './components/NumberField';
-import { SketchFields } from './components/SketchFields';
+import { NumberField } from '../NumberField';
 import { MIN_LENGTH } from './constants';
 import classes from './FeaturePanel.module.css';
 
@@ -64,7 +64,7 @@ const NUMBERS: Record<FeatureType, NumberConfig[]> = {
     { key: 'rotationZ', label: 'Rotation Z', unit: '°' },
   ],
   revolve: [{ key: 'angle', label: 'Angle', max: 360, min: 1, unit: '°' }],
-  sketch: [{ key: 'offset', label: 'Plane offset' }],
+  sketch: [],
   sphere: [DIAMETER, ...POSITION],
 };
 
@@ -118,7 +118,7 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
       </div>
     );
   }
-  if (!feature || feature.type === 'import') {
+  if (!feature || feature.type === 'import' || feature.type === 'sketch') {
     return null;
   }
 
@@ -173,7 +173,7 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
     onChange: (value: string) => void,
   ): ComponentChildren {
     return (
-      <label className={classes.field}>
+      <label className={fieldClasses.field}>
         {label}
         <select
           onChange={({ currentTarget }) => onChange(currentTarget.value)}
@@ -215,7 +215,7 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
           (value) => setValue('sketchId', value),
         )}
       {'edges' in feature && (
-        <p className={classes.field}>
+        <p className={fieldClasses.field}>
           Edges
           <span>
             {feature.edges.length > 0
@@ -236,7 +236,7 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
         feature.type === 'extrude' &&
         feature.throughAll ? null : (
           <NumberField
-            isFocused={active && fieldIndex === 0 && feature.type !== 'sketch'}
+            isFocused={active && fieldIndex === 0}
             key={key}
             onChange={(value) => setValue(key, value)}
             value={(feature as unknown as Record<string, number>)[key]}
@@ -244,7 +244,6 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
           />
         ),
       )}
-      {feature.type === 'sketch' && <SketchFields sketch={feature} />}
       {feature.type === 'revolve' &&
         renderSelect(
           'Axis',
@@ -280,7 +279,7 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
           (value) => setValue('toolId', value),
         )}
       {feature.type === 'extrude' && feature.operation === 'cut' && (
-        <label className={classes.field}>
+        <label className={fieldClasses.field}>
           Through all
           <input
             checked={feature.throughAll}

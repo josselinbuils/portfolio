@@ -37,72 +37,6 @@
   background: hsl(from var(--cad-danger) h s l / 14%);
 }
 
-.field {
-  display: grid;
-  align-items: center;
-  margin: 0;
-  color: var(--cad-text-muted);
-
-  grid-template-columns: 1fr 13rem;
-
-  span {
-    color: var(--cad-text);
-  }
-
-  [type='checkbox'] {
-    width: 1.6rem;
-    height: 1.6rem;
-    margin: 0;
-
-    accent-color: var(--cad-accent);
-  }
-
-  [type='number'],
-  select {
-    font: inherit;
-    box-sizing: border-box;
-    width: 100%;
-    height: 2.6rem;
-    padding: 0 var(--spacing-8);
-    color: var(--cad-text);
-    border: 0.1rem solid var(--cad-border-strong);
-    border-radius: var(--radius-4);
-    outline: none;
-    background: rgb(0 0 0 / 25%);
-
-    &:focus {
-      border-color: var(--cad-accent);
-    }
-
-    &[aria-invalid='true'] {
-      border-color: var(--cad-danger);
-    }
-  }
-
-  [type='number'] {
-    font-family: var(--cad-font-data), monospace;
-    text-align: right;
-
-    appearance: textfield;
-
-    &::-webkit-inner-spin-button {
-      display: none;
-    }
-  }
-
-  option {
-    background: var(--cad-bg);
-  }
-}
-
-.input {
-  display: grid;
-  align-items: center;
-  gap: var(--spacing-8);
-
-  grid-template-columns: 1fr 2.2rem;
-}
-
 .note {
   margin: 0;
   color: var(--cad-text-muted);
@@ -128,22 +62,6 @@
   box-shadow: 0 0.6rem 2.4rem rgb(0 0 0 / 40%);
 
   scrollbar-width: thin;
-}
-
-.subtitle {
-  font-size: inherit;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 0;
-  padding-top: var(--spacing-8);
-  text-transform: capitalize;
-  border-top: 0.1rem solid var(--cad-border);
-
-  button {
-    width: 2.6rem;
-    height: 2.6rem;
-  }
 }
 
 .title {

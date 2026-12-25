@@ -16,6 +16,7 @@ import {
 import { useCADStore } from '../../store/useCADStore';
 import { applyDraft } from '../../utils/features';
 import { Icon } from '../Icon';
+import { SketchDetails } from './components/SketchDetails';
 import classes from './Timeline.module.css';
 
 /** Every operation of the document, in the order they are applied. */
@@ -77,6 +78,9 @@ export const Timeline: FunctionComponent = () => {
           <span className={classes.busy} role="status">
             Rebuilding…
           </span>
+        )}
+        {draftFeature?.type === 'sketch' && (
+          <SketchDetails sketch={draftFeature} />
         )}
         {selectedFeature && (
           <>
