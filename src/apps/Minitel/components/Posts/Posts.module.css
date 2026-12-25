@@ -1,0 +1,153 @@
+.dialling {
+  margin: 1.25em 0;
+
+  &::after {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    margin-left: 0.5em;
+    content: '';
+    vertical-align: -0.1em;
+    background: var(--white);
+    animation: blink 1s steps(2, jump-none) infinite;
+  }
+}
+
+.lines,
+.tiles {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  animation: draw 0.7s steps(28);
+
+  button {
+    width: 100%;
+    text-align: left;
+    box-shadow: none;
+
+    &,
+    &:hover {
+      color: inherit;
+      background: none;
+    }
+
+    &:hover .title {
+      color: var(--yellow);
+    }
+  }
+}
+
+.lines button {
+  display: grid;
+  grid-template-columns: 4em minmax(0, 1fr);
+  padding: 0.3em 0;
+  column-gap: 1em;
+}
+
+.points {
+  text-align: right;
+  color: var(--green);
+}
+
+.facts {
+  grid-column: 2;
+  overflow-wrap: anywhere;
+  color: var(--cyan);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18em, 1fr));
+  gap: 1.25em 0.75em;
+
+  button {
+    display: block;
+    padding: 0;
+  }
+
+  &.preview {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .title {
+    display: -webkit-box;
+    overflow: hidden;
+    margin-top: 0.25em;
+
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+}
+
+.picture {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: #1c1c1c;
+
+  aspect-ratio: 4 / 3;
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 42%;
+  }
+}
+
+.count,
+.score {
+  position: absolute;
+  right: 0;
+  padding: 0 0.5em;
+  background: black;
+}
+
+.count {
+  top: 0;
+  color: var(--magenta);
+}
+
+.score {
+  bottom: 0;
+  color: var(--green);
+}
+
+.text {
+  display: block;
+  padding: 0.5em;
+  color: var(--cyan);
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* The line sends what the screen can show from its top to its bottom */
+@keyframes draw {
+  from {
+    clip-path: inset(0 0 100%);
+  }
+
+  to {
+    clip-path: inset(0 0 calc(100% - 100cqh));
+  }
+}
+
+@container (width < 60rem) {
+  .tiles,
+  .tiles.preview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialling::after,
+  .lines,
+  .tiles {
+    animation: none;
+  }
+}

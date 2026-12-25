@@ -1,0 +1,130 @@
+import cn from 'classnames';
+import { useState } from 'preact/hooks';
+
+import { Window } from '@/platform/components/Window/Window';
+import { type WindowComponent } from '@/platform/components/Window/WindowComponent';
+import { useKeyMap } from '@/platform/hooks/useKeyMap';
+import { useStoredState } from '@/platform/hooks/useStoredState';
+
+import { Contents } from './components/Contents/Contents';
+import { Post } from './components/Post/Post';
+import { PostList } from './components/PostList/PostList';
+import { findList } from './helpers/findList';
+import { type MinitelPost } from './interfaces/MinitelPost';
+import classes from './Minitel.module.css';
+import { type PostListId, type SiteId, SITES } from './sites';
+
+type Reading = { index: number; posts: MinitelPost[]; site: SiteId };
+
+const Minitel: WindowComponent = ({
+  active,
+  windowRef,
+  ...injectedWindowProps
+}) => {
+  const [isPostOpen, setIsPostOpen] = useState(false);
+  /** The contents are shown without any. */
+  const [list, setList] = useState<PostListId>();
+  /** Last post opened, among the ones it was in. */
+  const [reading, setReading] = useState<Reading>();
+  const [screen, setScreen] = useStoredState('minitel-screen');
+
+  const { index = 0, posts = [] } = reading ?? {};
+  const lastPost = posts.at(index);
+  const listProps = {
+    lastPost,
+    onDial: (code: string) => setList(findList(code)),
+    onOpenList: setList,
+    onOpenPost: (newPosts: MinitelPost[], newIndex: number, site: SiteId) => {
+      setReading({ index: newIndex, posts: newPosts, site });
+      setIsPostOpen(true);
+    },
+  };
+
+  useKeyMap(
+    {
+      ArrowLeft: () => turn(-1),
+      ArrowRight: () => turn(1),
+    },
+    active && isPostOpen,
+  );
+  useKeyMap(
+    { Escape: () => (isPostOpen ? setIsPostOpen(false) : setList(undefined)) },
+    active && (isPostOpen || list !== undefined),
+  );
+
+  function turn(step: -1 | 1) {
+    if (reading && posts[index + step]) {
+      setReading({ ...reading, index: index + step });
+    }
+  }
+
+  return (
+    <Window
+      active={active}
+      className={classes.window}
+      minHeight={680}
+      minWidth={720}
+      ref={windowRef}
+      title="Minitel"
+      titleBarContent={
+        <div aria-label="Screen" className={classes.switch} role="group">
+          {(['grey', 'color'] as const).map((name) => (
+            <button
+              aria-pressed={name === (screen ?? 'color')}
+              key={name}
+              onClick={() => setScreen(name)}
+              // The page keeps the focus
+              onMouseDown={(event) => event.preventDefault()}
+              type="button"
+            >
+              {name === 'grey' ? 'Grey' : 'Colour'}
+            </button>
+          ))}
+        </div>
+      }
+      titleClassName={classes.titleBar}
+      {...injectedWindowProps}
+    >
+      <div className={classes.terminal}>
+        <div className={classes.front}>
+          <div className={classes.bezel}>
+            <div className={classes.tube}>
+              <div
+                className={cn(classes.screen, {
+                  [classes.grey]: screen === 'grey',
+                })}
+              >
+                <Contents
+                  {...listProps}
+                  isBehind={isPostOpen || list !== undefined}
+                />
+                {list && (
+                  <PostList
+                    {...listProps}
+                    isBehind={isPostOpen}
+                    key={Object.values(list).join('/')}
+                    list={list}
+                    onClose={() => setList(undefined)}
+                  />
+                )}
+                {isPostOpen && reading && lastPost && (
+                  <Post
+                    key={lastPost.id}
+                    onClose={() => setIsPostOpen(false)}
+                    onNext={posts[index + 1] && (() => turn(1))}
+                    onPrevious={posts[index - 1] && (() => turn(-1))}
+                    position={`${index + 1}/${posts.length}`}
+                    post={lastPost}
+                    siteName={SITES[reading.site].name}
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Window>
+  );
+};
+
+export default Minitel;

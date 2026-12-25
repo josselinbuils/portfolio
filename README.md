@@ -21,7 +21,7 @@ taskbar, and a set of apps written from scratch.
 | DICOMViewer | A medical image viewer: slices, a tilted cut linked to 3 planes, 3D views from skin to bones     |
 | MP3Player   | A royalty-free music player backed by the Jamendo API, with 16 Winamp-inspired themes            |
 | Paint       | A raster image editor: shapes, lasso, text, and in-browser AI to erase objects or enlarge images |
-| Reddit      | Reddit in pictures on a Minitel, the French terminal of the 1980s: type 3615 and a subreddit     |
+| Minitel     | Reddit in pictures and Hacker News on a Minitel, the French terminal of the 1980s                |
 
 DICOMViewer needs WebGPU: without it, a message replaces its content.
 
@@ -61,7 +61,7 @@ The server reads a `config.json` file at the repository root (validated against
 ```
 
 The Reddit credentials are those of a "script" app (password grant). With placeholder values the desktop still runs;
-only MP3Player and Reddit fail to load their content.
+only MP3Player and the Reddit part of Minitel fail to load their content.
 
 ### Commands
 

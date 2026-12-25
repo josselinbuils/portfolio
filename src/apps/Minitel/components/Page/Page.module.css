@@ -1,0 +1,9 @@
+.page {
+  position: absolute;
+  overflow-y: auto;
+  outline: none;
+  background: black;
+  inset: 0;
+
+  isolation: isolate;
+}

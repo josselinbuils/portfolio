@@ -1,0 +1,35 @@
+.menu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em;
+  margin: 0.75em;
+
+  nav {
+    display: contents;
+  }
+}
+
+.filters :first-child {
+  margin-left: auto;
+}
+
+.posts {
+  padding: 0 0.75em 1em;
+}
+
+@container (width < 60rem) {
+  .menu {
+    flex-flow: column;
+
+    nav {
+      display: flex;
+      overflow-x: auto;
+      gap: inherit;
+      scrollbar-width: none;
+    }
+  }
+
+  .filters :first-child {
+    margin-left: 0;
+  }
+}
