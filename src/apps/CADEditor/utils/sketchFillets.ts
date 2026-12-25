@@ -9,9 +9,12 @@ import {
   getDistance,
   getDistanceTo,
   getEnds,
+  getEntities,
+  getEntityType,
   getOutline,
   isSameEntity,
   isSamePoint,
+  ORIGIN,
 } from './sketchEntities';
 import { getTurn, isFillet } from './sketchSizes';
 
@@ -39,24 +42,32 @@ export function doFilletsFit(sketch: SketchContent): boolean {
   return getCuts(sketch).every(({ ratio }) => ratio === 1);
 }
 
-/** The closest one to a point, when it is closer than the distance. */
-export function findFilletAt(
+/** The closest point, otherwise the closest edge or fillet, as they are drawn. */
+export function findPartAt(
+  shapes: SketchShape[],
   fillets: Fillet[],
   point: Point2,
-  distanceMax: number,
-): Fillet | undefined {
-  return fillets
-    .map((fillet) => ({
-      distance: getDistanceTo(
-        [{ height: fillet.height, points: fillet.ends, type: 'arc' }],
-        { index: 0, kind: 'edge', shape: 0 },
-        point,
-      ),
-      fillet,
-    }))
-    .filter(({ distance }) => distance < distanceMax)
-    .sort((a, b) => a.distance - b.distance)
-    .at(0)?.fillet;
+  tolerance: number,
+  canPick: (part: SketchPart) => boolean,
+): SketchPart | undefined {
+  const edges = shapes
+    .flatMap(getEntities)
+    .filter(({ kind }) => kind === 'edge');
+
+  return [getVisiblePoints(shapes, fillets), [...edges, ...fillets]]
+    .map(
+      (parts) =>
+        parts
+          .filter(canPick)
+          .map((part) => ({
+            distance: getDistanceToPart(shapes, fillets, part, point),
+            part,
+          }))
+          .filter(({ distance }) => distance < tolerance)
+          .sort((a, b) => a.distance - b.distance)
+          .at(0)?.part,
+    )
+    .find((part) => part !== undefined);
 }
 
 /** Lines that a corner links, unless they no longer meet. */
@@ -122,20 +133,32 @@ export function getFillets(sketch: SketchContent): Fillet[] {
   });
 }
 
-/** Ends of a line, without what the fillets replace. */
+/** Ends of a line or of a part of it, without what the fillets replace. */
 export function getShortenedEnds(
-  shapes: SketchShape[],
+  ends: Point2[],
   line: SketchEntity,
   fillets: Fillet[],
 ): Point2[] {
-  return getEnds(shapes, line).map(
+  return ends.map(
     (point) =>
       fillets
         .filter(({ corner }) => isSamePoint(corner, point))
-        .flatMap(({ ends, lines }) =>
-          ends.filter((_, index) => isSameEntity(lines[index], line)),
+        .flatMap((fillet) =>
+          fillet.ends.filter((_, index) =>
+            isSameEntity(fillet.lines[index], line),
+          ),
         )
         .at(0) ?? point,
+  );
+}
+
+/** Points of the sketch and its origin, without the corners that are rounded. */
+export function getVisiblePoints(
+  shapes: SketchShape[],
+  fillets: Fillet[],
+): SketchEntity[] {
+  return [ORIGIN, ...shapes.flatMap(getEntities)].filter(
+    (entity) => entity.kind === 'point' && !isRounded(fillets, entity),
   );
 }
 
@@ -149,6 +172,12 @@ export function isPartOf(part: SketchPart, other: SketchPart): boolean {
         part.lines.some(({ shape }) => shape === other.shape)
     : isSameEntity(part, other) ||
         (other.kind === 'shape' && other.shape === part.shape);
+}
+
+export function isRounded(fillets: Fillet[], point: SketchEntity): boolean {
+  return fillets.some(({ size }) =>
+    size.entities.some((corner) => isSameEntity(corner, point)),
+  );
 }
 
 /** What each fillet takes from its two lines. */
@@ -183,4 +212,28 @@ function getCuts({ constraints = [], shapes }: SketchContent) {
     ...cut,
     ratio: Math.min(...cut.arms.map(getRatio)),
   }));
+}
+
+function getDistanceToPart(
+  shapes: SketchShape[],
+  fillets: Fillet[],
+  part: SketchPart,
+  point: Point2,
+): number {
+  const getDistanceToShape = (shape: SketchShape) =>
+    getDistanceTo([shape], { index: 0, kind: 'edge', shape: 0 }, point);
+
+  if ('size' in part) {
+    return getDistanceToShape({
+      height: part.height,
+      points: part.ends,
+      type: 'arc',
+    });
+  }
+  return getEntityType(shapes, part) === 'line'
+    ? getDistanceToShape({
+        points: getShortenedEnds(getEnds(shapes, part), part, fillets),
+        type: 'line',
+      })
+    : getDistanceTo(shapes, part, point);
 }

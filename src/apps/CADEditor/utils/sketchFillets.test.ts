@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { type SketchContent, type SketchEntity } from '../types/Feature';
-import { findFilletAt, getFillets, isPartOf } from './sketchFillets';
+import {
+  type Point2,
+  type SketchContent,
+  type SketchEntity,
+} from '../types/Feature';
+import { findPartAt, getFillets, isPartOf } from './sketchFillets';
 
 describe('sketchFillets', () => {
   const corner: SketchEntity = { index: 0, kind: 'point', shape: 0 };
@@ -30,12 +34,21 @@ describe('sketchFillets', () => {
   const fillets = getFillets(sketch);
   const [fillet] = fillets;
 
-  it('finds a fillet on its arc, not on what it replaces', () => {
+  function find(...point: Point2) {
+    return findPartAt(sketch.shapes, fillets, point, 1, () => true);
+  }
+
+  it('finds a fillet on its arc, next to its lines', () => {
     const middle = 4 - 4 * Math.SQRT1_2;
 
-    expect(findFilletAt(fillets, [middle, middle], 0.1)).toBe(fillet);
-    expect(findFilletAt(fillets, [0, 0], 1)).toBeUndefined();
-    expect(findFilletAt(fillets, [10, 0], 1)).toBeUndefined();
+    expect(find(middle, middle)).toBe(fillet);
+    expect(find(4.5, 0)).toEqual({ index: 0, kind: 'edge', shape: 0 });
+    expect(find(0, 4.5)).toEqual({ index: 3, kind: 'edge', shape: 0 });
+  });
+
+  it('finds nothing where a corner was rounded', () => {
+    expect(find(1, 0)).toBeUndefined();
+    expect(find(20, 0)).toEqual({ index: 1, kind: 'point', shape: 0 });
   });
 
   it('keeps a fillet apart from its lines and its corner', () => {

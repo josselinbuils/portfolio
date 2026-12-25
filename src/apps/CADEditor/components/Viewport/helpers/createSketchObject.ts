@@ -23,6 +23,7 @@ import {
 import { type Plane } from '../../../types/Model';
 import { getPlaneAxes } from '../../../utils/plane';
 import {
+  getEnds,
   getEntities,
   getEntityType,
   getOutline,
@@ -146,7 +147,7 @@ function getEdgePoints(
   const shape = shapes[edge.shape];
 
   if (getEntityType(shapes, edge) === 'line') {
-    return getShortenedEnds(shapes, edge, fillets);
+    return getShortenedEnds(getEnds(shapes, edge), edge, fillets);
   }
   const outline = getOutline(shape);
 

@@ -5,6 +5,7 @@ import {
 } from '../types/Feature';
 import {
   GAP_MAX,
+  getEnds,
   getEntities,
   getOutline,
   isSameEntity,
@@ -158,7 +159,11 @@ function getRoundedSides(
   return getEntities(shapes[rank], rank)
     .filter(({ kind }) => kind === 'edge')
     .flatMap((edge) => [
-      { height: 0, points: getShortenedEnds(shapes, edge, fillets), rank },
+      {
+        height: 0,
+        points: getShortenedEnds(getEnds(shapes, edge), edge, fillets),
+        rank,
+      },
       ...fillets
         .filter(({ lines }) => isSameEntity(lines[1], edge))
         .map(({ ends, height }) => reverse({ height, points: ends, rank })),

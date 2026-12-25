@@ -8,11 +8,8 @@ import { type Point2, type SketchConstraint } from '../../../types/Feature';
 import { type Plane } from '../../../types/Model';
 import { isDrawingTool } from '../../../utils/isDrawingTool';
 import { CONSTRAINT_RULES } from '../../../utils/sketchConstraints';
-import {
-  getEntities,
-  getPosition,
-  ORIGIN,
-} from '../../../utils/sketchEntities';
+import { getPosition, ORIGIN } from '../../../utils/sketchEntities';
+import { getVisiblePoints } from '../../../utils/sketchFillets';
 import { Icon } from '../../Icon';
 import { drawSize } from '../helpers/drawSize';
 import { getGlyphs } from '../helpers/getGlyphs';
@@ -94,21 +91,19 @@ export const SketchOverlay: FunctionComponent<SketchOverlayProps> = ({
             />
           </g>
         ))}
-        {[ORIGIN, ...shapes.flatMap(getEntities)]
-          .filter(({ kind }) => kind === 'point')
-          .map((entity) => {
-            const [x, y] = scene.project(plane, getPosition(shapes, entity));
+        {getVisiblePoints(shapes, fillets).map((entity) => {
+          const [x, y] = scene.project(plane, getPosition(shapes, entity));
 
-            return (
-              <circle
-                className={classes[getLook(entity)]}
-                cx={x}
-                cy={y}
-                key={`${entity.shape}-${entity.index}`}
-                r={entity === ORIGIN ? 4.5 : 3}
-              />
-            );
-          })}
+          return (
+            <circle
+              className={classes[getLook(entity)]}
+              cx={x}
+              cy={y}
+              key={`${entity.shape}-${entity.index}`}
+              r={entity === ORIGIN ? 4.5 : 3}
+            />
+          );
+        })}
       </svg>
       {labelledShapes
         .flatMap(getLabels)
@@ -122,7 +117,7 @@ export const SketchOverlay: FunctionComponent<SketchOverlayProps> = ({
             {text}
           </span>
         ))}
-      {getGlyphs(shapes, constraints).map(
+      {getGlyphs(shapes, constraints, fillets).map(
         ({ index, offset, point, position, type }) => (
           <button
             aria-label={CONSTRAINT_RULES[type].label}

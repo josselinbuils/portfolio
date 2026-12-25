@@ -32,18 +32,18 @@ import {
   isConstraintType,
 } from '../../../utils/sketchConstraints';
 import {
-  findEntityAt,
   getDistance,
-  getDistanceTo,
   getEntityType,
-  getPoints,
+  getPosition,
   isSameEntity,
   ORIGIN,
 } from '../../../utils/sketchEntities';
 import {
   type Fillet,
-  findFilletAt,
+  findPartAt,
   getFillets,
+  getShortenedEnds,
+  getVisiblePoints,
   isPartOf,
   type SketchPart,
 } from '../../../utils/sketchFillets';
@@ -200,22 +200,28 @@ export function useSketchEditor(
     }
   }
 
-  function canPick(entity: SketchEntity, candidates: SketchShape[]): boolean {
-    const isDrawn = entity.shape >= 0 && !candidates[entity.shape].source;
+  function canPick(part: SketchPart, candidates: SketchShape[]): boolean {
+    if ('size' in part) {
+      return (
+        sketchTool === 'fillet' ||
+        sketchTool === 'select' ||
+        (sketchTool === 'size' && selectedEntities.length === 0)
+      );
+    }
+    const isDrawn = part.shape >= 0 && !candidates[part.shape].source;
 
     switch (sketchTool) {
       case 'fillet':
-        return entity.kind === 'point'
-          ? selectedEntities.length === 0 &&
-              findCorner(candidates, entity) !== undefined
-          : isDrawn && getEntityType(candidates, entity) === 'line';
+        return part.kind === 'point'
+          ? findCorner(candidates, part) !== undefined
+          : isDrawn && getEntityType(candidates, part) === 'line';
       case 'trim':
-        return entity.kind === 'edge' && isDrawn;
+        return part.kind === 'edge' && isDrawn;
       default:
         // The constraints only pick what they can apply to, given what is selected
         return (
           !isConstraintType(sketchTool) ||
-          canConstrain(sketchTool, [...selectedEntities, entity], candidates)
+          canConstrain(sketchTool, [...selectedEntities, part], candidates)
         );
     }
   }
@@ -263,57 +269,56 @@ export function useSketchEditor(
   function findAt(
     event: PointerEvent,
     point: Point2,
-  ): { entity?: SketchEntity; fillet?: Fillet; projection?: SketchShape } {
-    const entity = findEntity(sketchShapes, point);
-    const fillet =
-      scene && (sketchTool === 'select' || sketchTool === 'fillet')
-        ? findFilletAt(
-            fillets,
-            point,
-            entity
-              ? getDistanceTo(sketchShapes, entity, point)
-              : SNAP_TOLERANCE_PX * scene.unitsPerPixel,
-          )
-        : undefined;
+  ): { part?: SketchPart; projection?: SketchShape } {
+    const part = findPart(sketchShapes, point);
 
-    if (fillet) {
-      return { fillet };
-    }
-
-    if (entity || sketchTool === 'fillet' || sketchTool === 'trim') {
-      return { entity };
+    if (part || sketchTool === 'fillet' || sketchTool === 'trim') {
+      return { part };
     }
     if (sketchTool === 'select') {
       const shape = findShapeAt(sketchShapes, point);
 
-      return shape >= 0 ? { entity: { index: 0, kind: 'shape', shape } } : {};
+      return shape >= 0 ? { part: { index: 0, kind: 'shape', shape } } : {};
     }
     const edge = plane && scene?.pickProjection(event, plane);
-    const edgeEntity = edge && findEntity([...sketchShapes, edge], point);
+    const edgePart = edge && findPart([...sketchShapes, edge], point);
 
-    return edgeEntity ? { entity: edgeEntity, projection: edge } : {};
+    return edgePart ? { part: edgePart, projection: edge } : {};
   }
 
-  function findEntity(
+  function findPart(
     candidates: SketchShape[],
     point: Point2,
-  ): SketchEntity | undefined {
+  ): SketchPart | undefined {
     return (
       scene &&
-      findEntityAt(
+      findPartAt(
         candidates,
+        fillets,
         point,
         SNAP_TOLERANCE_PX * scene.unitsPerPixel,
-        (entity) => canPick(entity, candidates),
+        (part) => canPick(part, candidates),
       )
     );
   }
 
   function getPendingShapes(clickedPoints: Point2[]): SketchShape[] {
     if (sketchTool === 'trim' && cursor) {
-      const edge = findEntity(sketchShapes, cursor);
+      const edge = findPart(sketchShapes, cursor);
 
-      return edge ? [getTrimmedPart(sketchShapes, edge, cursor)] : NO_SHAPES;
+      if (!edge || 'size' in edge) {
+        return NO_SHAPES;
+      }
+      const part = getTrimmedPart(sketchShapes, edge, cursor);
+
+      return [
+        part.type === 'line'
+          ? {
+              ...part,
+              points: getShortenedEnds(part.points, edge, fillets),
+            }
+          : part,
+      ];
     }
     if (!isDrawing || !isDrawingTool(sketchTool)) {
       return NO_SHAPES;
@@ -343,7 +348,12 @@ export function useSketchEditor(
     }
     return snap(
       point,
-      [...points, ...shapes.flatMap(getPoints)],
+      [
+        ...points,
+        ...getVisiblePoints(shapes, fillets).map((entity) =>
+          getPosition(shapes, entity),
+        ),
+      ],
       scene.gridStep,
       SNAP_TOLERANCE_PX * scene.unitsPerPixel,
       sketchTool === 'line' ? points.at(-1) : undefined,
@@ -367,22 +377,31 @@ export function useSketchEditor(
     }
   }
 
-  /** Rounds the clicked corner, or the one of the two clicked lines. */
+  /**
+   * Rounds the clicked corner, or the one of the two clicked lines. When a fillet
+   * already links them, the second line only takes the place of the first one.
+   */
   function roundAt(entity: SketchEntity | undefined): void {
     const [firstLine] = selectedEntities as [SketchEntity?];
+    const lines = entity && firstLine ? [firstLine, entity] : [];
 
     if (!scene || !entity) {
       selectNothing();
+    } else if (entity.kind === 'point') {
+      addFillet([entity], FILLET_LABEL_DISTANCE_PX * scene.unitsPerPixel);
+    } else if (!firstLine || isSameEntity(firstLine, entity)) {
+      selectEntity(entity);
     } else if (
-      entity.kind === 'edge' &&
-      (!firstLine || isSameEntity(firstLine, entity))
+      fillets.some((fillet) =>
+        lines.every((line) =>
+          fillet.lines.some((other) => isSameEntity(other, line)),
+        ),
+      )
     ) {
+      selectNothing();
       selectEntity(entity);
     } else {
-      addFillet(
-        firstLine ? [firstLine, entity] : [entity],
-        FILLET_LABEL_DISTANCE_PX * scene.unitsPerPixel,
-      );
+      addFillet(lines, FILLET_LABEL_DISTANCE_PX * scene.unitsPerPixel);
     }
   }
 
@@ -406,9 +425,7 @@ export function useSketchEditor(
         const found =
           point && !isDrawingTool(sketchTool) ? findAt(event, point) : {};
         // Only the part to trim stands out
-        setHovered(
-          sketchTool === 'trim' ? undefined : (found.fillet ?? found.entity),
-        );
+        setHovered(sketchTool === 'trim' ? undefined : found.part);
 
         if (JSON.stringify(found.projection) !== JSON.stringify(projection)) {
           setProjection(found.projection);
@@ -430,18 +447,17 @@ export function useSketchEditor(
         addPoint(point);
         return;
       }
-      const found = findAt(event, point);
+      const { part, projection: edge } = findAt(event, point);
 
-      if (found.projection && sketch) {
-        const newShapes = [...sketchShapes, found.projection];
+      if (edge && sketch) {
         setProjection(undefined);
-        updateDraft({ ...sketch, shapes: newShapes }, true);
+        updateDraft({ ...sketch, shapes: [...sketchShapes, edge] }, true);
       }
-      if (found.fillet) {
-        selectConstraint(constraints.indexOf(found.fillet.size), false);
+      if (part && 'size' in part) {
+        selectConstraint(constraints.indexOf(part.size), sketchTool === 'size');
       } else if (sketchTool === 'select') {
         setLastDrag({
-          entity: found.entity,
+          entity: part,
           hasMoved: false,
           position: snap(point, [], scene.gridStep, 0),
           shapes: sketchShapes,
@@ -449,15 +465,15 @@ export function useSketchEditor(
           start: point,
         });
       } else if (sketchTool === 'size') {
-        measureAt(found.entity);
+        measureAt(part);
       } else if (sketchTool === 'fillet') {
-        roundAt(found.entity);
+        roundAt(part);
       } else if (sketchTool === 'trim') {
-        if (found.entity) {
-          trimEdge(found.entity, point);
+        if (part) {
+          trimEdge(part, point);
         }
       } else {
-        constrainAt(sketchTool, found.entity);
+        constrainAt(sketchTool, part);
       }
     },
     releasePointer: (event) => {

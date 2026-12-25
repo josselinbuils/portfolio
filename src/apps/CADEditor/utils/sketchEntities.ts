@@ -13,30 +13,6 @@ export const GAP_MAX = 1e-3;
 export const ORIGIN: SketchEntity = { index: 0, kind: 'point', shape: -1 };
 
 /** Closest point within the tolerance, otherwise closest edge. */
-export function findEntityAt(
-  shapes: SketchShape[],
-  point: Point2,
-  tolerance: number,
-  canPick: (entity: SketchEntity) => boolean,
-): SketchEntity | undefined {
-  const entities = [ORIGIN, ...shapes.flatMap(getEntities)].filter(canPick);
-
-  return (['point', 'edge'] as const)
-    .map(
-      (kind) =>
-        entities
-          .filter((entity) => entity.kind === kind)
-          .map((entity) => ({
-            distance: getDistanceTo(shapes, entity, point),
-            entity,
-          }))
-          .filter(({ distance }) => distance < tolerance)
-          .sort((a, b) => a.distance - b.distance)
-          .at(0)?.entity,
-    )
-    .find((entity) => entity !== undefined);
-}
-
 /** Two points of an axis, unless its line no longer exists. */
 export function getAxisPoints(
   shapes: SketchShape[],

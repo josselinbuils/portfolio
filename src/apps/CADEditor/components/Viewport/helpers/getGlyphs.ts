@@ -12,6 +12,7 @@ import {
   getPosition,
   getRadius,
 } from '../../../utils/sketchEntities';
+import { type Fillet, isRounded } from '../../../utils/sketchFillets';
 
 const GAP_PX = 18;
 const MARGIN_PX = 14;
@@ -26,15 +27,23 @@ export type Glyph = {
   type: ConstraintType;
 };
 
-/** A constraint is shown on its point if it has one, otherwise on each line or circle. */
+/**
+ * A constraint is shown on its point if it has one, otherwise on each line or
+ * circle. What holds a rounded corner together is hidden, as it covers the fillet.
+ */
 export function getGlyphs(
   shapes: SketchShape[],
   constraints: SketchConstraint[],
+  fillets: Fillet[],
 ): Glyph[] {
   const glyphs: Glyph[] = [];
 
   constraints.forEach(({ entities, type }, index) => {
-    if (type === 'size') {
+    if (
+      type === 'size' ||
+      (type === 'coincident' &&
+        entities.every((entity) => isRounded(fillets, entity)))
+    ) {
       return;
     }
     const hasPoint = getEntityType(shapes, entities[0]) === 'point';
