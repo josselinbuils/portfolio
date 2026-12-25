@@ -268,9 +268,7 @@ export function useSketchEditor(
   ): { entity?: SketchEntity; fillet?: Fillet; projection?: SketchShape } {
     const entity = findEntity(sketchShapes, point);
     const fillet =
-      scene &&
-      (sketchTool === 'select' ||
-        (sketchTool === 'fillet' && selectedEntities.length === 0))
+      scene && (sketchTool === 'select' || sketchTool === 'fillet')
         ? findFilletAt(
             fillets,
             point,
