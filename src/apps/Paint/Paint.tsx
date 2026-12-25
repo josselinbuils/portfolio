@@ -23,7 +23,7 @@ import classes from './Paint.module.css';
 import { ObjectPanel } from './tools/object/components/ObjectPanel/ObjectPanel';
 import { ObjectPoints } from './tools/object/components/ObjectPoints/ObjectPoints';
 import { stopVision } from './tools/object/helpers/vision/vision';
-import { eraseSelection, removePoint } from './tools/object/object';
+import { cutOut, eraseSelection, removePoint } from './tools/object/object';
 import { Palette } from './tools/palette/components/Palette/Palette';
 import { useSelectionStore } from './tools/selection/useSelectionStore';
 import { clearSelection } from './tools/selection/utils/clearSelection';
@@ -635,7 +635,10 @@ export const Paint: WindowComponent = ({
         </div>
         <Palette status={status}>
           {currentTool === 'object' && (
-            <ObjectPanel onErase={() => eraseSelection(createListenerData())} />
+            <ObjectPanel
+              onCutOut={() => cutOut(createListenerData())}
+              onErase={() => eraseSelection(createListenerData())}
+            />
           )}
         </Palette>
         <input

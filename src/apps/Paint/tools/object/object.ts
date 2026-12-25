@@ -9,6 +9,7 @@ import { getCanvasContext } from '../../utils/getCanvasContext';
 import { getPositionInCanvas } from '../../utils/getPositionInCanvas';
 import { useSelectionStore } from '../selection/useSelectionStore';
 import { clearSelection } from '../selection/utils/clearSelection';
+import { cutOutSelection } from '../selection/utils/deleteSelection';
 import { dragSelection } from '../selection/utils/dragSelection';
 import { liftDropped } from '../selection/utils/liftDropped';
 import { selectMask } from '../selection/utils/selectMask';
@@ -33,6 +34,11 @@ export const objectDescriptor = {
 } satisfies ToolDescriptor;
 
 let segmenting = false;
+
+export function cutOut(data: ToolListenerData): void {
+  cutOutSelection(data);
+  forgetPoints();
+}
 
 /** Fills the selection with what could be behind it. */
 export async function eraseSelection(data: ToolListenerData): Promise<void> {

@@ -7,10 +7,12 @@ import { useObjectStore } from '../../useObjectStore';
 import classes from './ObjectPanel.module.css';
 
 export type ObjectPanelProps = {
+  onCutOut: () => void;
   onErase: () => void;
 };
 
 export const ObjectPanel: FunctionComponent<ObjectPanelProps> = ({
+  onCutOut,
   onErase,
 }) => {
   const downloadedMB = useObjectStore((state) => toMB(state.downloadedBytes));
@@ -80,6 +82,15 @@ export const ObjectPanel: FunctionComponent<ObjectPanelProps> = ({
           >
             Erase
           </button>
+          <button
+            className={classes.button}
+            disabled={!hasSelection || status !== 'idle'}
+            onClick={onCutOut}
+            title="Make everything transparent except the selection"
+            type="button"
+          >
+            Cut out
+          </button>
           {failure ? (
             <>
               <p className={cn(classes.message, classes.failure)} role="alert">
@@ -102,7 +113,7 @@ export const ObjectPanel: FunctionComponent<ObjectPanelProps> = ({
               {status === 'idle' &&
                 (hasSelection
                   ? 'Drag it to move it. Shift+click adds a part, Alt+click removes one.'
-                  : 'Click an object to select it, then move it or erase it.')}
+                  : 'Click an object to select it, then move it, erase it or cut it out.')}
             </p>
           )}
         </>
