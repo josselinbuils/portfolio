@@ -1,4 +1,4 @@
-import { type FunctionComponent } from 'preact';
+import { type FunctionComponent, type TargetedPointerEvent } from 'preact';
 import { useEffect, useReducer, useRef } from 'preact/hooks';
 
 import { type Point3 } from '../../../types/Feature';
@@ -25,7 +25,8 @@ export const DistanceArrow: FunctionComponent<DistanceArrowProps> = ({
   scene,
 }) => {
   const [, refresh] = useReducer((count: number) => count + 1, 0);
-  const dragRef = useRef({ distance, hasMoved: false, x: 0, y: 0 });
+  /** The grip is how far beyond the end of the extrusion the arrow is held. */
+  const dragRef = useRef({ grip: 0, hasMoved: false });
 
   useEffect(() => scene.subscribe(() => refresh(undefined)), [scene]);
 
@@ -45,21 +46,37 @@ export const DistanceArrow: FunctionComponent<DistanceArrowProps> = ({
     return null;
   }
 
-  function drag({ clientX, clientY }: PointerEvent): void {
-    const { current } = dragRef;
-    const movement =
-      ((clientX - current.x) * stepX + (clientY - current.y) * stepY) /
-      stepLength ** 2;
-    const newDistance = snapToGrid(current.distance + movement, scene.gridStep);
+  const sign = distance < 0 ? -1 : 1;
 
-    // Nothing would be extruded
+  function drag(event: TargetedPointerEvent<HTMLButtonElement>): void {
+    const { current } = dragRef;
+    const { gridStep } = scene;
+    const length = getLength(event);
+    // The arrow turns over once the pointer goes through the start of the extrusion
+    const newDistance =
+      Math.sign(length) *
+      Math.max(snapToGrid(Math.abs(length) - current.grip, gridStep), gridStep);
+
     if (newDistance !== 0 && newDistance !== distance) {
       onChange(newDistance, !current.hasMoved);
       current.hasMoved = true;
     }
   }
 
-  const sign = distance < 0 ? -1 : 1;
+  /** Position of the pointer along the axis, in millimetres. */
+  function getLength({
+    clientX,
+    clientY,
+    currentTarget,
+  }: TargetedPointerEvent<HTMLButtonElement>): number {
+    const { left, top } = currentTarget.offsetParent!.getBoundingClientRect();
+
+    return (
+      ((clientX - left - startX) * stepX + (clientY - top - startY) * stepY) /
+      stepLength ** 2
+    );
+  }
+
   const angle = Math.atan2(stepY * sign, stepX * sign);
 
   return (
@@ -71,10 +88,8 @@ export const DistanceArrow: FunctionComponent<DistanceArrowProps> = ({
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);
         dragRef.current = {
-          distance,
+          grip: sign * getLength(event) - Math.abs(distance),
           hasMoved: false,
-          x: event.clientX,
-          y: event.clientY,
         };
       }}
       onPointerMove={(event) => {
