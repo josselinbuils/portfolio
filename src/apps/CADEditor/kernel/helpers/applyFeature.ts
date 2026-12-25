@@ -21,6 +21,7 @@ import {
   type Feature,
   type FeatureOf,
   type Point3,
+  type SketchProfile,
   type SketchShape,
   type SolidResult,
 } from '../../types/Feature';
@@ -28,7 +29,11 @@ import { type Plane } from '../../types/Model';
 import { createPlane, getPlaneAxes, planeToWorld } from '../../utils/plane';
 import { projectEdge } from '../../utils/projectEdge';
 import { getAxisPoints } from '../../utils/sketchEntities';
-import { getClosedShapes, getNestingDepths } from '../../utils/sketchProfile';
+import {
+  getClosedShapes,
+  getDefaultProfiles,
+  getNestingDepths,
+} from '../../utils/sketchProfile';
 import { createEquation, solveSketch } from '../../utils/sketchSolver';
 import { resolveEdge, resolveFace } from '../../utils/topologyRefs';
 import { FeatureError } from './FeatureError';
@@ -108,7 +113,7 @@ export async function applyFeature(
           ),
         );
       }
-      const { plane, sketch } = getSketch(state, sketchId);
+      const { plane, sketch } = getSketch(state, feature);
 
       return addSolid(
         state,
@@ -153,7 +158,7 @@ export async function applyFeature(
 
     case 'revolve': {
       const { angle, axis, sketchId } = feature;
-      const { plane, sketch } = getSketch(state, sketchId);
+      const { plane, sketch } = getSketch(state, feature);
 
       if (!axis) {
         return state;
@@ -245,22 +250,31 @@ function combine(
   return result;
 }
 
-function drawProfile(shapes: SketchShape[]): Drawing {
+/** Returns undefined when nothing is filled. */
+function drawProfile(
+  shapes: SketchShape[],
+  profiles: number[],
+): Drawing | undefined {
   const depths = getNestingDepths(shapes);
 
   // From the outside to the inside: a hole can itself contain another shape
   return shapes
     .map((shape, index) => ({
       depth: depths[index],
-      drawing: drawShape(shape),
+      isFilled: profiles.includes(index),
+      shape,
     }))
-    .sort((a, b) => a.depth - b.depth)
-    .reduce<Drawing | undefined>((profile, { depth, drawing }) => {
+    .sort(
+      (a, b) => a.depth - b.depth || Number(a.isFilled) - Number(b.isFilled),
+    )
+    .reduce<Drawing | undefined>((profile, { isFilled, shape }) => {
       if (!profile) {
-        return drawing;
+        return isFilled ? drawShape(shape) : undefined;
       }
-      return depth % 2 === 0 ? profile.fuse(drawing) : profile.cut(drawing);
-    }, undefined)!;
+      return isFilled
+        ? profile.fuse(drawShape(shape))
+        : profile.cut(drawShape(shape));
+    }, undefined);
 }
 
 function drawShape(shape: SketchShape): Drawing {
@@ -341,8 +355,11 @@ function getReach({ bodies }: KernelState, { origin }: Plane): number {
   );
 }
 
-function getSketch({ sketches }: KernelState, id: string) {
-  const sketch = sketches.get(id);
+function getSketch(
+  { sketches }: KernelState,
+  { profiles, sketchId }: SketchProfile,
+) {
+  const sketch = sketches.get(sketchId);
 
   if (!sketch) {
     throw new FeatureError('The sketch it uses no longer exists.');
@@ -358,9 +375,14 @@ function getSketch({ sketches }: KernelState, id: string) {
       'The lines of the sketch it uses do not form a closed shape.',
     );
   }
+  const drawing = drawProfile(shapes, profiles ?? getDefaultProfiles(shapes));
+
+  if (!drawing) {
+    throw new FeatureError('Click the parts of the sketch to use.');
+  }
   return {
     plane,
-    sketch: drawProfile(shapes).sketchOnPlane(
+    sketch: drawing.sketchOnPlane(
       new KernelPlane(plane.origin, getPlaneAxes(plane).x, plane.normal),
     ),
   };

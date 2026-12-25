@@ -33,7 +33,11 @@ import {
   type SketchShape,
 } from '../../../types/Feature';
 import { type Body, type MeshGroup, type Plane } from '../../../types/Model';
-import { type Selection } from '../../../types/Selection';
+import {
+  type BodySelection,
+  type ProfileSelection,
+  type Selection,
+} from '../../../types/Selection';
 import {
   createPlane,
   getPlaneAxes,
@@ -41,10 +45,12 @@ import {
   worldToPlane,
 } from '../../../utils/plane';
 import { projectEdge } from '../../../utils/projectEdge';
+import { getClosedShapes } from '../../../utils/sketchProfile';
 import { createEdgeRefs } from '../../../utils/topologyRefs';
 import { BodyEdges, BodyFaces } from './createBodyObjects';
 import { createGrid, getGridStep } from './createGrid';
 import { createSketchObject } from './createSketchObject';
+import { findShapeAt } from './sketchShapes';
 import {
   getViewAngles,
   getViewDirection,
@@ -66,10 +72,10 @@ const FIT_MARGIN = 1.6;
 
 export type Highlight = {
   isHovered: boolean;
-  item: Selection;
+  item: BodySelection;
 };
 
-export type PickFilter = 'all' | 'body' | 'edge' | 'plane';
+export type PickFilter = 'all' | 'body' | 'edge' | 'plane' | 'profile';
 
 export type PickResult = Selection | { kind: 'plane'; plane: BasePlane };
 
@@ -82,7 +88,10 @@ export type SketchLook =
 
 export type SketchView = {
   getLook?: (edge: SketchEntity) => SketchLook;
+  hoveredProfiles?: number[];
+  id: string;
   plane: Plane;
+  selectedProfiles?: number[];
   shapes: SketchShape[];
 };
 
@@ -169,13 +178,11 @@ export class Scene3D {
   private readonly resizeObserver: ResizeObserver;
   private readonly scene = new Scene();
   private readonly sketches = new Group();
-  private readonly sketchFillMaterial = new MeshBasicMaterial({
-    color: '#4fb3ff',
-    depthWrite: false,
-    opacity: 0.16,
-    side: DoubleSide,
-    transparent: true,
-  });
+  private readonly sketchFillMaterials = {
+    default: createSketchFillMaterial('#4fb3ff', 0.16),
+    hovered: createSketchFillMaterial('#ffd999', 0.35),
+    selected: createSketchFillMaterial('#ffb02e', 0.45),
+  };
   private readonly sketchLineMaterials: Record<SketchLook, LineMaterial> = {
     default: createSketchLineMaterial('#4fb3ff', 2),
     defined: createSketchLineMaterial('#f4f7fa', 2),
@@ -288,12 +295,8 @@ export class Scene3D {
   }
 
   getPlanePoint(event: MouseEvent, plane: Plane): Point2 | undefined {
-    const normal = new Vector3(...plane.normal);
     const point = this.castRay(event).ray.intersectPlane(
-      new MathPlane().setFromNormalAndCoplanarPoint(
-        normal,
-        new Vector3(...plane.origin),
-      ),
+      toMathPlane(plane),
       new Vector3(),
     );
     return point ? worldToPlane(plane, point.toArray()) : undefined;
@@ -303,7 +306,20 @@ export class Scene3D {
     this.fit(getViewDirection(HOME_VIEW));
   }
 
-  pick(event: MouseEvent, filter: PickFilter): PickResult | undefined {
+  /** The sketches are the ones whose profiles can be picked. */
+  pick(
+    event: MouseEvent,
+    filter: PickFilter,
+    sketches: SketchView[] = [],
+  ): PickResult | undefined {
+    const profile = sketches
+      .flatMap((sketch) => this.pickProfile(event, sketch) ?? [])
+      .sort((a, b) => a.distance - b.distance)
+      .at(0);
+
+    if (filter === 'profile') {
+      return profile?.item;
+    }
     const raycaster = this.castRay(event);
     const { children } =
       this.pickableBodies.children.length > 0
@@ -332,14 +348,15 @@ export class Scene3D {
       }
     }
 
+    // What is on the surface is not always in front of it
+    const margin = 2 * EDGE_TOLERANCE_PX * this.unitsPerPixel;
+
     if (filter === 'all' || filter === 'edge') {
       const edgeHit = raycaster
         .intersectObjects<BodyEdges>(
           children.filter((object) => object instanceof BodyEdges),
         )
         .at(0);
-      // The edges are on the surface, so the closest ones are not always in front
-      const margin = 2 * EDGE_TOLERANCE_PX * this.unitsPerPixel;
 
       if (edgeHit && edgeHit.distance < faceDistance + margin) {
         const { body } = edgeHit.object;
@@ -350,6 +367,10 @@ export class Scene3D {
           kind: 'edge',
         };
       }
+    }
+
+    if (profile && profile.distance < faceDistance + margin) {
+      return profile.item;
     }
 
     if (faceHit && filter !== 'edge') {
@@ -477,19 +498,37 @@ export class Scene3D {
     this.requestRender();
   }
 
-  setSketches(sketches: SketchView[]): void {
+  /** Bodies hide the sketches unless they are on top. */
+  setSketches(sketches: SketchView[], areOnTop: boolean): void {
+    const { default: material, hovered, selected } = this.sketchFillMaterials;
     clear(this.sketches);
 
-    for (const { getLook, plane, shapes } of sketches) {
+    for (const {
+      getLook,
+      hoveredProfiles = [],
+      plane,
+      selectedProfiles = [],
+      shapes,
+    } of sketches) {
       this.sketches.add(
         createSketchObject(
           plane,
           shapes,
-          this.sketchFillMaterial,
+          [
+            { material },
+            { material: selected, profiles: selectedProfiles },
+            { material: hovered, profiles: hoveredProfiles },
+          ],
           (edge) => this.sketchLineMaterials[getLook?.(edge) ?? 'default'],
         ),
       );
     }
+    [
+      ...Object.values(this.sketchFillMaterials),
+      ...Object.values(this.sketchLineMaterials),
+    ].forEach((sketchMaterial) => {
+      sketchMaterial.depthTest = !areOnTop;
+    });
     this.requestRender();
   }
 
@@ -514,13 +553,6 @@ export class Scene3D {
     // Darker bodies let the grid and the sketch stand out
     this.light.intensity = plane ? 0.3 : 1.3;
     this.scene.environmentIntensity = plane ? 0.15 : 0.38;
-    // No body hides the sketch being edited
-    for (const material of [
-      this.sketchFillMaterial,
-      ...Object.values(this.sketchLineMaterials),
-    ]) {
-      material.depthTest = plane === undefined;
-    }
     this.requestRender();
   }
 
@@ -598,6 +630,21 @@ export class Scene3D {
     this.requestRender();
   }
 
+  private pickProfile(
+    event: MouseEvent,
+    { id, plane, shapes }: SketchView,
+  ): { distance: number; item: ProfileSelection } | undefined {
+    const point = this.getPlanePoint(event, plane);
+    const index = point ? findShapeAt(getClosedShapes(shapes), point) : -1;
+
+    if (index >= 0) {
+      return {
+        distance: this.raycaster.ray.distanceToPlane(toMathPlane(plane))!,
+        item: { index, kind: 'profile', sketchId: id },
+      };
+    }
+  }
+
   private requestRender(): void {
     if (!this.isRenderRequested) {
       this.isRenderRequested = true;
@@ -655,6 +702,19 @@ function createBasePlaneObject(
   return object;
 }
 
+function createSketchFillMaterial(
+  color: string,
+  opacity: number,
+): MeshBasicMaterial {
+  return new MeshBasicMaterial({
+    color,
+    depthWrite: false,
+    opacity,
+    side: DoubleSide,
+    transparent: true,
+  });
+}
+
 /** Transparent so that it is drawn after the bodies. */
 function createSketchLineMaterial(
   color: string,
@@ -675,4 +735,11 @@ function isFaceted({ faces }: Body): boolean {
     ({ edges, normal }) => normal && edges.length <= 4,
   );
   return facets.length > FACETS_MIN;
+}
+
+function toMathPlane({ normal, origin }: Plane): MathPlane {
+  return new MathPlane().setFromNormalAndCoplanarPoint(
+    new Vector3(...normal),
+    new Vector3(...origin),
+  );
 }

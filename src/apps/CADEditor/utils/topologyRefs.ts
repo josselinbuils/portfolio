@@ -5,14 +5,14 @@ import {
   type MeshEdge,
   type MeshFace,
 } from '../types/Model';
-import { type Selection } from '../types/Selection';
+import { type BodySelection, type Selection } from '../types/Selection';
 import { dot } from './plane';
 
 const TOLERANCE = 1e-3;
 
 /** A face stands for all the edges around it. */
 export function createEdgeRefs(
-  selection: Selection[],
+  selection: BodySelection[],
   bodies: Body[],
 ): EdgeRef[] {
   return [...Map.groupBy(selection, ({ bodyId }) => bodyId)].flatMap(
@@ -42,10 +42,13 @@ export function createFaceRef(
   item: Selection,
   bodies: Body[],
 ): FaceRef | undefined {
-  const faces = bodies.find(({ id }) => id === item.bodyId)?.faces;
+  if (item.kind !== 'face') {
+    return;
+  }
+  const { bodyId, index } = item;
+  const faces = bodies.find(({ id }) => id === bodyId)?.faces;
 
-  if (faces && item.kind === 'face') {
-    const { bodyId, index } = item;
+  if (faces) {
     const { center, normal } = faces[index];
 
     return normal && { bodyId, center, count: faces.length, index, normal };

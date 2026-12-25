@@ -4,6 +4,7 @@ import { FEATURE_LABELS } from '../constants';
 import {
   type Feature,
   type FeatureType,
+  type SketchProfile,
   type SolidResult,
 } from '../types/Feature';
 import { type Body } from '../types/Model';
@@ -30,7 +31,9 @@ export function createFeature(
   { bodies, features, selection }: Context,
 ): Feature {
   const base = { id: createGUID(), name: getFeatureName(type, features) };
-  const selectedBodyIds = [...new Set(selection.map(({ bodyId }) => bodyId))];
+  const bodyItems = selection.filter((item) => item.kind !== 'profile');
+  const profileItems = selection.filter((item) => item.kind === 'profile');
+  const selectedBodyIds = [...new Set(bodyItems.map(({ bodyId }) => bodyId))];
   const bodyId = selectedBodyIds.at(0) ?? bodies.at(-1)?.id ?? '';
   const newBody: SolidResult = { operation: 'new', targetId: bodyId };
 
@@ -40,7 +43,7 @@ export function createFeature(
       requireBodies(bodies, 1);
       return {
         ...base,
-        edges: createEdgeRefs(selection, bodies),
+        edges: createEdgeRefs(bodyItems, bodies),
         size: 2,
         type,
       };
@@ -77,8 +80,11 @@ export function createFeature(
         features.some(
           (feature) => 'sketchId' in feature && feature.sketchId === id,
         );
+      const pickedId = profileItems.at(0)?.sketchId;
       const sketch =
-        sketches.findLast(({ id }) => !isUsed(id)) ?? sketches.at(-1);
+        sketches.find(({ id }) => id === pickedId) ??
+        sketches.findLast(({ id }) => !isUsed(id)) ??
+        sketches.at(-1);
 
       if (!sketch) {
         throw new Error(
@@ -87,14 +93,16 @@ export function createFeature(
             : 'Draw a sketch first.',
         );
       }
-      const result: SolidResult & { sketchId: string } =
-        typeof sketch.plane === 'string'
-          ? { ...newBody, sketchId: sketch.id }
-          : {
-              operation: 'join',
-              sketchId: sketch.id,
-              targetId: sketch.plane.bodyId,
-            };
+      const profiles = profileItems
+        .filter(({ sketchId }) => sketchId === sketch.id)
+        .map(({ index }) => index);
+      const result: SketchProfile & SolidResult = {
+        ...(typeof sketch.plane === 'string'
+          ? newBody
+          : { operation: 'join', targetId: sketch.plane.bodyId }),
+        ...(profiles.length > 0 && { profiles }),
+        sketchId: sketch.id,
+      };
 
       return type === 'extrude'
         ? { ...base, ...result, distance: 10, throughAll: false, type }

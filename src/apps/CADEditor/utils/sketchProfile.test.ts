@@ -35,6 +35,14 @@ describe('getClosedShapes', () => {
     ]);
   });
 
+  it('keeps the order in which the shapes were drawn', () => {
+    const circle: SketchShape = { diameter: 5, type: 'circle', x: 30, y: 0 };
+
+    expect(
+      getClosedShapes([...TRIANGLE, circle]).map(({ type }) => type),
+    ).toEqual(['polyline', 'circle']);
+  });
+
   it('leaves out the lines that are not part of a closed shape', () => {
     const circle: SketchShape = { diameter: 5, type: 'circle', x: 0, y: 0 };
     const branch = createLines(

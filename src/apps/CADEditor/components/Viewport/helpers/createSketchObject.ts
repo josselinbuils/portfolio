@@ -24,16 +24,23 @@ import { getPlaneAxes } from '../../../utils/plane';
 import { getEnds, getEntities } from '../../../utils/sketchEntities';
 import {
   getClosedShapes,
+  getDefaultProfiles,
   getNestingDepths,
   getOutline,
   isInside,
 } from '../../../utils/sketchProfile';
 
+export type SketchFill = {
+  material: Material;
+  /** Closed shapes to fill, all of them except the holes by default. */
+  profiles?: number[];
+};
+
 /** Outlines and filled profile of a sketch, placed on its plane. */
 export function createSketchObject(
   plane: Plane,
   shapes: SketchShape[],
-  fillMaterial: Material,
+  fills: SketchFill[],
   getMaterial: (edge: SketchEntity) => LineMaterial,
 ): Group {
   const group = new Group();
@@ -48,7 +55,10 @@ export function createSketchObject(
             new LineSegments2(createEdge(shapes, edge), getMaterial(edge)),
         ),
     ),
-    new Mesh(createFill(shapes), fillMaterial),
+    ...fills.map(
+      ({ material, profiles }) =>
+        new Mesh(createFill(shapes, profiles), material),
+    ),
   );
   group.applyMatrix4(
     new Matrix4()
@@ -79,14 +89,18 @@ function createEdge(
   );
 }
 
-function createFill(sketchShapes: SketchShape[]): BufferGeometry {
+function createFill(
+  sketchShapes: SketchShape[],
+  profiles?: number[],
+): BufferGeometry {
   const shapes = getClosedShapes(sketchShapes);
   const depths = getNestingDepths(shapes);
   const outlines = shapes.map(getOutline);
+  const filled = profiles ?? getDefaultProfiles(shapes);
 
   return new ShapeGeometry(
     outlines.flatMap((outline, index) => {
-      if (depths[index] % 2 !== 0) {
+      if (!filled.includes(index)) {
         return [];
       }
       const shape = new Shape(toVectors(outline));

@@ -5,7 +5,7 @@ import { getClosedShapes, getOutline } from '../../../utils/sketchProfile';
 
 /** Center and direction of what is extruded. */
 export function getExtrusionAxis(
-  { face, sketchId }: FeatureOf<'extrude'>,
+  { face, profiles, sketchId }: FeatureOf<'extrude'>,
   features: Feature[],
   sketchPlanes: Model['sketchPlanes'],
 ): Plane | undefined {
@@ -16,7 +16,9 @@ export function getExtrusionAxis(
   const plane = sketchPlanes[sketchId] as Plane | undefined;
   const points =
     sketch?.type === 'sketch'
-      ? getClosedShapes(sketch.shapes).flatMap(getOutline)
+      ? getClosedShapes(sketch.shapes)
+          .filter((_, index) => profiles?.includes(index) ?? true)
+          .flatMap(getOutline)
       : [];
 
   if (!plane || points.length === 0) {

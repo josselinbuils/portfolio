@@ -226,6 +226,7 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
               // The line belongs to the previous sketch
               ...('axis' in feature &&
                 typeof feature.axis === 'object' && { axis: undefined }),
+              profiles: undefined,
               sketchId: value,
             }),
         )}

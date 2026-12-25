@@ -17,7 +17,7 @@ export const Browser: FunctionComponent = () => {
     color: BODY_COLORS[index % BODY_COLORS.length],
     id,
     isSelected: selection.some(
-      ({ bodyId, kind }) => bodyId === id && kind === 'body',
+      (item) => item.kind === 'body' && item.bodyId === id,
     ),
     name: getBodyName(features, id),
     onClick: () => selectItem({ bodyId: id, kind: 'body' }, false),

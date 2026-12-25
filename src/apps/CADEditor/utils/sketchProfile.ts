@@ -43,7 +43,25 @@ export function getClosedShapes(sketchShapes: SketchShape[]): SketchShape[] {
       lines.filter((line) => !loop.some((other) => isSameLine(other, line))),
     );
   }
-  return closedShapes;
+  const getRank = (closedShape: SketchShape) =>
+    shapes.findIndex(
+      (shape) =>
+        shape === closedShape ||
+        (shape.type === 'line' &&
+          shape.points.every((point) =>
+            getOutline(closedShape).some((other) => isSamePoint(other, point)),
+          )),
+    );
+
+  // In the order they were drawn, so that a new shape does not renumber them
+  return closedShapes.sort((a, b) => getRank(a) - getRank(b));
+}
+
+/** Closed shapes to fill when none was picked. */
+export function getDefaultProfiles(closedShapes: SketchShape[]): number[] {
+  return getNestingDepths(closedShapes).flatMap((depth, index) =>
+    depth % 2 === 0 ? [index] : [],
+  );
 }
 
 /**

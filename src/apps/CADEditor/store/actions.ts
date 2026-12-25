@@ -31,6 +31,7 @@ import {
   removeUnusedSources,
 } from '../utils/sketchConstraints';
 import { isSameEntity } from '../utils/sketchEntities';
+import { getClosedShapes, getDefaultProfiles } from '../utils/sketchProfile';
 import { isIndependent, solveSketch } from '../utils/sketchSolver';
 import { createEdgeRefs, createFaceRef } from '../utils/topologyRefs';
 import {
@@ -407,10 +408,28 @@ export function selectItem(
   item: Selection | undefined,
   isAdding: boolean,
 ): void {
-  const { draft, model, selection } = getState();
+  const { draft, history, model, selection } = getState();
   const feature = draft?.present;
 
-  if (item && feature && 'edges' in feature) {
+  if (item?.kind === 'profile' && feature && 'sketchId' in feature) {
+    const { index } = item;
+    const sketch = history.present.find(({ id }) => id === item.sketchId);
+    const {
+      profiles = sketch?.type === 'sketch'
+        ? getDefaultProfiles(getClosedShapes(sketch.shapes))
+        : [],
+    } = feature;
+
+    updateDraft({
+      ...feature,
+      profiles: profiles.includes(index)
+        ? profiles.filter((profile) => profile !== index)
+        : [...profiles, index],
+    });
+    return;
+  }
+
+  if (item && item.kind !== 'profile' && feature && 'edges' in feature) {
     const ref = createEdgeRefs([item], model?.pickableBodies ?? []).at(0);
 
     if (ref) {
@@ -427,7 +446,7 @@ export function selectItem(
     return;
   }
 
-  if (item && feature?.type === 'move') {
+  if (item && item.kind !== 'profile' && feature?.type === 'move') {
     updateDraft({ ...feature, bodyId: item.bodyId });
     return;
   }
@@ -671,9 +690,18 @@ function save(): void {
 async function selectRounding(): Promise<void> {
   const { model, selection } = getState();
   const item = selection.at(0);
-  const faces = model?.bodies.find(({ id }) => id === item?.bodyId)?.faces;
 
-  if (selection.length !== 1 || !faces || !item || item.kind === 'body') {
+  if (
+    selection.length !== 1 ||
+    !item ||
+    item.kind === 'body' ||
+    item.kind === 'profile'
+  ) {
+    return;
+  }
+  const faces = model?.bodies.find(({ id }) => id === item.bodyId)?.faces;
+
+  if (!faces) {
     return;
   }
   const { index, kind } = item;

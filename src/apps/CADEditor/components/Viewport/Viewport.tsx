@@ -35,6 +35,7 @@ import {
   type ConstraintType,
   isConstraintType,
 } from '../../utils/sketchConstraints';
+import { getClosedShapes } from '../../utils/sketchProfile';
 import { resolveEdge } from '../../utils/topologyRefs';
 import { AxisPicker } from './components/AxisPicker';
 import { DistanceArrow } from './components/DistanceArrow';
@@ -93,13 +94,15 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     extrusion &&
     getExtrusionAxis(extrusion, features, model?.sketchPlanes ?? {});
 
-  // The axis of a revolution comes before its preview
-  const axisSketch =
-    feature?.type === 'revolve' && !feature.axis
+  const profileSketch =
+    feature && 'sketchId' in feature
       ? features
           .filter((item) => item.type === 'sketch')
           .find(({ id }) => id === feature.sketchId)
       : undefined;
+  // The axis of a revolution comes before its preview
+  const axisSketch =
+    feature?.type === 'revolve' && !feature.axis ? profileSketch : undefined;
   const axisPlane = axisSketch && model?.sketchPlanes[axisSketch.id];
 
   // Keeps the same object as long as the plane does not change
@@ -138,15 +141,24 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
         return item.type === 'sketch' &&
           plane &&
           item.id !== sketchId &&
-          (item === axisSketch || isVisible(features, toggledIds, item.id))
-          ? [{ plane, shapes: item.shapes }]
+          (item === profileSketch || isVisible(features, toggledIds, item.id))
+          ? [
+              {
+                hoveredProfiles: getProfiles(item.id, hovered ? [hovered] : []),
+                id: item.id,
+                plane,
+                selectedProfiles: getProfiles(item.id, selection),
+                shapes: item.shapes,
+              },
+            ]
           : [];
       }),
       ...(sketchPlane
         ? [
-            { getLook, plane: sketchPlane, shapes },
+            { getLook, id: 'edited', plane: sketchPlane, shapes },
             {
               getLook: () => 'selected' as const,
+              id: 'pending',
               plane: sketchPlane,
               shapes: pendingShapes,
             },
@@ -154,11 +166,13 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
         : []),
     ],
     [
-      axisSketch,
       features,
       getLook,
+      hovered,
       model,
       pendingShapes,
+      profileSketch,
+      selection,
       shapes,
       sketchId,
       sketchPlane,
@@ -176,7 +190,13 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     );
   }, [features, isWireframe, model, scene, toggledIds]);
 
-  useEffect(() => scene?.setSketches(sketches), [scene, sketches]);
+  const areSketchesOnTop =
+    sketchPlane !== undefined || profileSketch !== undefined;
+
+  useEffect(
+    () => scene?.setSketches(sketches, areSketchesOnTop),
+    [areSketchesOnTop, scene, sketches],
+  );
 
   useEffect(
     () => scene?.setBasePlanesVisible(isPickingPlane),
@@ -197,7 +217,9 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
 
   useEffect(() => {
     const bodies = model?.pickableBodies ?? model?.bodies ?? [];
-    const items: Highlight['item'][] = [...selection];
+    const items: Highlight['item'][] = selection.filter(
+      (item) => item.kind !== 'profile',
+    );
 
     if (feature && 'edges' in feature) {
       feature.edges.forEach((ref) => {
@@ -213,7 +235,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     const highlights = items.map((item) => ({ isHovered: false, item }));
 
     scene?.setHighlights(
-      hovered && hovered.kind !== 'plane'
+      hovered && hovered.kind !== 'plane' && hovered.kind !== 'profile'
         ? [...highlights, { isHovered: true, item: hovered }]
         : highlights,
       bodies,
@@ -247,6 +269,9 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     }
     if (axisSketch) {
       return 'Click the axis: a line of the sketch, or one of its two axes';
+    }
+    if (profileSketch && getClosedShapes(profileSketch.shapes).length > 1) {
+      return 'Click the parts of the sketch to use or leave out';
     }
     if (features.length === 0) {
       return 'Start with a sketch, or import a STEP or STL file';
@@ -298,9 +323,17 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     if (isPickingEdges) {
       return scene?.pick(event, 'edge');
     }
+    if (profileSketch) {
+      return scene?.pick(
+        event,
+        'profile',
+        sketches.filter(({ id }) => id === profileSketch.id),
+      );
+    }
     return scene?.pick(
       event,
       isSelectingBodies || feature?.type === 'move' ? 'body' : 'all',
+      feature || isSelectingBodies ? [] : sketches,
     );
   }
 
@@ -427,6 +460,12 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     </div>
   );
 };
+
+function getProfiles(sketchId: string, items: PickResult[]): number[] {
+  return items.flatMap((item) =>
+    item.kind === 'profile' && item.sketchId === sketchId ? [item.index] : [],
+  );
+}
 
 function reloadKernel(): void {
   useCADStore.setState({ message: undefined });

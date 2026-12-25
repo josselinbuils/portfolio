@@ -28,21 +28,21 @@ export type Feature = (
       rotationZ: number;
       type: 'move';
     })
-  | (SolidResult & {
-      angle: number;
-      /** Undefined as long as the user has not picked it. */
-      axis?: RevolveAxis;
-      sketchId: string;
-      type: 'revolve';
-    })
-  | (SolidResult & {
-      distance: number;
-      /** What is extruded when no sketch is set. */
-      face?: FaceRef;
-      sketchId: string;
-      throughAll: boolean;
-      type: 'extrude';
-    })
+  | (SketchProfile &
+      SolidResult & {
+        angle: number;
+        /** Undefined as long as the user has not picked it. */
+        axis?: RevolveAxis;
+        type: 'revolve';
+      })
+  | (SketchProfile &
+      SolidResult & {
+        distance: number;
+        /** What is extruded when no sketch is set. */
+        face?: FaceRef;
+        throughAll: boolean;
+        type: 'extrude';
+      })
   | {
       /** Data URL of the file. */
       data: string;
@@ -117,6 +117,16 @@ export type SketchEntity = {
   index: number;
   kind: 'edge' | 'point' | 'shape';
   shape: number;
+};
+
+/** What a solid is made from. */
+export type SketchProfile = {
+  /**
+   * Closed shapes of the sketch to fill, without the ones they contain. By
+   * default, all of them except the holes.
+   */
+  profiles?: number[];
+  sketchId: string;
 };
 
 export type SketchShape = {

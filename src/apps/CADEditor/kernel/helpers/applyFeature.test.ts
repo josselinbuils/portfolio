@@ -78,6 +78,52 @@ describe('applyFeature', () => {
     ]);
   });
 
+  it('extrudes the picked parts of a sketch', async () => {
+    const createSquare = (size: number): SketchShape => ({
+      height: size,
+      type: 'rectangle',
+      width: size,
+      x: 0,
+      y: 0,
+    });
+    const extrude = async (profiles?: number[]) => {
+      const steps = await rebuild([
+        {
+          id: 'sketch',
+          name: 'Sketch',
+          offset: 0,
+          plane: 'XY',
+          shapes: [createSquare(20), createSquare(30), createSquare(10)],
+          type: 'sketch',
+        },
+        {
+          distance: 1,
+          id: 'extrude',
+          name: 'Extrude',
+          operation: 'new',
+          profiles,
+          sketchId: 'sketch',
+          targetId: '',
+          throughAll: false,
+          type: 'extrude',
+        },
+      ]);
+      const body = steps.at(-1)!.state.bodies.get('extrude');
+
+      return body ? Math.round(measureVolume(body)) : getErrors(steps);
+    };
+
+    // One square out of two is a hole
+    expect(await extrude()).toBe(500 + 100);
+    expect(await extrude([0])).toBe(300);
+    expect(await extrude([2])).toBe(100);
+    expect(await extrude([1, 0])).toBe(800);
+    expect(await extrude([0, 1, 2])).toBe(900);
+    expect(await extrude([])).toEqual([
+      'Extrude: Click the parts of the sketch to use.',
+    ]);
+  });
+
   it('extrudes a face of a body, both ways', async () => {
     const box: Feature = {
       depth: 20,
