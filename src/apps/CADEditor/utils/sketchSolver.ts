@@ -71,6 +71,7 @@ export function analyseSketch(
     freedom: count - pivots.length,
     isDefined: (entity) =>
       entity.shape < 0 ||
+      shapes[entity.shape].source !== undefined ||
       (heldParameters.size > 0 &&
         getParameterIndexes(shapes[entity.shape], entity).every((index) =>
           heldParameters.has(starts[entity.shape] + index),
@@ -112,6 +113,19 @@ export function createDragEquation(
   return {
     getErrors: (newShapes) => subtract(read(newShapes), target),
     shapes: [entity.shape],
+  };
+}
+
+/** The start tells which solution is the closest one when there are several. */
+export function createEquation(
+  constraint: SketchConstraint,
+  start: SketchShape[],
+): Equation {
+  return {
+    getErrors: createErrorGetter(constraint, start),
+    shapes: constraint.entities
+      .map(({ shape }) => shape)
+      .filter((shape) => shape >= 0),
   };
 }
 
@@ -167,19 +181,6 @@ export function solveSketch(
     : undefined;
 }
 
-function createEquation(
-  constraint: SketchConstraint,
-  start: SketchShape[],
-): Equation {
-  return {
-    getErrors: createErrorGetter(constraint, start),
-    shapes: constraint.entities
-      .map(({ shape }) => shape)
-      .filter((shape) => shape >= 0),
-  };
-}
-
-/** The start tells which solution is the closest one when there are several. */
 function createErrorGetter(
   constraint: SketchConstraint,
   start: SketchShape[],
@@ -322,6 +323,9 @@ function createTurnErrorGetter(
 }
 
 function fromParameters(shape: SketchShape, parameters: number[]): SketchShape {
+  if (shape.source) {
+    return shape;
+  }
   switch (shape.type) {
     case 'circle': {
       const [x, y, radius] = parameters;
@@ -540,7 +544,11 @@ function subtract(a: number[], b: number[]): number[] {
   return a.map((value, index) => value - b[index]);
 }
 
+/** What follows a body does not move. */
 function toParameters(shape: SketchShape): number[] {
+  if (shape.source) {
+    return [];
+  }
   switch (shape.type) {
     case 'circle':
       return [shape.x, shape.y, shape.diameter / 2];

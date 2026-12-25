@@ -28,6 +28,7 @@ import {
   type ConstraintType,
   createConstraints,
   removeShapes,
+  removeUnusedSources,
 } from '../utils/sketchConstraints';
 import { isSameEntity } from '../utils/sketchEntities';
 import { isIndependent, solveSketch } from '../utils/sketchSolver';
@@ -144,13 +145,18 @@ export function confirmDraft(): void {
   if (!draft) {
     return;
   }
-  const feature = draft.present;
-  const isEmpty =
+  const feature =
+    draft.present.type === 'sketch'
+      ? { ...draft.present, ...removeUnusedSources(draft.present) }
+      : draft.present;
+  // Nothing to undo when nothing changed, and what was undone can be done again
+  const isUseless =
+    history.present.includes(draft.present) ||
     (feature.type === 'sketch' && feature.shapes.length === 0) ||
     ('edges' in feature && feature.edges.length === 0) ||
     (feature.type === 'revolve' && feature.axis === undefined);
 
-  if (isEmpty) {
+  if (isUseless) {
     cancelDraft();
     return;
   }
@@ -329,6 +335,7 @@ export async function rebuild(): Promise<void> {
           feature && 'edges' in feature ? feature.id : undefined,
         ),
       });
+      followBodies();
     } catch (error) {
       showError(error);
     }
@@ -437,6 +444,7 @@ export function selectItem(
         : []),
     ],
   });
+  void selectRounding();
 }
 
 export function selectNothing(): void {
@@ -606,6 +614,25 @@ function addToSketch(
   return { ...sketch, constraints: newConstraints, shapes };
 }
 
+/** Keeps the shapes that moved with a body, as a part of the change that moved it. */
+function followBodies(): void {
+  const { draft, history, model } = getState();
+  const { movedSketches = {} } = model ?? {};
+
+  if (!draft && !isRebuildNeeded && Object.keys(movedSketches).length > 0) {
+    setState({
+      history: {
+        ...history,
+        present: history.present.map((feature) =>
+          feature.type === 'sketch' && Object.hasOwn(movedSketches, feature.id)
+            ? { ...feature, shapes: movedSketches[feature.id] }
+            : feature,
+        ),
+      },
+    });
+  }
+}
+
 /** Later features are left out while a sketch is edited, as they may hide it. */
 function getTimeline(): Feature[] {
   const { draft, history } = getState();
@@ -637,6 +664,31 @@ function save(): void {
       message:
         'This document is too large to be saved in the browser. Export it to keep it.',
     });
+  }
+}
+
+/** Also selects the fillet or the chamfer of the selected face or edge, to change or delete it. */
+async function selectRounding(): Promise<void> {
+  const { model, selection } = getState();
+  const item = selection.at(0);
+  const faces = model?.bodies.find(({ id }) => id === item?.bodyId)?.faces;
+
+  if (selection.length !== 1 || !faces || !item || item.kind === 'body') {
+    return;
+  }
+  const { index, kind } = item;
+  const selectedFeatureId = await kernelClient.findRounding(
+    item.bodyId,
+    faces
+      .filter((face, faceIndex) =>
+        kind === 'face' ? faceIndex === index : face.edges.includes(index),
+      )
+      .map(({ hashCode }) => hashCode),
+  );
+
+  // Nothing else was clicked meanwhile
+  if (selection === getState().selection) {
+    setState({ selectedFeatureId });
   }
 }
 

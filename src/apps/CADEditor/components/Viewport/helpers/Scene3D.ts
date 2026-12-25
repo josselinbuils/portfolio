@@ -40,6 +40,8 @@ import {
   planeToWorld,
   worldToPlane,
 } from '../../../utils/plane';
+import { projectEdge } from '../../../utils/projectEdge';
+import { createEdgeRefs } from '../../../utils/topologyRefs';
 import { BodyEdges, BodyFaces } from './createBodyObjects';
 import { createGrid, getGridStep } from './createGrid';
 import { createSketchObject } from './createSketchObject';
@@ -71,8 +73,12 @@ export type PickFilter = 'all' | 'body' | 'edge' | 'plane';
 
 export type PickResult = Selection | { kind: 'plane'; plane: BasePlane };
 
-/** An entity is defined when its constraints leave it no way to move. */
-export type SketchLook = 'default' | 'defined' | 'hovered' | 'selected';
+/**
+ * An entity is defined when its constraints leave it no way to move, projected
+ * when it follows a body.
+ */
+export type SketchLook =
+  'default' | 'defined' | 'hovered' | 'projected' | 'selected';
 
 export type SketchView = {
   getLook?: (edge: SketchEntity) => SketchLook;
@@ -174,6 +180,7 @@ export class Scene3D {
     default: createSketchLineMaterial('#4fb3ff', 2),
     defined: createSketchLineMaterial('#f4f7fa', 2),
     hovered: createSketchLineMaterial('#ffe0ad', 2.5),
+    projected: createSketchLineMaterial('#c9a0ff', 2),
     selected: createSketchLineMaterial('#ffb02e', 2.5),
   };
 
@@ -355,6 +362,25 @@ export class Scene3D {
             index: findGroup(body.faces, faceHit.faceIndex! * 3),
             kind: 'face',
           };
+    }
+  }
+
+  /** Edge of a body under the pointer, once on the plane of a sketch. */
+  pickProjection(event: MouseEvent, plane: Plane): SketchShape | undefined {
+    const item = this.pick(event, 'edge');
+
+    if (item?.kind !== 'edge') {
+      return;
+    }
+    const body = this.bodies.children
+      .filter((object) => object instanceof BodyEdges)
+      .find(({ body: { id } }) => id === item.bodyId)?.body;
+
+    if (body) {
+      const projection = projectEdge(body, body.edges[item.index], plane);
+      const [source] = createEdgeRefs([item], [body]);
+
+      return projection && { ...projection, source };
     }
   }
 

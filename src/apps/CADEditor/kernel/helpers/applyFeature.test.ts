@@ -17,7 +17,9 @@ import {
   type RevolveAxis,
   type SketchShape,
 } from '../../types/Feature';
-import { createFaceRef } from '../../utils/topologyRefs';
+import { type MeshEdge, type Plane } from '../../types/Model';
+import { projectEdge } from '../../utils/projectEdge';
+import { createEdgeRefs, createFaceRef } from '../../utils/topologyRefs';
 import { applyFeature, type KernelState } from './applyFeature';
 import { meshShape } from './meshShape';
 import { rebuildTimeline } from './rebuildTimeline';
@@ -157,6 +159,67 @@ describe('applyFeature', () => {
     ).toBeCloseTo(160 * Math.PI, 3);
     expect(await revolveAround({ index: 0, kind: 'edge', shape: 1 })).toEqual([
       'Revolve: The axis it uses no longer exists.',
+    ]);
+  });
+
+  it('keeps a sketch at the same distance of an edge that moves', async () => {
+    const createBox = (width: number): Feature => ({
+      depth: 30,
+      height: 10,
+      id: 'box',
+      name: 'Box',
+      operation: 'new',
+      targetId: '',
+      type: 'box',
+      width,
+      x: 0,
+      y: 0,
+      z: 0,
+    });
+    const [{ state }] = await rebuild([createBox(40)]);
+    const mesh = meshShape(state.bodies.get('box')!);
+    const plane = { normal: [0, 0, 1], origin: [0, 0, 10] } satisfies Plane;
+    const isRight = ({ center: [x, , z] }: MeshEdge) => x === 20 && z === 10;
+    const index = mesh.edges.findIndex(isRight);
+    const topIndex = mesh.faces.findIndex(({ normal }) => normal?.[2] === 1);
+    const top = { bodyId: 'box', index: topIndex, kind: 'face' } as const;
+    const right = { bodyId: 'box', index, kind: 'edge' } as const;
+    const bodies = [{ ...mesh, id: 'box' }];
+    const line = projectEdge(mesh, mesh.edges[index], plane)!;
+    const sketch: FeatureOf<'sketch'> = {
+      constraints: [
+        {
+          entities: [
+            { index: 0, kind: 'point', shape: 0 },
+            { index: 0, kind: 'edge', shape: 1 },
+          ],
+          measure: 'distance',
+          offset: [0, 0],
+          type: 'size',
+          value: 5,
+        },
+      ],
+      id: 'sketch',
+      name: 'Sketch',
+      offset: 0,
+      plane: createFaceRef(top, bodies)!,
+      shapes: [
+        { diameter: 4, type: 'circle', x: 15, y: 0 },
+        { ...line, source: createEdgeRefs([right], bodies)[0] },
+      ],
+      type: 'sketch',
+    };
+    const getShapes = async (width: number) =>
+      (await rebuild([createBox(width), sketch]))[1].state.sketches.get(
+        'sketch',
+      )?.shapes;
+
+    expect(line).toMatchObject({ type: 'line' });
+    expect(await getShapes(40)).toBe(sketch.shapes);
+    // The circle crosses its previous side of the edge without changing side
+    expect(await getShapes(10)).toMatchObject([
+      { diameter: 4, x: 0, y: 0 },
+      { source: sketch.shapes[1].source },
     ]);
   });
 

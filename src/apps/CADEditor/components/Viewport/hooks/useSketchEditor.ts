@@ -7,6 +7,7 @@ import {
   addShape,
   selectEntity,
   selectNothing,
+  updateDraft,
   updateSketch,
 } from '../../../store/actions';
 import { useCADStore } from '../../../store/useCADStore';
@@ -86,11 +87,17 @@ export function useSketchEditor(
   const [clicks, setClicks] = useState<{ points: Point2[]; tool: string }>();
   const [lastDrag, setLastDrag] = useState<Drag>();
   const [hovered, setHovered] = useState<SketchEntity>();
+  /** Edge of a body under the pointer, not yet in the sketch. */
+  const [projection, setProjection] = useState<SketchShape>();
 
   const { constraints = NO_CONSTRAINTS } = sketch ?? {};
   // Any other change of the sketch gives up the drag
   const drag = lastDrag?.source === sketch?.shapes ? lastDrag : undefined;
-  const shapes = drag?.shapes ?? sketch?.shapes ?? NO_SHAPES;
+  const sketchShapes = drag?.shapes ?? sketch?.shapes ?? NO_SHAPES;
+  const shapes = useMemo(
+    () => (projection ? [...sketchShapes, projection] : sketchShapes),
+    [projection, sketchShapes],
+  );
   // Changing tool gives up the shape being drawn
   const points = plane && clicks?.tool === sketchTool ? clicks.points : [];
   const isDrawing = points.length > 0;
@@ -138,6 +145,9 @@ export function useSketchEditor(
       if (selected.some(isIn)) {
         return 'selected';
       }
+      if (entity.shape >= 0 && shapes[entity.shape].source) {
+        return 'projected';
+      }
       return isDefined(entity) ? 'defined' : 'default';
     };
   }, [constraints, hovered, selectedConstraintIndex, selectedEntities, shapes]);
@@ -158,23 +168,16 @@ export function useSketchEditor(
   }
 
   /** Without anything under the pointer, starts again. */
-  function constrainAt(type: ConstraintType, point: Point2): void {
-    const entity = findAt(point);
-
+  function constrainAt(
+    type: ConstraintType,
+    entity: SketchEntity | undefined,
+  ): void {
     if (entity) {
       selectEntity(entity);
       addConstraint(type);
     } else {
       selectNothing();
     }
-  }
-
-  /** The constraints only pick what they can apply to, given what is selected. */
-  function canPick(entity: SketchEntity): boolean {
-    return (
-      !isConstraintType(sketchTool) ||
-      canConstrain(sketchTool, [...selectedEntities, entity], shapes)
-    );
   }
 
   function dragTo(point: Point2): void {
@@ -200,23 +203,39 @@ export function useSketchEditor(
     }
   }
 
-  /** What is under the pointer: a point or an edge, otherwise a whole shape. */
-  function findAt(point: Point2): SketchEntity | undefined {
-    const entity =
+  /**
+   * What is under the pointer: a point or an edge, otherwise a whole shape to
+   * select, or an edge of a body to measure from.
+   */
+  function findAt(
+    event: PointerEvent,
+    point: Point2,
+  ): { entity?: SketchEntity; projection?: SketchShape } {
+    const find = (candidates: SketchShape[]) =>
       scene &&
       findEntityAt(
-        shapes,
+        candidates,
         point,
         SNAP_TOLERANCE_PX * scene.unitsPerPixel,
-        canPick,
+        // The constraints only pick what they can apply to, given what is selected
+        (entity) =>
+          !isConstraintType(sketchTool) ||
+          canConstrain(sketchTool, [...selectedEntities, entity], candidates),
       );
+    const entity = find(sketchShapes);
 
-    if (entity || sketchTool !== 'select') {
-      return entity;
+    if (entity) {
+      return { entity };
     }
-    const shape = findShapeAt(shapes, point);
+    if (sketchTool === 'select') {
+      const shape = findShapeAt(sketchShapes, point);
 
-    return shape >= 0 ? { index: 0, kind: 'shape', shape } : undefined;
+      return shape >= 0 ? { entity: { index: 0, kind: 'shape', shape } } : {};
+    }
+    const edge = plane && scene?.pickProjection(event, plane);
+    const edgeEntity = edge && find([...sketchShapes, edge]);
+
+    return edgeEntity ? { entity: edgeEntity, projection: edge } : {};
   }
 
   function finishShape(
@@ -285,8 +304,7 @@ export function useSketchEditor(
   }
 
   /** Another line, point or circle can still be measured with the first one. */
-  function measureAt(point: Point2): void {
-    const entity = findAt(point);
+  function measureAt(entity: SketchEntity | undefined): void {
     const { entities = [] } = pendingSize ?? {};
 
     if (
@@ -317,8 +335,13 @@ export function useSketchEditor(
       if (point && drag) {
         dragTo(point);
       } else {
-        const isPicking = point && !isDrawingTool(sketchTool);
-        setHovered(isPicking ? findAt(point) : undefined);
+        const found =
+          point && !isDrawingTool(sketchTool) ? findAt(event, point) : {};
+        setHovered(found.entity);
+
+        if (JSON.stringify(found.projection) !== JSON.stringify(projection)) {
+          setProjection(found.projection);
+        }
       }
     },
     pendingShapes,
@@ -332,21 +355,30 @@ export function useSketchEditor(
       }
       setCursor(point);
 
+      if (isDrawingTool(sketchTool)) {
+        addPoint(point);
+        return;
+      }
+      const found = findAt(event, point);
+
+      if (found.projection && sketch) {
+        const newShapes = [...sketchShapes, found.projection];
+        setProjection(undefined);
+        updateDraft({ ...sketch, shapes: newShapes }, true);
+      }
       if (sketchTool === 'select') {
         setLastDrag({
-          entity: findAt(point),
+          entity: found.entity,
           hasMoved: false,
           position: snap(point, [], scene.gridStep, 0),
-          shapes,
+          shapes: sketchShapes,
           source: sketch?.shapes,
           start: point,
         });
       } else if (sketchTool === 'size') {
-        measureAt(point);
-      } else if (isConstraintType(sketchTool)) {
-        constrainAt(sketchTool, point);
+        measureAt(found.entity);
       } else {
-        addPoint(point);
+        constrainAt(sketchTool, found.entity);
       }
     },
     releasePointer: (event) => {

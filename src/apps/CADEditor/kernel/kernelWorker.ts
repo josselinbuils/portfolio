@@ -9,6 +9,7 @@ import {
 import initOpenCascade from 'replicad-opencascadejs';
 import wasmUrl from 'replicad-opencascadejs/wasm?url';
 
+import { BODY_COLORS } from '../constants';
 import {
   type Feature,
   type FeatureType,
@@ -17,6 +18,7 @@ import {
 import { type Body, type Model } from '../types/Model';
 import { applyFeature, type KernelState } from './helpers/applyFeature';
 import { FeatureError } from './helpers/FeatureError';
+import { findRounding } from './helpers/findRounding';
 import { meshShape } from './helpers/meshShape';
 import { rebuildTimeline, type TimelineStep } from './helpers/rebuildTimeline';
 
@@ -36,8 +38,13 @@ const kernel = {
     bodyNames: Record<string, string>,
   ): Promise<Blob> {
     const shapes = [...getBodies(steps)]
-      .filter(([id]) => Object.hasOwn(bodyNames, id))
-      .map(([id, shape]) => ({ name: bodyNames[id], shape }));
+      .map(([id, shape], index) => ({
+        color: BODY_COLORS[index % BODY_COLORS.length],
+        id,
+        name: bodyNames[id],
+        shape,
+      }))
+      .filter(({ id }) => Object.hasOwn(bodyNames, id));
 
     return Promise.resolve(
       format === 'step'
@@ -47,6 +54,15 @@ const kernel = {
             binary: true,
             tolerance: 0.01,
           }),
+    );
+  },
+
+  /** The faces are given by their hash code. */
+  findRounding(bodyId: string, faces: number[]): Promise<string | undefined> {
+    return Promise.resolve(
+      faces
+        .map((face) => findRounding(steps, bodyId, face))
+        .find((id) => id !== undefined),
     );
   },
 
@@ -71,6 +87,17 @@ const kernel = {
         steps.flatMap(({ error, feature }) =>
           error === undefined ? [] : [[feature.id, error]],
         ),
+      ),
+      movedSketches: Object.fromEntries(
+        steps.flatMap(({ feature, state }) => {
+          const shapes = state.sketches.get(feature.id)?.shapes;
+
+          return feature.type === 'sketch' &&
+            shapes &&
+            shapes !== feature.shapes
+            ? [[feature.id, shapes]]
+            : [];
+        }),
       ),
       pickableBodies:
         pickableIndex >= 0

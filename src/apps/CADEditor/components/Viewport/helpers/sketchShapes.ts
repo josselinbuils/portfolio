@@ -62,6 +62,7 @@ export function findShapeAt(shapes: SketchShape[], point: Point2): number {
 
   return shapes.reduce(
     (found, shape, index) =>
+      !shape.source &&
       isInside(point, getOutline(shape)) &&
       (found < 0 || depths[index] > depths[found])
         ? index

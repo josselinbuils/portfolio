@@ -183,6 +183,25 @@ export function removeShapes(
   };
 }
 
+/** Forgets the edges of the bodies that nothing is measured from. */
+export function removeUnusedSources(
+  sketch: FeatureOf<'sketch'>,
+): ReturnType<typeof removeShapes> {
+  const { constraints = [], shapes } = sketch;
+
+  return removeShapes(
+    sketch,
+    shapes.flatMap(({ source }, index) =>
+      source &&
+      !constraints.some(({ entities }) =>
+        entities.some(({ shape }) => shape === index),
+      )
+        ? [index]
+        : [],
+    ),
+  );
+}
+
 /** A whole line or circle is its only edge, but the other shapes have several ones. */
 function getOrderedParts(
   shapes: SketchShape[],

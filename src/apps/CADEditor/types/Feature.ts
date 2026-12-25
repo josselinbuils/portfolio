@@ -119,11 +119,15 @@ export type SketchEntity = {
   shape: number;
 };
 
-export type SketchShape =
+export type SketchShape = {
+  /** Edge of a body it follows: it is only there to be measured from. */
+  source?: EdgeRef;
+} & (
   | { diameter: number; type: 'circle'; x: number; y: number }
   | { height: number; type: 'rectangle'; width: number; x: number; y: number }
   /** A line has two points, and a polyline is always closed. */
-  | { points: Point2[]; type: 'line' | 'polyline' };
+  | { points: Point2[]; type: 'line' | 'polyline' }
+);
 
 export type SketchSize = {
   entities: SketchEntity[];

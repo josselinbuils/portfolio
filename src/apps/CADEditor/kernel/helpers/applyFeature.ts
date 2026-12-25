@@ -5,6 +5,7 @@ import {
   drawRectangle,
   drawSingleCircle,
   type Face,
+  getOC,
   Plane as KernelPlane,
   makeBaseBox,
   makeCylinder,
@@ -25,8 +26,10 @@ import {
 } from '../../types/Feature';
 import { type Plane } from '../../types/Model';
 import { createPlane, getPlaneAxes, planeToWorld } from '../../utils/plane';
+import { projectEdge } from '../../utils/projectEdge';
 import { getAxisPoints } from '../../utils/sketchEntities';
 import { getClosedShapes, getNestingDepths } from '../../utils/sketchProfile';
+import { createEquation, solveSketch } from '../../utils/sketchSolver';
 import { resolveEdge, resolveFace } from '../../utils/topologyRefs';
 import { FeatureError } from './FeatureError';
 import { importFile } from './importFile';
@@ -174,14 +177,15 @@ export async function applyFeature(
       );
     }
 
-    case 'sketch':
+    case 'sketch': {
+      const plane = resolvePlane(state, feature);
+      const shapes = followBodies(state, feature, plane);
+
       return {
         ...state,
-        sketches: new Map(state.sketches).set(feature.id, {
-          plane: resolvePlane(state, feature),
-          shapes: feature.shapes,
-        }),
+        sketches: new Map(state.sketches).set(feature.id, { plane, shapes }),
       };
+    }
 
     case 'sphere':
       return addSolid(
@@ -278,6 +282,39 @@ function drawShape(shape: SketchShape): Drawing {
   }
 }
 
+/** Moves the shapes that are measured from an edge of a body with it. */
+function followBodies(
+  { bodies }: KernelState,
+  { constraints = [], shapes }: FeatureOf<'sketch'>,
+  plane: Plane,
+): SketchShape[] {
+  const movedShapes = shapes.map((shape) => {
+    const { source } = shape;
+    const body = source && bodies.get(source.bodyId);
+    const mesh = body && meshShape(body);
+    const edge = mesh && resolveEdge(source, mesh);
+    const projection = edge && projectEdge(mesh, edge, plane);
+
+    // Stays where it was once its edge no longer exists
+    return projection?.type === shape.type ? { ...projection, source } : shape;
+  });
+
+  if (JSON.stringify(movedShapes) === JSON.stringify(shapes)) {
+    return shapes;
+  }
+  const solution = solveSketch(
+    movedShapes,
+    // Each shape stays on the same side of the edges
+    constraints.map((constraint) => createEquation(constraint, shapes)),
+  );
+  if (!solution) {
+    throw new FeatureError(
+      'Its sizes no longer suit the body it is measured from. Edit it to change them.',
+    );
+  }
+  return solution;
+}
+
 function getBody({ bodies }: KernelState, id: string): Shape3D {
   const body = bodies.get(id);
 
@@ -333,6 +370,14 @@ function getVolume(shape: Shape3D): number {
   return Math.abs(measureVolume(shape));
 }
 
+function isValid({ wrapped }: Shape3D): boolean {
+  const analyzer = new (getOC().BRepCheck_Analyzer)(wrapped);
+  const result = analyzer.IsValid();
+  analyzer.delete();
+
+  return result;
+}
+
 function resolvePlane(
   state: KernelState,
   { offset, plane }: Pick<FeatureOf<'sketch'>, 'offset' | 'plane'>,
@@ -370,10 +415,16 @@ function roundEdges(
         return edge.hashCode;
       }),
     );
-    bodies.set(
-      bodyId,
-      body[type](({ hashCode }) => (hashCodes.has(hashCode) ? size : null)),
+    const result = body[type](({ hashCode }) =>
+      hashCodes.has(hashCode) ? size : null,
     );
+
+    if (!isValid(result)) {
+      result.delete();
+      // Explained like any other failure of the kernel
+      throw new Error('The result is not a valid solid.');
+    }
+    bodies.set(bodyId, result);
   }
   return { ...state, bodies };
 }

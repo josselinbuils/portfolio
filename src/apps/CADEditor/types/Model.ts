@@ -1,4 +1,4 @@
-import { type Point3 } from './Feature';
+import { type Point3, type SketchShape } from './Feature';
 
 export type Body = BodyMesh & { id: string };
 
@@ -30,6 +30,8 @@ export type Model = {
   bodies: Body[];
   /** Message by feature id. */
   errors: Record<string, string>;
+  /** New shapes of the sketches that followed a body, by sketch id. */
+  movedSketches: Record<string, SketchShape[]>;
   /** Bodies as they are before the feature whose edges are being picked. */
   pickableBodies?: Body[];
   /** Plane by sketch id. */

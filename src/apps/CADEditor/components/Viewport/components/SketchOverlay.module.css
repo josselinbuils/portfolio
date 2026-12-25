@@ -65,6 +65,10 @@
   pointer-events: none;
 }
 
+.projected {
+  fill: #c9a0ff;
+}
+
 .selected {
   fill: var(--cad-accent);
 }
