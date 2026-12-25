@@ -18,7 +18,7 @@ export function findBody(
   const dense = createMask(density.length, (i) => density[i] > BODY_HU);
   const queue = new Int32Array(dense.length);
   const patient = findLargestPart(dense, dimensions, queue);
-  const body = hasTable(dense, patient, dimensions, queue) ? patient : dense;
+  const body = hasTable(dense, patient, dimensions) ? patient : dense;
 
   fillHoles(body, dimensions, queue);
 
@@ -84,27 +84,18 @@ function findLargestPart(
   return largest;
 }
 
-/** Only a table goes through the whole scan beside the patient. */
+/** A table is beside the patient in each slice, sometimes in several pieces. */
 function hasTable(
   dense: Uint8Array,
   patient: Uint8Array,
-  dimensions: number[],
-  queue: Int32Array,
+  [width, height, depth]: number[],
 ): boolean {
-  const others = createMask(
-    dense.length,
-    (i) => dense[i] === 1 && patient[i] === 0,
-  );
-  const sliceSize = dimensions[0] * dimensions[1];
+  const counts = new Uint32Array(depth);
 
-  for (let i = 0; i < sliceSize; i++) {
-    if (others[i] === 1) {
-      const part = fillComponent(others, dimensions, i, 2, queue);
-
-      if (part.some((voxel) => voxel >= others.length - sliceSize)) {
-        return true;
-      }
+  for (let i = 0; i < dense.length; i++) {
+    if (dense[i] === 1 && patient[i] === 0) {
+      counts[Math.floor(i / width / height)]++;
     }
   }
-  return false;
+  return counts.every((count) => count > width / 4);
 }

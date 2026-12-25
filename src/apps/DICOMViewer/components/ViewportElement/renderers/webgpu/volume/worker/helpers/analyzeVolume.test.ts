@@ -94,19 +94,28 @@ describe('analyzeVolume', () => {
     expect(getDepthMm(1, 1)).toBe(0);
   });
 
-  it('turns the table into air', () => {
+  it.each([
+    { hasPart: () => true, name: 'in one piece' },
+    {
+      hasPart: (x: number, z: number) => (x < SIZE / 2 ? z < 60 : z > 40),
+      name: 'in several pieces',
+    },
+  ])('turns a table $name into air', ({ hasPart }) => {
     const volume = createScan([bone]);
+    const getVoxel = (x: number, y: number, z: number) =>
+      (z * SIZE + y) * SIZE + x;
 
-    for (let i = 0; i < volume.length; i++) {
-      const y = Math.floor(i / SIZE) % SIZE;
-
-      if (y === 91 || y === 92) {
-        volume[i] = 200;
+    for (let z = 0; z < SIZE; z++) {
+      for (let x = 0; x < SIZE; x++) {
+        if (hasPart(x, z)) {
+          volume[getVoxel(x, 91, z)] = 200;
+          volume[getVoxel(x, 92, z)] = 200;
+        }
       }
     }
     analyze(volume);
 
-    expect(volume[(48 * SIZE + 92) * SIZE + 10]).toBe(AIR_HU);
-    expect(volume[(48 * SIZE + 48) * SIZE + 48]).toBe(50);
+    expect(volume[getVoxel(10, 92, 48)]).toBe(AIR_HU);
+    expect(volume[getVoxel(48, 48, 48)]).toBe(50);
   });
 });
