@@ -60,8 +60,8 @@ const BASE_PLANE_SIZE_PX = 130;
 const CAMERA_DISTANCE = 10_000;
 const EDGE_TOLERANCE_PX = 7;
 const EMPTY_VIEW_SIZE = 60;
-/** Number of edges above which a body is seen as made of facets. */
-const FACET_EDGES_MIN = 300;
+/** Number of small flat faces above which a body is seen as made of facets. */
+const FACETS_MIN = 300;
 const FIT_MARGIN = 1.6;
 
 export type Highlight = {
@@ -422,7 +422,7 @@ export class Scene3D {
       this.bodies.add(
         new BodyEdges(
           body,
-          !isWireframe && body.edges.length > FACET_EDGES_MIN
+          !isWireframe && isFaceted(body)
             ? this.facetEdgeMaterial
             : this.edgeMaterial,
         ),
@@ -668,4 +668,11 @@ function findGroup(groups: MeshGroup[], position: number): number {
   return groups.findIndex(
     ({ count, start }) => position >= start && position < start + count,
   );
+}
+
+function isFaceted({ faces }: Body): boolean {
+  const facets = faces.filter(
+    ({ edges, normal }) => normal && edges.length <= 4,
+  );
+  return facets.length > FACETS_MIN;
 }

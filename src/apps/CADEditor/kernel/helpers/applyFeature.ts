@@ -227,11 +227,11 @@ function combine(
   tool: Shape3D,
   operation: BooleanOperation,
 ): Shape3D {
+  const result = runBoolean(target, tool, operation);
+
   if (operation === 'join') {
-    return target.fuse(tool);
+    return result;
   }
-  const result =
-    operation === 'cut' ? target.cut(tool) : target.intersect(tool);
   const volume = getVolume(result);
 
   if (operation === 'cut' && getVolume(target) - volume < MIN_VOLUME) {
@@ -427,4 +427,25 @@ function roundEdges(
     bodies.set(bodyId, result);
   }
   return { ...state, bodies };
+}
+
+function runBoolean(
+  target: Shape3D,
+  tool: Shape3D,
+  operation: BooleanOperation,
+): Shape3D {
+  const method = operation === 'join' ? 'fuse' : operation;
+
+  try {
+    const result = target[method](tool);
+
+    if (isValid(result)) {
+      return result;
+    }
+    result.delete();
+  } catch {
+    // Handled like an invalid result
+  }
+  // Merging the faces that are almost coplanar is what breaks some solids
+  return target[method](tool, { simplify: false });
 }

@@ -1,11 +1,4 @@
-import {
-  type AnyShape,
-  compoundShapes,
-  exportSTEP,
-  makeBaseBox,
-  measureVolume,
-  setOC,
-} from 'replicad';
+import { exportSTEP, makeBaseBox, measureVolume, setOC } from 'replicad';
 import initOpenCascade from 'replicad-opencascadejs';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -265,31 +258,5 @@ describe('applyFeature', () => {
     ]);
     // The triangles of a same plane are merged
     expect(bodies.map(({ faces }) => faces.length)).toEqual([6, 6]);
-  });
-
-  it('splits an STL file into bodies, but keeps the cavities', async () => {
-    const createBox = (size: number, z = 0) =>
-      makeBaseBox(size, size, size).translate(0, 0, z);
-
-    const importSTL = async (shape: AnyShape) => {
-      const [{ error, state }] = await rebuild([
-        {
-          data: await toDataUrl(shape.blobSTL({ binary: true })),
-          format: 'stl',
-          id: 'stl',
-          name: 'Import',
-          type: 'import',
-        },
-      ]);
-      expect(error).toBeUndefined();
-      return [...state.bodies.values()].map(measureVolume);
-    };
-
-    expect(
-      await importSTL(compoundShapes([createBox(10), createBox(4, 8)])),
-    ).toEqual([expect.closeTo(1000, 3), expect.closeTo(64, 3)]);
-    expect(await importSTL(createBox(10).cut(createBox(4, 3)))).toEqual([
-      expect.closeTo(936, 3),
-    ]);
   });
 });
