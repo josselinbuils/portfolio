@@ -214,7 +214,7 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
       window.addEventListener('contextmenu', contextMenuListener);
     }
 
-    void startTool(downEvent, viewport, tool);
+    startTool(downEvent, viewport, tool);
   };
 
   const wheelListener = (event: WheelEvent) => {
