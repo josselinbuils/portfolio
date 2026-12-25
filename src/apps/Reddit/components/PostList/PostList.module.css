@@ -26,7 +26,7 @@
     text-transform: uppercase;
     color: var(--yellow);
     border: none;
-    border-bottom: 0.125em dotted white;
+    border-bottom: 0.125em dotted;
     border-radius: 0;
     outline: none;
     background: none;
@@ -62,7 +62,7 @@
     margin-left: 0.5em;
     content: '';
     vertical-align: -0.1em;
-    background: white;
+    background: var(--white);
     animation: blink 1s steps(2, jump-none) infinite;
   }
 }
@@ -82,12 +82,16 @@
   width: 100%;
   padding: 0;
   text-align: left;
-  color: white;
-  background: none;
+  box-shadow: none;
+
+  &,
+  &:hover {
+    color: inherit;
+    background: none;
+  }
 
   &:hover .title {
-    color: black;
-    background: var(--yellow);
+    color: var(--yellow);
   }
 }
 
@@ -113,17 +117,17 @@
   position: absolute;
   right: 0;
   padding: 0 0.5em;
-  color: black;
+  background: black;
 }
 
 .count {
   top: 0;
-  background: var(--magenta);
+  color: var(--magenta);
 }
 
 .score {
   bottom: 0;
-  background: var(--green);
+  color: var(--green);
 }
 
 .text {

@@ -46,11 +46,8 @@
   }
 
   h2 {
-    width: fit-content;
     margin-top: 1.5em;
-    padding: 0 0.5em;
-    color: black;
-    background: var(--magenta);
+    color: var(--magenta);
   }
 
   img {

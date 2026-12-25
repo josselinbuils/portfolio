@@ -139,12 +139,13 @@
 }
 
 .screen {
-  /* The 8 colors of the Minitel */
-  --blue: #1a1aff;
-  --cyan: #4dffff;
-  --green: #3dff66;
-  --magenta: #ff66ff;
-  --yellow: #fff04d;
+  /* The colors of the Minitel, as softened by its tube */
+  --blue: #22307f;
+  --cyan: #86c9cf;
+  --green: #8cc793;
+  --magenta: #cf97c6;
+  --white: #e8e6de;
+  --yellow: #e3d28a;
 
   /* The characters are 8 dots wide */
   font:
@@ -154,7 +155,7 @@
   overflow: hidden;
   height: 100%;
   text-shadow: 0 0 0.3em rgb(from currentColor r g b / 38%);
-  color: white;
+  color: var(--white);
   background: black;
 
   container-type: size;
@@ -172,31 +173,32 @@
   padding: 0.25em 0.5em;
   cursor: pointer;
   text-decoration: none;
-  color: black;
+  color: var(--cyan);
   border: none;
-  background: var(--cyan);
+  background: black;
+  box-shadow: inset 0 0 0 0.1rem;
 
-  &:hover {
-    background: var(--yellow);
+  &:hover,
+  &[aria-pressed='true'] {
+    color: black;
+    background: var(--cyan);
   }
 
   &:focus-visible {
-    outline: 0.2rem solid white;
+    outline: 0.2rem solid var(--white);
     outline-offset: 0.2rem;
   }
 
-  &[aria-pressed='true'] {
-    background: white;
-  }
-
   &[type='submit'] {
+    color: black;
     background: var(--green);
   }
 
   &:disabled {
     cursor: default;
     opacity: 0.35;
-    background: var(--cyan);
+    color: var(--cyan);
+    background: black;
   }
 }
 
