@@ -360,9 +360,11 @@ export class Scene3D {
 
   /** Position in the viewport of a point of a plane. */
   project(plane: Plane, point: Point2): Point2 {
-    const { x, y } = new Vector3(...planeToWorld(plane, point)).project(
-      this.camera,
-    );
+    return this.projectPoint(planeToWorld(plane, point));
+  }
+
+  projectPoint(point: Point3): Point2 {
+    const { x, y } = new Vector3(...point).project(this.camera);
     const { clientHeight, clientWidth } = this.container;
 
     return [((x + 1) / 2) * clientWidth, ((1 - y) / 2) * clientHeight];

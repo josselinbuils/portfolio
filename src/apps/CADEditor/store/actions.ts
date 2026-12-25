@@ -558,11 +558,14 @@ export function undoLast(): void {
   moveInHistory(undo);
 }
 
-export function updateDraft(feature: Feature): void {
+/** The changes of a same movement are undone together. */
+export function updateDraft(feature: Feature, isMoving = false): void {
   const { draft } = getState();
 
   if (draft) {
-    setState({ draft: commit(draft, feature) });
+    setState({
+      draft: isMoving ? { ...draft, present: feature } : commit(draft, feature),
+    });
   }
 }
 

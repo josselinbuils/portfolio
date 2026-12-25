@@ -151,9 +151,13 @@ export function snap(
     (point.map((value, axis) =>
       previous && Math.abs(value - previous[axis]) < tolerance
         ? previous[axis]
-        : round(Math.round(value / gridStep) * gridStep),
+        : snapToGrid(value, gridStep),
     ) as Point2)
   );
+}
+
+export function snapToGrid(value: number, gridStep: number): number {
+  return round(Math.round(value / gridStep) * gridStep);
 }
 
 /** Removes the floating-point noise. */

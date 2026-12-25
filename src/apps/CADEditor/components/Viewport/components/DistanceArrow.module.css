@@ -1,0 +1,33 @@
+.arrow.arrow {
+  position: absolute;
+  top: -1.4rem;
+  left: 0;
+  width: 5.6rem;
+  height: 2.8rem;
+  cursor: grab;
+  touch-action: none;
+  transform-origin: left center;
+  transition: none;
+  color: var(--cad-accent);
+  background: none;
+
+  &:active {
+    cursor: grabbing;
+  }
+
+  &:hover {
+    color: #ffd999;
+    background: none;
+  }
+
+  svg {
+    width: 100%;
+    height: 100%;
+    fill: currentColor;
+    stroke: currentColor;
+    stroke-width: 4;
+    stroke-linejoin: round;
+
+    filter: drop-shadow(0 0 0.2rem rgb(0 0 0 / 60%));
+  }
+}

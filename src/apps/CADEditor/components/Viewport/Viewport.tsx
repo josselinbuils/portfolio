@@ -17,9 +17,15 @@ import { Spinner } from '@/platform/components/Spinner/Spinner';
 import { MouseButton } from '@/platform/constants';
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
 
-import { rebuild, selectItem, startSketch } from '../../store/actions';
+import {
+  rebuild,
+  selectItem,
+  startSketch,
+  updateDraft,
+} from '../../store/actions';
 import { type SketchTool, useCADStore } from '../../store/useCADStore';
 import { type Plane } from '../../types/Model';
+import { setDistance } from '../../utils/extrusion';
 import { applyDraft, isVisible } from '../../utils/features';
 import { ignoreTyping } from '../../utils/ignoreTyping';
 import { isDrawingTool } from '../../utils/isDrawingTool';
@@ -29,8 +35,10 @@ import {
   isConstraintType,
 } from '../../utils/sketchConstraints';
 import { resolveEdge } from '../../utils/topologyRefs';
+import { DistanceArrow } from './components/DistanceArrow';
 import { SketchOverlay } from './components/SketchOverlay';
 import { ViewCube } from './components/ViewCube';
+import { getExtrusionAxis } from './helpers/getExtrusionAxis';
 import { type Highlight, type PickResult, Scene3D } from './helpers/Scene3D';
 import { useSketchEditor } from './hooks/useSketchEditor';
 import classes from './Viewport.module.css';
@@ -77,6 +85,11 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   const isPickingEdges = feature !== undefined && 'edges' in feature;
   const sketch = feature?.type === 'sketch' ? feature : undefined;
   const sketchId = sketch?.id;
+  const extrusion =
+    feature?.type === 'extrude' && !feature.throughAll ? feature : undefined;
+  const extrusionAxis =
+    extrusion &&
+    getExtrusionAxis(extrusion, features, model?.sketchPlanes ?? {});
 
   // Keeps the same object as long as the plane does not change
   const planeJson = sketchId && JSON.stringify(model?.sketchPlanes[sketchId]);
@@ -308,6 +321,16 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
           constraints={sketch?.constraints ?? []}
           editor={editor}
           plane={sketchPlane}
+          scene={scene}
+        />
+      )}
+      {scene && extrusion && extrusionAxis && (
+        <DistanceArrow
+          axis={extrusionAxis}
+          distance={extrusion.distance}
+          onChange={(distance, isFirst) =>
+            updateDraft(setDistance(extrusion, distance, features), !isFirst)
+          }
           scene={scene}
         />
       )}

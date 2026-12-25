@@ -13,6 +13,7 @@ import {
   type Feature,
   type FeatureType,
 } from '../../types/Feature';
+import { isOnFace, setDistance } from '../../utils/extrusion';
 import { getBodyName } from '../../utils/features';
 import fieldClasses from '../Field.module.css';
 import { Icon } from '../Icon';
@@ -145,27 +146,24 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
     if (!feature) {
       return;
     }
-    const isOnFace =
-      'sketchId' in feature &&
-      (feature.sketchId === '' ||
-        previousFeatures.some(
-          (other) =>
-            other.id === feature.sketchId &&
-            other.type === 'sketch' &&
-            typeof other.plane !== 'string',
-        ));
     const change = { ...feature, operation } as Feature;
 
-    // From a face, cutting goes into the body and joining out of it
-    if (isOnFace && change.type === 'extrude' && operation !== 'intersect') {
-      change.distance =
-        Math.abs(change.distance) * (operation === 'cut' ? -1 : 1);
+    if (
+      change.type === 'extrude' &&
+      operation === 'cut' &&
+      isOnFace(change, previousFeatures)
+    ) {
+      change.distance = -Math.abs(change.distance);
     }
     updateDraft(change);
   }
 
   function setValue(key: string, value: boolean | number | string): void {
-    updateDraft({ ...feature, [key]: value } as Feature);
+    updateDraft(
+      feature?.type === 'extrude' && key === 'distance'
+        ? setDistance(feature, value as number, previousFeatures)
+        : ({ ...feature, [key]: value } as Feature),
+    );
   }
 
   function renderSelect(

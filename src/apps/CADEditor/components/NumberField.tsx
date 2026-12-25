@@ -24,12 +24,13 @@ export const NumberField: FunctionComponent<NumberFieldProps> = ({
   value,
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [text, setText] = useState('');
+  const [text, setText] = useState<string>();
 
   const isValid = (input: string) =>
     input !== '' && Number(input) >= min && Number(input) <= max;
   // The value may also be changed from elsewhere, by an undo for instance
-  const isEditing = text !== '' && (!isValid(text) || Number(text) === value);
+  const isEditing =
+    text !== undefined && (!isValid(text) || Number(text) === value);
 
   useEffect(() => {
     if (isFocused) {
@@ -43,7 +44,7 @@ export const NumberField: FunctionComponent<NumberFieldProps> = ({
       <span className={classes.input}>
         <input
           aria-invalid={isEditing && !isValid(text)}
-          onBlur={() => setText('')}
+          onBlur={() => setText(undefined)}
           onInput={({ currentTarget }) => {
             setText(currentTarget.value);
 
