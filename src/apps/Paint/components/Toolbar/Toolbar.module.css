@@ -92,6 +92,16 @@
   }
 }
 
+/* The object eraser does more than the eraser */
+.tool:has(.objectIcon)::after {
+  font-size: 1rem;
+  line-height: 1;
+  position: absolute;
+  top: 0.4rem;
+  right: 0.3rem;
+  content: '✦';
+}
+
 /* ── Dual stroke/fill swatch ─────────────────────────────────────────────── */
 
 .dualSwatch {

@@ -1,4 +1,4 @@
-import { faScissors } from '@fortawesome/free-solid-svg-icons/faScissors';
+import { faEraser } from '@fortawesome/free-solid-svg-icons/faEraser';
 
 import { MAIN_BUTTON } from '../../constants';
 import {
@@ -26,7 +26,7 @@ export const objectDescriptor = {
   deleteContent: (data) => void eraseSelection(data),
   description: 'Object eraser',
   dragsSelection: true,
-  icon: faScissors,
+  icon: faEraser,
   name: 'object' as const,
   onDeactivate: forgetPoints,
   onMouseDown: handleObject,
