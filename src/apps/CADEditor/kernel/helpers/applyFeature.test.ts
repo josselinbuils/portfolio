@@ -8,6 +8,7 @@ import {
   type FeatureOf,
   type Point2,
   type RevolveAxis,
+  type SketchContent,
   type SketchShape,
 } from '../../types/Feature';
 import { type MeshEdge, type Plane } from '../../types/Model';
@@ -122,6 +123,59 @@ describe('applyFeature', () => {
     expect(await extrude([])).toEqual([
       'Extrude: Click the parts of the sketch to use.',
     ]);
+  });
+
+  it('extrudes arcs and rounded corners', async () => {
+    const getVolume = async (sketch: SketchContent) => {
+      const steps = await rebuild([
+        {
+          ...sketch,
+          id: 'sketch',
+          name: 'Sketch',
+          offset: 0,
+          plane: 'XY',
+          type: 'sketch',
+        },
+        {
+          distance: 1,
+          id: 'extrude',
+          name: 'Extrude',
+          operation: 'new',
+          sketchId: 'sketch',
+          targetId: '',
+          throughAll: false,
+          type: 'extrude',
+        },
+      ]);
+      return measureVolume(steps.at(-1)!.state.bodies.get('extrude')!);
+    };
+    const ends: Point2[] = [
+      [-10, 0],
+      [10, 0],
+    ];
+
+    // Most of a disc of 25 mm, above a line
+    expect(
+      await getVolume({
+        shapes: [
+          { height: 20, points: ends, type: 'arc' },
+          { points: ends, type: 'line' },
+        ],
+      }),
+    ).toBeCloseTo(12.5 ** 2 * (Math.PI - Math.asin(0.8)) + 10 * 7.5, 3);
+    // The sides of 20 are only made of arcs
+    expect(
+      await getVolume({
+        constraints: [0, 1, 2, 3].map((index) => ({
+          entities: [{ index, kind: 'point', shape: 0 }],
+          measure: 'fillet',
+          offset: [0, 0],
+          type: 'size',
+          value: 10,
+        })),
+        shapes: [{ height: 20, type: 'rectangle', width: 40, x: 0, y: 0 }],
+      }),
+    ).toBeCloseTo(20 * 20 + 100 * Math.PI, 3);
   });
 
   it('extrudes a face of a body, both ways', async () => {

@@ -21,6 +21,7 @@ import {
   type Feature,
   type FeatureOf,
   type Point3,
+  type SketchContent,
   type SketchProfile,
   type SketchShape,
   type SolidResult,
@@ -29,6 +30,7 @@ import { type Plane } from '../../types/Model';
 import { createPlane, getPlaneAxes, planeToWorld } from '../../utils/plane';
 import { projectEdge } from '../../utils/projectEdge';
 import { getAxisPoints } from '../../utils/sketchEntities';
+import { doFilletsFit } from '../../utils/sketchFillets';
 import {
   getClosedShapes,
   getDefaultProfiles,
@@ -44,7 +46,7 @@ const MIN_VOLUME = 1e-6;
 
 export type KernelState = {
   bodies: ReadonlyMap<string, Shape3D>;
-  sketches: ReadonlyMap<string, { plane: Plane; shapes: SketchShape[] }>;
+  sketches: ReadonlyMap<string, SketchContent & { plane: Plane }>;
 };
 
 /** Returns a new state, the given one is kept for the next rebuilds. */
@@ -188,7 +190,11 @@ export async function applyFeature(
 
       return {
         ...state,
-        sketches: new Map(state.sketches).set(feature.id, { plane, shapes }),
+        sketches: new Map(state.sketches).set(feature.id, {
+          constraints: feature.constraints,
+          plane,
+          shapes,
+        }),
       };
     }
 
@@ -281,11 +287,16 @@ function drawShape(shape: SketchShape): Drawing {
   switch (shape.type) {
     case 'circle':
       return drawSingleCircle(shape.diameter / 2).translate(shape.x, shape.y);
-    case 'line':
     case 'polyline': {
-      const [start, ...points] = shape.points;
+      const { heights = [], points } = shape;
       return points
-        .reduce((pen, point) => pen.lineTo(point), draw(start))
+        .reduce((pen, _, index) => {
+          const end = points[(index + 1) % points.length];
+
+          return heights[index]
+            ? pen.sagittaArcTo(end, heights[index])
+            : pen.lineTo(end);
+        }, draw(points[0]))
         .close();
     }
     case 'rectangle':
@@ -293,6 +304,8 @@ function drawShape(shape: SketchShape): Drawing {
         shape.x,
         shape.y,
       );
+    default:
+      throw new FeatureError('Only closed shapes can be used.');
   }
 }
 
@@ -321,7 +334,7 @@ function followBodies(
     // Each shape stays on the same side of the edges
     constraints.map((constraint) => createEquation(constraint, shapes)),
   );
-  if (!solution) {
+  if (!solution || !doFilletsFit({ constraints, shapes: solution })) {
     throw new FeatureError(
       'Its sizes no longer suit the body it is measured from. Edit it to change them.',
     );
@@ -368,7 +381,7 @@ function getSketch(
     throw new FeatureError('The sketch it uses is empty.');
   }
   const { plane } = sketch;
-  const shapes = getClosedShapes(sketch.shapes);
+  const shapes = getClosedShapes(sketch);
 
   if (shapes.length === 0) {
     throw new FeatureError(

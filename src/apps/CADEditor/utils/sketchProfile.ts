@@ -1,62 +1,99 @@
-import { type Point2, type SketchShape } from '../types/Feature';
+import {
+  type Point2,
+  type SketchContent,
+  type SketchShape,
+} from '../types/Feature';
+import {
+  GAP_MAX,
+  getEntities,
+  getOutline,
+  isSameEntity,
+  isSamePoint,
+} from './sketchEntities';
+import { type Fillet, getFillets, getShortenedEnds } from './sketchFillets';
 
-const CIRCLE_SEGMENTS = 64;
-/** Two ends closer than this meet. */
-const GAP_MAX = 1e-3;
+type Side = {
+  /** An arc when it is not 0. */
+  height: number;
+  points: Point2[];
+  /** Position of its shape in the sketch. */
+  rank: number;
+};
 
 /**
- * Closed shapes of a sketch: the lines whose ends meet form polylines, the
- * others are left out, like the construction ones and what only follows a body.
+ * Closed shapes of a sketch: the lines and the arcs whose ends meet form
+ * polylines, the others are left out, like the construction ones and what only
+ * follows a body.
  */
-export function getClosedShapes(sketchShapes: SketchShape[]): SketchShape[] {
-  const shapes = sketchShapes.filter(
-    ({ construction, source }) => !construction && !source,
+export function getClosedShapes(sketch: SketchContent): SketchShape[] {
+  const { shapes } = sketch;
+  const isUsed = ({ construction, source }: SketchShape) =>
+    !construction && !source;
+  const fillets = getFillets(sketch).filter(({ lines }) =>
+    lines.every(({ shape }) => isUsed(shapes[shape])),
   );
-  const closedShapes = shapes.filter(({ type }) => type !== 'line');
-  let lines = removeOpenLines(
-    shapes.flatMap((shape) => (shape.type === 'line' ? [shape.points] : [])),
-  );
+  const closedShapes: { rank: number; shape: SketchShape }[] = [];
+  const openSides: Side[] = [];
 
-  while (lines.length > 0) {
-    const path = [lines[0]];
+  shapes.forEach((shape, rank) => {
+    if (!isUsed(shape)) {
+      return;
+    }
+    if (shape.type === 'arc') {
+      openSides.push({ height: shape.height, points: shape.points, rank });
+      return;
+    }
+    if (shape.type === 'circle') {
+      closedShapes.push({ rank, shape });
+      return;
+    }
+    const sides = getRoundedSides(shapes, rank, fillets);
+
+    if (shape.type === 'line') {
+      openSides.push(...sides);
+    } else {
+      closedShapes.push({
+        rank,
+        shape: fillets.some(({ lines }) => lines[0].shape === rank)
+          ? createClosedShape(sides)
+          : shape,
+      });
+    }
+  });
+  let sides = removeOpenSides(openSides);
+
+  while (sides.length > 0) {
+    const path = [sides[0]];
     let start = -1;
 
-    // There is always a next line, so it ends up on a point already seen
+    // There is always a next side, so it ends up on a point already seen
     while (start < 0) {
-      const [, end] = path[path.length - 1];
-      const next = lines.find(
-        (line) =>
-          !path.some((other) => isSameLine(other, line)) &&
-          line.some((point) => isSamePoint(point, end)),
+      const [, end] = path[path.length - 1].points;
+      const next = sides.find(
+        (side) =>
+          !path.some((other) => isSameSide(other, side)) &&
+          side.points.some((point) => isSamePoint(point, end)),
       )!;
-      const [nextStart, nextEnd] = next;
-      const line = isSamePoint(nextStart, end) ? next : [nextEnd, nextStart];
+      const side = isSamePoint(next.points[0], end) ? next : reverse(next);
 
-      path.push(line);
-      start = path.findIndex(([point]) => isSamePoint(point, line[1]));
+      path.push(side);
+      start = path.findIndex(({ points: [point] }) =>
+        isSamePoint(point, side.points[1]),
+      );
     }
     const loop = path.slice(start);
 
     closedShapes.push({
-      points: loop.map(([point]) => point),
-      type: 'polyline',
+      rank: Math.min(...loop.map(({ rank }) => rank)),
+      shape: createClosedShape(loop),
     });
-    lines = removeOpenLines(
-      lines.filter((line) => !loop.some((other) => isSameLine(other, line))),
+    sides = removeOpenSides(
+      sides.filter((side) => !loop.some((other) => isSameSide(other, side))),
     );
   }
-  const getRank = (closedShape: SketchShape) =>
-    shapes.findIndex(
-      (shape) =>
-        shape === closedShape ||
-        (shape.type === 'line' &&
-          shape.points.every((point) =>
-            getOutline(closedShape).some((other) => isSamePoint(other, point)),
-          )),
-    );
 
   // In the order they were drawn, so that a new shape does not renumber them
-  return closedShapes.sort((a, b) => getRank(a) - getRank(b));
+  return closedShapes.sort((a, b) => a.rank - b.rank).map(({ shape }) => shape);
 }
 
 /** Closed shapes to fill when none was picked. */
@@ -83,33 +120,6 @@ export function getNestingDepths(shapes: SketchShape[]): number[] {
   );
 }
 
-export function getOutline(shape: SketchShape): Point2[] {
-  switch (shape.type) {
-    case 'circle':
-      return Array.from({ length: CIRCLE_SEGMENTS }, (_, index) => {
-        const angle = (index / CIRCLE_SEGMENTS) * 2 * Math.PI;
-        const radius = shape.diameter / 2;
-        return [
-          shape.x + radius * Math.cos(angle),
-          shape.y + radius * Math.sin(angle),
-        ];
-      });
-    case 'line':
-    case 'polyline':
-      return shape.points;
-    case 'rectangle': {
-      const dx = shape.width / 2;
-      const dy = shape.height / 2;
-      return [
-        [shape.x - dx, shape.y - dy],
-        [shape.x + dx, shape.y - dy],
-        [shape.x + dx, shape.y + dy],
-        [shape.x - dx, shape.y + dy],
-      ];
-    }
-  }
-}
-
 /** Even-odd rule. */
 export function isInside([x, y]: Point2, outline: Point2[]): boolean {
   let inside = false;
@@ -124,25 +134,60 @@ export function isInside([x, y]: Point2, outline: Point2[]): boolean {
   return inside;
 }
 
-function isSameLine(line: Point2[], other: Point2[]): boolean {
-  return line.every((point) => other.some((end) => isSamePoint(end, point)));
+function createClosedShape(sides: Side[]): SketchShape {
+  const usedSides = sides.filter(
+    ({ points: [start, end] }) => !isSamePoint(start, end),
+  );
+  const points = usedSides.map(({ points: [start] }) => start);
+
+  return usedSides.some(({ height }) => height !== 0)
+    ? {
+        heights: usedSides.map(({ height }) => height),
+        points,
+        type: 'polyline',
+      }
+    : { points, type: 'polyline' };
 }
 
-function isSamePoint([ax, ay]: Point2, [bx, by]: Point2): boolean {
-  return Math.hypot(ax - bx, ay - by) < GAP_MAX;
+/** Lines of a shape, each one followed by the fillet of its end when it has one. */
+function getRoundedSides(
+  shapes: SketchShape[],
+  rank: number,
+  fillets: Fillet[],
+): Side[] {
+  return getEntities(shapes[rank], rank)
+    .filter(({ kind }) => kind === 'edge')
+    .flatMap((edge) => [
+      { height: 0, points: getShortenedEnds(shapes, edge, fillets), rank },
+      ...fillets
+        .filter(({ lines }) => isSameEntity(lines[1], edge))
+        .map(({ ends, height }) => reverse({ height, points: ends, rank })),
+    ]);
 }
 
-/** Leaves the lines that have another one at each end. */
-function removeOpenLines(lines: Point2[][]): Point2[][] {
-  const kept = lines.filter((line, index) =>
-    line.every((point) =>
-      lines.some(
-        (other, otherIndex) =>
-          otherIndex !== index &&
-          !isSameLine(other, line) &&
-          other.some((end) => isSamePoint(end, point)),
+/** Two arcs with the same ends can be on both sides of their line. */
+function isSameSide(side: Side, other: Side): boolean {
+  return [other, reverse(other)].some(
+    ({ height, points }) =>
+      Math.abs(height - side.height) < GAP_MAX &&
+      points.every((point, index) => isSamePoint(point, side.points[index])),
+  );
+}
+
+/** Leaves the sides that have another one at each end. */
+function removeOpenSides(sides: Side[]): Side[] {
+  const kept = sides.filter((side) =>
+    side.points.every((point) =>
+      sides.some(
+        (other) =>
+          !isSameSide(other, side) &&
+          other.points.some((end) => isSamePoint(end, point)),
       ),
     ),
   );
-  return kept.length < lines.length ? removeOpenLines(kept) : kept;
+  return kept.length < sides.length ? removeOpenSides(kept) : kept;
+}
+
+function reverse({ height, points: [start, end], rank }: Side): Side {
+  return { height: -height, points: [end, start], rank };
 }

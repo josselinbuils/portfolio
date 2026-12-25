@@ -4,9 +4,11 @@ import { useKeyMap } from '@/platform/hooks/useKeyMap';
 
 import {
   addConstraint,
+  addFillet,
   addShape,
   selectEntity,
   selectNothing,
+  trimEdge,
   updateDraft,
   updateSketch,
 } from '../../../store/actions';
@@ -21,6 +23,7 @@ import {
 } from '../../../types/Feature';
 import { type Plane } from '../../../types/Model';
 import { isDrawingTool } from '../../../utils/isDrawingTool';
+import { findCorner } from '../../../utils/roundCorner';
 import {
   canConstrain,
   type ConstraintType,
@@ -30,22 +33,25 @@ import {
 import {
   findEntityAt,
   getDistance,
+  getEntityType,
   getPoints,
   isSameEntity,
   ORIGIN,
 } from '../../../utils/sketchEntities';
-import { createSize } from '../../../utils/sketchSizes';
+import { createSize, isFillet } from '../../../utils/sketchSizes';
 import {
   analyseSketch,
   createDragEquation,
   solveSketch,
 } from '../../../utils/sketchSolver';
+import { getTrimmedPart } from '../../../utils/trimSketch';
 import { type Scene3D, type SketchLook } from '../helpers/Scene3D';
 import { createShape, findShapeAt, snap } from '../helpers/sketchShapes';
 
 const NO_CONSTRAINTS: SketchConstraint[] = [];
 const NO_SHAPES: SketchShape[] = [];
 const DRAG_START_PX = 4;
+const FILLET_LABEL_DISTANCE_PX = 30;
 const SNAP_TOLERANCE_PX = 9;
 
 export type SketchEditor = {
@@ -54,7 +60,7 @@ export type SketchEditor = {
   /** Shapes whose dimensions are shown: the drawn, the dragged and the selected ones. */
   labelledShapes: SketchShape[];
   movePointer: (event: PointerEvent) => void;
-  /** Shapes being drawn. */
+  /** Shapes being drawn, or what a click would trim. */
   pendingShapes: SketchShape[];
   /** Size being placed. */
   pendingSize: SketchSize | undefined;
@@ -101,8 +107,9 @@ export function useSketchEditor(
   // Changing tool gives up the shape being drawn
   const points = plane && clicks?.tool === sketchTool ? clicks.points : [];
   const isDrawing = points.length > 0;
-  const pendingShapes =
-    isDrawing && cursor ? getPendingShapes([...points, cursor]) : NO_SHAPES;
+  const pendingShapes = cursor
+    ? getPendingShapes([...points, cursor])
+    : NO_SHAPES;
   const pendingSize = getPendingSize();
   // The sizes of a shape replace its labels
   const labelledShapes = shapes.filter(
@@ -112,8 +119,10 @@ export function useSketchEditor(
           ({ kind, shape }) => kind === 'shape' && shape === index,
         )) &&
       !constraints.some(
-        ({ entities, type }) =>
-          type === 'size' && entities.some(({ shape }) => shape === index),
+        (constraint) =>
+          constraint.type === 'size' &&
+          !isFillet(constraint) &&
+          constraint.entities.some(({ shape }) => shape === index),
       ),
   );
 
@@ -161,9 +170,33 @@ export function useSketchEditor(
       }
     } else if (!isDrawing) {
       setPoints([point]);
+    } else if (sketchTool === 'arc' && points.length === 1) {
+      if (getDistance(points[0], point) > 0) {
+        setPoints([...points, point]);
+      }
     } else if (isDrawingTool(sketchTool)) {
       const clickedPoints = [...points, point];
       finishShape(createShape(sketchTool, clickedPoints), clickedPoints);
+    }
+  }
+
+  function canPick(entity: SketchEntity, candidates: SketchShape[]): boolean {
+    const isDrawn = entity.shape >= 0 && !candidates[entity.shape].source;
+
+    switch (sketchTool) {
+      case 'fillet':
+        return entity.kind === 'point'
+          ? selectedEntities.length === 0 &&
+              findCorner(candidates, entity) !== undefined
+          : isDrawn && getEntityType(candidates, entity) === 'line';
+      case 'trim':
+        return entity.kind === 'edge' && isDrawn;
+      default:
+        // The constraints only pick what they can apply to, given what is selected
+        return (
+          !isConstraintType(sketchTool) ||
+          canConstrain(sketchTool, [...selectedEntities, entity], candidates)
+        );
     }
   }
 
@@ -211,20 +244,9 @@ export function useSketchEditor(
     event: PointerEvent,
     point: Point2,
   ): { entity?: SketchEntity; projection?: SketchShape } {
-    const find = (candidates: SketchShape[]) =>
-      scene &&
-      findEntityAt(
-        candidates,
-        point,
-        SNAP_TOLERANCE_PX * scene.unitsPerPixel,
-        // The constraints only pick what they can apply to, given what is selected
-        (entity) =>
-          !isConstraintType(sketchTool) ||
-          canConstrain(sketchTool, [...selectedEntities, entity], candidates),
-      );
-    const entity = find(sketchShapes);
+    const entity = findEntity(sketchShapes, point);
 
-    if (entity) {
+    if (entity || sketchTool === 'fillet' || sketchTool === 'trim') {
       return { entity };
     }
     if (sketchTool === 'select') {
@@ -233,9 +255,24 @@ export function useSketchEditor(
       return shape >= 0 ? { entity: { index: 0, kind: 'shape', shape } } : {};
     }
     const edge = plane && scene?.pickProjection(event, plane);
-    const edgeEntity = edge && find([...sketchShapes, edge]);
+    const edgeEntity = edge && findEntity([...sketchShapes, edge], point);
 
     return edgeEntity ? { entity: edgeEntity, projection: edge } : {};
+  }
+
+  function findEntity(
+    candidates: SketchShape[],
+    point: Point2,
+  ): SketchEntity | undefined {
+    return (
+      scene &&
+      findEntityAt(
+        candidates,
+        point,
+        SNAP_TOLERANCE_PX * scene.unitsPerPixel,
+        (entity) => canPick(entity, candidates),
+      )
+    );
   }
 
   function finishShape(
@@ -250,7 +287,12 @@ export function useSketchEditor(
 
   /** A polyline is only closed once the pointer is back on its first point. */
   function getPendingShapes(clickedPoints: Point2[]): SketchShape[] {
-    if (!isDrawingTool(sketchTool)) {
+    if (sketchTool === 'trim' && cursor) {
+      const edge = findEntity(sketchShapes, cursor);
+
+      return edge ? [getTrimmedPart(sketchShapes, edge, cursor)] : NO_SHAPES;
+    }
+    if (!isDrawing || !isDrawingTool(sketchTool)) {
       return NO_SHAPES;
     }
     if (sketchTool === 'polyline' && !isOnFirstPoint(cursor)) {
@@ -261,10 +303,13 @@ export function useSketchEditor(
             createShape('line', [clickedPoints[index], point]) ?? [],
         );
     }
-    const shape = createShape(
-      sketchTool,
-      sketchTool === 'polyline' ? points : clickedPoints,
-    );
+    const shape =
+      createShape(
+        sketchTool,
+        sketchTool === 'polyline' ? points : clickedPoints,
+      ) ??
+      // An arc is straight until its third point
+      (sketchTool === 'arc' ? createShape('line', clickedPoints) : undefined);
 
     return shape ? [shape] : NO_SHAPES;
   }
@@ -320,6 +365,25 @@ export function useSketchEditor(
     }
   }
 
+  /** Rounds the clicked corner, or the one of the two clicked lines. */
+  function roundAt(entity: SketchEntity | undefined): void {
+    const [firstLine] = selectedEntities as [SketchEntity?];
+
+    if (!scene || !entity) {
+      selectNothing();
+    } else if (
+      entity.kind === 'edge' &&
+      (!firstLine || isSameEntity(firstLine, entity))
+    ) {
+      selectEntity(entity);
+    } else {
+      addFillet(
+        firstLine ? [firstLine, entity] : [entity],
+        FILLET_LABEL_DISTANCE_PX * scene.unitsPerPixel,
+      );
+    }
+  }
+
   function setPoints(newPoints: Point2[]): void {
     setClicks({ points: newPoints, tool: sketchTool });
   }
@@ -327,7 +391,8 @@ export function useSketchEditor(
   return {
     cursor: plane && cursor,
     getLook,
-    labelledShapes: [...labelledShapes, ...pendingShapes],
+    labelledShapes:
+      sketchTool === 'trim' ? NO_SHAPES : [...labelledShapes, ...pendingShapes],
     movePointer: (event) => {
       const point = getPoint(event);
       setCursor(point);
@@ -337,7 +402,8 @@ export function useSketchEditor(
       } else {
         const found =
           point && !isDrawingTool(sketchTool) ? findAt(event, point) : {};
-        setHovered(found.entity);
+        // Only the part to trim stands out
+        setHovered(sketchTool === 'trim' ? undefined : found.entity);
 
         if (JSON.stringify(found.projection) !== JSON.stringify(projection)) {
           setProjection(found.projection);
@@ -349,8 +415,8 @@ export function useSketchEditor(
     pressPointer: (event) => {
       const point = getPoint(event);
 
-      // The first press only leaves the field of the size
-      if (!point || !scene || editedSize) {
+      // The first press only leaves the field of the size, except to round several corners
+      if (!point || !scene || (editedSize && sketchTool !== 'fillet')) {
         return;
       }
       setCursor(point);
@@ -377,6 +443,12 @@ export function useSketchEditor(
         });
       } else if (sketchTool === 'size') {
         measureAt(found.entity);
+      } else if (sketchTool === 'fillet') {
+        roundAt(found.entity);
+      } else if (sketchTool === 'trim') {
+        if (found.entity) {
+          trimEdge(found.entity, point);
+        }
       } else {
         constrainAt(sketchTool, found.entity);
       }

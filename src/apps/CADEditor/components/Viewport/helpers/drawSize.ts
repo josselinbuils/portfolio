@@ -3,12 +3,15 @@ import {
   type SketchShape,
   type SketchSize,
 } from '../../../types/Feature';
+import { getArc, getArcPoint } from '../../../utils/arc';
 import { getEntityType, getRadius } from '../../../utils/sketchEntities';
+import { type Fillet } from '../../../utils/sketchFillets';
 import {
   getAnchor,
   getDirection,
   getSizeEnds,
   isAngle,
+  isFillet,
   measure,
 } from '../../../utils/sketchSizes';
 
@@ -22,7 +25,11 @@ export type SizeDrawing = {
   main: Point2[];
 };
 
-export function drawSize(shapes: SketchShape[], size: SketchSize): SizeDrawing {
+export function drawSize(
+  shapes: SketchShape[],
+  size: SketchSize,
+  fillets: Fillet[],
+): SizeDrawing {
   const anchor = getAnchor(shapes, size);
   const label = move(anchor, size.offset);
   const [first] = size.entities;
@@ -55,6 +62,20 @@ export function drawSize(shapes: SketchShape[], size: SketchSize): SizeDrawing {
     };
   }
 
+  if (isFillet(size)) {
+    const { ends, height } =
+      fillets.find((fillet) => fillet.size === size) ?? {};
+
+    return {
+      extensions: [],
+      label,
+      main: [
+        label,
+        ends && height ? getArcPoint(getArc(ends, height), 0.5) : anchor,
+      ],
+    };
+  }
+
   if (size.entities.length === 1 && getEntityType(shapes, first) === 'circle') {
     const radius = getRadius(shapes, first);
     const [x, y] = size.offset.map(
@@ -65,7 +86,10 @@ export function drawSize(shapes: SketchShape[], size: SketchSize): SizeDrawing {
     return {
       extensions: distance > radius ? [[end, label]] : [],
       label,
-      main: [move(anchor, [-x, -y]), end],
+      main: [
+        shapes[first.shape].type === 'arc' ? anchor : move(anchor, [-x, -y]),
+        end,
+      ],
     };
   }
 

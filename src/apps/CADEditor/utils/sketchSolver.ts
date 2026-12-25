@@ -4,6 +4,7 @@ import {
   type SketchEntity,
   type SketchShape,
 } from '../types/Feature';
+import { getArcHeight } from './arc';
 import { getValues } from './sketchConstraints';
 import {
   getDistance,
@@ -14,11 +15,13 @@ import {
   getPosition,
   getRadius,
 } from './sketchEntities';
+import { doFilletsFit } from './sketchFillets';
 import {
   getDirection,
   getOffsetFromLine,
   getTurn,
   isAngle,
+  isFillet,
   measure,
 } from './sketchSizes';
 
@@ -79,13 +82,27 @@ export function analyseSketch(
   };
 }
 
-/** Moves a dragged entity from a position of the pointer to another one. */
+/** Moves a dragged entity from a position of the pointer to another one. An arc is bent up to it. */
 export function createDragEquation(
   shapes: SketchShape[],
   entity: SketchEntity,
   from: Point2,
   to: Point2,
 ): Equation {
+  const shape = shapes[entity.shape];
+
+  if (shape.type === 'arc' && entity.kind === 'edge') {
+    const height = getArcHeight(shape.points, to) ?? shape.height;
+
+    return {
+      getErrors: (newShapes) =>
+        subtract(toParameters(newShapes[entity.shape]), [
+          ...shape.points.flat(),
+          height,
+        ]),
+      shapes: [entity.shape],
+    };
+  }
   // What was clicked inside of a shape is the whole shape
   const read = (values: SketchShape[]) =>
     entity.kind === 'shape'
@@ -94,7 +111,7 @@ export function createDragEquation(
   const values = read(shapes);
   let [dx, dy] = subtract(to, from);
 
-  if (shapes[entity.shape].type === 'rectangle' && entity.kind === 'edge') {
+  if (shape.type === 'rectangle' && entity.kind === 'edge') {
     // Its sides can only follow the pointer sideways
     const isHorizontal = entity.index % 2 === 0;
     dx = isHorizontal ? 0 : dx;
@@ -106,7 +123,7 @@ export function createDragEquation(
 
   if (entity.kind === 'point') {
     target = to;
-  } else if (entity.kind === 'edge' && shapes[entity.shape].type === 'circle') {
+  } else if (entity.kind === 'edge' && shape.type === 'circle') {
     const [x, y] = values;
     target = [x, y, getDistance([x, y], to)];
   }
@@ -127,6 +144,21 @@ export function createEquation(
       .map(({ shape }) => shape)
       .filter((shape) => shape >= 0),
   };
+}
+
+/** The new constraints, without the ones that the others already imply. */
+export function getIndependentConstraints(
+  shapes: SketchShape[],
+  constraints: SketchConstraint[],
+  newConstraints: SketchConstraint[],
+): SketchConstraint[] {
+  return newConstraints.reduce<SketchConstraint[]>(
+    (kept, constraint) =>
+      isIndependent(shapes, [...constraints, ...kept], constraint)
+        ? [...kept, constraint]
+        : kept,
+    [],
+  );
 }
 
 /** False when the other constraints already imply it. */
@@ -167,6 +199,10 @@ export function solveSketch(
   const solution = minimise(approximation, equations);
   const isSolved =
     solution.every(isValid) &&
+    doFilletsFit({
+      constraints: constraints.filter((constraint) => 'type' in constraint),
+      shapes: solution,
+    }) &&
     equations.every(({ getErrors }) =>
       getErrors(solution).every((error) => Math.abs(error) < ERROR_MAX),
     );
@@ -246,6 +282,9 @@ function createErrorGetter(
         start,
       );
     case 'size': {
+      if (isFillet(constraint)) {
+        return () => [];
+      }
       if (isAngle(constraint)) {
         return createTurnErrorGetter(
           (shapes) => measure(shapes, constraint),
@@ -327,6 +366,17 @@ function fromParameters(shape: SketchShape, parameters: number[]): SketchShape {
     return shape;
   }
   switch (shape.type) {
+    case 'arc': {
+      const [startX, startY, endX, endY, height] = parameters;
+      return {
+        ...shape,
+        height,
+        points: [
+          [startX, startY],
+          [endX, endY],
+        ],
+      };
+    }
     case 'circle': {
       const [x, y, radius] = parameters;
       return { ...shape, diameter: 2 * radius, x, y };
@@ -381,6 +431,11 @@ function getSize(shapes: SketchShape[], entity: SketchEntity): number {
 /** An inverted shape would exchange its points. */
 function isValid(shape: SketchShape): boolean {
   switch (shape.type) {
+    case 'arc':
+      return (
+        Math.abs(shape.height) > LENGTH_MIN &&
+        getDistance(shape.points[0], shape.points[1]) > LENGTH_MIN
+      );
     case 'circle':
       return shape.diameter > LENGTH_MIN;
     case 'line':
@@ -550,6 +605,8 @@ function toParameters(shape: SketchShape): number[] {
     return [];
   }
   switch (shape.type) {
+    case 'arc':
+      return [...shape.points.flat(), shape.height];
     case 'circle':
       return [shape.x, shape.y, shape.diameter / 2];
     case 'line':

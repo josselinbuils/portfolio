@@ -50,13 +50,11 @@ export type Feature = (
       type: 'import';
     }
   | { edges: EdgeRef[]; size: number; type: 'chamfer' | 'fillet' }
-  | {
-      constraints?: SketchConstraint[];
+  | (SketchContent & {
       offset: number;
       plane: BasePlane | FaceRef;
-      shapes: SketchShape[];
       type: 'sketch';
-    }
+    })
   | {
       operation: BooleanOperation;
       targetId: string;
@@ -112,6 +110,11 @@ export type SketchConstraint =
         | 'vertical';
     };
 
+export type SketchContent = {
+  constraints?: SketchConstraint[];
+  shapes: SketchShape[];
+};
+
 /** Part of a shape. The points of a shape are numbered like its edges, its center comes last. */
 export type SketchEntity = {
   index: number;
@@ -137,14 +140,26 @@ export type SketchShape = {
 } & (
   | { diameter: number; type: 'circle'; x: number; y: number }
   | { height: number; type: 'rectangle'; width: number; x: number; y: number }
-  /** A line has two points, and a polyline is always closed. */
-  | { points: Point2[]; type: 'line' | 'polyline' }
+  /** The height is the one above the line of its two ends, positive on its left. */
+  | { height: number; points: Point2[]; type: 'arc' }
+  | {
+      /** Heights of the sides that are arcs, only in the closed shapes of a sketch. */
+      heights?: number[];
+      points: Point2[];
+      /** Always closed. */
+      type: 'polyline';
+    }
+  | { points: Point2[]; type: 'line' }
 );
 
 export type SketchSize = {
   entities: SketchEntity[];
-  /** The supplement is the angle once the second line is reversed. */
-  measure: 'angle' | 'distance' | 'horizontal' | 'supplement' | 'vertical';
+  /**
+   * The supplement is the angle once the second line is reversed. A fillet is
+   * the radius of a corner: the one of a shape, or the ends of two lines.
+   */
+  measure:
+    'angle' | 'distance' | 'fillet' | 'horizontal' | 'supplement' | 'vertical';
   /** Position of the text from the middle of what is measured. */
   offset: Point2;
   type: 'size';

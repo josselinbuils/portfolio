@@ -15,7 +15,7 @@ import { type ConstraintType } from '../utils/sketchConstraints';
 import { SAMPLE_FEATURES } from './sampleFeatures';
 
 export type SketchTool =
-  'select' | 'size' | ConstraintType | SketchShape['type'];
+  'fillet' | 'select' | 'size' | 'trim' | ConstraintType | SketchShape['type'];
 
 type CADState = {
   /** Feature being created or edited, with its own undo history. */

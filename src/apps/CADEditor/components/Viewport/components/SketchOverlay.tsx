@@ -13,6 +13,7 @@ import {
   getPosition,
   ORIGIN,
 } from '../../../utils/sketchEntities';
+import { getFillets } from '../../../utils/sketchFillets';
 import { Icon } from '../../Icon';
 import { drawSize } from '../helpers/drawSize';
 import { getGlyphs } from '../helpers/getGlyphs';
@@ -43,6 +44,7 @@ export const SketchOverlay: FunctionComponent<SketchOverlayProps> = ({
 
   const isPicking = !isDrawingTool(sketchTool);
   const typedSize = editedSize?.size ?? pendingSize;
+  const fillets = getFillets({ constraints, shapes });
   const sizes = [
     ...constraints.flatMap((constraint, index) =>
       constraint.type === 'size' && index !== editedSize?.index
@@ -50,7 +52,7 @@ export const SketchOverlay: FunctionComponent<SketchOverlayProps> = ({
         : [],
     ),
     ...(typedSize ? [{ index: constraints.length, size: typedSize }] : []),
-  ].map((item) => ({ ...item, drawing: drawSize(shapes, item.size) }));
+  ].map((item) => ({ ...item, drawing: drawSize(shapes, item.size, fillets) }));
 
   const getStyle = (
     point: Point2,
@@ -140,7 +142,11 @@ export const SketchOverlay: FunctionComponent<SketchOverlayProps> = ({
       )}
       {sizes.map(({ drawing: { label }, index, size }) =>
         size === editedSize?.size ? (
-          <SizeField key="edited" size={size} style={getStyle(label)} />
+          <SizeField
+            key={`edited-${index}`}
+            size={size}
+            style={getStyle(label)}
+          />
         ) : (
           <button
             aria-pressed={index === selectedConstraintIndex}

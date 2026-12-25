@@ -4,7 +4,11 @@ import {
   type SketchEntity,
   type SketchShape,
 } from '../types/Feature';
-import { getOutline } from './sketchProfile';
+import { type Arc, getArc, getArcPoint, getArcRatio } from './arc';
+
+const CIRCLE_SEGMENTS = 64;
+/** Two points closer than this are the same one. */
+export const GAP_MAX = 1e-3;
 
 export const ORIGIN: SketchEntity = { index: 0, kind: 'point', shape: -1 };
 
@@ -44,10 +48,24 @@ export function getAxisPoints(
   const shape = shapes.at(axis.shape);
   const isLine =
     shape &&
-    shape.type !== 'circle' &&
+    getEntityType(shapes, axis) === 'line' &&
     getEntities(shape, axis.shape).some((entity) => isSameEntity(entity, axis));
 
   return isLine ? getEnds(shapes, axis) : undefined;
+}
+
+/** Arc that an arc or a circle follows. */
+export function getCurve(shapes: SketchShape[], { shape }: SketchEntity): Arc {
+  const curve = shapes[shape];
+
+  switch (curve.type) {
+    case 'arc':
+      return getArc(curve.points, curve.height);
+    case 'circle':
+      return toArc(curve);
+    default:
+      throw new Error('This shape is not round.');
+  }
 }
 
 export function getDistance(a: Point2, b: Point2): number {
@@ -82,6 +100,7 @@ export function getEntities(
 ): SketchEntity[] {
   const points = getPoints(shape);
   const edgeCount = {
+    arc: 1,
     circle: 1,
     line: 1,
     polyline: points.length,
@@ -102,6 +121,7 @@ export function getEntities(
   ];
 }
 
+/** An arc is handled as the circle it is a part of. */
 export function getEntityType(
   shapes: SketchShape[],
   { kind, shape }: SketchEntity,
@@ -109,16 +129,50 @@ export function getEntityType(
   if (kind === 'point') {
     return 'point';
   }
-  return shapes[shape].type === 'circle' ? 'circle' : 'line';
+  return ['arc', 'circle'].includes(shapes[shape].type) ? 'circle' : 'line';
 }
 
 export function getMiddle(a: Point2, b: Point2): Point2 {
   return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 }
 
+/** Points of the straight lines that a shape is drawn with. */
+export function getOutline(shape: SketchShape): Point2[] {
+  switch (shape.type) {
+    case 'arc':
+      return [...getSidePoints(shape.points, shape.height), shape.points[1]];
+    case 'circle':
+      return getArcPoints(toArc(shape));
+    case 'line':
+      return shape.points;
+    case 'polyline': {
+      const { heights = [], points } = shape;
+
+      return points.flatMap((point, index) =>
+        getSidePoints(
+          [point, points[(index + 1) % points.length]],
+          heights[index] ?? 0,
+        ),
+      );
+    }
+    case 'rectangle': {
+      const dx = shape.width / 2;
+      const dy = shape.height / 2;
+      return [
+        [shape.x - dx, shape.y - dy],
+        [shape.x + dx, shape.y - dy],
+        [shape.x + dx, shape.y + dy],
+        [shape.x - dx, shape.y + dy],
+      ];
+    }
+  }
+}
+
 /** Ends or corners of a shape, then its center if it has one. */
 export function getPoints(shape: SketchShape): Point2[] {
   switch (shape.type) {
+    case 'arc':
+      return [...shape.points, getArc(shape.points, shape.height).center];
     case 'circle':
       return [[shape.x, shape.y]];
     case 'line':
@@ -137,22 +191,36 @@ export function getPosition(
   if (entity.shape === ORIGIN.shape) {
     return [0, 0];
   }
-  return getEntityType(shapes, entity) === 'line'
-    ? getMiddle(...getEnds(shapes, entity))
-    : getPoints(shapes[entity.shape])[entity.index];
+  switch (getEntityType(shapes, entity)) {
+    case 'circle':
+      return getCurve(shapes, entity).center;
+    case 'line':
+      return getMiddle(...getEnds(shapes, entity));
+    case 'point':
+      return getPoints(shapes[entity.shape])[entity.index];
+  }
 }
 
-export function getRadius(
-  shapes: SketchShape[],
-  { shape: index }: SketchEntity,
-): number {
-  const shape = shapes[index];
-
-  return shape.type === 'circle' ? shape.diameter / 2 : 0;
+export function getRadius(shapes: SketchShape[], entity: SketchEntity): number {
+  return getCurve(shapes, entity).radius;
 }
 
 export function isSameEntity(a: SketchEntity, b: SketchEntity): boolean {
   return a.index === b.index && a.kind === b.kind && a.shape === b.shape;
+}
+
+export function isSamePoint(a: Point2, b: Point2): boolean {
+  return getDistance(a, b) < GAP_MAX;
+}
+
+/** Without the last one. */
+function getArcPoints(arc: Arc): Point2[] {
+  const count = Math.ceil(
+    (CIRCLE_SEGMENTS * Math.abs(arc.sweep)) / (2 * Math.PI),
+  );
+  return Array.from({ length: count }, (_, index) =>
+    getArcPoint(arc, index / count),
+  );
 }
 
 function getDistanceTo(
@@ -163,8 +231,16 @@ function getDistanceTo(
   const distance = getDistance(getPosition(shapes, entity), point);
 
   switch (getEntityType(shapes, entity)) {
-    case 'circle':
-      return Math.abs(distance - getRadius(shapes, entity));
+    case 'circle': {
+      const curve = getCurve(shapes, entity);
+
+      return getArcRatio(curve, point) > 1
+        ? Math.min(
+            getDistance(getArcPoint(curve, 0), point),
+            getDistance(getArcPoint(curve, 1), point),
+          )
+        : Math.abs(distance - curve.radius);
+    }
     case 'line': {
       const [start, end] = getEnds(shapes, entity);
       const [dx, dy] = [end[0] - start[0], end[1] - start[1]];
@@ -181,4 +257,17 @@ function getDistanceTo(
     case 'point':
       return distance;
   }
+}
+
+/** Without the last one. A side without any height is straight. */
+function getSidePoints(points: Point2[], height: number): Point2[] {
+  return height === 0 ? [points[0]] : getArcPoints(getArc(points, height));
+}
+
+function toArc({
+  diameter,
+  x,
+  y,
+}: Extract<SketchShape, { type: 'circle' }>): Arc {
+  return { center: [x, y], radius: diameter / 2, start: 0, sweep: 2 * Math.PI };
 }

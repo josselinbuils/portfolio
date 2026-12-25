@@ -80,12 +80,7 @@ describe('sketchConstraints', () => {
           { entities: [point(1), point(0)], type: 'coincident' },
           { entities: [edge(0), edge(3)], type: 'parallel' },
         ],
-        id: 'sketch',
-        name: 'Sketch',
-        offset: 0,
-        plane: 'XY',
         shapes: SHAPES,
-        type: 'sketch',
       },
       [1, 2],
     );

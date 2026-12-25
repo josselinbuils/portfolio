@@ -1,5 +1,6 @@
 import {
   type Point2,
+  type SketchConstraint,
   type SketchEntity,
   type SketchShape,
   type SketchSize,
@@ -14,6 +15,17 @@ import {
 
 /** Two lines at less than this angle are measured by their distance. */
 const PARALLEL_ANGLE_MAX = 0.01;
+
+export function areParallel(
+  shapes: SketchShape[],
+  first: SketchEntity,
+  second: SketchEntity,
+): boolean {
+  const angle = Math.abs(
+    getTurn(getDirection(shapes, first), getDirection(shapes, second)),
+  );
+  return Math.min(angle, 180 - angle) < PARALLEL_ANGLE_MAX;
+}
 
 /** Prepares the size that suits the entities and the position of its text. */
 export function createSize(
@@ -54,6 +66,30 @@ export function getDirection(
   const [start, end] = getEnds(shapes, entity);
 
   return [end[0] - start[0], end[1] - start[1]];
+}
+
+/** Point where two endless lines meet. */
+export function getIntersection(
+  shapes: SketchShape[],
+  first: SketchEntity,
+  second: SketchEntity,
+): Point2 | undefined {
+  const [start] = getEnds(shapes, first);
+  const [otherStart] = getEnds(shapes, second);
+  const direction = getDirection(shapes, first);
+  const otherDirection = getDirection(shapes, second);
+  const divisor = cross(direction, otherDirection);
+
+  if (divisor === 0) {
+    return;
+  }
+  const ratio =
+    cross(
+      [otherStart[0] - start[0], otherStart[1] - start[1]],
+      otherDirection,
+    ) / divisor;
+
+  return [start[0] + ratio * direction[0], start[1] + ratio * direction[1]];
 }
 
 /** Signed distance of a point to an endless line. */
@@ -106,6 +142,13 @@ export function isAngle({ measure: type }: SketchSize): boolean {
   return type === 'angle' || type === 'supplement';
 }
 
+/** Fillets only change how a corner is drawn: the lines keep their lengths and sizes. */
+export function isFillet(
+  constraint: SketchConstraint,
+): constraint is SketchSize & { measure: 'fillet' } {
+  return constraint.type === 'size' && constraint.measure === 'fillet';
+}
+
 /** Current measure, whose sign tells on which side the second entity is. */
 export function measure(shapes: SketchShape[], size: SketchSize): number {
   const [first, second] = size.entities as [SketchEntity, SketchEntity?];
@@ -116,8 +159,14 @@ export function measure(shapes: SketchShape[], size: SketchSize): number {
 
     return getTurn(getDirection(shapes, first), [sign * x, sign * y]);
   }
+  if (isFillet(size)) {
+    return size.value;
+  }
   if (!second && getEntityType(shapes, first) === 'circle') {
-    return 2 * getRadius(shapes, first);
+    // The size of an arc is its radius
+    return (
+      getRadius(shapes, first) * (shapes[first.shape].type === 'arc' ? 1 : 2)
+    );
   }
   const [start, end] = getSizeEnds(shapes, size);
 
@@ -137,29 +186,6 @@ function cross(a: Point2, b: Point2): number {
   return a[0] * b[1] - a[1] * b[0];
 }
 
-function getIntersection(
-  shapes: SketchShape[],
-  first: SketchEntity,
-  second: SketchEntity,
-): Point2 | undefined {
-  const [start] = getEnds(shapes, first);
-  const [otherStart] = getEnds(shapes, second);
-  const direction = getDirection(shapes, first);
-  const otherDirection = getDirection(shapes, second);
-  const divisor = cross(direction, otherDirection);
-
-  if (divisor === 0) {
-    return;
-  }
-  const ratio =
-    cross(
-      [otherStart[0] - start[0], otherStart[1] - start[1]],
-      otherDirection,
-    ) / divisor;
-
-  return [start[0] + ratio * direction[0], start[1] + ratio * direction[1]];
-}
-
 function getMeasure(
   shapes: SketchShape[],
   entities: SketchEntity[],
@@ -172,9 +198,8 @@ function getMeasure(
     const direction = getDirection(shapes, first);
     const otherDirection = getDirection(shapes, second);
     const intersection = getIntersection(shapes, first, second);
-    const angle = Math.abs(getTurn(direction, otherDirection));
 
-    if (!intersection || Math.min(angle, 180 - angle) < PARALLEL_ANGLE_MAX) {
+    if (!intersection || areParallel(shapes, first, second)) {
       return 'distance';
     }
     // The text is in the angle when it is on the same side of both lines

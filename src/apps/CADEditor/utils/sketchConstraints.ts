@@ -1,6 +1,6 @@
 import {
-  type FeatureOf,
   type SketchConstraint,
+  type SketchContent,
   type SketchEntity,
   type SketchShape,
 } from '../types/Feature';
@@ -162,9 +162,9 @@ export function isConstraintType(value: string): value is ConstraintType {
 
 /** Also removes the constraints of the shapes. */
 export function removeShapes(
-  { constraints = [], shapes }: FeatureOf<'sketch'>,
+  { constraints = [], shapes }: SketchContent,
   removedIndexes: number[],
-): Pick<FeatureOf<'sketch'>, 'constraints' | 'shapes'> {
+): SketchContent {
   return {
     constraints: constraints
       .filter(({ entities }) =>
@@ -184,9 +184,7 @@ export function removeShapes(
 }
 
 /** Forgets the edges of the bodies that nothing is measured from. */
-export function removeUnusedSources(
-  sketch: FeatureOf<'sketch'>,
-): ReturnType<typeof removeShapes> {
+export function removeUnusedSources(sketch: SketchContent): SketchContent {
   const { constraints = [], shapes } = sketch;
 
   return removeShapes(
@@ -202,7 +200,7 @@ export function removeUnusedSources(
   );
 }
 
-/** A whole line or circle is its only edge, but the other shapes have several ones. */
+/** A whole line, arc or circle is its only edge, but the other shapes have several ones. */
 function getOrderedParts(
   shapes: SketchShape[],
   entities: SketchEntity[],
@@ -210,7 +208,8 @@ function getOrderedParts(
   return entities
     .filter(
       ({ kind, shape }) =>
-        kind !== 'shape' || ['circle', 'line'].includes(shapes[shape].type),
+        kind !== 'shape' ||
+        ['arc', 'circle', 'line'].includes(shapes[shape].type),
     )
     .map((entity): SketchEntity =>
       entity.kind === 'shape' ? { ...entity, kind: 'edge' } : entity,

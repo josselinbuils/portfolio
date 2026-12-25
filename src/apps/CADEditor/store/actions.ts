@@ -10,6 +10,7 @@ import {
   type FileFormat,
   type Point2,
   type SketchConstraint,
+  type SketchContent,
   type SketchEntity,
   type SketchShape,
 } from '../types/Feature';
@@ -23,6 +24,7 @@ import {
   redo,
   undo,
 } from '../utils/history';
+import { roundCorner } from '../utils/roundCorner';
 import { saveDocument } from '../utils/savedDocument';
 import {
   canConstrain,
@@ -32,9 +34,12 @@ import {
   removeUnusedSources,
 } from '../utils/sketchConstraints';
 import { getDrawnShapes, isSameEntity } from '../utils/sketchEntities';
+import { doFilletsFit } from '../utils/sketchFillets';
 import { getClosedShapes, getDefaultProfiles } from '../utils/sketchProfile';
+import { isFillet } from '../utils/sketchSizes';
 import { isIndependent, solveSketch } from '../utils/sketchSolver';
 import { createEdgeRefs, createFaceRef } from '../utils/topologyRefs';
+import { trimSketch } from '../utils/trimSketch';
 import {
   createFeature,
   getFeatureName,
@@ -117,6 +122,33 @@ export function addConstraint(type: ConstraintType): void {
     if (sketchTool === type) {
       selectNothing();
     }
+    showError(error);
+  }
+}
+
+/** Rounds a corner, or the one of two lines, then opens its radius. */
+export function addFillet(
+  entities: SketchEntity[],
+  labelDistance: number,
+): void {
+  const sketch = getState().draft?.present;
+
+  if (sketch?.type !== 'sketch') {
+    return;
+  }
+  try {
+    const { index, sketch: newSketch } = roundCorner(
+      sketch,
+      entities,
+      labelDistance,
+    );
+
+    if (newSketch !== sketch) {
+      updateSketch(newSketch);
+    }
+    selectConstraint(index);
+  } catch (error) {
+    selectNothing();
     showError(error);
   }
 }
@@ -432,7 +464,7 @@ export function selectItem(
     const sketch = history.present.find(({ id }) => id === item.sketchId);
     const {
       profiles = sketch?.type === 'sketch'
-        ? getDefaultProfiles(getClosedShapes(sketch.shapes))
+        ? getDefaultProfiles(getClosedShapes(sketch))
         : [],
     } = feature;
 
@@ -634,6 +666,15 @@ export function toggleVisibility(id: string): void {
   });
 }
 
+/** Removes the part of an edge that is around a point, up to what crosses it. */
+export function trimEdge(edge: SketchEntity, point: Point2): void {
+  const sketch = getState().draft?.present;
+
+  if (sketch?.type === 'sketch') {
+    updateSketch(trimSketch(sketch, edge, point));
+  }
+}
+
 export function undoLast(): void {
   moveInHistory(undo);
 }
@@ -649,9 +690,7 @@ export function updateDraft(feature: Feature, isMoving = false): void {
   }
 }
 
-export function updateSketch(
-  change: Partial<Pick<FeatureOf<'sketch'>, 'constraints' | 'shapes'>>,
-): void {
+export function updateSketch(change: Partial<SketchContent>): void {
   const sketch = getState().draft?.present;
 
   if (sketch?.type === 'sketch') {
@@ -672,6 +711,13 @@ function addToSketch(
     0,
     constraint,
   );
+
+  if (isFillet(constraint)) {
+    if (!doFilletsFit({ constraints: newConstraints, shapes: sketch.shapes })) {
+      throw new Error('This radius is too large for these lines.');
+    }
+    return { ...sketch, constraints: newConstraints };
+  }
   const shapes = solveSketch(sketch.shapes, newConstraints);
 
   if (!shapes) {

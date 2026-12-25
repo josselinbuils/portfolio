@@ -51,12 +51,15 @@ import classes from './Viewport.module.css';
 const CLICK_TOLERANCE_PX = 4;
 
 const SKETCH_HINTS: Record<Exclude<SketchTool, ConstraintType>, string> = {
+  arc: 'Click both ends, then a point the curve goes through',
   circle: 'Click the center, then the edge of the circle',
+  fillet: 'Click a corner or two lines, then type the radius',
   line: 'Click the start, then the end of the line',
   polyline: 'Click each point, then the first one again to close the shape',
   rectangle: 'Click two opposite corners',
   select: 'Drag or select points and edges, or click inside a shape',
   size: 'Click a line, a circle or two items, then place the size',
+  trim: 'Click the part to remove: it stops where another shape crosses it',
 };
 
 export type ViewportProps = { active: boolean };
@@ -147,6 +150,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
           (item === profileSketch || isVisible(features, toggledIds, item.id))
           ? [
               {
+                constraints: item.constraints,
                 hoveredProfiles: getProfiles(item.id, hovered ? [hovered] : []),
                 id: item.id,
                 plane,
@@ -158,9 +162,16 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
       }),
       ...(sketchPlane
         ? [
-            { getLook, id: 'edited', plane: sketchPlane, shapes },
             {
-              getLook: () => 'selected' as const,
+              constraints: sketch?.constraints,
+              getLook,
+              id: 'edited',
+              plane: sketchPlane,
+              shapes,
+            },
+            {
+              getLook: () =>
+                sketchTool === 'trim' ? ('removed' as const) : 'selected',
               id: 'pending',
               plane: sketchPlane,
               shapes: pendingShapes,
@@ -177,8 +188,10 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
       profileSketch,
       selection,
       shapes,
+      sketch?.constraints,
       sketchId,
       sketchPlane,
+      sketchTool,
       toggledIds,
     ],
   );
@@ -275,7 +288,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     if (feature?.type === 'move') {
       return 'Drag an arrow to move the body, a ring to turn it';
     }
-    if (profileSketch && getClosedShapes(profileSketch.shapes).length > 1) {
+    if (profileSketch && getClosedShapes(profileSketch).length > 1) {
       return 'Click the parts of the sketch to use or leave out';
     }
     if (measurement) {

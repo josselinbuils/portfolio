@@ -4,6 +4,7 @@ import { type FeatureType } from '../types/Feature';
 import { type ConstraintType } from '../utils/sketchConstraints';
 
 export type IconName =
+  | 'arc'
   | 'circle'
   | 'construction'
   | 'line'
@@ -12,6 +13,7 @@ export type IconName =
   | 'rectangle'
   | 'select'
   | 'size'
+  | 'trim'
   | ConstraintType
   | Exclude<FeatureType, 'import'>;
 
@@ -20,6 +22,13 @@ const ACCENT = { fill: 'var(--cad-accent)', fillOpacity: 0.28 };
 const ACCENT_LINE = { stroke: 'var(--cad-accent)' };
 
 const ICONS: Record<IconName, ComponentChildren> = {
+  arc: (
+    <>
+      <path d="M4 18A9.2 9.2 0 0120 14" {...ACCENT_LINE} />
+      <circle cx="4" cy="18" fill="currentColor" r="1.3" />
+      <circle cx="20" cy="14" fill="currentColor" r="1.3" />
+    </>
+  ),
   box: (
     <>
       <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" />
@@ -208,6 +217,13 @@ const ICONS: Record<IconName, ComponentChildren> = {
     <>
       <circle cx="11" cy="14" r="6.5" {...ACCENT} />
       <path d="M3 7.5h18" {...ACCENT_LINE} />
+    </>
+  ),
+  trim: (
+    <>
+      <path d="M8.2 8.2L20 19M8.2 15.8L20 5" />
+      <circle cx="6" cy="6" r="3" {...ACCENT} {...ACCENT_LINE} />
+      <circle cx="6" cy="18" r="3" {...ACCENT} {...ACCENT_LINE} />
     </>
   ),
   vertical: (

@@ -7,10 +7,11 @@ import {
   getDistance,
   getEnds,
   getEntities,
+  getEntityType,
   getPosition,
   ORIGIN,
 } from '../utils/sketchEntities';
-import { isIndependent } from '../utils/sketchSolver';
+import { getIndependentConstraints } from '../utils/sketchSolver';
 
 const TOLERANCE = 1e-3;
 
@@ -45,7 +46,10 @@ export function inferConstraints(
   });
   const directions = entities.flatMap((entity): SketchConstraint[] => {
     // The sides of a rectangle always are horizontal and vertical
-    if (entity.kind !== 'edge' || !('points' in shape)) {
+    if (
+      shape.type === 'rectangle' ||
+      getEntityType(shapes, entity) !== 'line'
+    ) {
       return [];
     }
     const [[startX, startY], [endX, endY]] = getEnds(shapes, entity);
@@ -58,11 +62,8 @@ export function inferConstraints(
       : [];
   });
 
-  return [...coincidences, ...directions].reduce<SketchConstraint[]>(
-    (kept, constraint) =>
-      isIndependent(shapes, [...constraints, ...kept], constraint)
-        ? [...kept, constraint]
-        : kept,
-    [],
-  );
+  return getIndependentConstraints(shapes, constraints, [
+    ...coincidences,
+    ...directions,
+  ]);
 }

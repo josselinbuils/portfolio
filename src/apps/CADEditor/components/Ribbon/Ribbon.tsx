@@ -62,7 +62,10 @@ const SKETCH_TOOLS: { key: string; label: string; tool: SketchTool }[] = [
   { key: 'R', label: 'Rectangle', tool: 'rectangle' },
   { key: 'C', label: 'Circle', tool: 'circle' },
   { key: 'L', label: 'Line', tool: 'line' },
+  { key: 'U', label: 'Curve', tool: 'arc' },
   { key: 'P', label: 'Polyline', tool: 'polyline' },
+  { key: 'F', label: 'Fillet', tool: 'fillet' },
+  { key: 'T', label: 'Trim', tool: 'trim' },
   { key: 'D', label: 'Dimension', tool: 'size' },
 ];
 const CONSTRAINTS: ConstraintType[] = [
@@ -235,7 +238,10 @@ export const Ribbon: FunctionComponent = () => {
           Redo
         </button>
       </Group>
-      <Group label="File">
+      <Group
+        className={cn({ [classes.optional]: draft?.present.type === 'sketch' })}
+        label="File"
+      >
         <button
           className={classes.tool}
           onClick={() => openDocument([])}

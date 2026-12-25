@@ -3,17 +3,15 @@ import {
   type SketchShape,
   type SketchSize,
 } from '../../../types/Feature';
+import { getArc, getArcHeight, getArcPoint } from '../../../utils/arc';
 import {
   getDistance,
   getEntityType,
   getMiddle,
-} from '../../../utils/sketchEntities';
-import {
-  getNestingDepths,
   getOutline,
-  isInside,
-} from '../../../utils/sketchProfile';
-import { getTurn, isAngle } from '../../../utils/sketchSizes';
+} from '../../../utils/sketchEntities';
+import { getNestingDepths, isInside } from '../../../utils/sketchProfile';
+import { getTurn, isAngle, isFillet } from '../../../utils/sketchSizes';
 
 export type SketchLabel = { offset: Point2; point: Point2; text: string };
 
@@ -22,12 +20,16 @@ export function createShape(
   type: SketchShape['type'],
   points: Point2[],
 ): SketchShape | undefined {
-  const [start, end] = points;
+  const [start, end, through] = points as [Point2, Point2, Point2?];
 
   if (points.length < 2) {
     return;
   }
   switch (type) {
+    case 'arc': {
+      const height = through && getArcHeight([start, end], through);
+      return height ? { height, points: [start, end], type } : undefined;
+    }
     case 'circle': {
       const diameter = round(2 * getDistance(start, end));
       return diameter > 0
@@ -63,6 +65,7 @@ export function findShapeAt(shapes: SketchShape[], point: Point2): number {
   return shapes.reduce(
     (found, shape, index) =>
       !shape.source &&
+      shape.type !== 'arc' &&
       isInside(point, getOutline(shape)) &&
       (found < 0 || depths[index] > depths[found])
         ? index
@@ -81,8 +84,13 @@ export function formatSize(size: SketchSize, shapes: SketchShape[]): string {
   if (isAngle(size)) {
     return `${value}°`;
   }
+  const [entity] = size.entities;
+
+  if (isFillet(size) || shapes[entity.shape]?.type === 'arc') {
+    return size.entities.length === 1 || isFillet(size) ? `R ${value}` : value;
+  }
   return size.entities.length === 1 &&
-    getEntityType(shapes, size.entities[0]) === 'circle'
+    getEntityType(shapes, entity) === 'circle'
     ? `⌀ ${value}`
     : value;
 }
@@ -90,6 +98,17 @@ export function formatSize(size: SketchSize, shapes: SketchShape[]): string {
 /** Dimensions to display next to a shape. */
 export function getLabels(shape: SketchShape): SketchLabel[] {
   switch (shape.type) {
+    case 'arc': {
+      const arc = getArc(shape.points, shape.height);
+
+      return [
+        {
+          offset: [0, -14],
+          point: getArcPoint(arc, 0.5),
+          text: `R ${formatNumber(arc.radius)}`,
+        },
+      ];
+    }
     case 'circle':
       return [
         {

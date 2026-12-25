@@ -30,6 +30,11 @@ describe('sketchSolver', () => {
     x,
     y,
   });
+  const arc = (height: number, ...points: Point2[]): SketchShape => ({
+    height,
+    points,
+    type: 'arc',
+  });
   const line = (...points: Point2[]): SketchShape => ({ points, type: 'line' });
   const edge = (shape: number, index = 0): SketchEntity => ({
     index,
@@ -110,6 +115,20 @@ describe('sketchSolver', () => {
           getPosition(shapes, point(0, 1)),
           getPosition(shapes, point(1)),
         ),
+    ],
+    [
+      'radius of an arc',
+      [arc(4, [0, 0], [20, 0])],
+      size(15, [edge(0)]),
+      (shapes) => measure(shapes, size(0, [edge(0)])) - 15,
+    ],
+    [
+      'arc tangent to a line',
+      [line([0, 0], [30, 0]), arc(5, [30, 0], [44, 12])],
+      { entities: [edge(1), edge(0)], type: 'tangent' },
+      (shapes) =>
+        Math.abs(measure(shapes, size(0, [edge(1), edge(0)]))) -
+        measure(shapes, size(0, [edge(1)])),
     ],
     [
       'coincident point and line',

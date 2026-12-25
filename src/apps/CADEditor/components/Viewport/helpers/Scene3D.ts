@@ -29,6 +29,7 @@ import {
   type BasePlane,
   type Point2,
   type Point3,
+  type SketchContent,
   type SketchEntity,
   type SketchShape,
 } from '../../../types/Feature';
@@ -85,18 +86,17 @@ export type PickResult =
 
 /**
  * An entity is defined when its constraints leave it no way to move, projected
- * when it follows a body.
+ * when it follows a body, and removed when a click would remove it.
  */
 export type SketchLook =
-  'default' | 'defined' | 'hovered' | 'projected' | 'selected';
+  'default' | 'defined' | 'hovered' | 'projected' | 'removed' | 'selected';
 
-export type SketchView = {
+export type SketchView = SketchContent & {
   getLook?: (edge: SketchEntity) => SketchLook;
   hoveredProfiles?: number[];
   id: string;
   plane: Plane;
   selectedProfiles?: number[];
-  shapes: SketchShape[];
 };
 
 /** Everything that is drawn with three.js. One pixel is `1 / camera.zoom` millimetres. */
@@ -523,19 +523,19 @@ export class Scene3D {
       hoveredProfiles = [],
       plane,
       selectedProfiles = [],
-      shapes,
+      ...sketch
     } of sketches) {
       this.sketches.add(
         createSketchObject(
           plane,
-          shapes,
+          sketch,
           [
             { material },
             { material: selected, profiles: selectedProfiles },
             { material: hovered, profiles: hoveredProfiles },
           ],
           (edge) =>
-            (shapes[edge.shape].construction
+            (sketch.shapes[edge.shape].construction
               ? this.dashedLineMaterials
               : this.sketchLineMaterials)[getLook?.(edge) ?? 'default'],
         ),
@@ -674,10 +674,10 @@ export class Scene3D {
 
   private pickProfile(
     event: MouseEvent,
-    { id, plane, shapes }: SketchView,
+    { id, plane, ...sketch }: SketchView,
   ): { distance: number; item: ProfileSelection } | undefined {
     const point = this.getPlanePoint(event, plane);
-    const index = point ? findShapeAt(getClosedShapes(shapes), point) : -1;
+    const index = point ? findShapeAt(getClosedShapes(sketch), point) : -1;
 
     if (index >= 0) {
       return {
@@ -780,6 +780,7 @@ function createSketchLineMaterials(
     defined: create('#f4f7fa', 2),
     hovered: create('#ffe0ad', 2.5),
     projected: create('#c9a0ff', 2),
+    removed: create('#ff7a6e', 3.5),
     selected: create('#ffb02e', 2.5),
   };
 }

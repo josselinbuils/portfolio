@@ -23,7 +23,7 @@ describe('getClosedShapes', () => {
   );
 
   it('links the lines whose ends meet, whatever their direction', () => {
-    expect(getClosedShapes(TRIANGLE)).toEqual([
+    expect(getClosedShapes({ shapes: TRIANGLE })).toEqual([
       {
         points: [
           [0, 0],
@@ -39,7 +39,9 @@ describe('getClosedShapes', () => {
     const circle: SketchShape = { diameter: 5, type: 'circle', x: 30, y: 0 };
 
     expect(
-      getClosedShapes([...TRIANGLE, circle]).map(({ type }) => type),
+      getClosedShapes({ shapes: [...TRIANGLE, circle] }).map(
+        ({ type }) => type,
+      ),
     ).toEqual(['polyline', 'circle']);
   });
 
@@ -55,8 +57,10 @@ describe('getClosedShapes', () => {
         [30, 5],
       ],
     );
-    expect(getClosedShapes([circle, ...branch])).toEqual([circle]);
-    expect(getClosedShapes([...branch, ...TRIANGLE])).toHaveLength(1);
+    expect(getClosedShapes({ shapes: [circle, ...branch] })).toEqual([circle]);
+    expect(getClosedShapes({ shapes: [...branch, ...TRIANGLE] })).toHaveLength(
+      1,
+    );
   });
 
   it('leaves out the construction shapes', () => {
@@ -64,13 +68,34 @@ describe('getClosedShapes', () => {
     const [first, ...others] = TRIANGLE;
 
     expect(
-      getClosedShapes([
-        circle,
-        { ...circle, construction: true },
-        { ...first, construction: true },
-        ...others,
-      ]),
+      getClosedShapes({
+        shapes: [
+          circle,
+          { ...circle, construction: true },
+          { ...first, construction: true },
+          ...others,
+        ],
+      }),
     ).toEqual([circle]);
+  });
+
+  it('links the arcs too, even two of them with the same ends', () => {
+    const points: Point2[] = [
+      [0, 0],
+      [10, 0],
+    ];
+    const reversed = points.toReversed();
+    const above: SketchShape = { height: 5, points, type: 'arc' };
+    const below: SketchShape = { height: 5, points: reversed, type: 'arc' };
+    const [line] = createLines(reversed as [Point2, Point2]);
+
+    expect(getClosedShapes({ shapes: [above, line] })).toEqual([
+      { heights: [5, 0], points, type: 'polyline' },
+    ]);
+    expect(getClosedShapes({ shapes: [above, below] })).toEqual([
+      { heights: [5, 5], points, type: 'polyline' },
+    ]);
+    expect(getClosedShapes({ shapes: [above] })).toEqual([]);
   });
 
   it('finds several shapes, even with a common point', () => {
@@ -79,7 +104,9 @@ describe('getClosedShapes', () => {
         'points' in shape ? shape.points.map(([x, y]): Point2 => [-x, y]) : [],
       type: 'line' as const,
     }));
-    expect(getClosedShapes([...TRIANGLE, ...mirrored])).toHaveLength(2);
+    expect(
+      getClosedShapes({ shapes: [...TRIANGLE, ...mirrored] }),
+    ).toHaveLength(2);
   });
 });
 

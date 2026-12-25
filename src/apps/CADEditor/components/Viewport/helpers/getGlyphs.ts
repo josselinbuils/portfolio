@@ -4,6 +4,7 @@ import {
   type SketchEntity,
   type SketchShape,
 } from '../../../types/Feature';
+import { getArc, getArcPoint } from '../../../utils/arc';
 import { type ConstraintType } from '../../../utils/sketchConstraints';
 import {
   getDistance,
@@ -60,6 +61,11 @@ function getGlyphPoint(shapes: SketchShape[], entity: SketchEntity): Point2 {
 
   if (getEntityType(shapes, entity) !== 'circle') {
     return [x, y];
+  }
+  const shape = shapes[entity.shape];
+
+  if (shape.type === 'arc') {
+    return getArcPoint(getArc(shape.points, shape.height), 0.5);
   }
   const gap = getRadius(shapes, entity) * Math.SQRT1_2;
 

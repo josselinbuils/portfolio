@@ -16,17 +16,26 @@ import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js
 
 import {
   type Point2,
+  type SketchContent,
   type SketchEntity,
   type SketchShape,
 } from '../../../types/Feature';
 import { type Plane } from '../../../types/Model';
 import { getPlaneAxes } from '../../../utils/plane';
-import { getEnds, getEntities } from '../../../utils/sketchEntities';
+import {
+  getEntities,
+  getEntityType,
+  getOutline,
+} from '../../../utils/sketchEntities';
+import {
+  type Fillet,
+  getFillets,
+  getShortenedEnds,
+} from '../../../utils/sketchFillets';
 import {
   getClosedShapes,
   getDefaultProfiles,
   getNestingDepths,
-  getOutline,
   isInside,
 } from '../../../utils/sketchProfile';
 
@@ -39,27 +48,35 @@ export type SketchFill = {
 /** Outlines and filled profile of a sketch, placed on its plane. */
 export function createSketchObject(
   plane: Plane,
-  shapes: SketchShape[],
+  sketch: SketchContent,
   fills: SketchFill[],
   getMaterial: (edge: SketchEntity) => LineMaterial,
 ): Group {
   const group = new Group();
   const { x, y } = getPlaneAxes(plane);
+  const { shapes } = sketch;
+  const fillets = getFillets(sketch);
+  const lines = [
+    ...shapes
+      .flatMap(getEntities)
+      .filter(({ kind }) => kind === 'edge')
+      .map((edge) => ({ edge, points: getEdgePoints(shapes, edge, fillets) })),
+    ...fillets.map(({ ends, height, lines: [edge] }) => ({
+      edge,
+      points: getOutline({ height, points: ends, type: 'arc' }),
+    })),
+  ];
 
   group.add(
-    ...shapes.flatMap((shape, index) =>
-      getEntities(shape, index)
-        .filter(({ kind }) => kind === 'edge')
-        .map((edge) =>
-          new LineSegments2(
-            createEdge(shapes, edge),
-            getMaterial(edge),
-          ).computeLineDistances(),
-        ),
+    ...lines.map(({ edge, points }) =>
+      new LineSegments2(
+        createLine(points),
+        getMaterial(edge),
+      ).computeLineDistances(),
     ),
     ...fills.map(
       ({ material, profiles }) =>
-        new Mesh(createFill(shapes, profiles), material),
+        new Mesh(createFill(sketch, profiles), material),
     ),
   );
   group.applyMatrix4(
@@ -75,27 +92,11 @@ export function createSketchObject(
   return group;
 }
 
-function createEdge(
-  shapes: SketchShape[],
-  edge: SketchEntity,
-): LineSegmentsGeometry {
-  const shape = shapes[edge.shape];
-  const outline = getOutline(shape);
-  const segments =
-    shape.type === 'circle'
-      ? outline.map((point, index) => [outline.at(index - 1) as Point2, point])
-      : [getEnds(shapes, edge)];
-
-  return new LineSegmentsGeometry().setPositions(
-    segments.flat().flatMap((point) => [...point, 0]),
-  );
-}
-
 function createFill(
-  sketchShapes: SketchShape[],
+  sketch: SketchContent,
   profiles?: number[],
 ): BufferGeometry {
-  const shapes = getClosedShapes(sketchShapes);
+  const shapes = getClosedShapes(sketch);
   const depths = getNestingDepths(shapes);
   const outlines = shapes.map(getOutline);
   const filled = profiles ?? getDefaultProfiles(shapes);
@@ -119,6 +120,29 @@ function createFill(
       return [shape];
     }),
   );
+}
+
+function createLine(points: Point2[]): LineSegmentsGeometry {
+  return new LineSegmentsGeometry().setPositions(
+    points
+      .slice(1)
+      .flatMap((point, index) => [...points[index], 0, ...point, 0]),
+  );
+}
+
+function getEdgePoints(
+  shapes: SketchShape[],
+  edge: SketchEntity,
+  fillets: Fillet[],
+): Point2[] {
+  const shape = shapes[edge.shape];
+
+  if (getEntityType(shapes, edge) === 'line') {
+    return getShortenedEnds(shapes, edge, fillets);
+  }
+  const outline = getOutline(shape);
+
+  return shape.type === 'circle' ? [...outline, outline[0]] : outline;
 }
 
 function toVectors(points: Point2[]): Vector2[] {
