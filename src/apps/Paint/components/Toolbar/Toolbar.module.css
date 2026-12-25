@@ -92,14 +92,6 @@
   }
 }
 
-.tool:has(.objectIcon) {
-  font-family: inherit;
-  gap: var(--spacing-8);
-  width: auto;
-  padding: 0 var(--spacing-8);
-  white-space: nowrap;
-}
-
 /* ── Dual stroke/fill swatch ─────────────────────────────────────────────── */
 
 .dualSwatch {

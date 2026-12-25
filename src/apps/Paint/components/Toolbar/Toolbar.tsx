@@ -158,7 +158,6 @@ export const Toolbar: FunctionComponent<ToolbarProps> = ({
             type="button"
           >
             <FontAwesomeIcon className={classes[`${name}Icon`]} icon={icon} />
-            {name === 'object' && 'Magic wand'}
           </button>
         ))}
       </div>
