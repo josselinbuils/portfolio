@@ -309,7 +309,7 @@ export class WebGPUVolumeRenderer implements Renderer {
 
     if (
       key !== volume.opacityKey &&
-      ['engraving', 'surfaces', 'tissues'].includes(entryPoint)
+      ['surfaces', 'tissues'].includes(entryPoint)
     ) {
       volume.opacityKey = key;
       volume.shaders.drawSlices(encoder, 'opacity', volume.opacity, bindings);

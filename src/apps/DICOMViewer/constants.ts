@@ -16,10 +16,8 @@ export const DATASET_CREDITS: Partial<Record<string, string>> = {
 export const VIEW_TYPE_LABELS: Record<ViewType, string> = {
   axial: 'Axial',
   bones: 'Bones',
-  cinematic: 'Cinematic',
   coronal: 'Coronal',
   cut: 'Cut',
-  engraving: 'Engraving',
   hologram: 'Hologram',
   layers: 'Layers',
   native: 'Native',
@@ -40,11 +38,9 @@ export const VIEW_TYPES_3D: readonly ViewType[] = [
   'peel',
   'vessels',
   'cut',
-  'cinematic',
   'layers',
   'hologram',
   'xray',
-  'engraving',
 ];
 
 /** The views that depend on a depth, from 0 to 1. */

@@ -14,8 +14,6 @@ export const REFERENCE_SIZE_MM = 460;
 /** Same values as in common.wgsl. */
 export const MODES = {
   bones: 0,
-  cinematic: 7,
-  cinematicLayers: 8,
   cut: 5,
   layers: 3,
   peel: 4,
@@ -37,16 +35,20 @@ export type VolumeView = {
 
 export const VOLUME_VIEWS: Partial<Record<ViewType, VolumeView>> = {
   bones: surfaces(MODES.bones),
-  cinematic: cinematic(MODES.cinematic, MODES.vessels),
   cut: surfaces(MODES.cut),
-  engraving: { entryPoint: 'engraving', mode: MODES.bones, samples: 32 },
   hologram: {
     entryPoint: 'hologram',
     exposure: 1.3,
     mode: MODES.bones,
     samples: 16,
   },
-  layers: cinematic(MODES.cinematicLayers, MODES.layers),
+  layers: {
+    entryPoint: 'pathTracing',
+    exposure: 1,
+    mode: MODES.layers,
+    movingView: surfaces(MODES.layers),
+    samples: 256,
+  },
   peel: surfaces(MODES.peel),
   skin: surfaces(MODES.skin),
   tissues: {
@@ -58,16 +60,6 @@ export const VOLUME_VIEWS: Partial<Record<ViewType, VolumeView>> = {
   vessels: surfaces(MODES.vessels),
   xray: { entryPoint: 'xray', mode: MODES.bones, samples: 16 },
 };
-
-function cinematic(mode: number, movingMode: number): VolumeView {
-  return {
-    entryPoint: 'cinematic',
-    exposure: 1,
-    mode,
-    movingView: surfaces(movingMode),
-    samples: 256,
-  };
-}
 
 function surfaces(mode: number): VolumeView {
   return { entryPoint: 'surfaces', exposure: 1, mode, samples: 16 };

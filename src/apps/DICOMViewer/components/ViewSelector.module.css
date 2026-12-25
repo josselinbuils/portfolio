@@ -1,0 +1,30 @@
+.viewSelector {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 0.3rem;
+  border-radius: var(--dv-radius);
+  background: var(--dv-surface);
+  gap: 0.2rem;
+
+  button {
+    font-weight: 500;
+    height: 3rem;
+    padding: 0 1.2rem;
+    border-radius: var(--dv-radius-sm);
+
+    &:hover {
+      background: var(--dv-border);
+    }
+
+    &[aria-pressed='true'] {
+      color: var(--dv-bg);
+      background: var(--dv-color);
+    }
+  }
+}
+
+@container (max-width: 800px) {
+  .viewSelector button {
+    padding: 0 1rem;
+  }
+}

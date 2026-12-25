@@ -18,7 +18,7 @@ taskbar, and a set of apps written from scratch.
 | Blog        | My blog, [josselinbuils.dev/blog](https://josselinbuils.dev/blog)                                |
 | CADEditor   | A parametric 3D CAD editor: sketches, extrusions, fillets, editable timeline, STEP and STL files |
 | CodeEditor  | A collaborative editor with TypeScript type info, and games where your code plays the computer   |
-| DICOMViewer | A medical image viewer in 3 designs: slices, linked planes and 3D views, up to path tracing      |
+| DICOMViewer | A medical image viewer with 3 layouts: slices, linked planes and 3D views, from skin to bones    |
 | MP3Player   | A royalty-free music player backed by the Jamendo API, with 16 Winamp-inspired themes            |
 | Paint       | A raster image editor: shapes, pencil, lasso, text, and an AI object eraser run in the browser   |
 | Reddit      | A Reddit reader for a set of subreddits                                                          |
@@ -96,7 +96,7 @@ preview the image of `public/assets/dicom/previews` whose name contains the data
 `.tar` of DICOM files for a series. When a `.gz` copy sits next to it, the server sends that one gzip-encoded.
 
 When the terms of use of a dataset ask for a credit, add it to `DATASET_CREDITS`, in
-`src/apps/DICOMViewer/constants.ts`: DICOMViewer shows it under the open dataset, in all the designs. It is in the
+`src/apps/DICOMViewer/constants.ts`: DICOMViewer shows it under the open dataset, in all the layouts. It is in the
 repository, unlike the datasets, so that no deployment can miss it. `VHMCT1mm_Hip` and `Visible-Human-Female-Head` come
 from the Visible Human Project, under the
 [terms of the National Library of Medicine](https://www.nlm.nih.gov/databases/download/terms_and_conditions.html).

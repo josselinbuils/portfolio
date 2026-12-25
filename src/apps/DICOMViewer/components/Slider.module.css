@@ -1,7 +1,8 @@
-.depthSlider {
+.slider {
   display: flex;
   align-items: center;
   gap: 1rem;
+  font-variant-numeric: tabular-nums;
 
   input {
     flex-grow: 1;

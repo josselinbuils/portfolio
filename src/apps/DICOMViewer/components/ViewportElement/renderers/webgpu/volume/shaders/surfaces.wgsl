@@ -283,31 +283,3 @@ fn surfaces(input: VertexOutput) -> @location(0) vec4f {
   }
   return accumulate(input.position, color);
 }
-
-@fragment
-fn engraving(input: VertexOutput) -> @location(0) vec4f {
-  let paper = vec3f(0.93, 0.88, 0.78);
-  let hit = findSurface(createPrimaryRay(input.position), getDither(input.position));
-  if (hit.kind == KIND_NONE) {
-    return accumulate(input.position, paper);
-  }
-  setConeJitter(input.position);
-  let p = hit.p;
-  let n = getSurfaceNormal(hit);
-  let light = max(dot(n, U.lightDirection), 0.0) *
-    getConeVisibility(p + n * 1.5, U.lightDirection, 0.12, 200.0, 2.5);
-  let ambient = dot(getAmbientLight(p, n), vec3f(0.45));
-  let tone = clamp((light + ambient) * 0.75, 0.0, 1.0);
-
-  // The lines are tilted slices of the volume, wider in the shadows
-  let lines = getHatching(p, vec3f(0.25, 0.35, 1.0), 0.95 - tone * 1.15);
-  let crossedLines = getHatching(p, vec3f(1.0, 0.4, -0.5), 0.55 - tone * 1.5);
-  let outline = 1.0 - smoothstep(0.16, 0.34, max(dot(n, -U.direction), 0.0));
-  let ink = max(max(lines, crossedLines), outline);
-  return accumulate(input.position, mix(paper * 1.03, vec3f(0.10, 0.07, 0.06), ink));
-}
-
-fn getHatching(p: vec3f, axis: vec3f, width: f32) -> f32 {
-  let wave = abs(fract(dot(p, normalize(axis)) / 2.6) - 0.5) * 2.0;
-  return 1.0 - smoothstep(-0.18, 0.18, wave - width);
-}

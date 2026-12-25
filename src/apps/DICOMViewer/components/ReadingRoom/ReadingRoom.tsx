@@ -1,25 +1,25 @@
-import { faChevronDown } from '@fortawesome/free-solid-svg-icons/faChevronDown';
 import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 import { Suspense } from 'preact/compat';
-import { useId, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 
-import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
 import { lazy } from '@/platform/utils/lazy';
 
-import { VIEW_TYPE_LABELS, VIEW_TYPES_3D } from '../../constants';
+import { VIEW_TYPES_3D } from '../../constants';
 import { useAvailableViewTypes } from '../../hooks/useAvailableViewTypes';
 import { useViewportUpdates } from '../../hooks/useViewportUpdates';
-import { type DesignProps } from '../../interfaces/DesignProps';
+import { type LayoutProps } from '../../interfaces/LayoutProps';
 import { type MouseTool } from '../../interfaces/MouseTool';
 import { type ViewportStats } from '../../interfaces/ViewportStats';
 import { type ViewType } from '../../interfaces/ViewType';
 import { Viewport } from '../../models/Viewport';
 import { getDefaultTool } from '../../utils/getDefaultTool';
 import { switchViewType } from '../../utils/switchViewType';
-import { DatasetList } from '../DatasetList/DatasetList';
+import { Button } from '../Button';
+import { DatasetMenu } from '../DatasetMenu';
 import { DepthSlider } from '../DepthSlider';
 import { ViewportElement } from '../ViewportElement/ViewportElement';
+import { ViewSelector } from '../ViewSelector';
 import { Contrast } from './components/Contrast';
 import { SliceOverlay } from './components/SliceOverlay';
 import { Toolbox } from './components/Toolbox';
@@ -36,7 +36,7 @@ type ToolSelection = {
   viewport: Viewport;
 };
 
-export const ReadingRoom: FunctionComponent<DesignProps> = ({
+export const ReadingRoom: FunctionComponent<LayoutProps> = ({
   active,
   descriptors,
   onDatasetSelect,
@@ -48,7 +48,6 @@ export const ReadingRoom: FunctionComponent<DesignProps> = ({
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const [stats, setStats] = useState<ViewportStats>();
   const [selection, setSelection] = useState<ToolSelection>({ viewport });
-  const datasetListId = useId();
   useViewportUpdates(viewport);
 
   const isSlice = !viewport.is3D();
@@ -70,59 +69,41 @@ export const ReadingRoom: FunctionComponent<DesignProps> = ({
     );
   }
 
-  function renderView(type: ViewType) {
-    return (
-      <button
-        aria-pressed={type === viewType}
-        disabled={type === 'oblique'}
-        key={type}
-        onClick={() => onViewportChange(switchViewType(viewport, type))}
-        type="button"
-      >
-        {VIEW_TYPE_LABELS[type]}
-      </button>
-    );
+  function selectView(newViewType: ViewType): void {
+    onViewportChange(switchViewType(viewport, newViewType));
   }
 
   return (
     <div className={classes.readingRoom}>
       <nav aria-label="Views" className={classes.nav}>
-        <button
-          className={classes.button}
-          popovertarget={datasetListId}
-          type="button"
-        >
-          <strong>{dataset.name}</strong>
-          <FontAwesomeIcon icon={faChevronDown} />
-        </button>
-        <div className={classes.datasets} id={datasetListId} popover="auto">
-          <DatasetList
-            className={classes.datasetList}
-            descriptors={descriptors}
-            onSelect={onDatasetSelect}
-          />
-        </div>
+        <DatasetMenu
+          descriptors={descriptors}
+          name={dataset.name}
+          onSelect={onDatasetSelect}
+        />
         {viewTypes.length > 1 && (
-          <div className={classes.segments}>
-            {sliceTypes.map(renderView)}
+          <ViewSelector
+            onSelect={selectView}
+            viewType={viewType}
+            viewTypes={sliceTypes}
+          >
             <button
               aria-pressed={!isSlice}
-              onClick={() =>
-                isSlice && onViewportChange(switchViewType(viewport, 'bones'))
-              }
+              onClick={() => isSlice && selectView('bones')}
               type="button"
             >
               3D
             </button>
-          </div>
+          </ViewSelector>
         )}
         <span className={classes.summary}>{getDatasetSummary(dataset)}</span>
         {!isSlice && (
-          <div className={cn(classes.segments, classes.views3D)}>
-            {VIEW_TYPES_3D.filter((type) => viewTypes.includes(type)).map(
-              renderView,
-            )}
-          </div>
+          <ViewSelector
+            className={classes.views3D}
+            onSelect={selectView}
+            viewType={viewType}
+            viewTypes={viewTypes.filter((type) => VIEW_TYPES_3D.includes(type))}
+          />
         )}
       </nav>
       <main className={classes.view}>
@@ -162,18 +143,14 @@ export const ReadingRoom: FunctionComponent<DesignProps> = ({
         </section>
       </aside>
       <footer className={classes.footer}>
-        <button className={classes.button} onClick={resetView} type="button">
-          Reset view
-        </button>
+        <Button onClick={resetView}>Reset view</Button>
         {isSlice && (
-          <button
+          <Button
             aria-pressed={isPaletteOpen}
-            className={classes.button}
             onClick={() => setIsPaletteOpen(!isPaletteOpen)}
-            type="button"
           >
             Colours
-          </button>
+          </Button>
         )}
         <span className={cn(classes.values, classes.zoom)}>
           Zoom {viewport.getImageZoom().toFixed(2)}

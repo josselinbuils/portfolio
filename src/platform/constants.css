@@ -57,7 +57,16 @@
   --cad-text: #e6ebf1;
   --cad-text-muted: #9aa7b6;
 
-  /* DICOMViewer, its designs define the colors and the fonts */
+  /* DICOMViewer */
+  --dv-accent: #6cc4e8;
+  --dv-bg: #101418;
+  --dv-border: #262d35;
+  --dv-color: #e6ebef;
+  --dv-font-data: 'JetBrains Mono';
+  --dv-font-ui: 'Hanken Grotesk';
   --dv-radius: 0.8rem;
+  --dv-radius-sm: 0.6rem;
   --dv-shadow: 0 0.4rem 1.8rem rgb(0 0 0 / 48%);
+  --dv-surface: #1a2026;
+  --dv-text-muted: #a3afba;
 }

@@ -1,6 +1,6 @@
-import cinematicShaders from '../shaders/cinematic.wgsl?raw';
 import commonShaders from '../shaders/common.wgsl?raw';
 import lightingShaders from '../shaders/lighting.wgsl?raw';
+import pathTracingShaders from '../shaders/pathTracing.wgsl?raw';
 import surfaceShaders from '../shaders/surfaces.wgsl?raw';
 import textureShaders from '../shaders/textures.wgsl?raw';
 import tissueShaders from '../shaders/tissues.wgsl?raw';
@@ -52,7 +52,7 @@ export class VolumeShaders {
         lightingShaders,
         surfaceShaders,
         tissueShaders,
-        cinematicShaders,
+        pathTracingShaders,
         textureShaders,
       ].join('\n'),
       label: 'Volume shaders',

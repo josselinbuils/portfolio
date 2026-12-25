@@ -2,16 +2,13 @@
 // surfaces reflect the light, the rest diffuses it in all directions
 
 // Steeper than in the tissues view: the surfaces must hold the light
-fn getCinematicTissue(p: vec3f, value: f32) -> Tissue {
-  var hasMuscles = false;
-
-  if (isMode(MODE_CINEMATIC_LAYERS)) {
-    let height = getLayerHeight(p);
-    if (height < LAYER_BORDERS.x) {
-      return getOuterTissue(p, value);
-    }
-    hasMuscles = height <= LAYER_BORDERS.y;
+fn getLayerTissue(p: vec3f, value: f32) -> Tissue {
+  let height = getLayerHeight(p);
+  if (height < LAYER_BORDERS.x) {
+    return getOuterTissue(p, value);
   }
+  let hasMuscles = height <= LAYER_BORDERS.y;
+
   if (value <= 115.0) {
     let muscle = smoothstep(-10.0, 45.0, value) * smoothstep(3.5, 5.5, getDepth(p));
     let albedo = mix(
@@ -51,11 +48,7 @@ fn getOuterTissue(p: vec3f, value: f32) -> Tissue {
 const MAX_EXTINCTION = 1.6;
 
 fn getMaxExtinction(p: vec3f) -> f32 {
-  let brick = getBrick(p);
-  if (isMode(MODE_CINEMATIC_LAYERS)) {
-    return select(MAX_EXTINCTION, 0.0, brick.y < -880.0);
-  }
-  return select(MAX_EXTINCTION, 0.0, brick.y < 100.0 || max(brick.z, brick.w) <= 0.1);
+  return select(MAX_EXTINCTION, 0.0, getBrick(p).y < -880.0);
 }
 
 struct Collision { hasHit: bool, p: vec3f, tissue: Tissue }
@@ -77,7 +70,7 @@ fn track(ray: Ray, state: ptr<function, u32>) -> Collision {
       break;
     }
     let p = ray.origin + ray.direction * t;
-    let tissue = getCinematicTissue(p, getHU(p + getRandomOffset(state) * U.spacing, 0.0));
+    let tissue = getLayerTissue(p, getHU(p + getRandomOffset(state) * U.spacing, 0.0));
     if (random(state) * maxExtinction < tissue.extinction) {
       return Collision(true, p, tissue);
     }
@@ -173,7 +166,7 @@ fn tracePath(primaryRay: Ray, state: ptr<function, u32>) -> vec3f {
 }
 
 @fragment
-fn cinematic(input: VertexOutput) -> @location(0) vec4f {
+fn pathTracing(input: VertexOutput) -> @location(0) vec4f {
   var state = createRandomState(input.position);
   let offset = vec2f(random(&state), random(&state)) - 0.5;
   let screenPoint = getScreenPoint(input.position.xy + offset);

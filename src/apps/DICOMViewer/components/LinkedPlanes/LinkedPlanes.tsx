@@ -2,16 +2,19 @@ import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 import { useState } from 'preact/hooks';
 
-import { VIEW_TYPE_LABELS, VIEW_TYPES_3D } from '../../constants';
+import { VIEW_TYPES_3D } from '../../constants';
 import { useAvailableViewTypes } from '../../hooks/useAvailableViewTypes';
-import { type DesignProps } from '../../interfaces/DesignProps';
+import { type LayoutProps } from '../../interfaces/LayoutProps';
 import { type ViewType } from '../../interfaces/ViewType';
 import { Viewport } from '../../models/Viewport';
 import { switchViewType } from '../../utils/switchViewType';
+import { DatasetMenu } from '../DatasetMenu';
+import { ViewSelector } from '../ViewSelector';
 import { Pane } from './components/Pane';
 import classes from './LinkedPlanes.module.css';
 
-export const LinkedPlanes: FunctionComponent<DesignProps> = ({
+export const LinkedPlanes: FunctionComponent<LayoutProps> = ({
+  descriptors,
   onDatasetSelect,
   onError,
   onViewportChange,
@@ -19,10 +22,12 @@ export const LinkedPlanes: FunctionComponent<DesignProps> = ({
 }) => {
   const { dataset } = viewport;
   const [panes, setPanes] = useState(() => createPanes(viewport));
-  // The enlarged pane shows the viewport kept from a design to another
+  // The enlarged pane shows the viewport kept from one layout to another
   const mainPane = panes.includes(viewport) ? viewport : panes[0];
   const [pane3D, ...planes] = panes;
-  const viewTypes = useAvailableViewTypes(dataset);
+  const viewTypes = useAvailableViewTypes(dataset).filter((viewType) =>
+    VIEW_TYPES_3D.includes(viewType),
+  );
 
   function switch3DView(viewType: ViewType): void {
     const newPane3D = switchViewType(pane3D, viewType);
@@ -36,24 +41,18 @@ export const LinkedPlanes: FunctionComponent<DesignProps> = ({
   return (
     <div className={classes.linkedPlanes}>
       <nav className={classes.nav}>
-        <button onClick={() => onDatasetSelect(undefined)} type="button">
-          All datasets
-        </button>
-        <strong>{dataset.name}</strong>
-        <div className={classes.views3D}>
-          {VIEW_TYPES_3D.filter((viewType) => viewTypes.includes(viewType)).map(
-            (viewType) => (
-              <button
-                aria-pressed={viewType === pane3D.viewType}
-                key={viewType}
-                onClick={() => switch3DView(viewType)}
-                type="button"
-              >
-                {VIEW_TYPE_LABELS[viewType]}
-              </button>
-            ),
-          )}
-        </div>
+        <DatasetMenu
+          descriptors={descriptors}
+          name={dataset.name}
+          onSelect={onDatasetSelect}
+        />
+        {viewTypes.length > 0 && (
+          <ViewSelector
+            onSelect={switch3DView}
+            viewType={pane3D.viewType}
+            viewTypes={viewTypes}
+          />
+        )}
       </nav>
       <main className={cn(classes.panes, { [classes.single]: !dataset.is3D })}>
         {panes.map((pane) => (

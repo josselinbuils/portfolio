@@ -1,4 +1,3 @@
-import cn from 'classnames';
 import { useState } from 'preact/hooks';
 
 import { Select } from '@/platform/components/Select/Select';
@@ -8,11 +7,11 @@ import { useStoredState } from '@/platform/hooks/useStoredState';
 
 import { SelectDataset } from './components/SelectDataset/SelectDataset';
 import { DATASET_CREDITS } from './constants';
-import { designs } from './designs';
 import classes from './DICOMViewer.module.css';
 import { useDatasetList } from './hooks/useDatasetList';
 import { useHasWebGPU } from './hooks/useHasWebGPU';
 import { type DatasetDescriptor } from './interfaces/DatasetDescriptor';
+import { layouts } from './layouts';
 import { type Dataset } from './models/Dataset';
 import { Viewport } from './models/Viewport';
 
@@ -22,12 +21,12 @@ const DICOMViewer: WindowComponent = ({
   ...injectedWindowProps
 }) => {
   const [descriptor, setDescriptor] = useState<DatasetDescriptor>();
-  const [designId, setDesignId] = useStoredState('dicom-viewer-design');
   const [errorMessage, setErrorMessage] = useState<string>();
+  const [layoutId, setLayoutId] = useStoredState('dicom-viewer-layout');
   const [viewport, setViewport] = useState<Viewport>();
   const descriptors = useDatasetList(setErrorMessage);
   const hasWebGPU = useHasWebGPU();
-  const design = designs.find(({ id }) => id === designId) ?? designs[0];
+  const layout = layouts.find(({ id }) => id === layoutId) ?? layouts[0];
 
   function openDataset(dataset: Dataset): void {
     try {
@@ -76,7 +75,7 @@ const DICOMViewer: WindowComponent = ({
             onError={setErrorMessage}
           />
         ) : (
-          <design.Component
+          <layout.Component
             active={active}
             descriptors={descriptors ?? []}
             onDatasetSelect={selectDataset}
@@ -94,24 +93,26 @@ const DICOMViewer: WindowComponent = ({
   return (
     <Window
       active={active}
-      className={cn(classes.window, design.windowClassName)}
+      className={classes.window}
       minHeight={640}
       minWidth={1000}
       ref={windowRef}
       title="DICOMViewer"
       titleBarContent={
-        <Select
-          className={classes.designSelect}
-          label="Design"
-          onChange={setDesignId}
-          value={design.id}
-        >
-          {designs.map(({ id, name }) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </Select>
+        viewport && (
+          <Select
+            className={classes.layoutSelect}
+            label="Layout"
+            onChange={setLayoutId}
+            value={layout.id}
+          >
+            {layouts.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </Select>
+        )
       }
       titleClassName={classes.titleBar}
       {...injectedWindowProps}

@@ -1,10 +1,8 @@
 export type ViewType =
   | 'axial'
   | 'bones'
-  | 'cinematic'
   | 'coronal'
   | 'cut'
-  | 'engraving'
   | 'hologram'
   | 'layers'
   | 'native'

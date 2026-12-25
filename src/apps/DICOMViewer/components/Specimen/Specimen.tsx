@@ -1,28 +1,23 @@
 import { type FunctionComponent } from 'preact';
 import { useMemo } from 'preact/hooks';
 
-import { DEPTHS, VIEW_TYPE_LABELS, VIEW_TYPES_3D } from '../../constants';
+import { VIEW_TYPE_LABELS, VIEW_TYPES_3D } from '../../constants';
 import { useAvailableViewTypes } from '../../hooks/useAvailableViewTypes';
 import { useViewportUpdates } from '../../hooks/useViewportUpdates';
-import { type DesignProps } from '../../interfaces/DesignProps';
+import { type LayoutProps } from '../../interfaces/LayoutProps';
 import { type ViewType } from '../../interfaces/ViewType';
 import { getDefaultTool } from '../../utils/getDefaultTool';
 import { getSlices, moveToSlice } from '../../utils/slices';
 import { switchViewType } from '../../utils/switchViewType';
+import { Button } from '../Button';
+import { DatasetMenu } from '../DatasetMenu';
+import { DepthSlider } from '../DepthSlider';
+import { Slider } from '../Slider';
 import { ViewportElement } from '../ViewportElement/ViewportElement';
-import { Slider } from './components/Slider';
 import { createThumbnail } from './helpers/createThumbnail';
 import classes from './Specimen.module.css';
 
-const LOOKS: { name: string; viewType: ViewType }[] = [
-  ...VIEW_TYPES_3D.map((viewType) => ({
-    name: VIEW_TYPE_LABELS[viewType],
-    viewType,
-  })),
-  { name: 'Front', viewType: 'coronal' },
-  { name: 'Side', viewType: 'sagittal' },
-  { name: 'Across', viewType: 'axial' },
-];
+const LOOKS: ViewType[] = [...VIEW_TYPES_3D, 'axial', 'coronal', 'sagittal'];
 
 const TEXTS: Record<ViewType, { text: string; title: string }> = {
   axial: {
@@ -33,10 +28,6 @@ const TEXTS: Record<ViewType, { text: string; title: string }> = {
     text: 'Every ray stops at the first dense voxel. Drag to turn it.',
     title: 'The skeleton',
   },
-  cinematic: {
-    text: 'Light bounces in the scan as in a photo studio. Let it rest a few seconds.',
-    title: 'The portrait',
-  },
   coronal: {
     text: 'The scan facing you, cut from left to right. Scroll to go deeper.',
     title: 'A front slice',
@@ -44,10 +35,6 @@ const TEXTS: Record<ViewType, { text: string; title: string }> = {
   cut: {
     text: 'The body is cut flat, and the cut shows the scan. Move the slider to go down.',
     title: 'Cut in two',
-  },
-  engraving: {
-    text: 'Lines follow the bones, closer in the shadows, like in an old atlas.',
-    title: 'An old plate',
   },
   hologram: {
     text: 'Only the borders between the tissues glow, the rest lets light through.',
@@ -91,7 +78,7 @@ const TEXTS: Record<ViewType, { text: string; title: string }> = {
   },
 };
 
-export const Specimen: FunctionComponent<DesignProps> = ({
+export const Specimen: FunctionComponent<LayoutProps> = ({
   descriptors,
   onDatasetSelect,
   onError,
@@ -105,46 +92,27 @@ export const Specimen: FunctionComponent<DesignProps> = ({
   const allLooks = useMemo(
     () =>
       dataset.is3D
-        ? LOOKS.map((look) => ({
-            ...look,
-            thumbnail: createThumbnail(dataset, look.viewType),
+        ? LOOKS.map((lookType) => ({
+            lookType,
+            thumbnail: createThumbnail(dataset, lookType),
           }))
         : [],
     [dataset],
   );
-  const looks = allLooks.filter((look) => viewTypes.includes(look.viewType));
+  const looks = allLooks.filter(({ lookType }) => viewTypes.includes(lookType));
   const { text, title } = TEXTS[viewType];
 
-  function renderSlider() {
-    const depth = DEPTHS[viewType];
-
-    if (depth !== undefined) {
-      return (
-        <Slider
-          className={classes.depth}
-          end={depth.end}
-          label={depth.label}
-          max={100}
-          onChange={(value) => {
-            viewport.depth = value / 100;
-          }}
-          start={depth.start}
-          value={Math.round(viewport.depth * 100)}
-        />
-      );
-    }
-    if (viewport.is3D()) {
-      return null;
-    }
+  function renderSliceSlider() {
     const { count, index } = getSlices(viewport);
 
     return count > 1 ? (
       <Slider
-        end={`of ${count}`}
+        // As wide for each slice, so that the slider does not move
+        end={`${String(index + 1).padStart(String(count).length, '\u2007')} of ${count}`}
         label="Slice"
         max={count - 1}
         onChange={(value) => moveToSlice(viewport, value)}
-        start={`Slice ${index + 1}`}
+        start="Slice"
         value={index}
       />
     ) : null;
@@ -163,17 +131,18 @@ export const Specimen: FunctionComponent<DesignProps> = ({
         tools={[getDefaultTool(viewport), 'pan', 'zoom']}
         viewport={viewport}
       />
-      <div className={classes.text}>
+      <section className={classes.text}>
         <h1>{title}</h1>
         <p>{text}</p>
-      </div>
-      {renderSlider()}
+        <DepthSlider viewport={viewport} />
+        {!viewport.is3D() && renderSliceSlider()}
+      </section>
       {looks.length > 0 && (
         <nav aria-label="Looks" className={classes.looks}>
-          {looks.map(({ name, thumbnail, viewType: lookType }) => (
+          {looks.map(({ lookType, thumbnail }) => (
             <button
               aria-pressed={lookType === viewType}
-              key={name}
+              key={lookType}
               onClick={() =>
                 onViewportChange(switchViewType(viewport, lookType))
               }
@@ -184,23 +153,18 @@ export const Specimen: FunctionComponent<DesignProps> = ({
                 onError={onError}
                 viewport={thumbnail}
               />
-              {name}
+              {VIEW_TYPE_LABELS[lookType]}
             </button>
           ))}
         </nav>
       )}
-      <div className={classes.scans}>
-        <strong>{dataset.name}</strong>
-        <button onClick={() => onDatasetSelect(undefined)} type="button">
-          All scans
-        </button>
-        <button
-          className={classes.primary}
-          onClick={selectNextDataset}
-          type="button"
-        >
-          Next scan
-        </button>
+      <div className={classes.datasets}>
+        <DatasetMenu
+          descriptors={descriptors}
+          name={dataset.name}
+          onSelect={onDatasetSelect}
+        />
+        <Button onClick={selectNextDataset}>Next dataset</Button>
       </div>
     </div>
   );

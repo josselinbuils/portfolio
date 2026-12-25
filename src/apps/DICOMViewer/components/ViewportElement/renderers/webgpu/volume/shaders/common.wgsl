@@ -31,8 +31,6 @@ const MODE_LAYERS = 3;
 const MODE_PEEL = 4;
 const MODE_CUT = 5;
 const MODE_TISSUES = 6;
-const MODE_CINEMATIC = 7;
-const MODE_CINEMATIC_LAYERS = 8;
 
 const BRICK_SIZE = 8.0;
 const MAX_DEPTH_MM = 64.0; // Same value as in constants.ts
