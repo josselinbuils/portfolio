@@ -15,10 +15,16 @@ import { type LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 
-import { type Point2, type SketchShape } from '../../../types/Feature';
+import {
+  type Point2,
+  type SketchEntity,
+  type SketchShape,
+} from '../../../types/Feature';
 import { type Plane } from '../../../types/Model';
 import { getPlaneAxes } from '../../../utils/plane';
+import { getEnds, getEntities } from '../../../utils/sketchEntities';
 import {
+  getClosedShapes,
   getNestingDepths,
   getOutline,
   isInside,
@@ -36,15 +42,19 @@ const fillMaterial = new MeshBasicMaterial({
 export function createSketchObject(
   plane: Plane,
   shapes: SketchShape[],
-  getMaterial: (index: number) => LineMaterial,
+  getMaterial: (edge: SketchEntity) => LineMaterial,
 ): Group {
   const group = new Group();
   const { x, y } = getPlaneAxes(plane);
 
   group.add(
-    ...shapes.map(
-      (shape, index) =>
-        new LineSegments2(createOutline(shape), getMaterial(index)),
+    ...shapes.flatMap((shape, index) =>
+      getEntities(shape, index)
+        .filter(({ kind }) => kind === 'edge')
+        .map(
+          (edge) =>
+            new LineSegments2(createEdge(shapes, edge), getMaterial(edge)),
+        ),
     ),
     new Mesh(createFill(shapes), fillMaterial),
   );
@@ -61,7 +71,24 @@ export function createSketchObject(
   return group;
 }
 
-function createFill(shapes: SketchShape[]): BufferGeometry {
+function createEdge(
+  shapes: SketchShape[],
+  edge: SketchEntity,
+): LineSegmentsGeometry {
+  const shape = shapes[edge.shape];
+  const outline = getOutline(shape);
+  const segments =
+    shape.type === 'circle'
+      ? outline.map((point, index) => [outline.at(index - 1) as Point2, point])
+      : [getEnds(shapes, edge)];
+
+  return new LineSegmentsGeometry().setPositions(
+    segments.flat().flatMap((point) => [...point, 0]),
+  );
+}
+
+function createFill(sketchShapes: SketchShape[]): BufferGeometry {
+  const shapes = getClosedShapes(sketchShapes);
   const depths = getNestingDepths(shapes);
   const outlines = shapes.map(getOutline);
 
@@ -83,19 +110,6 @@ function createFill(shapes: SketchShape[]): BufferGeometry {
 
       return [shape];
     }),
-  );
-}
-
-function createOutline(shape: SketchShape): LineSegmentsGeometry {
-  const outline = getOutline(shape);
-
-  return new LineSegmentsGeometry().setPositions(
-    outline.flatMap((point, index) => [
-      ...(outline.at(index - 1) as Point2),
-      0,
-      ...point,
-      0,
-    ]),
   );
 }
 

@@ -1,101 +1,273 @@
-import { useState } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
 
-import { updateSketchShapes } from '../../../store/actions';
-import { useCADStore } from '../../../store/useCADStore';
-import { type Point2, type SketchShape } from '../../../types/Feature';
-import { type Plane } from '../../../types/Model';
-import { type Scene3D } from '../helpers/Scene3D';
 import {
-  createShape,
-  findShapeAt,
+  addShape,
+  selectEntity,
+  selectNothing,
+  updateSketch,
+} from '../../../store/actions';
+import { useCADStore } from '../../../store/useCADStore';
+import {
+  type FeatureOf,
+  type Point2,
+  type SketchConstraint,
+  type SketchEntity,
+  type SketchShape,
+  type SketchSize,
+} from '../../../types/Feature';
+import { type Plane } from '../../../types/Model';
+import { getSizeEntities } from '../../../utils/sketchConstraints';
+import {
+  findEntityAt,
   getDistance,
-  snap,
-} from '../helpers/sketchShapes';
+  getPoints,
+  isSameEntity,
+  ORIGIN,
+} from '../../../utils/sketchEntities';
+import { createSize } from '../../../utils/sketchSizes';
+import {
+  analyseSketch,
+  createDragEquation,
+  solveSketch,
+} from '../../../utils/sketchSolver';
+import { type Scene3D, type SketchLook } from '../helpers/Scene3D';
+import { createShape, findShapeAt, snap } from '../helpers/sketchShapes';
 
+const NO_CONSTRAINTS: SketchConstraint[] = [];
 const NO_SHAPES: SketchShape[] = [];
+const DRAG_START_PX = 4;
 const SNAP_TOLERANCE_PX = 9;
 
-/** Draws on the plane of the edited sketch, by clicking points or by dragging. */
+export type SketchEditor = {
+  cursor: Point2 | undefined;
+  getLook: (entity: SketchEntity) => SketchLook;
+  /** Shapes whose dimensions are shown: the drawn, the dragged and the selected ones. */
+  labelledShapes: SketchShape[];
+  movePointer: (event: PointerEvent) => void;
+  /** Shapes being drawn. */
+  pendingShapes: SketchShape[];
+  /** Size being placed. */
+  pendingSize: SketchSize | undefined;
+  pressPointer: (event: PointerEvent) => void;
+  releasePointer: (event: PointerEvent) => void;
+  /** Shapes of the sketch, as they are while one of them is dragged. */
+  shapes: SketchShape[];
+};
+
+type Drag = {
+  entity: SketchEntity | undefined;
+  hasMoved: boolean;
+  position: Point2;
+  shapes: SketchShape[];
+  /** Shapes of the sketch before the drag. */
+  source: SketchShape[] | undefined;
+  start: Point2;
+};
+
+/** Draws, sizes, selects and moves shapes on the plane of the edited sketch. */
 export function useSketchEditor(
   scene: Scene3D | undefined,
   plane: Plane | undefined,
+  sketch: FeatureOf<'sketch'> | undefined,
   active: boolean,
-): {
-  cursor: Point2 | undefined;
-  movePointer: (event: PointerEvent) => void;
-  pendingShape: SketchShape | undefined;
-  pressPointer: (event: PointerEvent) => void;
-  releasePointer: (event: PointerEvent) => void;
-} {
-  const shapes = useCADStore(({ draft }) =>
-    draft?.present.type === 'sketch' ? draft.present.shapes : NO_SHAPES,
-  );
-  const sketchTool = useCADStore((state) => state.sketchTool);
+): SketchEditor {
+  const { editedSize, selectedConstraintIndex, selectedEntities, sketchTool } =
+    useCADStore();
   const [cursor, setCursor] = useState<Point2>();
   const [clicks, setClicks] = useState<{ points: Point2[]; tool: string }>();
+  const [lastDrag, setLastDrag] = useState<Drag>();
+  const [hovered, setHovered] = useState<SketchEntity>();
 
+  const { constraints = NO_CONSTRAINTS } = sketch ?? {};
+  // Any other change of the sketch gives up the drag
+  const drag = lastDrag?.source === sketch?.shapes ? lastDrag : undefined;
+  const shapes = drag?.shapes ?? sketch?.shapes ?? NO_SHAPES;
   // Changing tool gives up the shape being drawn
   const points = plane && clicks?.tool === sketchTool ? clicks.points : [];
   const isDrawing = points.length > 0;
-  const pendingShape =
-    sketchTool !== 'select' && isDrawing && cursor
-      ? createShape(sketchTool, [...points, cursor])
-      : undefined;
+  const pendingShapes =
+    isDrawing && cursor ? getPendingShapes([...points, cursor]) : NO_SHAPES;
+  const pendingSize = getPendingSize();
+  // The sizes of a shape replace its labels
+  const labelledShapes = shapes.filter(
+    (_, index) =>
+      (drag?.entity?.shape === index ||
+        selectedEntities.some(
+          ({ kind, shape }) => kind === 'shape' && shape === index,
+        )) &&
+      !constraints.some(
+        ({ entities, type }) =>
+          type === 'size' && entities.some(({ shape }) => shape === index),
+      ),
+  );
 
   useKeyMap(
     {
       'Backspace,CtrlCmd+Z': () => setPoints(points.slice(0, -1)),
-      Enter: () => addShape(createShape('polyline', points)),
+      Enter: () => finishShape(createShape('polyline', points), points),
       Escape: () => setPoints([]),
     },
     active && isDrawing,
     2,
   );
 
-  function addPoint(point: Point2): void {
-    if (sketchTool === 'select') {
-      const index = findShapeAt(shapes, point);
-      useCADStore.setState({
-        selectedShapeIndex: index >= 0 ? index : undefined,
-      });
-      return;
-    }
-    const isClosing = points.length > 2 && getDistance(points[0], point) < 1e-6;
+  const getLook = useMemo(() => {
+    const { isDefined } = analyseSketch(shapes, constraints);
+    const selected = [
+      ...selectedEntities,
+      ...(constraints.at(selectedConstraintIndex ?? constraints.length)
+        ?.entities ?? []),
+    ];
+    return (entity: SketchEntity): SketchLook => {
+      const isIn = (other: SketchEntity) =>
+        isSameEntity(other, entity) ||
+        (other.kind === 'shape' && other.shape === entity.shape);
 
-    if (sketchTool === 'polyline') {
-      if (isClosing) {
-        addShape(createShape(sketchTool, points));
-      } else if (!isDrawing || getDistance(points.at(-1)!, point) > 1e-6) {
-        setPoints([...points, point]);
+      if (hovered && isIn(hovered)) {
+        return 'hovered';
       }
-    } else if (isDrawing) {
-      addShape(createShape(sketchTool, [...points, point]));
-    } else {
+      if (selected.some(isIn)) {
+        return 'selected';
+      }
+      return isDefined(entity) ? 'defined' : 'default';
+    };
+  }, [constraints, hovered, selectedConstraintIndex, selectedEntities, shapes]);
+
+  function addPoint(point: Point2): void {
+    if (sketchTool === 'polyline') {
+      if (points.every((other) => getDistance(other, point) > 0)) {
+        setPoints([...points, point]);
+      } else if (isOnFirstPoint(point)) {
+        finishShape(createShape(sketchTool, points), points);
+      }
+    } else if (!isDrawing) {
       setPoints([point]);
+    } else if (sketchTool !== 'select' && sketchTool !== 'size') {
+      const clickedPoints = [...points, point];
+      finishShape(createShape(sketchTool, clickedPoints), clickedPoints);
     }
   }
 
-  function addShape(shape: SketchShape | undefined): void {
+  function dragTo(point: Point2): void {
+    if (
+      !scene ||
+      !drag?.entity ||
+      drag.entity.shape === ORIGIN.shape ||
+      (!drag.hasMoved &&
+        getDistance(point, drag.start) < DRAG_START_PX * scene.unitsPerPixel)
+    ) {
+      return;
+    }
+    const position = snap(point, [], scene.gridStep, 0);
+
+    if (getDistance(position, drag.position) === 0) {
+      return;
+    }
+    const newShapes = solveSketch(drag.shapes, constraints, [
+      createDragEquation(drag.shapes, drag.entity, drag.position, position),
+    ]);
+    if (newShapes) {
+      setLastDrag({ ...drag, hasMoved: true, position, shapes: newShapes });
+    }
+  }
+
+  /** What is under the pointer: a point or an edge, otherwise a whole shape. */
+  function findAt(point: Point2): SketchEntity | undefined {
+    const entity =
+      scene &&
+      findEntityAt(shapes, point, SNAP_TOLERANCE_PX * scene.unitsPerPixel);
+
+    if (entity || sketchTool === 'size') {
+      return entity;
+    }
+    const shape = findShapeAt(shapes, point);
+
+    return shape >= 0 ? { index: 0, kind: 'shape', shape } : undefined;
+  }
+
+  function finishShape(
+    shape: SketchShape | undefined,
+    clickedPoints: Point2[],
+  ): void {
     if (shape && (shape.type !== 'polyline' || shape.points.length > 2)) {
-      updateSketchShapes([...shapes, shape], shapes.length);
+      addShape(shape, clickedPoints);
       setPoints([]);
     }
   }
 
+  /** A polyline is only closed once the pointer is back on its first point. */
+  function getPendingShapes(clickedPoints: Point2[]): SketchShape[] {
+    if (sketchTool === 'select' || sketchTool === 'size') {
+      return NO_SHAPES;
+    }
+    if (sketchTool === 'polyline' && !isOnFirstPoint(cursor)) {
+      return clickedPoints
+        .slice(1)
+        .flatMap(
+          (point, index) =>
+            createShape('line', [clickedPoints[index], point]) ?? [],
+        );
+    }
+    const shape = createShape(
+      sketchTool,
+      sketchTool === 'polyline' ? points : clickedPoints,
+    );
+
+    return shape ? [shape] : NO_SHAPES;
+  }
+
+  function getPendingSize(): SketchSize | undefined {
+    const entities = getSizeEntities(shapes, selectedEntities);
+
+    return sketchTool === 'size' && entities && cursor
+      ? createSize(shapes, entities, cursor)
+      : undefined;
+  }
+
+  function isOnFirstPoint(point: Point2 | undefined): boolean {
+    return (
+      point !== undefined &&
+      points.length > 2 &&
+      getDistance(point, points[0]) === 0
+    );
+  }
+
+  /** Position of the pointer, on what is close to it when drawing. */
   function getPoint(event: PointerEvent): Point2 | undefined {
     const point = scene && plane && scene.getPlanePoint(event, plane);
 
-    if (!point || sketchTool === 'select') {
+    if (!point || sketchTool === 'select' || sketchTool === 'size') {
       return point;
     }
     return snap(
       point,
-      isDrawing ? [...shapes, { points, type: 'polyline' }] : shapes,
+      [...points, ...shapes.flatMap(getPoints)],
       scene.gridStep,
       SNAP_TOLERANCE_PX * scene.unitsPerPixel,
+      sketchTool === 'line' || sketchTool === 'polyline'
+        ? points.at(-1)
+        : undefined,
     );
+  }
+
+  /** Another line, point or circle can still be measured with the first one. */
+  function measureAt(point: Point2): void {
+    const entity = findAt(point);
+    const { entities = [] } = pendingSize ?? {};
+
+    if (
+      pendingSize &&
+      (!entity || entities.length > 1 || isSameEntity(entity, entities[0]))
+    ) {
+      useCADStore.setState({
+        editedSize: { index: constraints.length, size: pendingSize },
+        selectedEntities: [],
+      });
+    } else if (entity) {
+      selectEntity(entity);
+    }
   }
 
   function setPoints(newPoints: Point2[]): void {
@@ -104,21 +276,60 @@ export function useSketchEditor(
 
   return {
     cursor: plane && cursor,
-    movePointer: (event) => setCursor(getPoint(event)),
-    pendingShape,
+    getLook,
+    labelledShapes: [...labelledShapes, ...pendingShapes],
+    movePointer: (event) => {
+      const point = getPoint(event);
+      setCursor(point);
+
+      if (point && drag) {
+        dragTo(point);
+      } else {
+        const isPicking = sketchTool === 'select' || sketchTool === 'size';
+        setHovered(point && isPicking ? findAt(point) : undefined);
+      }
+    },
+    pendingShapes,
+    pendingSize,
     pressPointer: (event) => {
       const point = getPoint(event);
 
-      if (point) {
-        setCursor(point);
+      // The first press only leaves the field of the size
+      if (!point || !scene || editedSize) {
+        return;
+      }
+      setCursor(point);
+
+      if (sketchTool === 'select') {
+        setLastDrag({
+          entity: findAt(point),
+          hasMoved: false,
+          position: snap(point, [], scene.gridStep, 0),
+          shapes,
+          source: sketch?.shapes,
+          start: point,
+        });
+      } else if (sketchTool === 'size') {
+        measureAt(point);
+      } else {
         addPoint(point);
       }
     },
     releasePointer: (event) => {
       const point = getPoint(event);
 
-      // A rectangle or a circle can also be drawn by dragging
-      if (
+      if (drag) {
+        setLastDrag(undefined);
+
+        if (drag.hasMoved) {
+          updateSketch({ shapes: drag.shapes });
+        } else if (drag.entity) {
+          selectEntity(drag.entity);
+        } else {
+          selectNothing();
+        }
+      } else if (
+        // Anything but a polyline can also be drawn by dragging
         point &&
         points.length === 1 &&
         sketchTool !== 'polyline' &&
@@ -127,5 +338,6 @@ export function useSketchEditor(
         addPoint(point);
       }
     },
+    shapes,
   };
 }

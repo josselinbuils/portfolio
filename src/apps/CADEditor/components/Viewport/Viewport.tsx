@@ -23,7 +23,7 @@ import { type Plane } from '../../types/Model';
 import { applyDraft, isVisible } from '../../utils/features';
 import { ignoreTyping } from '../../utils/ignoreTyping';
 import { resolveEdge } from '../../utils/topologyRefs';
-import { SketchLabels } from './components/SketchLabels';
+import { SketchOverlay } from './components/SketchOverlay';
 import { ViewCube } from './components/ViewCube';
 import { type Highlight, type PickResult, Scene3D } from './helpers/Scene3D';
 import { useSketchEditor } from './hooks/useSketchEditor';
@@ -33,9 +33,11 @@ const CLICK_TOLERANCE_PX = 4;
 
 const SKETCH_HINTS: Record<SketchTool, string> = {
   circle: 'Click the center, then the edge of the circle',
+  line: 'Click the start, then the end of the line',
   polyline: 'Click each point, then the first one again to close the shape',
   rectangle: 'Click two opposite corners',
-  select: 'Click a shape to change its dimensions',
+  select: 'Drag or select points and edges, or click inside a shape',
+  size: 'Click a line, a circle or two items, then place the size',
 };
 
 export type ViewportProps = { active: boolean };
@@ -49,7 +51,6 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     isSelectingBodies,
     isWireframe,
     model,
-    selectedShapeIndex,
     selection,
     sketchTool,
     toggledIds,
@@ -68,7 +69,8 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   // Another one means that a document or a first body has just appeared
   const firstBodyId = model?.bodies.at(0)?.id;
   const isPickingEdges = feature !== undefined && 'edges' in feature;
-  const sketchId = feature?.type === 'sketch' ? feature.id : undefined;
+  const sketch = feature?.type === 'sketch' ? feature : undefined;
+  const sketchId = sketch?.id;
 
   // Keeps the same object as long as the plane does not change
   const planeJson = sketchId && JSON.stringify(model?.sketchPlanes[sketchId]);
@@ -76,8 +78,8 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     () => (planeJson ? (JSON.parse(planeJson) as Plane) : undefined),
     [planeJson],
   );
-  const { cursor, movePointer, pendingShape, pressPointer, releasePointer } =
-    useSketchEditor(scene, sketchPlane, active);
+  const editor = useSketchEditor(scene, sketchPlane, sketch, active);
+  const { cursor, getLook, pendingShapes, shapes } = editor;
 
   const attachScene = useCallback((container: HTMLDivElement | null) => {
     if (!container) {
@@ -86,6 +88,10 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     try {
       const newScene = new Scene3D(container);
       setScene(newScene);
+      // Would take the focus from the field that a press may open
+      container.addEventListener('mousedown', (event) =>
+        event.preventDefault(),
+      );
 
       return () => newScene.dispose();
     } catch (error) {
@@ -106,25 +112,23 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
           ? [{ plane, shapes: item.shapes }]
           : [];
       }),
-      ...(feature?.type === 'sketch' && sketchPlane
+      ...(sketchPlane
         ? [
+            { getLook, plane: sketchPlane, shapes },
             {
+              getLook: () => 'selected' as const,
               plane: sketchPlane,
-              selectedIndex: selectedShapeIndex,
-              shapes: feature.shapes,
+              shapes: pendingShapes,
             },
           ]
         : []),
-      ...(pendingShape && sketchPlane
-        ? [{ plane: sketchPlane, selectedIndex: 0, shapes: [pendingShape] }]
-        : []),
     ],
     [
-      feature,
       features,
+      getLook,
       model,
-      pendingShape,
-      selectedShapeIndex,
+      pendingShapes,
+      shapes,
       sketchId,
       sketchPlane,
       toggledIds,
@@ -215,7 +219,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
 
   function handlePointerMove(event: PointerEvent): void {
     if (sketchPlane) {
-      movePointer(event);
+      editor.movePointer(event);
     } else if (event.buttons === 0) {
       const result = pick(event);
 
@@ -230,7 +234,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
       return;
     }
     if (sketchPlane) {
-      releasePointer(event);
+      editor.releasePointer(event);
       return;
     }
     const { x, y } = pressRef.current;
@@ -274,8 +278,13 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
         onPointerDown={(event) => {
           pressRef.current = { x: event.clientX, y: event.clientY };
 
+          // Leaves the field that is being typed in
+          if (document.activeElement instanceof HTMLElement) {
+            document.activeElement.blur();
+          }
+
           if (sketchPlane && event.button === MouseButton.Left) {
-            pressPointer(event);
+            editor.pressPointer(event);
           }
         }}
         onPointerLeave={() => setHovered(undefined)}
@@ -284,13 +293,12 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
         ref={attachScene}
       />
       {scene && <ViewCube scene={scene} />}
-      {scene && sketchPlane && feature?.type === 'sketch' && (
-        <SketchLabels
+      {scene && sketchPlane && (
+        <SketchOverlay
+          constraints={sketch?.constraints ?? []}
+          editor={editor}
           plane={sketchPlane}
           scene={scene}
-          shapes={
-            pendingShape ? [...feature.shapes, pendingShape] : feature.shapes
-          }
         />
       )}
       <div aria-label="View" className={classes.navigation} role="toolbar">

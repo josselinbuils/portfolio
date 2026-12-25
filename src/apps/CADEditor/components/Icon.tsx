@@ -1,12 +1,16 @@
 import { type ComponentChildren, type FunctionComponent } from 'preact';
 
 import { type FeatureType } from '../types/Feature';
+import { type ConstraintType } from '../utils/sketchConstraints';
 
 export type IconName =
   | 'circle'
+  | 'line'
   | 'polyline'
   | 'rectangle'
   | 'select'
+  | 'size'
+  | ConstraintType
   | Exclude<FeatureType, 'import'>;
 
 // The accent color shows what each tool creates or changes
@@ -35,11 +39,29 @@ const ICONS: Record<IconName, ComponentChildren> = {
       <circle cx="12" cy="12" fill="currentColor" r="1" />
     </>
   ),
+  coincident: (
+    <>
+      <path d="M6 3v15h15" />
+      <circle
+        cx="6"
+        cy="18"
+        r="3.2"
+        {...ACCENT_LINE}
+        fill="var(--cad-accent)"
+      />
+    </>
+  ),
   combine: (
     <>
       <circle cx="9" cy="12" r="6" />
       <circle cx="15" cy="12" r="6" />
       <path d="M12 6.8a6 6 0 010 10.4 6 6 0 010-10.4z" {...ACCENT} />
+    </>
+  ),
+  concentric: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="4.5" {...ACCENT} {...ACCENT_LINE} />
     </>
   ),
   cylinder: (
@@ -48,6 +70,7 @@ const ICONS: Record<IconName, ComponentChildren> = {
       <ellipse cx="12" cy="6" rx="7" ry="3" {...ACCENT} />
     </>
   ),
+  equal: <path d="M5 9h14M5 15h14" {...ACCENT_LINE} strokeWidth="2.4" />,
   extrude: (
     <>
       <path d="M12 12l8 3.5-8 4.5-8-4.5z" {...ACCENT} />
@@ -63,12 +86,50 @@ const ICONS: Record<IconName, ComponentChildren> = {
       <path d="M14 4h6v6" strokeDasharray="2 2.4" strokeOpacity="0.6" />
     </>
   ),
+  fix: (
+    <>
+      <rect height="10" rx="1.5" width="14" x="5" y="11" {...ACCENT} />
+      <path d="M8 11V7.5a4 4 0 018 0V11" {...ACCENT_LINE} />
+    </>
+  ),
+  horizontal: (
+    <>
+      <path d="M4 12h16" {...ACCENT_LINE} strokeWidth="2.4" />
+      <path d="M4 8v8M20 8v8" />
+    </>
+  ),
+  line: (
+    <>
+      <path d="M5 19L19 5" {...ACCENT_LINE} />
+      <circle cx="5" cy="19" fill="currentColor" r="1.3" />
+      <circle cx="19" cy="5" fill="currentColor" r="1.3" />
+    </>
+  ),
+  midpoint: (
+    <>
+      <path d="M3 18h18" />
+      <path d="M12 7l5 11H7z" {...ACCENT} {...ACCENT_LINE} />
+    </>
+  ),
   move: (
     <>
       <path d="M12 3v18M3 12h18" />
       <path d="M9.5 5.5L12 3l2.5 2.5M9.5 18.5L12 21l2.5-2.5" />
       <path d="M5.5 9.5L3 12l2.5 2.5M18.5 9.5L21 12l-2.5 2.5" />
       <rect height="5" width="5" x="9.5" y="9.5" {...ACCENT} {...ACCENT_LINE} />
+    </>
+  ),
+  parallel: (
+    <>
+      <path d="M5 20L13 4" />
+      <path d="M11 20l8-16" {...ACCENT_LINE} />
+    </>
+  ),
+  perpendicular: (
+    <>
+      <path d="M4 20h16" />
+      <path d="M12 20V4" {...ACCENT_LINE} />
+      <path d="M12 15h5v5" strokeOpacity="0.6" />
     </>
   ),
   polyline: (
@@ -99,6 +160,13 @@ const ICONS: Record<IconName, ComponentChildren> = {
     </>
   ),
   select: <path d="M6 3l12.5 9.5-6 .8L9.5 19z" {...ACCENT} />,
+  size: (
+    <>
+      <path d="M4 5v15M20 5v15" />
+      <path d="M4 12h16" {...ACCENT_LINE} />
+      <path d="M7.5 9L4 12l3.5 3M16.5 9l3.5 3-3.5 3" {...ACCENT_LINE} />
+    </>
+  ),
   sketch: (
     <>
       <path d="M3 17l6-11h12l-6 11z" {...ACCENT} />
@@ -115,6 +183,18 @@ const ICONS: Record<IconName, ComponentChildren> = {
         strokeDasharray="2 2"
         strokeOpacity="0.6"
       />
+    </>
+  ),
+  tangent: (
+    <>
+      <circle cx="11" cy="14" r="6.5" {...ACCENT} />
+      <path d="M3 7.5h18" {...ACCENT_LINE} />
+    </>
+  ),
+  vertical: (
+    <>
+      <path d="M12 4v16" {...ACCENT_LINE} strokeWidth="2.4" />
+      <path d="M8 4h8M8 20h8" />
     </>
   ),
 };

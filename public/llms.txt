@@ -16,8 +16,8 @@
 Each app opens on its own URL, `https://josselinbuils.dev/app/<name>`. They need JavaScript.
 
 - [Terminal](https://josselinbuils.dev/app/Terminal): a command line that introduces Josselin and opens the other apps
-- [CADEditor](https://josselinbuils.dev/app/CADEditor): a parametric 3D CAD editor with sketches, an editable timeline
-  of features, and STEP and STL import and export
+- [CADEditor](https://josselinbuils.dev/app/CADEditor): a parametric 3D CAD editor with sketches held by dimensions
+  and constraints, an editable timeline of features, and STEP and STL import and export
 - [CodeEditor](https://josselinbuils.dev/app/CodeEditor): a collaborative code editor with TypeScript type info,
   Prettier formatting, a console, and two games, Tic Tac Toe and Battleship, where the code of the visitor plays the
   computer on several levels, one move at a time or at full speed

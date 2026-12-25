@@ -13,6 +13,7 @@ import { SAMPLE_FEATURES } from '../../store/sampleFeatures';
 import {
   type Feature,
   type FeatureOf,
+  type Point2,
   type SketchShape,
 } from '../../types/Feature';
 import { applyFeature, type KernelState } from './applyFeature';
@@ -36,6 +37,47 @@ describe('applyFeature', () => {
 
   beforeAll(async () => {
     setOC(await initOpenCascade({ print: () => {} }));
+  });
+
+  it('extrudes the lines that close a shape', async () => {
+    const corners: Point2[] = [
+      [0, 0],
+      [30, 0],
+      [30, 20],
+      [0, 20],
+    ];
+    const shapes = corners.map((corner, index): SketchShape => ({
+      points: [corner, corners[(index + 1) % 4]],
+      type: 'line',
+    }));
+    const createPart = (sketchShapes: SketchShape[]): Feature[] => [
+      {
+        id: 'sketch',
+        name: 'Sketch',
+        offset: 0,
+        plane: 'XY',
+        shapes: sketchShapes,
+        type: 'sketch',
+      },
+      {
+        distance: 10,
+        id: 'extrude',
+        name: 'Extrude',
+        operation: 'new',
+        sketchId: 'sketch',
+        targetId: '',
+        throughAll: false,
+        type: 'extrude',
+      },
+    ];
+    const steps = await rebuild(createPart(shapes));
+
+    expect(
+      measureVolume(steps.at(-1)!.state.bodies.get('extrude')!),
+    ).toBeCloseTo(6000, 3);
+    expect(getErrors(await rebuild(createPart(shapes.slice(1))))).toEqual([
+      'Extrude: The lines of the sketch it uses do not form a closed shape.',
+    ]);
   });
 
   it('rebuilds the sample part when its first sketch changes', async () => {

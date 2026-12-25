@@ -20,7 +20,7 @@ import {
 } from '../../types/Feature';
 import { type Plane } from '../../types/Model';
 import { createPlane, getPlaneAxes } from '../../utils/plane';
-import { getNestingDepths } from '../../utils/sketchProfile';
+import { getClosedShapes, getNestingDepths } from '../../utils/sketchProfile';
 import { resolveEdge, resolveFace } from '../../utils/topologyRefs';
 import { FeatureError } from './FeatureError';
 import { importFile } from './importFile';
@@ -238,6 +238,7 @@ function drawShape(shape: SketchShape): Drawing {
   switch (shape.type) {
     case 'circle':
       return drawSingleCircle(shape.diameter / 2).translate(shape.x, shape.y);
+    case 'line':
     case 'polyline': {
       const [start, ...points] = shape.points;
       return points
@@ -281,8 +282,14 @@ function getSketch({ sketches }: KernelState, id: string) {
   if (sketch.shapes.length === 0) {
     throw new FeatureError('The sketch it uses is empty.');
   }
-  const { plane, shapes } = sketch;
+  const { plane } = sketch;
+  const shapes = getClosedShapes(sketch.shapes);
 
+  if (shapes.length === 0) {
+    throw new FeatureError(
+      'The lines of the sketch it uses do not form a closed shape.',
+    );
+  }
   return {
     plane,
     sketch: drawProfile(shapes).sketchOnPlane(

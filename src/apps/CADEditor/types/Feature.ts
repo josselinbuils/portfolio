@@ -48,6 +48,7 @@ export type Feature = (
     }
   | { edges: EdgeRef[]; size: number; type: 'chamfer' | 'fillet' }
   | {
+      constraints?: SketchConstraint[];
       offset: number;
       plane: BasePlane | FaceRef;
       shapes: SketchShape[];
@@ -80,10 +81,51 @@ export type Point3 = [number, number, number];
 
 export type Position = { x: number; y: number; z: number };
 
+export type SketchConstraint =
+  | SketchSize
+  | {
+      /** Values of the entity: coordinates of its points, then its radius. */
+      at: number[];
+      entities: SketchEntity[];
+      type: 'fix';
+    }
+  | {
+      /** The points come first, then the circles, then the lines. */
+      entities: SketchEntity[];
+      type:
+        | 'coincident'
+        | 'concentric'
+        | 'equal'
+        | 'horizontal'
+        | 'midpoint'
+        | 'parallel'
+        | 'perpendicular'
+        | 'tangent'
+        | 'vertical';
+    };
+
+/** Part of a shape. The points of a shape are numbered like its edges, its center comes last. */
+export type SketchEntity = {
+  index: number;
+  kind: 'edge' | 'point' | 'shape';
+  shape: number;
+};
+
 export type SketchShape =
   | { diameter: number; type: 'circle'; x: number; y: number }
   | { height: number; type: 'rectangle'; width: number; x: number; y: number }
-  | { points: Point2[]; type: 'polyline' };
+  /** A line has two points, and a polyline is always closed. */
+  | { points: Point2[]; type: 'line' | 'polyline' };
+
+export type SketchSize = {
+  entities: SketchEntity[];
+  /** The supplement is the angle once the second line is reversed. */
+  measure: 'angle' | 'distance' | 'horizontal' | 'supplement' | 'vertical';
+  /** Position of the text from the middle of what is measured. */
+  offset: Point2;
+  type: 'size';
+  value: number;
+};
 
 /** What becomes of the solid a feature creates. */
 export type SolidResult = {

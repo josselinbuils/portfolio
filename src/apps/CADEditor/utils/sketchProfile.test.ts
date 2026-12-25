@@ -1,7 +1,65 @@
 import { describe, expect, it } from 'vitest';
 
-import { type SketchShape } from '../types/Feature';
-import { getNestingDepths } from './sketchProfile';
+import { type Point2, type SketchShape } from '../types/Feature';
+import { getClosedShapes, getNestingDepths } from './sketchProfile';
+
+describe('getClosedShapes', () => {
+  const createLines = (...lines: [Point2, Point2][]): SketchShape[] =>
+    lines.map((points) => ({ points, type: 'line' }));
+
+  const TRIANGLE = createLines(
+    [
+      [0, 0],
+      [10, 0],
+    ],
+    [
+      [5, 8],
+      [10, 0],
+    ],
+    [
+      [5, 8],
+      [0, 0],
+    ],
+  );
+
+  it('links the lines whose ends meet, whatever their direction', () => {
+    expect(getClosedShapes(TRIANGLE)).toEqual([
+      {
+        points: [
+          [0, 0],
+          [10, 0],
+          [5, 8],
+        ],
+        type: 'polyline',
+      },
+    ]);
+  });
+
+  it('leaves out the lines that are not part of a closed shape', () => {
+    const circle: SketchShape = { diameter: 5, type: 'circle', x: 0, y: 0 };
+    const branch = createLines(
+      [
+        [10, 0],
+        [20, 0],
+      ],
+      [
+        [20, 0],
+        [30, 5],
+      ],
+    );
+    expect(getClosedShapes([circle, ...branch])).toEqual([circle]);
+    expect(getClosedShapes([...branch, ...TRIANGLE])).toHaveLength(1);
+  });
+
+  it('finds several shapes, even with a common point', () => {
+    const mirrored = TRIANGLE.map((shape) => ({
+      points:
+        'points' in shape ? shape.points.map(([x, y]): Point2 => [-x, y]) : [],
+      type: 'line' as const,
+    }));
+    expect(getClosedShapes([...TRIANGLE, ...mirrored])).toHaveLength(2);
+  });
+});
 
 describe('getNestingDepths', () => {
   const createSquare = (width: number, x = 0): SketchShape => ({

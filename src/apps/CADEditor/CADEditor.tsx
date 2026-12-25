@@ -54,7 +54,9 @@ const CADEditor: WindowComponent = ({
         ? {
             // Even from a field, as they all hold numbers
             C: () => selectSketchTool('circle'),
-            L: () => selectSketchTool('polyline'),
+            D: () => selectSketchTool('size'),
+            L: () => selectSketchTool('line'),
+            P: () => selectSketchTool('polyline'),
             R: () => selectSketchTool('rectangle'),
             V: () => selectSketchTool('select'),
           }

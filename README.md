@@ -16,7 +16,7 @@ taskbar, and a set of apps written from scratch.
 | ----------- | ------------------------------------------------------------------------------------------------ |
 | Terminal    | A command line that introduces me, opens the other apps and drives build-manager (builds, logs)  |
 | Blog        | My blog, [josselinbuils.dev/blog](https://josselinbuils.dev/blog)                                |
-| CADEditor   | A parametric 3D CAD editor: sketches, extrusions, fillets, editable timeline, STEP and STL files |
+| CADEditor   | A parametric 3D CAD editor: constrained sketches, extrusions, fillets, timeline, STEP, STL files |
 | CodeEditor  | A collaborative editor with TypeScript type info, and games where your code plays the computer   |
 | DICOMViewer | A medical image viewer with 3 layouts: slices, linked planes and 3D views, from skin to bones    |
 | MP3Player   | A royalty-free music player backed by the Jamendo API, with 16 Winamp-inspired themes            |

@@ -1,0 +1,67 @@
+import {
+  type Point2,
+  type SketchConstraint,
+  type SketchEntity,
+  type SketchShape,
+} from '../../../types/Feature';
+import { type ConstraintType } from '../../../utils/sketchConstraints';
+import {
+  getDistance,
+  getEntityType,
+  getPosition,
+  getRadius,
+} from '../../../utils/sketchEntities';
+
+const GAP_PX = 18;
+const MARGIN_PX = 14;
+
+export type Glyph = {
+  /** Index of the constraint. */
+  index: number;
+  offset: Point2;
+  point: Point2;
+  /** Position among the glyphs of the constraint. */
+  position: number;
+  type: ConstraintType;
+};
+
+/** A constraint is shown on its point if it has one, otherwise on each line or circle. */
+export function getGlyphs(
+  shapes: SketchShape[],
+  constraints: SketchConstraint[],
+): Glyph[] {
+  const glyphs: Glyph[] = [];
+
+  constraints.forEach(({ entities, type }, index) => {
+    if (type === 'size') {
+      return;
+    }
+    const hasPoint = getEntityType(shapes, entities[0]) === 'point';
+
+    entities.slice(0, hasPoint ? 1 : undefined).forEach((entity, position) => {
+      const point = getGlyphPoint(shapes, entity);
+      const neighbours = glyphs.filter(
+        (glyph) => getDistance(glyph.point, point) < 1e-3,
+      );
+      glyphs.push({
+        index,
+        offset: [MARGIN_PX + neighbours.length * GAP_PX, MARGIN_PX],
+        point,
+        position,
+        type,
+      });
+    });
+  });
+  return glyphs;
+}
+
+function getGlyphPoint(shapes: SketchShape[], entity: SketchEntity): Point2 {
+  const [x, y] = getPosition(shapes, entity);
+
+  if (getEntityType(shapes, entity) !== 'circle') {
+    return [x, y];
+  }
+  const gap = getRadius(shapes, entity) * Math.SQRT1_2;
+
+  return [x + gap, y - gap];
+}

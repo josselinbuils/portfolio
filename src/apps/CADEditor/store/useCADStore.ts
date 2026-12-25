@@ -1,17 +1,24 @@
 import { create } from 'zustand/react';
 
-import { type Feature, type SketchShape } from '../types/Feature';
+import {
+  type Feature,
+  type SketchEntity,
+  type SketchShape,
+  type SketchSize,
+} from '../types/Feature';
 import { type Model } from '../types/Model';
 import { type Selection } from '../types/Selection';
 import { createHistory, type History } from '../utils/history';
 import { loadDocument } from '../utils/savedDocument';
 import { SAMPLE_FEATURES } from './sampleFeatures';
 
-export type SketchTool = 'select' | SketchShape['type'];
+export type SketchTool = 'select' | 'size' | SketchShape['type'];
 
 type CADState = {
   /** Feature being created or edited, with its own undo history. */
   draft?: History<Feature>;
+  /** Size whose value is being typed. The index is the one it has among the constraints. */
+  editedSize?: { index: number; size: SketchSize };
   history: History<Feature[]>;
   isBusy: boolean;
   isPickingPlane: boolean;
@@ -20,8 +27,10 @@ type CADState = {
   message?: string;
   /** Undefined until the kernel is loaded. */
   model?: Model;
+  selectedConstraintIndex?: number;
+  /** Parts of the edited sketch. */
+  selectedEntities: SketchEntity[];
   selectedFeatureId?: string;
-  selectedShapeIndex?: number;
   selection: Selection[];
   sketchTool: SketchTool;
   toggledIds: string[];
@@ -38,6 +47,7 @@ export const useCADStore = create<CADState>(() => ({
   isPickingPlane: false,
   isSelectingBodies: false,
   isWireframe: false,
+  selectedEntities: [],
   selection: [],
   sketchTool: 'select',
   toggledIds: savedDocument.toggledIds,

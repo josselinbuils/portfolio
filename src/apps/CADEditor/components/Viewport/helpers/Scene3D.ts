@@ -29,6 +29,7 @@ import {
   type BasePlane,
   type Point2,
   type Point3,
+  type SketchEntity,
   type SketchShape,
 } from '../../../types/Feature';
 import { type Body, type MeshGroup, type Plane } from '../../../types/Model';
@@ -70,9 +71,12 @@ export type PickFilter = 'all' | 'body' | 'edge' | 'plane';
 
 export type PickResult = Selection | { kind: 'plane'; plane: BasePlane };
 
+/** An entity is defined when its constraints leave it no way to move. */
+export type SketchLook = 'default' | 'defined' | 'hovered' | 'selected';
+
 export type SketchView = {
+  getLook?: (edge: SketchEntity) => SketchLook;
   plane: Plane;
-  selectedIndex?: number;
   shapes: SketchShape[];
 };
 
@@ -159,8 +163,10 @@ export class Scene3D {
   private readonly resizeObserver: ResizeObserver;
   private readonly scene = new Scene();
   private readonly sketches = new Group();
-  private readonly sketchMaterials = {
+  private readonly sketchMaterials: Record<SketchLook, LineMaterial> = {
     default: new LineMaterial({ color: '#4fb3ff', linewidth: 2 }),
+    defined: new LineMaterial({ color: '#f4f7fa', linewidth: 2 }),
+    hovered: new LineMaterial({ color: '#ffe0ad', linewidth: 2.5 }),
     selected: new LineMaterial({ color: '#ffb02e', linewidth: 2.5 }),
   };
 
@@ -439,12 +445,12 @@ export class Scene3D {
   setSketches(sketches: SketchView[]): void {
     clear(this.sketches);
 
-    for (const { plane, selectedIndex, shapes } of sketches) {
+    for (const { getLook, plane, shapes } of sketches) {
       this.sketches.add(
-        createSketchObject(plane, shapes, (index) =>
-          index === selectedIndex
-            ? this.sketchMaterials.selected
-            : this.sketchMaterials.default,
+        createSketchObject(
+          plane,
+          shapes,
+          (edge) => this.sketchMaterials[getLook?.(edge) ?? 'default'],
         ),
       );
     }

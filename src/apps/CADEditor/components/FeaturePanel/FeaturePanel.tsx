@@ -78,8 +78,7 @@ const OPERATIONS = [
 export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
   active,
 }) => {
-  const { draft, history, isPickingPlane, model, selectedShapeIndex } =
-    useCADStore();
+  const { draft, history, isPickingPlane, model } = useCADStore();
   const feature = draft?.present;
   const featureId = feature?.id;
   const formRef = useRef<HTMLFormElement>(null);
@@ -245,13 +244,7 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
           />
         ),
       )}
-      {feature.type === 'sketch' && (
-        <SketchFields
-          key={selectedShapeIndex}
-          selectedIndex={selectedShapeIndex}
-          shapes={feature.shapes}
-        />
-      )}
+      {feature.type === 'sketch' && <SketchFields sketch={feature} />}
       {feature.type === 'revolve' &&
         renderSelect(
           'Axis',

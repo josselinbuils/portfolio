@@ -6,8 +6,12 @@ import {
   type BasePlane,
   type EdgeRef,
   type Feature,
+  type FeatureOf,
   type FeatureType,
   type FileFormat,
+  type Point2,
+  type SketchConstraint,
+  type SketchEntity,
   type SketchShape,
 } from '../types/Feature';
 import { type Selection } from '../types/Selection';
@@ -20,16 +24,34 @@ import {
   undo,
 } from '../utils/history';
 import { saveDocument } from '../utils/savedDocument';
+import {
+  type ConstraintType,
+  createConstraints,
+  removeShapes,
+} from '../utils/sketchConstraints';
+import { isSameEntity } from '../utils/sketchEntities';
+import {
+  createFieldEquation,
+  isIndependent,
+  solveSketch,
+} from '../utils/sketchSolver';
 import { createEdgeRef, createFaceRef } from '../utils/topologyRefs';
 import { createFeature, getFeatureName } from './createFeature';
+import { inferConstraints } from './inferConstraints';
 import { type SketchTool, useCADStore } from './useCADStore';
+
+const NOTHING_SELECTED = {
+  editedSize: undefined,
+  selectedConstraintIndex: undefined,
+  selectedEntities: [],
+};
 
 /** State without any current operation. */
 const IDLE = {
+  ...NOTHING_SELECTED,
   draft: undefined,
   isPickingPlane: false,
   message: undefined,
-  selectedShapeIndex: undefined,
 };
 
 const { getState, setState } = useCADStore;
@@ -51,6 +73,48 @@ useCADStore.subscribe((state, previousState) => {
     save();
   }
 });
+
+/** Applies a constraint to what is selected in the edited sketch. */
+export function addConstraint(type: ConstraintType): void {
+  const { draft, selectedEntities } = getState();
+  const sketch = draft?.present;
+
+  if (sketch?.type !== 'sketch') {
+    return;
+  }
+  try {
+    updateSketch(
+      createConstraints(type, selectedEntities, sketch.shapes).reduce(
+        (result, constraint) => addToSketch(result, constraint),
+        sketch,
+      ),
+    );
+  } catch (error) {
+    showError(error);
+  }
+}
+
+/** The points are the ones that were clicked to draw the shape. */
+export function addShape(shape: SketchShape, clicks: Point2[]): void {
+  const sketch = getState().draft?.present;
+
+  if (sketch?.type !== 'sketch') {
+    return;
+  }
+  const { constraints = [] } = sketch;
+  const shapes = [...sketch.shapes, shape];
+
+  updateSketch({
+    constraints: [
+      ...constraints,
+      ...inferConstraints(shapes, constraints, clicks),
+    ],
+    shapes,
+  });
+  setState({
+    selectedEntities: [{ index: 0, kind: 'shape', shape: shapes.length - 1 }],
+  });
+}
 
 export function cancelDraft(): void {
   setState(IDLE);
@@ -92,22 +156,32 @@ export function deleteFeature(featureId: string): void {
   });
 }
 
-/** Deletes the selected feature, or the selected shape of the edited sketch. */
+/** Deletes the selected feature, or what is selected in the edited sketch. */
 export function deleteSelected(): void {
-  const { draft, selectedFeatureId } = getState();
+  const {
+    draft,
+    selectedConstraintIndex,
+    selectedEntities,
+    selectedFeatureId,
+  } = getState();
+  const feature = draft?.present;
 
-  if (draft) {
-    deleteShape();
-  } else if (selectedFeatureId !== undefined) {
+  if (feature?.type === 'sketch') {
+    if (selectedConstraintIndex !== undefined) {
+      updateSketch({
+        constraints: feature.constraints?.toSpliced(selectedConstraintIndex, 1),
+      });
+    } else {
+      const indexes = feature.shapes.flatMap((_, index) =>
+        selectedEntities.some(({ shape }) => shape === index) ? [index] : [],
+      );
+
+      if (indexes.length > 0) {
+        updateSketch(removeShapes(feature, indexes));
+      }
+    }
+  } else if (!feature && selectedFeatureId !== undefined) {
     deleteFeature(selectedFeatureId);
-  }
-}
-
-export function deleteShape(): void {
-  const { draft, selectedShapeIndex } = getState();
-
-  if (draft?.present.type === 'sketch' && selectedShapeIndex !== undefined) {
-    updateSketchShapes(draft.present.shapes.toSpliced(selectedShapeIndex, 1));
   }
 }
 
@@ -122,10 +196,21 @@ export function editFeature(featureId: string): void {
 
 /** Leaves what is in progress, one step at a time. */
 export function escape(): void {
-  const { draft, isPickingPlane, selectedShapeIndex, sketchTool } = getState();
+  const {
+    draft,
+    editedSize,
+    isPickingPlane,
+    selectedConstraintIndex,
+    selectedEntities,
+    sketchTool,
+  } = getState();
 
-  if (draft?.present.type === 'sketch') {
-    if (sketchTool !== 'select' || selectedShapeIndex !== undefined) {
+  if (editedSize) {
+    setState({ editedSize: undefined });
+  } else if (draft?.present.type === 'sketch') {
+    if (selectedConstraintIndex !== undefined || selectedEntities.length > 0) {
+      selectNothing();
+    } else if (sketchTool !== 'select') {
       selectSketchTool('select');
     } else if (draft.past.length === 0) {
       cancelDraft();
@@ -237,6 +322,38 @@ export function redoLast(): void {
   moveInHistory(redo);
 }
 
+/** Opens the value of a size, and selects any other constraint. */
+export function selectConstraint(index: number): void {
+  const { draft } = getState();
+  const constraint =
+    draft?.present.type === 'sketch'
+      ? draft.present.constraints?.at(index)
+      : undefined;
+
+  setState({
+    ...NOTHING_SELECTED,
+    editedSize:
+      constraint?.type === 'size' ? { index, size: constraint } : undefined,
+    selectedConstraintIndex: index,
+  });
+}
+
+/** The entities add up so that a constraint or a size can apply to several ones. */
+export function selectEntity(entity: SketchEntity): void {
+  const parts = getState().selectedEntities.filter(
+    ({ kind }) => kind !== 'shape',
+  );
+  const others = parts.filter((other) => !isSameEntity(other, entity));
+  let selectedEntities = [...others, entity];
+
+  if (entity.kind === 'shape') {
+    selectedEntities = [entity];
+  } else if (others.length < parts.length) {
+    selectedEntities = others;
+  }
+  setState({ ...NOTHING_SELECTED, selectedEntities });
+}
+
 export function selectItem(
   item: Selection | undefined,
   isAdding: boolean,
@@ -280,8 +397,46 @@ export function selectItem(
   });
 }
 
+export function selectNothing(): void {
+  setState(NOTHING_SELECTED);
+}
+
+/** A size can be given to what is already selected. */
 export function selectSketchTool(sketchTool: SketchTool): void {
-  setState({ selectedShapeIndex: undefined, sketchTool });
+  const { selectedEntities } = getState();
+
+  setState({
+    ...NOTHING_SELECTED,
+    selectedEntities: sketchTool === 'size' ? selectedEntities : [],
+    sketchTool,
+  });
+}
+
+/** Gives its value to the size being edited. */
+export function setSizeValue(value: number): void {
+  const { draft, editedSize } = getState();
+  const sketch = draft?.present;
+
+  if (sketch?.type !== 'sketch' || !editedSize) {
+    return;
+  }
+  const { index, size } = editedSize;
+  setState({ editedSize: undefined });
+
+  if (sketch.constraints?.at(index) && value === size.value) {
+    return;
+  }
+  try {
+    updateSketch(
+      addToSketch(
+        { ...sketch, constraints: sketch.constraints?.toSpliced(index, 1) },
+        { ...size, value },
+        index,
+      ),
+    );
+  } catch (error) {
+    showError(error);
+  }
 }
 
 export function startFeature(type: Exclude<FeatureType, 'import'>): void {
@@ -370,16 +525,67 @@ export function updateDraft(feature: Feature): void {
   }
 }
 
-export function updateSketchShapes(
-  shapes: SketchShape[],
-  selectedShapeIndex?: number,
+/** Changes the dimensions of a shape as long as the constraints allow it. */
+export function updateShape(index: number, shape: SketchShape): void {
+  const { draft, selectedEntities } = getState();
+  const sketch = draft?.present;
+
+  if (sketch?.type !== 'sketch') {
+    return;
+  }
+  const { constraints = [], shapes } = sketch;
+  const changedShapes = shapes.with(index, shape);
+  const solution = constraints.some(({ entities }) =>
+    entities.some((entity) => entity.shape === index),
+  )
+    ? solveSketch(changedShapes, [
+        ...constraints,
+        createFieldEquation(shapes[index], shape, index),
+      ])
+    : changedShapes;
+
+  if (solution) {
+    updateSketch({ shapes: solution });
+    setState({ selectedEntities });
+  } else {
+    setState({ message: 'The constraints and the sizes do not allow it.' });
+  }
+}
+
+export function updateSketch(
+  change: Partial<Pick<FeatureOf<'sketch'>, 'constraints' | 'shapes'>>,
 ): void {
   const sketch = getState().draft?.present;
 
   if (sketch?.type === 'sketch') {
-    updateDraft({ ...sketch, shapes });
-    setState({ selectedShapeIndex });
+    updateDraft({ ...sketch, ...change });
+    setState({ ...NOTHING_SELECTED, message: undefined });
   }
+}
+
+/** Throws when the sketch cannot satisfy the constraint too, or already does whatever happens. */
+function addToSketch(
+  sketch: FeatureOf<'sketch'>,
+  constraint: SketchConstraint,
+  position?: number,
+): FeatureOf<'sketch'> {
+  const { constraints = [] } = sketch;
+  const newConstraints = constraints.toSpliced(
+    position ?? constraints.length,
+    0,
+    constraint,
+  );
+  const shapes = solveSketch(sketch.shapes, newConstraints);
+
+  if (!shapes) {
+    throw new Error(
+      'This contradicts the other constraints and sizes, so nothing changed.',
+    );
+  }
+  if (!isIndependent(shapes, constraints, constraint)) {
+    throw new Error('The other constraints and sizes already set this.');
+  }
+  return { ...sketch, constraints: newConstraints, shapes };
 }
 
 /** Later features are left out while a sketch is edited, as they may hide it. */
@@ -398,7 +604,7 @@ function moveInHistory(move: <T>(history: History<T>) => History<T>): void {
 
   setState(
     draft
-      ? { draft: move(draft), selectedShapeIndex: undefined }
+      ? { ...NOTHING_SELECTED, draft: move(draft) }
       : { history: move(history), selection: [] },
   );
 }

@@ -1,0 +1,592 @@
+import {
+  type Point2,
+  type SketchConstraint,
+  type SketchEntity,
+  type SketchShape,
+} from '../types/Feature';
+import { getValues } from './sketchConstraints';
+import {
+  getDistance,
+  getEnds,
+  getEntities,
+  getEntityType,
+  getPoints,
+  getPosition,
+  getRadius,
+} from './sketchEntities';
+import {
+  getDirection,
+  getOffsetFromLine,
+  getTurn,
+  isAngle,
+  measure,
+} from './sketchSizes';
+
+/** Values that are all zero when it is satisfied, in millimetres. */
+export type Equation = {
+  getErrors: (shapes: SketchShape[]) => number[];
+  /** Indexes of the shapes it depends on. */
+  shapes: number[];
+};
+
+/** Sum of the squared errors below which there is nothing left to improve. */
+const COST_MIN = 1e-18;
+const DAMPING_MAX = 1e8;
+const DAMPING_MIN = 1e-4;
+const DERIVATIVE_STEP = 1e-4;
+const ERROR_MAX = 1e-6;
+/** Relative gain below which the iterations stop. */
+const IMPROVEMENT_MIN = 1e-6;
+const ITERATIONS_MAX = 100;
+const LENGTH_MIN = 1e-3;
+/** Importance of the constraints compared to the wishes. */
+const PRIORITY = 100;
+/** Derivatives below this one are noise. */
+const RANK_TOLERANCE = 1e-5;
+
+/**
+ * Number of ways the sketch can still move, and whether an entity cannot. The
+ * constraints have to be satisfied.
+ */
+export function analyseSketch(
+  shapes: SketchShape[],
+  constraints: SketchConstraint[],
+): { freedom: number; isDefined: (entity: SketchEntity) => boolean } {
+  const { jacobian, starts } = linearise(
+    shapes,
+    constraints.map((constraint) => createEquation(constraint, shapes)),
+  );
+  const count = shapes.flatMap(toParameters).length;
+  const { pivots, rows } = reduce(jacobian, count);
+  const isFree = (column: number) => !pivots.includes(column);
+  // A parameter is held when it does not depend on any free one
+  const heldParameters = new Set(
+    pivots.filter((_, row) =>
+      rows[row].every(
+        (value, column) => !isFree(column) || Math.abs(value) < RANK_TOLERANCE,
+      ),
+    ),
+  );
+  return {
+    freedom: count - pivots.length,
+    isDefined: (entity) =>
+      entity.shape < 0 ||
+      (heldParameters.size > 0 &&
+        getParameterIndexes(shapes[entity.shape], entity).every((index) =>
+          heldParameters.has(starts[entity.shape] + index),
+        )),
+  };
+}
+
+/** Moves a dragged entity from a position of the pointer to another one. */
+export function createDragEquation(
+  shapes: SketchShape[],
+  entity: SketchEntity,
+  from: Point2,
+  to: Point2,
+): Equation {
+  // What was clicked inside of a shape is the whole shape
+  const read = (values: SketchShape[]) =>
+    entity.kind === 'shape'
+      ? getPoints(values[entity.shape]).flat()
+      : getValues(values, entity);
+  const values = read(shapes);
+  let [dx, dy] = subtract(to, from);
+
+  if (shapes[entity.shape].type === 'rectangle' && entity.kind === 'edge') {
+    // Its sides can only follow the pointer sideways
+    const isHorizontal = entity.index % 2 === 0;
+    dx = isHorizontal ? 0 : dx;
+    dy = isHorizontal ? dy : 0;
+  }
+  let target = values.map(
+    (value, index) => value + (index % 2 === 0 ? dx : dy),
+  );
+
+  if (entity.kind === 'point') {
+    target = to;
+  } else if (entity.kind === 'edge' && shapes[entity.shape].type === 'circle') {
+    const [x, y] = values;
+    target = [x, y, getDistance([x, y], to)];
+  }
+  return {
+    getErrors: (newShapes) => subtract(read(newShapes), target),
+    shapes: [entity.shape],
+  };
+}
+
+/** Holds the fields of a shape that have just changed, such as its width. */
+export function createFieldEquation(
+  before: SketchShape,
+  after: SketchShape,
+  index: number,
+): Equation {
+  const getChangedFields = (shape: SketchShape) => {
+    const previousFields = getFields(before);
+    const fields = getFields(after);
+
+    return getFields(shape).filter(
+      (_, field) => fields[field] !== previousFields[field],
+    );
+  };
+  const target = getChangedFields(after);
+
+  return {
+    getErrors: (shapes) => subtract(getChangedFields(shapes[index]), target),
+    shapes: [index],
+  };
+}
+
+/** False when the other constraints already imply it. */
+export function isIndependent(
+  shapes: SketchShape[],
+  constraints: SketchConstraint[],
+  constraint: SketchConstraint,
+): boolean {
+  return (
+    analyseSketch(shapes, [...constraints, constraint]).freedom <
+    analyseSketch(shapes, constraints).freedom
+  );
+}
+
+/**
+ * Moves the shapes as little as possible so that they satisfy the constraints
+ * and, if they can, the wishes: by default, that the sizes do not change.
+ * Returns undefined when the constraints contradict each other.
+ */
+export function solveSketch(
+  shapes: SketchShape[],
+  constraints: (Equation | SketchConstraint)[],
+  wishes: Equation[] = shapes.map((_, index) =>
+    createSizeEquation(shapes, index),
+  ),
+): SketchShape[] | undefined {
+  const equations = constraints.map((constraint) =>
+    'type' in constraint ? createEquation(constraint, shapes) : constraint,
+  );
+  const approximation = minimise(shapes, [
+    ...equations.map(({ getErrors, shapes: indexes }) => ({
+      getErrors: (values: SketchShape[]) =>
+        getErrors(values).map((error) => error * PRIORITY),
+      shapes: indexes,
+    })),
+    ...wishes,
+  ]);
+  const solution = minimise(approximation, equations);
+  const isSolved =
+    solution.every(isValid) &&
+    equations.every(({ getErrors }) =>
+      getErrors(solution).every((error) => Math.abs(error) < ERROR_MAX),
+    );
+  return isSolved
+    ? solution.map((shape) =>
+        // Removes the floating-point noise, and the negative zeros
+        fromParameters(
+          shape,
+          toParameters(shape).map((value) => Math.round(value * 1e6) / 1e6 + 0),
+        ),
+      )
+    : undefined;
+}
+
+function createEquation(
+  constraint: SketchConstraint,
+  start: SketchShape[],
+): Equation {
+  return {
+    getErrors: createErrorGetter(constraint, start),
+    shapes: constraint.entities
+      .map(({ shape }) => shape)
+      .filter((shape) => shape >= 0),
+  };
+}
+
+/** The start tells which solution is the closest one when there are several. */
+function createErrorGetter(
+  constraint: SketchConstraint,
+  start: SketchShape[],
+): Equation['getErrors'] {
+  const { entities, type } = constraint;
+  const [first, second] = entities;
+  const getType = (entity: SketchEntity) => getEntityType(start, entity);
+
+  switch (type) {
+    case 'coincident': {
+      const secondType = getType(second);
+
+      if (secondType === 'point') {
+        return (shapes) =>
+          subtract(getPosition(shapes, first), getPosition(shapes, second));
+      }
+      return secondType === 'line'
+        ? (shapes) => [
+            getOffsetFromLine(shapes, getPosition(shapes, first), second),
+          ]
+        : (shapes) => [
+            getDistance(
+              getPosition(shapes, first),
+              getPosition(shapes, second),
+            ) - getRadius(shapes, second),
+          ];
+    }
+    case 'concentric':
+    case 'midpoint':
+      return (shapes) =>
+        subtract(getPosition(shapes, first), getPosition(shapes, second));
+    case 'equal':
+      return (shapes) => [getSize(shapes, first) - getSize(shapes, second)];
+    case 'fix':
+      return (shapes) => subtract(getValues(shapes, first), constraint.at);
+    case 'horizontal':
+    case 'vertical': {
+      const axis = type === 'horizontal' ? 1 : 0;
+
+      return entities.length > 1
+        ? (shapes) => [
+            getPosition(shapes, first)[axis] -
+              getPosition(shapes, second)[axis],
+          ]
+        : createTurnErrorGetter(
+            (shapes) =>
+              getTurn(
+                type === 'horizontal' ? [1, 0] : [0, 1],
+                getDirection(shapes, first),
+              ),
+            [0, 180],
+            entities,
+            start,
+          );
+    }
+    case 'parallel':
+    case 'perpendicular':
+      return createTurnErrorGetter(
+        (shapes) =>
+          getTurn(getDirection(shapes, first), getDirection(shapes, second)),
+        type === 'parallel' ? [0, 180] : [90, -90],
+        entities,
+        start,
+      );
+    case 'size': {
+      if (isAngle(constraint)) {
+        return createTurnErrorGetter(
+          (shapes) => measure(shapes, constraint),
+          [constraint.value, -constraint.value],
+          entities,
+          start,
+        );
+      }
+      const sign = measure(start, constraint) < 0 ? -1 : 1;
+      return (shapes) => [
+        sign * measure(shapes, constraint) - constraint.value,
+      ];
+    }
+    case 'tangent': {
+      if (getType(second) === 'line') {
+        const getOffset = (shapes: SketchShape[]) =>
+          getOffsetFromLine(shapes, getPosition(shapes, first), second);
+        const sign = getOffset(start) < 0 ? -1 : 1;
+
+        return (shapes) => [
+          sign * getOffset(shapes) - getRadius(shapes, first),
+        ];
+      }
+      // One circle is inside the other when it holds its center
+      const difference = getRadius(start, first) - getRadius(start, second);
+      const isInside =
+        getDistance(getPosition(start, first), getPosition(start, second)) <
+        Math.max(getRadius(start, first), getRadius(start, second));
+      const sign = difference < 0 ? -1 : 1;
+
+      return (shapes) => [
+        getDistance(getPosition(shapes, first), getPosition(shapes, second)) -
+          (isInside
+            ? sign * (getRadius(shapes, first) - getRadius(shapes, second))
+            : getRadius(shapes, first) + getRadius(shapes, second)),
+      ];
+    }
+  }
+}
+
+function createSizeEquation(start: SketchShape[], index: number): Equation {
+  const edges = getEntities(start[index], index).filter(
+    ({ kind }) => kind === 'edge',
+  );
+  const getSizes = (shapes: SketchShape[]) =>
+    edges.map((edge) => getSize(shapes, edge));
+  const sizes = getSizes(start);
+
+  return {
+    getErrors: (shapes) => subtract(getSizes(shapes), sizes),
+    shapes: [index],
+  };
+}
+
+/** Turns to the closest of the angles, in degrees. */
+function createTurnErrorGetter(
+  getAngle: (shapes: SketchShape[]) => number,
+  targets: number[],
+  lines: SketchEntity[],
+  start: SketchShape[],
+): Equation['getErrors'] {
+  const getGap = (angle: number, target: number) =>
+    ((((angle - target) % 360) + 540) % 360) - 180;
+  const angle = getAngle(start);
+  const [target] = targets.toSorted(
+    (a, b) => Math.abs(getGap(angle, a)) - Math.abs(getGap(angle, b)),
+  );
+  // Length of the arc, so that the errors are all lengths
+  const scale =
+    ((Math.PI / 180) *
+      lines.reduce((sum, line) => sum + getSize(start, line), 0)) /
+    lines.length;
+
+  return (shapes) => [scale * getGap(getAngle(shapes), target)];
+}
+
+function fromParameters(shape: SketchShape, parameters: number[]): SketchShape {
+  switch (shape.type) {
+    case 'circle': {
+      const [x, y, radius] = parameters;
+      return { ...shape, diameter: 2 * radius, x, y };
+    }
+    case 'line':
+    case 'polyline':
+      return {
+        ...shape,
+        points: shape.points.map((_, index): Point2 => [
+          parameters[2 * index],
+          parameters[2 * index + 1],
+        ]),
+      };
+    case 'rectangle': {
+      const [left, bottom, right, top] = parameters;
+      return {
+        ...shape,
+        height: top - bottom,
+        width: right - left,
+        x: (left + right) / 2,
+        y: (bottom + top) / 2,
+      };
+    }
+  }
+}
+
+function getFields(shape: SketchShape): number[] {
+  switch (shape.type) {
+    case 'circle':
+      return [shape.x, shape.y, shape.diameter];
+    case 'line':
+    case 'polyline':
+      return shape.points.flat();
+    case 'rectangle':
+      return [shape.x, shape.y, shape.width, shape.height];
+  }
+}
+
+/** Parameters of a shape that move one of its entities. */
+function getParameterIndexes(
+  shape: SketchShape,
+  entity: SketchEntity,
+): number[] {
+  const parameters = toParameters(shape);
+  const read = (values: number[]) =>
+    getValues([fromParameters(shape, values)], { ...entity, shape: 0 });
+  const current = read(parameters);
+
+  return parameters.flatMap((value, index) =>
+    read(parameters.with(index, value + 1)).some(
+      (moved, position) => Math.abs(moved - current[position]) > 0.1,
+    )
+      ? [index]
+      : [],
+  );
+}
+
+function getSize(shapes: SketchShape[], entity: SketchEntity): number {
+  return getEntityType(shapes, entity) === 'circle'
+    ? getRadius(shapes, entity)
+    : getDistance(...getEnds(shapes, entity));
+}
+
+/** An inverted shape would exchange its points. */
+function isValid(shape: SketchShape): boolean {
+  switch (shape.type) {
+    case 'circle':
+      return shape.diameter > LENGTH_MIN;
+    case 'line':
+      return getDistance(shape.points[0], shape.points[1]) > LENGTH_MIN;
+    case 'polyline':
+      return true;
+    case 'rectangle':
+      return shape.height > LENGTH_MIN && shape.width > LENGTH_MIN;
+  }
+}
+
+/** Errors of the equations and their derivatives by parameter, one row per error. */
+function linearise(
+  shapes: SketchShape[],
+  equations: Equation[],
+): { errors: number[]; jacobian: number[][]; starts: number[] } {
+  const parameters = shapes.map(toParameters);
+  const starts = parameters.map(
+    (_, index) => parameters.slice(0, index).flat().length,
+  );
+  const count = parameters.flat().length;
+  const blocks = equations.map((equation) => {
+    const errors = equation.getErrors(shapes);
+    const rows = errors.map(() => Array<number>(count).fill(0));
+
+    for (const shape of new Set(equation.shapes)) {
+      parameters[shape].forEach((value, index) => {
+        const [before, after] = [-DERIVATIVE_STEP, DERIVATIVE_STEP].map(
+          (step) =>
+            equation.getErrors(
+              shapes.with(
+                shape,
+                fromParameters(
+                  shapes[shape],
+                  parameters[shape].with(index, value + step),
+                ),
+              ),
+            ),
+        );
+        rows.forEach((row, position) => {
+          row[starts[shape] + index] =
+            (after[position] - before[position]) / (2 * DERIVATIVE_STEP);
+        });
+      });
+    }
+    return { errors, rows };
+  });
+
+  return {
+    errors: blocks.flatMap(({ errors }) => errors),
+    jacobian: blocks.flatMap(({ rows }) => rows),
+    starts,
+  };
+}
+
+/** Levenberg-Marquardt: the damping also picks the smallest move among the possible ones. */
+function minimise(shapes: SketchShape[], equations: Equation[]): SketchShape[] {
+  const getCost = (values: SketchShape[]) =>
+    equations.reduce(
+      (cost, { getErrors }) =>
+        cost + getErrors(values).reduce((sum, error) => sum + error ** 2, 0),
+      0,
+    );
+  let current = shapes;
+  let cost = getCost(current);
+  let damping = DAMPING_MIN;
+
+  for (
+    let iteration = 0;
+    iteration < ITERATIONS_MAX && cost > COST_MIN;
+    iteration++
+  ) {
+    const { errors, jacobian } = linearise(current, equations);
+    const parameters = current.map(toParameters);
+    const count = parameters.flat().length;
+    const system = Array.from({ length: count }, (_, row) => [
+      ...Array.from({ length: count }, (__, column) =>
+        jacobian.reduce((sum, line) => sum + line[row] * line[column], 0),
+      ),
+      -jacobian.reduce(
+        (sum, line, index) => sum + line[row] * errors[index],
+        0,
+      ),
+    ]);
+    const previousCost = cost;
+
+    while (cost === previousCost && damping < DAMPING_MAX) {
+      const { rows } = reduce(
+        system.map((row, index) => row.with(index, row[index] + damping)),
+        count,
+      );
+      let position = 0;
+      const candidate = current.map((shape, index) =>
+        fromParameters(
+          shape,
+          parameters[index].map((value) => value + rows[position++][count]),
+        ),
+      );
+      const candidateCost = getCost(candidate);
+
+      if (candidateCost < cost) {
+        current = candidate;
+        cost = candidateCost;
+        damping = Math.max(damping / 10, DAMPING_MIN);
+      } else {
+        damping *= 10;
+      }
+    }
+    if (previousCost - cost < IMPROVEMENT_MIN * previousCost) {
+      break;
+    }
+  }
+  return current;
+}
+
+/** Gauss-Jordan elimination. The pivot of each row is the only value of its column. */
+function reduce(
+  matrix: number[][],
+  columnCount: number,
+): { pivots: number[]; rows: number[][] } {
+  const rows = matrix.map((row) => [...row]);
+  const pivots: number[] = [];
+
+  for (let column = 0; column < columnCount; column++) {
+    const position = pivots.length;
+    let best = position;
+
+    for (let index = position; index < rows.length; index++) {
+      if (Math.abs(rows[index][column]) > Math.abs(rows[best][column])) {
+        best = index;
+      }
+    }
+    if (position >= rows.length) {
+      break;
+    }
+    const pivot = rows[best][column];
+
+    if (Math.abs(pivot) < RANK_TOLERANCE) {
+      continue;
+    }
+    // In this order, as they may be the same row
+    [rows[best], rows[position]] = [
+      rows[position],
+      rows[best].map((value) => value / pivot),
+    ];
+    rows.forEach((row, index) => {
+      const factor = row[column];
+
+      if (index !== position && factor !== 0) {
+        rows[position].forEach((value, item) => {
+          row[item] -= factor * value;
+        });
+      }
+    });
+    pivots.push(column);
+  }
+  return { pivots, rows };
+}
+
+function subtract(a: number[], b: number[]): number[] {
+  return a.map((value, index) => value - b[index]);
+}
+
+function toParameters(shape: SketchShape): number[] {
+  switch (shape.type) {
+    case 'circle':
+      return [shape.x, shape.y, shape.diameter / 2];
+    case 'line':
+    case 'polyline':
+      return shape.points.flat();
+    case 'rectangle':
+      return [
+        shape.x - shape.width / 2,
+        shape.y - shape.height / 2,
+        shape.x + shape.width / 2,
+        shape.y + shape.height / 2,
+      ];
+  }
+}

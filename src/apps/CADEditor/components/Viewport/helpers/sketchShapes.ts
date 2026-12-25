@@ -1,9 +1,19 @@
-import { type Point2, type SketchShape } from '../../../types/Feature';
+import {
+  type Point2,
+  type SketchShape,
+  type SketchSize,
+} from '../../../types/Feature';
+import {
+  getDistance,
+  getEntityType,
+  getMiddle,
+} from '../../../utils/sketchEntities';
 import {
   getNestingDepths,
   getOutline,
   isInside,
 } from '../../../utils/sketchProfile';
+import { getTurn, isAngle } from '../../../utils/sketchSizes';
 
 export type SketchLabel = { offset: Point2; point: Point2; text: string };
 
@@ -24,6 +34,10 @@ export function createShape(
         ? { diameter, type, x: start[0], y: start[1] }
         : undefined;
     }
+    case 'line':
+      return getDistance(start, end) > 0
+        ? { points: [start, end], type }
+        : undefined;
     case 'polyline':
       return { points, type };
     case 'rectangle': {
@@ -56,8 +70,20 @@ export function findShapeAt(shapes: SketchShape[], point: Point2): number {
   );
 }
 
-export function getDistance(a: Point2, b: Point2): number {
-  return Math.hypot(a[0] - b[0], a[1] - b[1]);
+export function formatNumber(value: number): string {
+  return String(Math.round(value * 100) / 100);
+}
+
+export function formatSize(size: SketchSize, shapes: SketchShape[]): string {
+  const value = formatNumber(size.value);
+
+  if (isAngle(size)) {
+    return `${value}°`;
+  }
+  return size.entities.length === 1 &&
+    getEntityType(shapes, size.entities[0]) === 'circle'
+    ? `⌀ ${value}`
+    : value;
 }
 
 /** Dimensions to display next to a shape. */
@@ -68,16 +94,29 @@ export function getLabels(shape: SketchShape): SketchLabel[] {
         {
           offset: [0, -14],
           point: [shape.x, shape.y + shape.diameter / 2],
-          text: `⌀ ${format(shape.diameter)}`,
+          text: `⌀ ${formatNumber(shape.diameter)}`,
         },
       ];
+    case 'line': {
+      const [start, end] = shape.points;
+      const angle = getTurn([1, 0], [end[0] - start[0], end[1] - start[1]]);
+
+      return [
+        {
+          offset: [0, -14],
+          point: getMiddle(start, end),
+          text: `${formatNumber(getDistance(start, end))} · ${formatNumber(Math.abs(angle))}°`,
+        },
+      ];
+    }
     case 'polyline':
-      return shape.points.slice(1).map((point, index) => {
-        const previous = shape.points[index];
+      return shape.points.map((point, index) => {
+        const previous = shape.points.at(index - 1) as Point2;
+
         return {
           offset: [0, -14],
-          point: [(point[0] + previous[0]) / 2, (point[1] + previous[1]) / 2],
-          text: format(getDistance(point, previous)),
+          point: getMiddle(point, previous),
+          text: formatNumber(getDistance(point, previous)),
         };
       });
     case 'rectangle':
@@ -85,42 +124,36 @@ export function getLabels(shape: SketchShape): SketchLabel[] {
         {
           offset: [0, 14],
           point: [shape.x, shape.y - shape.height / 2],
-          text: format(shape.width),
+          text: formatNumber(shape.width),
         },
         {
           offset: [22, 0],
           point: [shape.x + shape.width / 2, shape.y],
-          text: format(shape.height),
+          text: formatNumber(shape.height),
         },
       ];
   }
 }
 
-/** Snaps to the points of the shapes when they are close, otherwise to the grid. */
+/**
+ * Snaps to one of the points when it is close, otherwise to the horizontal and
+ * the vertical of the previous point, otherwise to the grid.
+ */
 export function snap(
   point: Point2,
-  shapes: SketchShape[],
+  targets: Point2[],
   gridStep: number,
   tolerance: number,
+  previous?: Point2,
 ): Point2 {
-  const targets = shapes.flatMap((shape): Point2[] =>
-    shape.type === 'polyline'
-      ? shape.points
-      : [
-          [shape.x, shape.y],
-          ...(shape.type === 'rectangle' ? getOutline(shape) : []),
-        ],
-  );
   return (
     targets.find((target) => getDistance(target, point) < tolerance) ??
-    (point.map((value) =>
-      round(Math.round(value / gridStep) * gridStep),
+    (point.map((value, axis) =>
+      previous && Math.abs(value - previous[axis]) < tolerance
+        ? previous[axis]
+        : round(Math.round(value / gridStep) * gridStep),
     ) as Point2)
   );
-}
-
-function format(value: number): string {
-  return String(Math.round(value * 100) / 100);
 }
 
 /** Removes the floating-point noise. */

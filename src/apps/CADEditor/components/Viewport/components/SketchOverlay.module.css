@@ -1,0 +1,118 @@
+.default {
+  fill: var(--cad-sketch);
+}
+
+.defined {
+  fill: #f4f7fa;
+}
+
+.drawing {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+
+  circle {
+    stroke: #1f262e;
+    stroke-width: 1;
+  }
+
+  path {
+    fill: none;
+  }
+
+  marker path {
+    fill: #cfe9ff;
+  }
+}
+
+.extension {
+  stroke: rgb(207 233 255 / 45%);
+}
+
+.glyph {
+  font-size: 1.2rem;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1.6rem;
+  height: 1.6rem;
+  color: #cfe9ff;
+  background: rgb(20 40 60 / 78%);
+}
+
+.hovered {
+  fill: #ffe0ad;
+}
+
+.label,
+.value {
+  font-family: var(--cad-font-data), monospace;
+  font-size: 1.1rem;
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0.1rem var(--spacing-4);
+  white-space: nowrap;
+  color: #cfe9ff;
+  border-radius: var(--radius-2);
+  background: rgb(20 40 60 / 78%);
+}
+
+.label,
+.passive {
+  pointer-events: none;
+}
+
+.selected {
+  fill: var(--cad-accent);
+}
+
+.size {
+  stroke: #cfe9ff;
+}
+
+.sizeField {
+  font-family: var(--cad-font-data), monospace;
+  font-size: 1.1rem;
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-4);
+  padding: 0.2rem var(--spacing-4) 0.2rem 0.2rem;
+  color: var(--cad-text-muted);
+  border: 0.1rem solid var(--cad-accent);
+  border-radius: var(--radius-4);
+  background: var(--cad-bg);
+
+  input {
+    font: inherit;
+    width: 6rem;
+    padding: 0.2rem var(--spacing-4);
+    text-align: right;
+    color: var(--cad-text);
+    border: 0;
+    outline: none;
+    background: rgb(0 0 0 / 25%);
+
+    appearance: textfield;
+
+    &:invalid {
+      color: var(--cad-danger);
+    }
+
+    &::-webkit-inner-spin-button {
+      display: none;
+    }
+  }
+}
+
+.value {
+  color: white;
+  background: #28323d;
+  border-color: rgb(207 233 255 / 45%);
+}

@@ -17,6 +17,7 @@ import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAweso
 import { FEATURE_LABELS } from '../../constants';
 import licensesUrl from '../../licenses.txt?url';
 import {
+  addConstraint,
   cancelDraft,
   confirmDraft,
   exportDocument,
@@ -30,6 +31,10 @@ import {
 import { SAMPLE_FEATURES } from '../../store/sampleFeatures';
 import { type SketchTool, useCADStore } from '../../store/useCADStore';
 import { type FeatureType } from '../../types/Feature';
+import {
+  CONSTRAINT_RULES,
+  type ConstraintType,
+} from '../../utils/sketchConstraints';
 import { Icon } from '../Icon';
 import classes from './Ribbon.module.css';
 
@@ -56,7 +61,21 @@ const SKETCH_TOOLS: { key: string; label: string; tool: SketchTool }[] = [
   { key: 'V', label: 'Select', tool: 'select' },
   { key: 'R', label: 'Rectangle', tool: 'rectangle' },
   { key: 'C', label: 'Circle', tool: 'circle' },
-  { key: 'L', label: 'Polyline', tool: 'polyline' },
+  { key: 'L', label: 'Line', tool: 'line' },
+  { key: 'P', label: 'Polyline', tool: 'polyline' },
+  { key: 'D', label: 'Dimension', tool: 'size' },
+];
+const CONSTRAINTS: ConstraintType[] = [
+  'horizontal',
+  'coincident',
+  'parallel',
+  'equal',
+  'midpoint',
+  'vertical',
+  'tangent',
+  'perpendicular',
+  'concentric',
+  'fix',
 ];
 
 export const Ribbon: FunctionComponent = () => {
@@ -110,6 +129,24 @@ export const Ribbon: FunctionComponent = () => {
                 {label}
               </button>
             ))}
+          </Group>
+          <Group className={classes.constraints} label="Constrain">
+            {CONSTRAINTS.map((type) => {
+              const { label, needs } = CONSTRAINT_RULES[type];
+
+              return (
+                <button
+                  aria-label={label}
+                  className={classes.constraint}
+                  key={type}
+                  onClick={() => addConstraint(type)}
+                  title={`${label}: select ${needs}`}
+                  type="button"
+                >
+                  <Icon name={type} />
+                </button>
+              );
+            })}
           </Group>
           <Group label="Sketch">
             <button

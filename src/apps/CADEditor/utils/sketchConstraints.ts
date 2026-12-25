@@ -1,0 +1,195 @@
+import {
+  type FeatureOf,
+  type SketchConstraint,
+  type SketchEntity,
+  type SketchShape,
+} from '../types/Feature';
+import {
+  getEnds,
+  getEntityType,
+  getPosition,
+  getRadius,
+} from './sketchEntities';
+
+export type ConstraintType = Exclude<SketchConstraint['type'], 'size'>;
+
+type EntityType = ReturnType<typeof getEntityType>;
+
+type Rule = {
+  /** What it applies to, the types being in the order of `TYPES`. */
+  accepts: string[];
+  label: string;
+  /** What to select, to complete "Select … first". */
+  needs: string;
+};
+
+const TYPES: EntityType[] = ['point', 'circle', 'line'];
+
+export const CONSTRAINT_RULES: Record<ConstraintType, Rule> = {
+  coincident: {
+    accepts: ['point,point', 'point,circle', 'point,line'],
+    label: 'Coincident',
+    needs: 'two points, or a point and a line or a circle',
+  },
+  concentric: {
+    accepts: ['circle,circle'],
+    label: 'Concentric',
+    needs: 'two circles',
+  },
+  equal: {
+    accepts: ['circle,circle', 'line,line'],
+    label: 'Equal',
+    needs: 'two lines or two circles',
+  },
+  fix: {
+    accepts: ['point', 'circle', 'line'],
+    label: 'Fix',
+    needs: 'a point, a line or a circle',
+  },
+  horizontal: {
+    accepts: ['line', 'point,point'],
+    label: 'Horizontal',
+    needs: 'a line or two points',
+  },
+  midpoint: {
+    accepts: ['point,line'],
+    label: 'Midpoint',
+    needs: 'a point and a line',
+  },
+  parallel: {
+    accepts: ['line,line'],
+    label: 'Parallel',
+    needs: 'two lines',
+  },
+  perpendicular: {
+    accepts: ['line,line'],
+    label: 'Perpendicular',
+    needs: 'two lines',
+  },
+  tangent: {
+    accepts: ['circle,line', 'circle,circle'],
+    label: 'Tangent',
+    needs: 'a circle, and a line or another circle',
+  },
+  vertical: {
+    accepts: ['line', 'point,point'],
+    label: 'Vertical',
+    needs: 'a line or two points',
+  },
+};
+
+const SIZE_ACCEPTS = [
+  'circle',
+  'line',
+  'point,point',
+  'point,circle',
+  'point,line',
+  'circle,circle',
+  'circle,line',
+  'line,line',
+];
+
+/**
+ * Applies the constraint to the whole selection, otherwise to each entity,
+ * otherwise between the first one and each other. Throws what to select first.
+ */
+export function createConstraints(
+  type: ConstraintType,
+  selection: SketchEntity[],
+  shapes: SketchShape[],
+): SketchConstraint[] {
+  const { accepts, needs } = CONSTRAINT_RULES[type];
+  const entities = getOrderedParts(shapes, selection);
+  const groups = [
+    [entities],
+    entities.map((entity) => [entity]),
+    entities.slice(1).map((entity) => [entities[0], entity]),
+  ].find(
+    (candidates) =>
+      candidates.length > 0 &&
+      candidates.every((group) => accepts.includes(getTypes(shapes, group))),
+  );
+
+  if (!groups) {
+    throw new Error(`Select ${needs} first.`);
+  }
+  return groups.map((group) =>
+    type === 'fix'
+      ? { at: getValues(shapes, group[0]), entities: group, type }
+      : { entities: group, type },
+  );
+}
+
+/** Entities in the order the sizes expect them, undefined when they have no size. */
+export function getSizeEntities(
+  shapes: SketchShape[],
+  selection: SketchEntity[],
+): SketchEntity[] | undefined {
+  const entities = getOrderedParts(shapes, selection);
+
+  return SIZE_ACCEPTS.includes(getTypes(shapes, entities))
+    ? entities
+    : undefined;
+}
+
+/** Coordinates of the points of an entity, then its radius. */
+export function getValues(
+  shapes: SketchShape[],
+  entity: SketchEntity,
+): number[] {
+  switch (getEntityType(shapes, entity)) {
+    case 'circle':
+      return [...getPosition(shapes, entity), getRadius(shapes, entity)];
+    case 'line':
+      return getEnds(shapes, entity).flat();
+    case 'point':
+      return getPosition(shapes, entity);
+  }
+}
+
+/** Also removes the constraints of the shapes. */
+export function removeShapes(
+  { constraints = [], shapes }: FeatureOf<'sketch'>,
+  removedIndexes: number[],
+): Pick<FeatureOf<'sketch'>, 'constraints' | 'shapes'> {
+  return {
+    constraints: constraints
+      .filter(({ entities }) =>
+        entities.every(({ shape }) => !removedIndexes.includes(shape)),
+      )
+      .map((constraint) => ({
+        ...constraint,
+        entities: constraint.entities.map((entity) => ({
+          ...entity,
+          shape:
+            entity.shape -
+            removedIndexes.filter((index) => index < entity.shape).length,
+        })),
+      })),
+    shapes: shapes.filter((_, index) => !removedIndexes.includes(index)),
+  };
+}
+
+/** A whole line or circle is its only edge, but the other shapes have several ones. */
+function getOrderedParts(
+  shapes: SketchShape[],
+  entities: SketchEntity[],
+): SketchEntity[] {
+  return entities
+    .filter(
+      ({ kind, shape }) =>
+        kind !== 'shape' || ['circle', 'line'].includes(shapes[shape].type),
+    )
+    .map((entity): SketchEntity =>
+      entity.kind === 'shape' ? { ...entity, kind: 'edge' } : entity,
+    )
+    .sort(
+      (a, b) =>
+        TYPES.indexOf(getEntityType(shapes, a)) -
+        TYPES.indexOf(getEntityType(shapes, b)),
+    );
+}
+
+function getTypes(shapes: SketchShape[], entities: SketchEntity[]): string {
+  return entities.map((entity) => getEntityType(shapes, entity)).join(',');
+}
