@@ -25,16 +25,13 @@ import {
 } from '../utils/history';
 import { saveDocument } from '../utils/savedDocument';
 import {
+  canConstrain,
   type ConstraintType,
   createConstraints,
   removeShapes,
 } from '../utils/sketchConstraints';
 import { isSameEntity } from '../utils/sketchEntities';
-import {
-  createFieldEquation,
-  isIndependent,
-  solveSketch,
-} from '../utils/sketchSolver';
+import { isIndependent, solveSketch } from '../utils/sketchSolver';
 import { createEdgeRef, createFaceRef } from '../utils/topologyRefs';
 import { createFeature, getFeatureName } from './createFeature';
 import { inferConstraints } from './inferConstraints';
@@ -74,22 +71,40 @@ useCADStore.subscribe((state, previousState) => {
   }
 });
 
-/** Applies a constraint to what is selected in the edited sketch. */
+/** Applies a constraint to what is selected in the edited sketch, or waits for the rest of it. */
 export function addConstraint(type: ConstraintType): void {
-  const { draft, selectedEntities } = getState();
+  const { draft, selectedEntities, sketchTool } = getState();
   const sketch = draft?.present;
 
   if (sketch?.type !== 'sketch') {
     return;
   }
+  const { shapes } = sketch;
+  const constraints = createConstraints(type, selectedEntities, shapes);
+
+  if (constraints.length === 0) {
+    // A shape is also selected once drawn, which does not mean that it was chosen
+    const parts = selectedEntities.filter(({ kind }) => kind !== 'shape');
+
+    setState({
+      ...NOTHING_SELECTED,
+      message: undefined,
+      selectedEntities: canConstrain(type, parts, shapes) ? parts : [],
+      sketchTool: type,
+    });
+    return;
+  }
   try {
     updateSketch(
-      createConstraints(type, selectedEntities, sketch.shapes).reduce(
+      constraints.reduce(
         (result, constraint) => addToSketch(result, constraint),
         sketch,
       ),
     );
   } catch (error) {
+    if (sketchTool === type) {
+      selectNothing();
+    }
     showError(error);
   }
 }
@@ -522,33 +537,6 @@ export function updateDraft(feature: Feature): void {
 
   if (draft) {
     setState({ draft: commit(draft, feature) });
-  }
-}
-
-/** Changes the dimensions of a shape as long as the constraints allow it. */
-export function updateShape(index: number, shape: SketchShape): void {
-  const { draft, selectedEntities } = getState();
-  const sketch = draft?.present;
-
-  if (sketch?.type !== 'sketch') {
-    return;
-  }
-  const { constraints = [], shapes } = sketch;
-  const changedShapes = shapes.with(index, shape);
-  const solution = constraints.some(({ entities }) =>
-    entities.some((entity) => entity.shape === index),
-  )
-    ? solveSketch(changedShapes, [
-        ...constraints,
-        createFieldEquation(shapes[index], shape, index),
-      ])
-    : changedShapes;
-
-  if (solution) {
-    updateSketch({ shapes: solution });
-    setState({ selectedEntities });
-  } else {
-    setState({ message: 'The constraints and the sizes do not allow it.' });
   }
 }
 

@@ -130,21 +130,6 @@
   scrollbar-width: thin;
 }
 
-.point {
-  display: grid;
-  gap: var(--spacing-8);
-
-  grid-template-columns: 1fr 1fr;
-
-  .field {
-    grid-template-columns: 2.6rem 1fr;
-  }
-
-  .input {
-    grid-template-columns: 1fr;
-  }
-}
-
 .subtitle {
   font-size: inherit;
   display: flex;

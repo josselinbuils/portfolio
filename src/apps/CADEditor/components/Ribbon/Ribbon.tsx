@@ -137,6 +137,7 @@ export const Ribbon: FunctionComponent = () => {
               return (
                 <button
                   aria-label={label}
+                  aria-pressed={sketchTool === type}
                   className={classes.constraint}
                   key={type}
                   onClick={() => addConstraint(type)}

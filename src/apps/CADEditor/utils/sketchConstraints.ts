@@ -19,7 +19,7 @@ type Rule = {
   /** What it applies to, the types being in the order of `TYPES`. */
   accepts: string[];
   label: string;
-  /** What to select, to complete "Select … first". */
+  /** What to select, to complete "Select …". */
   needs: string;
 };
 
@@ -89,16 +89,28 @@ const SIZE_ACCEPTS = [
   'line,line',
 ];
 
+/** Whether the constraint applies to these entities, alone or with others. */
+export function canConstrain(
+  type: ConstraintType,
+  selection: SketchEntity[],
+  shapes: SketchShape[],
+): boolean {
+  const types = getTypes(shapes, getOrderedParts(shapes, selection));
+  return CONSTRAINT_RULES[type].accepts.some((accepted) =>
+    accepted.includes(types),
+  );
+}
+
 /**
  * Applies the constraint to the whole selection, otherwise to each entity,
- * otherwise between the first one and each other. Throws what to select first.
+ * otherwise between the first one and each other. Empty when it does not suit.
  */
 export function createConstraints(
   type: ConstraintType,
   selection: SketchEntity[],
   shapes: SketchShape[],
 ): SketchConstraint[] {
-  const { accepts, needs } = CONSTRAINT_RULES[type];
+  const { accepts } = CONSTRAINT_RULES[type];
   const entities = getOrderedParts(shapes, selection);
   const groups = [
     [entities],
@@ -110,10 +122,7 @@ export function createConstraints(
       candidates.every((group) => accepts.includes(getTypes(shapes, group))),
   );
 
-  if (!groups) {
-    throw new Error(`Select ${needs} first.`);
-  }
-  return groups.map((group) =>
+  return (groups ?? []).map((group) =>
     type === 'fix'
       ? { at: getValues(shapes, group[0]), entities: group, type }
       : { entities: group, type },
@@ -145,6 +154,10 @@ export function getValues(
     case 'point':
       return getPosition(shapes, entity);
   }
+}
+
+export function isConstraintType(value: string): value is ConstraintType {
+  return value in CONSTRAINT_RULES;
 }
 
 /** Also removes the constraints of the shapes. */

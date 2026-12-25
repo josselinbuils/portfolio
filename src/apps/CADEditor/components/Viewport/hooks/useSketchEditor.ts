@@ -3,6 +3,7 @@ import { useMemo, useState } from 'preact/hooks';
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
 
 import {
+  addConstraint,
   addShape,
   selectEntity,
   selectNothing,
@@ -18,7 +19,13 @@ import {
   type SketchSize,
 } from '../../../types/Feature';
 import { type Plane } from '../../../types/Model';
-import { getSizeEntities } from '../../../utils/sketchConstraints';
+import { isDrawingTool } from '../../../utils/isDrawingTool';
+import {
+  canConstrain,
+  type ConstraintType,
+  getSizeEntities,
+  isConstraintType,
+} from '../../../utils/sketchConstraints';
 import {
   findEntityAt,
   getDistance,
@@ -66,7 +73,7 @@ type Drag = {
   start: Point2;
 };
 
-/** Draws, sizes, selects and moves shapes on the plane of the edited sketch. */
+/** Draws, sizes, constrains, selects and moves shapes on the plane of the edited sketch. */
 export function useSketchEditor(
   scene: Scene3D | undefined,
   plane: Plane | undefined,
@@ -144,10 +151,30 @@ export function useSketchEditor(
       }
     } else if (!isDrawing) {
       setPoints([point]);
-    } else if (sketchTool !== 'select' && sketchTool !== 'size') {
+    } else if (isDrawingTool(sketchTool)) {
       const clickedPoints = [...points, point];
       finishShape(createShape(sketchTool, clickedPoints), clickedPoints);
     }
+  }
+
+  /** Without anything under the pointer, starts again. */
+  function constrainAt(type: ConstraintType, point: Point2): void {
+    const entity = findAt(point);
+
+    if (entity) {
+      selectEntity(entity);
+      addConstraint(type);
+    } else {
+      selectNothing();
+    }
+  }
+
+  /** The constraints only pick what they can apply to, given what is selected. */
+  function canPick(entity: SketchEntity): boolean {
+    return (
+      !isConstraintType(sketchTool) ||
+      canConstrain(sketchTool, [...selectedEntities, entity], shapes)
+    );
   }
 
   function dragTo(point: Point2): void {
@@ -177,9 +204,14 @@ export function useSketchEditor(
   function findAt(point: Point2): SketchEntity | undefined {
     const entity =
       scene &&
-      findEntityAt(shapes, point, SNAP_TOLERANCE_PX * scene.unitsPerPixel);
+      findEntityAt(
+        shapes,
+        point,
+        SNAP_TOLERANCE_PX * scene.unitsPerPixel,
+        canPick,
+      );
 
-    if (entity || sketchTool === 'size') {
+    if (entity || sketchTool !== 'select') {
       return entity;
     }
     const shape = findShapeAt(shapes, point);
@@ -199,7 +231,7 @@ export function useSketchEditor(
 
   /** A polyline is only closed once the pointer is back on its first point. */
   function getPendingShapes(clickedPoints: Point2[]): SketchShape[] {
-    if (sketchTool === 'select' || sketchTool === 'size') {
+    if (!isDrawingTool(sketchTool)) {
       return NO_SHAPES;
     }
     if (sketchTool === 'polyline' && !isOnFirstPoint(cursor)) {
@@ -238,7 +270,7 @@ export function useSketchEditor(
   function getPoint(event: PointerEvent): Point2 | undefined {
     const point = scene && plane && scene.getPlanePoint(event, plane);
 
-    if (!point || sketchTool === 'select' || sketchTool === 'size') {
+    if (!point || !isDrawingTool(sketchTool)) {
       return point;
     }
     return snap(
@@ -285,8 +317,8 @@ export function useSketchEditor(
       if (point && drag) {
         dragTo(point);
       } else {
-        const isPicking = sketchTool === 'select' || sketchTool === 'size';
-        setHovered(point && isPicking ? findAt(point) : undefined);
+        const isPicking = point && !isDrawingTool(sketchTool);
+        setHovered(isPicking ? findAt(point) : undefined);
       }
     },
     pendingShapes,
@@ -311,6 +343,8 @@ export function useSketchEditor(
         });
       } else if (sketchTool === 'size') {
         measureAt(point);
+      } else if (isConstraintType(sketchTool)) {
+        constrainAt(sketchTool, point);
       } else {
         addPoint(point);
       }

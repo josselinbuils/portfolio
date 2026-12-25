@@ -12,8 +12,9 @@ export function findEntityAt(
   shapes: SketchShape[],
   point: Point2,
   tolerance: number,
+  canPick: (entity: SketchEntity) => boolean,
 ): SketchEntity | undefined {
-  const entities = [ORIGIN, ...shapes.flatMap(getEntities)];
+  const entities = [ORIGIN, ...shapes.flatMap(getEntities)].filter(canPick);
 
   return (['point', 'edge'] as const)
     .map(

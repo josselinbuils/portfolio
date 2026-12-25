@@ -19,7 +19,6 @@ import { getDirection, getTurn, measure } from './sketchSizes';
 import {
   analyseSketch,
   createDragEquation,
-  createFieldEquation,
   isIndependent,
   solveSketch,
 } from './sketchSolver';
@@ -352,24 +351,6 @@ describe('sketchSolver', () => {
       -1000, -500, 1600, -500, 1600, -500,
     ]);
     expect(disc).toEqual([5000, 0, 800]);
-  });
-
-  it('gives a shape the width that was typed, unless it is held', () => {
-    const wider: SketchShape = { ...RECTANGLE, width: 30 };
-    const equation = createFieldEquation(RECTANGLE, wider, 0);
-    const corner: SketchConstraint = {
-      entities: [point(0), point(1)],
-      type: 'coincident',
-    };
-    const [rectangle] = solve(
-      [wider, line([-10, -5], [-20, -8])],
-      [corner, { at: [-10, -5], entities: [point(1)], type: 'fix' }, equation],
-    );
-
-    expect(rectangle).toMatchObject({ width: 30, x: 5 });
-    expect(
-      solveSketch([wider], [size(20, [edge(0)]), equation]),
-    ).toBeUndefined();
   });
 
   it('solves shapes that are far from their constraints', () => {

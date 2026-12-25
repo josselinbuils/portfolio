@@ -10,9 +10,11 @@ import { type Model } from '../types/Model';
 import { type Selection } from '../types/Selection';
 import { createHistory, type History } from '../utils/history';
 import { loadDocument } from '../utils/savedDocument';
+import { type ConstraintType } from '../utils/sketchConstraints';
 import { SAMPLE_FEATURES } from './sampleFeatures';
 
-export type SketchTool = 'select' | 'size' | SketchShape['type'];
+export type SketchTool =
+  'select' | 'size' | ConstraintType | SketchShape['type'];
 
 type CADState = {
   /** Feature being created or edited, with its own undo history. */

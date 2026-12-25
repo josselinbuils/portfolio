@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { type SketchEntity, type SketchShape } from '../types/Feature';
 import {
+  canConstrain,
   createConstraints,
   getSizeEntities,
   removeShapes,
@@ -55,11 +56,16 @@ describe('sketchConstraints', () => {
     ]);
   });
 
-  it('tells what to select when the entities do not suit', () => {
-    expect(() =>
-      createConstraints('concentric', [edge(0), edge(1)], SHAPES),
-    ).toThrow('Select two circles first.');
-    expect(() => createConstraints('fix', [], SHAPES)).toThrow('first');
+  it('does not apply to entities that do not suit', () => {
+    expect(createConstraints('parallel', [edge(0)], SHAPES)).toEqual([]);
+    expect(createConstraints('fix', [], SHAPES)).toEqual([]);
+  });
+
+  it('tells which entities can start or complete a constraint', () => {
+    expect(canConstrain('tangent', [edge(0)], SHAPES)).toBe(true);
+    expect(canConstrain('tangent', [edge(0), edge(1)], SHAPES)).toBe(true);
+    expect(canConstrain('tangent', [edge(0), edge(2)], SHAPES)).toBe(false);
+    expect(canConstrain('tangent', [point(0)], SHAPES)).toBe(false);
   });
 
   it('only sizes a whole shape when it has a single edge', () => {

@@ -10,7 +10,6 @@ import { type FeatureOf } from '../../../types/Feature';
 import { CONSTRAINT_RULES } from '../../../utils/sketchConstraints';
 import { analyseSketch } from '../../../utils/sketchSolver';
 import classes from '../FeaturePanel.module.css';
-import { ShapeFields } from './ShapeFields';
 
 export type SketchFieldsProps = { sketch: FeatureOf<'sketch'> };
 
@@ -18,8 +17,7 @@ export type SketchFieldsProps = { sketch: FeatureOf<'sketch'> };
 export const SketchFields: FunctionComponent<SketchFieldsProps> = ({
   sketch: { constraints = [], shapes },
 }) => {
-  const { selectedConstraintIndex, selectedEntities, sketchTool } =
-    useCADStore();
+  const { selectedConstraintIndex, selectedEntities } = useCADStore();
   const freedom = useMemo(
     () => analyseSketch(shapes, constraints).freedom,
     [constraints, shapes],
@@ -27,10 +25,7 @@ export const SketchFields: FunctionComponent<SketchFieldsProps> = ({
   const constraint = constraints.at(
     selectedConstraintIndex ?? constraints.length,
   );
-  const entity =
-    sketchTool === 'size'
-      ? undefined
-      : selectedEntities.findLast(({ shape }) => shape >= 0);
+  const entity = selectedEntities.findLast(({ shape }) => shape >= 0);
   const selectedShape = entity && shapes[entity.shape];
 
   if (shapes.length === 0) {
@@ -48,7 +43,7 @@ export const SketchFields: FunctionComponent<SketchFieldsProps> = ({
           ? 'Fully defined.'
           : `${freedom} degree${freedom > 1 ? 's' : ''} of freedom left.`}
       </p>
-      {(constraint ?? selectedShape) ? (
+      {(constraint ?? selectedShape) && (
         <h3 className={classes.subtitle}>
           {constraint
             ? constraint.type === 'size'
@@ -59,16 +54,6 @@ export const SketchFields: FunctionComponent<SketchFieldsProps> = ({
             <FontAwesomeIcon icon={faTrashCan} />
           </button>
         </h3>
-      ) : (
-        <p className={classes.note}>Select a shape to change its dimensions.</p>
-      )}
-      {selectedShape && (
-        <ShapeFields
-          index={entity.shape}
-          isFocused={entity.kind === 'shape'}
-          key={`${entity.shape}-${entity.kind}`}
-          shape={selectedShape}
-        />
       )}
     </>
   );

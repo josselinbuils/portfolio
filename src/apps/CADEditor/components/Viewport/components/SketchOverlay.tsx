@@ -7,6 +7,7 @@ import { selectConstraint } from '../../../store/actions';
 import { useCADStore } from '../../../store/useCADStore';
 import { type Point2, type SketchConstraint } from '../../../types/Feature';
 import { type Plane } from '../../../types/Model';
+import { isDrawingTool } from '../../../utils/isDrawingTool';
 import { CONSTRAINT_RULES } from '../../../utils/sketchConstraints';
 import {
   getEntities,
@@ -41,7 +42,7 @@ export const SketchOverlay: FunctionComponent<SketchOverlayProps> = ({
 
   useEffect(() => scene.subscribe(() => refresh(undefined)), [scene]);
 
-  const isPicking = sketchTool === 'select' || sketchTool === 'size';
+  const isPicking = !isDrawingTool(sketchTool);
   const typedSize = editedSize?.size ?? pendingSize;
   const sizes = [
     ...constraints.flatMap((constraint, index) =>

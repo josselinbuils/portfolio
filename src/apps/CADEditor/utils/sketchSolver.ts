@@ -115,28 +115,6 @@ export function createDragEquation(
   };
 }
 
-/** Holds the fields of a shape that have just changed, such as its width. */
-export function createFieldEquation(
-  before: SketchShape,
-  after: SketchShape,
-  index: number,
-): Equation {
-  const getChangedFields = (shape: SketchShape) => {
-    const previousFields = getFields(before);
-    const fields = getFields(after);
-
-    return getFields(shape).filter(
-      (_, field) => fields[field] !== previousFields[field],
-    );
-  };
-  const target = getChangedFields(after);
-
-  return {
-    getErrors: (shapes) => subtract(getChangedFields(shapes[index]), target),
-    shapes: [index],
-  };
-}
-
 /** False when the other constraints already imply it. */
 export function isIndependent(
   shapes: SketchShape[],
@@ -368,18 +346,6 @@ function fromParameters(shape: SketchShape, parameters: number[]): SketchShape {
         y: (bottom + top) / 2,
       };
     }
-  }
-}
-
-function getFields(shape: SketchShape): number[] {
-  switch (shape.type) {
-    case 'circle':
-      return [shape.x, shape.y, shape.diameter];
-    case 'line':
-    case 'polyline':
-      return shape.points.flat();
-    case 'rectangle':
-      return [shape.x, shape.y, shape.width, shape.height];
   }
 }
 

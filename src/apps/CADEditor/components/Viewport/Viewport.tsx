@@ -22,6 +22,11 @@ import { type SketchTool, useCADStore } from '../../store/useCADStore';
 import { type Plane } from '../../types/Model';
 import { applyDraft, isVisible } from '../../utils/features';
 import { ignoreTyping } from '../../utils/ignoreTyping';
+import {
+  CONSTRAINT_RULES,
+  type ConstraintType,
+  isConstraintType,
+} from '../../utils/sketchConstraints';
 import { resolveEdge } from '../../utils/topologyRefs';
 import { SketchOverlay } from './components/SketchOverlay';
 import { ViewCube } from './components/ViewCube';
@@ -31,7 +36,7 @@ import classes from './Viewport.module.css';
 
 const CLICK_TOLERANCE_PX = 4;
 
-const SKETCH_HINTS: Record<SketchTool, string> = {
+const SKETCH_HINTS: Record<Exclude<SketchTool, ConstraintType>, string> = {
   circle: 'Click the center, then the edge of the circle',
   line: 'Click the start, then the end of the line',
   polyline: 'Click each point, then the first one again to close the shape',
@@ -204,7 +209,9 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
 
   function getHint(): string | undefined {
     if (sketchPlane) {
-      return SKETCH_HINTS[sketchTool];
+      return isConstraintType(sketchTool)
+        ? `Select ${CONSTRAINT_RULES[sketchTool].needs}`
+        : SKETCH_HINTS[sketchTool];
     }
     if (isPickingPlane) {
       return 'Pick a plane or a flat face to draw on';
