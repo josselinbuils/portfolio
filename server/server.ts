@@ -1,4 +1,4 @@
-import express from 'express';
+import express, { type Response } from 'express';
 import { glob } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -17,7 +17,15 @@ const DIST_PATH = path.join(process.cwd(), DIST_DIR);
 const PUBLIC_PATH = path.join(process.cwd(), PUBLIC_DIR);
 
 void startServer(async (router) => {
-  const options = { maxAge: ASSETS_MAX_AGE_MS };
+  const options = {
+    maxAge: ASSETS_MAX_AGE_MS,
+    // Browsers only compile a file while they download it if it has this type
+    setHeaders: (res: Response, filePath: string) => {
+      if (filePath.endsWith('.wasm.bin')) {
+        res.type('application/wasm');
+      }
+    },
+  };
 
   const pagePaths = await Array.fromAsync(
     glob('**/*.html', { cwd: DIST_PATH }),
