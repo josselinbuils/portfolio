@@ -14,6 +14,7 @@ export const tools = [
   selectDescriptor,
   lassoDescriptor,
   magicWandDescriptor,
+  objectDescriptor,
   pencilDescriptor,
   rectDescriptor,
   circleDescriptor,
@@ -22,7 +23,6 @@ export const tools = [
   textDescriptor,
   paintBucketDescriptor,
   eraserDescriptor,
-  objectDescriptor,
   colorPickerDescriptor,
 ] satisfies ToolDescriptor[];
 

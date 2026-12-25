@@ -572,7 +572,7 @@ export const Paint: WindowComponent = ({
     <Window
       active={active}
       minHeight={640}
-      minWidth={1024}
+      minWidth={1210}
       ref={windowRef}
       resizable
       title="Paint"

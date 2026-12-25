@@ -36,7 +36,7 @@ export const ObjectPanel: FunctionComponent<ObjectPanelProps> = ({
   const isDownloading = status === 'loading' && downloadedMB < downloadMB;
 
   return (
-    <div aria-label="Object eraser" className={classes.panel} role="group">
+    <div aria-label="Smart select" className={classes.panel} role="group">
       {status === 'consent' && (
         <>
           <p className={classes.message} role="status">
@@ -132,8 +132,8 @@ export const ObjectPanel: FunctionComponent<ObjectPanelProps> = ({
               {status === 'filling' && 'Filling the hole…'}
               {status === 'idle' &&
                 (hasSelection
-                  ? 'Erase the object, or drag it elsewhere.'
-                  : 'Click an object to select it.')}
+                  ? 'Drag the object to move it, or erase it.'
+                  : 'Click an object to select it, then move it or erase it.')}
             </p>
           )}
         </>
