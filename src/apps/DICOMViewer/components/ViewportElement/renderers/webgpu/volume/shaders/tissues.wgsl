@@ -43,13 +43,13 @@ fn getTissue(p: vec3f, value: f32) -> Tissue {
 // and the organs show through
 fn getGlow(value: f32) -> vec4f {
   if (value < -600.0) { // Lungs
-    return vec4f(0.42, 0.52, 0.68, 0.0055 * smoothstep(-980.0, -600.0, value));
+    return vec4f(0.42, 0.52, 0.68, 0.010 * smoothstep(-980.0, -600.0, value));
   }
   if (value < -30.0) { // Fat
-    return vec4f(0.94, 0.82, 0.46, mix(0.0022, 0.0099, smoothstep(-200.0, -40.0, value)));
+    return vec4f(0.94, 0.82, 0.46, mix(0.004, 0.018, smoothstep(-200.0, -40.0, value)));
   }
   if (value < 90.0) { // Muscles and organs
-    return vec4f(0.84, 0.34, 0.30, 0.0154);
+    return vec4f(0.84, 0.34, 0.30, 0.028);
   }
   if (value < 300.0) { // Blood with a contrast product
     return vec4f(0.93, 0.46, 0.34, mix(0.045, 0.085, smoothstep(90.0, 300.0, value)));
@@ -63,7 +63,6 @@ fn tissues(input: VertexOutput) -> @location(0) vec4f {
   // The opacities are those of a voxel
   let step = length(U.spacing * ray.direction);
   let blur = U.spacing * select(0.5, 0.0, U.isMoving > 0.0);
-  let v = -U.direction;
   var state = createRandomState(input.position);
   var transmittance = 1.0;
   var color = vec3f(0.0);
@@ -78,23 +77,10 @@ fn tissues(input: VertexOutput) -> @location(0) vec4f {
     t += step;
 
     let glow = getGlow(getHU(p + getRandomOffset(&state) * blur, 0.0));
-    if (glow.a <= 0.002) {
-      continue;
-    }
-    let gradient = getGradient(p);
-    let strength = length(gradient);
-    let n = -gradient / max(strength, 1e-3);
-    let surface = smoothstep(10.0, 90.0, strength);
-    let around = 1.0 - getOpacity(p + v * 6.0, 2.0) * 0.45;
-    let shadow = 1.0 - getOpacity(p + U.lightDirection * 11.0, 2.5) * 0.45;
-    let diffuse = clamp(dot(n, U.lightDirection) * 0.6 + 0.4, 0.0, 1.0);
-    let light = mix(1.0, 0.42 * around + 0.78 * diffuse * shadow, surface);
-    let gloss = getSpecular(n, v, U.lightDirection, 0.4) * surface * shadow * 0.35;
-
-    color += transmittance * glow.a * (glow.rgb * light + gloss);
+    color += transmittance * glow.a * glow.rgb;
     transmittance *= 1.0 - glow.a;
   }
-  return accumulate(input.position, pow(min(color, vec3f(1.0)), vec3f(2.2)));
+  return accumulate(input.position, pow(color, vec3f(2.2)));
 }
 
 @fragment
