@@ -13,6 +13,7 @@ export const FONT_OPTIONS = [
 export const LINE_WIDTH_PRESETS = [1, 2, 3, 5, 8, 12, 18, 26];
 export const MAIN_BUTTON = 0;
 export const MIDDLE_BUTTON = 1;
+export const PIXELS_PER_WHEEL_LINE = 20;
 export const SECONDARY_BUTTON = 2;
 export const UNDO_MAX = 40;
 export const UNDO_MAX_BYTES = 400 * 1024 ** 2;

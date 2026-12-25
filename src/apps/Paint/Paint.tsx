@@ -8,13 +8,13 @@ import { useKeyMap } from '@/platform/hooks/useKeyMap';
 import { download } from '@/platform/utils/download';
 import { throttle } from '@/platform/utils/throttle';
 
-import samplePhotoUrl from './assets/sample-photo.webp';
 import { SelectionOutline } from './components/SelectionOutline/SelectionOutline';
 import { Toolbar } from './components/Toolbar/Toolbar';
 import {
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
   MIDDLE_BUTTON,
+  PIXELS_PER_WHEEL_LINE,
   ZOOM_LEVELS,
 } from './constants';
 import { getUndoMax } from './helpers/getUndoMax';
@@ -233,15 +233,6 @@ export const Paint: WindowComponent = ({
     }
 
     const url = URL.createObjectURL(file);
-
-    showImage(url, () => URL.revokeObjectURL(url));
-  }
-
-  function openSamplePhoto() {
-    showImage(samplePhotoUrl, () => setCurrentTool('object'));
-  }
-
-  function showImage(url: string, onLoad: () => void) {
     const img = new Image();
 
     img.onload = () => {
@@ -256,7 +247,7 @@ export const Paint: WindowComponent = ({
       resetPanOffset();
       pendingImageRef.current = img;
       setCanvasSize({ height: img.naturalHeight, width: img.naturalWidth });
-      onLoad();
+      URL.revokeObjectURL(url);
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
@@ -374,11 +365,61 @@ export const Paint: WindowComponent = ({
     }
     const effectAbortController = new AbortController();
 
-    function handleWheel(event: WheelEvent) {
-      if (!event.ctrlKey && !event.metaKey) {
+    /** Keeps a part of the canvas in the viewport. */
+    function panTo(x: number, y: number) {
+      if (!viewportRef.current || !viewportInnerRef.current) {
         return;
       }
+      const { clientHeight, clientWidth } = viewportRef.current;
+      const style = window.getComputedStyle(viewportRef.current);
+      const paddingLeft = parseFloat(style.paddingLeft);
+      const paddingTop = parseFloat(style.paddingTop);
+      const availableWidth =
+        clientWidth - paddingLeft - parseFloat(style.paddingRight);
+      const availableHeight =
+        clientHeight - paddingTop - parseFloat(style.paddingBottom);
+      const canvasDisplayWidth = canvasSize.width * zoom;
+      const canvasDisplayHeight = canvasSize.height * zoom;
+
+      // Natural canvas origin: centered when canvas fits, at padding edge when large.
+      const naturalCanvasLeft =
+        paddingLeft + Math.max(0, (availableWidth - canvasDisplayWidth) / 2);
+      const naturalCanvasTop =
+        paddingTop + Math.max(0, (availableHeight - canvasDisplayHeight) / 2);
+
+      panOffsetRef.current = {
+        x: Math.max(
+          40 - canvasDisplayWidth - naturalCanvasLeft,
+          Math.min(clientWidth - 40 - naturalCanvasLeft, x),
+        ),
+        y: Math.max(
+          40 - canvasDisplayHeight - naturalCanvasTop,
+          Math.min(clientHeight - 40 - naturalCanvasTop, y),
+        ),
+      };
+      viewportInnerRef.current.style.transform = `translate(${panOffsetRef.current.x}px, ${panOffsetRef.current.y}px)`;
+    }
+
+    function savePan() {
+      setPanOffsetStyle(
+        `translate(${panOffsetRef.current.x}px, ${panOffsetRef.current.y}px)`,
+      );
+    }
+
+    function handleWheel(event: WheelEvent) {
       event.preventDefault();
+
+      if (!event.ctrlKey && !event.metaKey) {
+        const { x, y } = panOffsetRef.current;
+        const pixels =
+          event.deltaMode === WheelEvent.DOM_DELTA_LINE
+            ? PIXELS_PER_WHEEL_LINE
+            : 1;
+
+        panTo(x - event.deltaX * pixels, y - event.deltaY * pixels);
+        savePan();
+        return;
+      }
 
       const currentViewport = viewportRef.current;
       if (!currentViewport) {
@@ -450,71 +491,25 @@ export const Paint: WindowComponent = ({
       if (event.button !== MIDDLE_BUTTON) {
         return;
       }
-      const currentViewport = viewportRef.current;
-      if (!currentViewport) {
-        return;
-      }
       event.preventDefault();
 
       const startMouseX = event.clientX;
       const startMouseY = event.clientY;
-      const startPanOffsetX = panOffsetRef.current.x;
-      const startPanOffsetY = panOffsetRef.current.y;
-      const viewportStyle = window.getComputedStyle(currentViewport);
-      const paddingLeft = parseFloat(viewportStyle.paddingLeft);
-      const paddingRight = parseFloat(viewportStyle.paddingRight);
-      const paddingTop = parseFloat(viewportStyle.paddingTop);
-      const paddingBottom = parseFloat(viewportStyle.paddingBottom);
+      const { x: startX, y: startY } = panOffsetRef.current;
 
       setIsPanning(true);
 
       function onMouseMove(moveEvent: MouseEvent) {
-        if (!currentViewport) {
-          return;
-        }
-        const deltaX = moveEvent.clientX - startMouseX;
-        const deltaY = moveEvent.clientY - startMouseY;
-        const viewportWidth = currentViewport.clientWidth;
-        const viewportHeight = currentViewport.clientHeight;
-        const availableWidth = viewportWidth - paddingLeft - paddingRight;
-        const availableHeight = viewportHeight - paddingTop - paddingBottom;
-        const canvasDisplayWidth = canvasSize.width * zoom;
-        const canvasDisplayHeight = canvasSize.height * zoom;
-
-        // Natural canvas origin: centered when canvas fits, at padding edge when large.
-        const naturalCanvasLeft =
-          paddingLeft + Math.max(0, (availableWidth - canvasDisplayWidth) / 2);
-        const naturalCanvasTop =
-          paddingTop + Math.max(0, (availableHeight - canvasDisplayHeight) / 2);
-
-        panOffsetRef.current = {
-          x: Math.max(
-            40 - canvasDisplayWidth - naturalCanvasLeft,
-            Math.min(
-              viewportWidth - 40 - naturalCanvasLeft,
-              startPanOffsetX + deltaX,
-            ),
-          ),
-          y: Math.max(
-            40 - canvasDisplayHeight - naturalCanvasTop,
-            Math.min(
-              viewportHeight - 40 - naturalCanvasTop,
-              startPanOffsetY + deltaY,
-            ),
-          ),
-        };
-
-        if (viewportInnerRef.current) {
-          viewportInnerRef.current.style.transform = `translate(${panOffsetRef.current.x}px, ${panOffsetRef.current.y}px)`;
-        }
+        panTo(
+          startX + moveEvent.clientX - startMouseX,
+          startY + moveEvent.clientY - startMouseY,
+        );
       }
 
       function onMouseUp() {
         panAbortController.abort();
         setIsPanning(false);
-        setPanOffsetStyle(
-          `translate(${panOffsetRef.current.x}px, ${panOffsetRef.current.y}px)`,
-        );
+        savePan();
       }
 
       // Listeners are removed on mouse up. If the effect is cleaned up in the
@@ -589,7 +584,6 @@ export const Paint: WindowComponent = ({
           canUndo={undoRedoState.undoStack.length > 0}
           onClear={clearCanvas}
           onOpenImage={openImage}
-          onOpenSamplePhoto={openSamplePhoto}
           onRedo={redo}
           onResetZoom={resetZoom}
           onSaveImage={saveImage}

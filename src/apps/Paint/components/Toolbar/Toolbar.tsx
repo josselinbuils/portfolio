@@ -1,7 +1,6 @@
 import { faFile } from '@fortawesome/free-regular-svg-icons/faFile';
 import { faFloppyDisk } from '@fortawesome/free-regular-svg-icons/faFloppyDisk';
 import { faFolderOpen } from '@fortawesome/free-regular-svg-icons/faFolderOpen';
-import { faImage } from '@fortawesome/free-regular-svg-icons/faImage';
 import { faCaretDown } from '@fortawesome/free-solid-svg-icons/faCaretDown';
 import { faCheck } from '@fortawesome/free-solid-svg-icons/faCheck';
 import { faMagnifyingGlassMinus } from '@fortawesome/free-solid-svg-icons/faMagnifyingGlassMinus';
@@ -27,7 +26,6 @@ export type ToolbarProps = {
   canUndo: boolean;
   onClear: () => void;
   onOpenImage: () => void;
-  onOpenSamplePhoto: () => void;
   onRedo: () => void;
   onResetZoom: () => void;
   onSaveImage: () => void;
@@ -44,7 +42,6 @@ export const Toolbar: FunctionComponent<ToolbarProps> = ({
   canUndo,
   onClear,
   onOpenImage,
-  onOpenSamplePhoto,
   onRedo,
   onResetZoom,
   onSaveImage,
@@ -337,15 +334,6 @@ export const Toolbar: FunctionComponent<ToolbarProps> = ({
           type="button"
         >
           <FontAwesomeIcon icon={faFolderOpen} />
-        </button>
-        <button
-          aria-label="Open the sample photo"
-          className={classes.actionBtn}
-          onClick={onOpenSamplePhoto}
-          title="Open the sample photo, to try the object eraser"
-          type="button"
-        >
-          <FontAwesomeIcon icon={faImage} />
         </button>
         <button
           aria-label="Save image"
