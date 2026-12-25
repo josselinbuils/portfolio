@@ -15,6 +15,8 @@ const FRAMES_PER_TASK = 16;
 const MAX_MIPMAP_LEVEL = 4;
 
 export type PreparedVolume = {
+  /** View whose image is being drawn, the others wait for their turn. */
+  activeRenderer?: object;
   bricks: GPUTexture;
   depth: GPUTexture;
   labels: GPUTexture;

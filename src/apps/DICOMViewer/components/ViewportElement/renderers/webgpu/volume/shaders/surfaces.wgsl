@@ -92,6 +92,23 @@ fn getField(p: vec3f, value: f32) -> Field {
   }
 }
 
+// No surface has a lower density, except for the noise of the blood
+fn getMinHU(p: vec3f) -> f32 {
+  let inner = min(140.0, U.bloodHU - 60.0);
+  switch (i32(U.mode)) {
+    case MODE_BONES: { return 140.0; }
+    case MODE_VESSELS: { return inner; }
+    case MODE_LAYERS: {
+      let height = getLayerHeight(p);
+      return select(select(inner, 0.0, height < LAYER_BORDERS.y), -250.0, height < LAYER_BORDERS.x);
+    }
+    case MODE_PEEL: {
+      return select(select(inner, 0.0, U.depth <= 2.0 / 3.0), -250.0, U.depth <= 1.0 / 3.0);
+    }
+    default: { return -250.0; }
+  }
+}
+
 fn isBrickEmpty(p: vec3f) -> bool {
   let brick = getBrick(p);
   switch (i32(U.mode)) {
@@ -118,7 +135,7 @@ fn findSurface(ray: Ray, dither: f32) -> Hit {
     return Hit(start, KIND_SECTION);
   }
 
-  let step = min(U.spacing.x, U.spacing.y) * select(1.0, 1.4, U.isMoving > 0.0);
+  let step = min(U.spacing.x, U.spacing.y);
   var t = ray.near + step * dither;
   var previous = t;
 
@@ -129,7 +146,8 @@ fn findSurface(ray: Ray, dither: f32) -> Hit {
       t += getBrickExit(p, ray.direction);
       continue;
     }
-    if (getField(p, getHU(p, 0.0)).value > 0.0) {
+    let value = getHU(p, 0.0);
+    if (value > getMinHU(p) && getField(p, value).value > 0.0) {
       return refineSurface(ray, previous, t);
     }
     previous = t;
@@ -272,6 +290,7 @@ fn shadeSection(p: vec3f) -> vec3f {
 
 @fragment
 fn surfaces(input: VertexOutput) -> @location(0) vec4f {
+  sampleIndex = f32(input.index);
   let hit = findSurface(createPrimaryRay(input.position), getDither(input.position));
   setConeJitter(input.position);
   var color = vec3f(0.0);

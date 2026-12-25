@@ -1,6 +1,5 @@
 import commonShaders from '../shaders/common.wgsl?raw';
 import lightingShaders from '../shaders/lighting.wgsl?raw';
-import pathTracingShaders from '../shaders/pathTracing.wgsl?raw';
 import surfaceShaders from '../shaders/surfaces.wgsl?raw';
 import textureShaders from '../shaders/textures.wgsl?raw';
 import tissueShaders from '../shaders/tissues.wgsl?raw';
@@ -15,7 +14,7 @@ export type VolumeBindings = {
   volume: GPUTextureView;
 };
 
-const UNIFORMS_SIZE = 160;
+const UNIFORMS_SIZE = 144;
 
 /** The pipelines common to the 3D views of a device. */
 export class VolumeShaders {
@@ -52,7 +51,6 @@ export class VolumeShaders {
         lightingShaders,
         surfaceShaders,
         tissueShaders,
-        pathTracingShaders,
         textureShaders,
       ].join('\n'),
       label: 'Volume shaders',

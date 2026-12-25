@@ -3,15 +3,14 @@
 
 struct Uniforms {
   origin: vec3f, pixelSize: f32,
-  right: vec3f, frame: f32,
+  right: vec3f, depth: f32,
   down: vec3f, mode: f32,
-  direction: vec3f, isMoving: f32,
+  direction: vec3f, unitMm: f32, // Real size of a unit
   dimensions: vec3f, scale: f32,
   spacing: vec3f, exposure: f32,
   up: vec3f, top: f32, // Vertical axis of the body and height of its ends
   lightDirection: vec3f, bottom: f32,
-  outputSize: vec2f, depth: f32, aperture: f32,
-  focus: f32, bloodHU: f32, bloodLevel: f32, unitMm: f32, // Real size of a unit
+  outputSize: vec2f, bloodHU: f32, bloodLevel: f32,
 }
 
 @group(0) @binding(0) var<uniform> U: Uniforms;
@@ -30,7 +29,6 @@ const MODE_VESSELS = 2;
 const MODE_LAYERS = 3;
 const MODE_PEEL = 4;
 const MODE_CUT = 5;
-const MODE_TISSUES = 6;
 
 const BRICK_SIZE = 8.0;
 const MAX_DEPTH_MM = 64.0; // Same value as in constants.ts
@@ -38,17 +36,20 @@ const PI = 3.14159265;
 
 struct VertexOutput {
   @builtin(position) position: vec4f,
-  @location(0) @interpolate(flat) slice: u32,
+  @location(0) @interpolate(flat) index: u32, // Sample of an image, or slice of a texture
 }
 
 @vertex
 fn fullscreen(
   @builtin(vertex_index) vertex: u32,
-  @builtin(instance_index) slice: u32,
+  @builtin(instance_index) index: u32,
 ) -> VertexOutput {
   let corner = vec2f(f32((vertex << 1u) & 2u), f32(vertex & 2u));
-  return VertexOutput(vec4f(corner * 2.0 - 1.0, 0.0, 1.0), slice);
+  return VertexOutput(vec4f(corner * 2.0 - 1.0, 0.0, 1.0), index);
 }
+
+// Set by the views, which are averaged over several samples
+var<private> sampleIndex = 0.0;
 
 fn isMode(mode: i32) -> bool {
   return i32(U.mode) == mode;
@@ -169,11 +170,11 @@ fn random(state: ptr<function, u32>) -> f32 {
   return f32((word >> 22u) ^ word) / 4294967296.0;
 }
 
-// Another sequence for each pixel and each frame
+// Another sequence for each pixel and each sample
 fn createRandomState(position: vec4f) -> u32 {
   var state = u32(position.x) + u32(position.y) * 65536u;
   _ = random(&state);
-  state += u32(U.frame) * 26699u;
+  state += u32(sampleIndex) * 26699u;
   _ = random(&state);
   return state;
 }
@@ -185,9 +186,9 @@ fn getRandomOffset(state: ptr<function, u32>) -> vec3f {
   return a + vec3f(random(state), random(state), random(state)) - 1.0;
 }
 
-// Even over the pixels, then over the frames
+// Even over the pixels, then over the samples
 fn getDither(position: vec4f) -> f32 {
-  return fract(dot(floor(position.xy), vec2f(0.7548777, 0.5698403)) + U.frame * 0.618034);
+  return fract(dot(floor(position.xy), vec2f(0.7548777, 0.5698403)) + sampleIndex * 0.618034);
 }
 
 fn getValueNoise(p: vec3f) -> f32 {
@@ -247,8 +248,8 @@ fn getScreenPoint(position: vec2f) -> vec3f {
 }
 
 fn createPrimaryRay(position: vec4f) -> Ray {
-  // Another point of the pixel for each frame, for antialiasing
-  let offset = fract(U.frame * vec2f(0.7548777, 0.5698403) + 0.5) - 0.5;
+  // Another point of the pixel for each sample, for antialiasing
+  let offset = fract(sampleIndex * vec2f(0.7548777, 0.5698403) + 0.5) - 0.5;
   return createRay(getScreenPoint(position.xy + offset), U.direction);
 }
 
@@ -264,17 +265,12 @@ fn getBrickExit(p: vec3f, direction: vec3f) -> f32 {
   return max(min(t.x, min(t.y, t.z)), 0.0) + 0.02;
 }
 
-fn getLuminance(color: vec3f) -> f32 {
-  return dot(color, vec3f(0.2126, 0.7152, 0.0722));
-}
-
-// The mean of the frames, and the one of their squared luminance
 fn accumulate(position: vec4f, color: vec3f) -> vec4f {
-  let current = vec4f(color, pow(getLuminance(color), 2.0));
-  if (U.frame < 1.0) {
+  let current = vec4f(color, 1.0);
+  if (sampleIndex < 1.0) {
     return current;
   }
   return mix(
-    textureLoad(previousTexture, vec2i(position.xy), 0), current, 1.0 / (U.frame + 1.0),
+    textureLoad(previousTexture, vec2i(position.xy), 0), current, 1.0 / (sampleIndex + 1.0),
   );
 }

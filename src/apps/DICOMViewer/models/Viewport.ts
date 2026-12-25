@@ -25,7 +25,6 @@ export class Viewport extends Renderable implements CoordinateSpace {
   declare camera: Camera;
   declare dataset: Dataset;
   depth = 0; // See DEPTHS
-  draft = false;
   height = 0;
   lutComponents?: LUTComponent[] = undefined; // Value needed to be decorated by Renderable
   declare viewType: ViewType;

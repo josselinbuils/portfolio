@@ -18,7 +18,6 @@ export const MODES = {
   layers: 3,
   peel: 4,
   skin: 1,
-  tissues: 6,
   vessels: 2,
 };
 
@@ -27,9 +26,7 @@ export type VolumeView = {
   /** The image is shown as it is without this. */
   exposure?: number;
   mode: number;
-  /** While the camera moves, for the views that are too slow for it. */
-  movingView?: VolumeView;
-  /** Images averaged once the camera is still. */
+  /** Images averaged to smooth the edges and the shadows. */
   samples: number;
 };
 
@@ -42,20 +39,10 @@ export const VOLUME_VIEWS: Partial<Record<ViewType, VolumeView>> = {
     mode: MODES.bones,
     samples: 16,
   },
-  layers: {
-    entryPoint: 'pathTracing',
-    exposure: 1,
-    mode: MODES.layers,
-    movingView: surfaces(MODES.layers),
-    samples: 256,
-  },
+  layers: surfaces(MODES.layers),
   peel: surfaces(MODES.peel),
   skin: surfaces(MODES.skin),
-  tissues: {
-    entryPoint: 'tissues',
-    mode: MODES.tissues,
-    samples: 32,
-  },
+  tissues: { entryPoint: 'tissues', mode: MODES.bones, samples: 32 },
   vessels: surfaces(MODES.vessels),
   xray: { entryPoint: 'xray', mode: MODES.bones, samples: 16 },
 };

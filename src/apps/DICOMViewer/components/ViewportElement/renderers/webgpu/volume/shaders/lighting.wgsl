@@ -19,12 +19,12 @@ fn getEnvironment(direction: vec3f) -> vec3f {
   return sky + rim + fill;
 }
 
-// Another one for each pixel and each frame, hides the grid of the opacity texture
+// Another one for each pixel and each sample, hides the grid of the opacity texture
 var<private> coneJitter = 0.5;
 
 fn setConeJitter(position: vec4f) {
   // The triangle wave avoids a jump from the end to the start of the sequence
-  let sequence = f32(reverseBits(u32(U.frame))) / 4294967296.0;
+  let sequence = f32(reverseBits(u32(sampleIndex))) / 4294967296.0;
   let offset = dot(floor(position.yx), vec2f(0.7548777, 0.5698403));
   coneJitter = abs(2.0 * fract(offset + sequence) - 1.0);
 }

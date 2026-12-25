@@ -8,35 +8,34 @@ import {
   releaseSharedResources,
 } from '../utils/sharedResources';
 import { MODES, VOLUME_VIEWS, type VolumeView } from './constants';
-import { getSamplingPlan, type SamplingPlan } from './helpers/getSamplingPlan';
 import {
   type PreparedVolume,
   VolumePreparation,
 } from './helpers/VolumePreparation';
 import { type VolumeBindings } from './helpers/VolumeShaders';
 
-/** In several parts, in case the GPU is slow. */
-const FIRST_SAMPLE_PLAN = { bands: 8, scale: 1 };
-const FRAME_BUDGET_MS = 12;
+/** Beyond, a slow GPU would freeze the page, or be reset by the system. */
+const BAND_BUDGET_MS = 24;
+const FRAME_BUDGET_MS = 14;
 /** To the right of the camera, above it and behind it. */
 const LIGHT_POSITION = [-0.75, 0.75, 0.6];
-const MIN_MOVING_SCALE = 0.35;
-/** The path tracing is noisy: each image has these samples more than the last one. */
-const NOISY_SAMPLES_STEP = 8;
-/** The wheel and the sliders do not tell when they stop. */
-const SETTLE_DELAY_MS = 150;
+const MIN_SCALE = 0.35;
+/** Part of the image that is drawn first, to measure the speed of the GPU. */
+const TEST_BAND_COUNT = 8;
 
 type Drawing = {
-  /** Limits of the drawn part, from 0 to 1. */
-  bottom: number;
-  isMoving: boolean;
+  /** The image is drawn at once, or split into horizontal bands. */
+  band: number;
+  bandCount: number;
   isShown: boolean;
-  scale: number;
-  top: number;
+  sampleCount: number;
   view: VolumeView;
 };
 
-/** Draws the 3D views, better and better once the camera is still. */
+/**
+ * Draws the 3D views. Each frame averages all the samples that the GPU can draw in
+ * time, and the next frames add theirs as long as nothing changes.
+ */
 export class WebGPUVolumeRenderer implements Renderer {
   isConverging = false;
 
@@ -44,20 +43,19 @@ export class WebGPUVolumeRenderer implements Renderer {
   private context?: GPUCanvasContext;
   private dataset?: Dataset;
   private device?: GPUDevice;
+  /** Of the bands of the current sample. */
+  private drawingTime = 0;
   private hasChanged = true;
   /** The mean of the samples, and the previous one that it is computed from. */
   private images: GPUTexture[] = [];
-  private isBlank = true;
-  private lastChangeTime = -Infinity;
-  private movingScale = 0.6;
-  /** Unknown until a sample has been measured. */
-  private plan?: SamplingPlan;
   private sample = 0;
-  private sampleTime = 0;
+  /** At full size, unknown until the GPU has been tested. */
+  private sampleTime?: number;
+  /** Size of the image, only reduced to follow the movements on a slow GPU. */
+  private scale = 1;
   private uniforms?: GPUBuffer;
   private unsubscribeToViewport?: () => void;
   private volume?: PreparedVolume;
-  private wasDraft = false;
 
   constructor(private canvas: HTMLCanvasElement) {}
 
@@ -69,8 +67,8 @@ export class WebGPUVolumeRenderer implements Renderer {
     if (this.dataset !== undefined) {
       releaseSharedResources(this.dataset);
     }
+    this.finish();
     delete this.device;
-    this.isConverging = false;
   }
 
   async init(
@@ -92,15 +90,12 @@ export class WebGPUVolumeRenderer implements Renderer {
     }
 
     const { shaders } = this.volume;
-    const view = VOLUME_VIEWS[viewport.viewType]!;
+    const { entryPoint } = VOLUME_VIEWS[viewport.viewType]!;
 
     await Promise.all([
       shaders.loadPipelines('bgra8unorm', ['present']),
       shaders.loadPipelines('r8unorm', ['downsample', 'opacity']),
-      shaders.loadPipelines('rgba32float', [
-        view.entryPoint,
-        ...(view.movingView ? [view.movingView.entryPoint, 'denoise'] : []),
-      ]),
+      shaders.loadPipelines('rgba32float', [entryPoint]),
     ]);
 
     this.uniforms = shaders.createUniforms();
@@ -116,46 +111,47 @@ export class WebGPUVolumeRenderer implements Renderer {
     if (this.device === undefined || view === undefined) {
       return;
     }
+    const endTime = performance.now() + FRAME_BUDGET_MS;
+    const volume = this.volume!;
 
-    const { draft } = viewport;
-    const { hasChanged } = this;
-    const time = performance.now();
+    this.isConverging = true;
 
-    if (hasChanged) {
-      this.hasChanged = false;
-      this.resizeImages(viewport);
-      this.lastChangeTime =
-        this.isBlank || (this.wasDraft && !draft) ? -Infinity : time;
-      this.wasDraft = draft;
-      this.restart();
+    // What the user moves does not wait
+    if (this.hasChanged && this.sampleTime !== undefined) {
+      volume.activeRenderer = this;
     }
+    volume.activeRenderer ??= this;
 
-    if (
-      draft ||
-      time - this.lastChangeTime < SETTLE_DELAY_MS ||
-      (this.isBlank && view.movingView !== undefined)
-    ) {
-      this.isConverging = !draft;
-
-      if (hasChanged) {
-        await this.renderMovingImage(viewport, view.movingView ?? view);
-      }
+    if (volume.activeRenderer !== this) {
       return;
     }
 
+    if (this.hasChanged || this.scale < 1) {
+      this.scale = this.hasChanged ? this.getMovingScale() : 1;
+      this.hasChanged = false;
+      this.band = 0;
+      this.drawingTime = 0;
+      this.sample = 0;
+      this.resizeImages(viewport);
+    }
+
     do {
-      await this.renderBand(viewport, view);
-    } while (
+      await this.renderSamples(viewport, view, endTime);
+    } while (this.canRenderMore(endTime));
+  }
+
+  private canRenderMore(endTime: number): boolean {
+    return (
       this.isConverging &&
       !this.hasChanged &&
-      performance.now() - time < FRAME_BUDGET_MS
+      performance.now() + this.sampleTime! < endTime
     );
   }
 
   /** The camera, in the space of the shaders. */
   private computeUniforms(
     viewport: Viewport,
-    { isMoving, scale, view }: Drawing,
+    view: VolumeView,
   ): Float32Array<ArrayBuffer> {
     const { camera, dataset, depth, height, width } = viewport;
     const volume = dataset.volume!;
@@ -165,7 +161,6 @@ export class WebGPUVolumeRenderer implements Renderer {
     const rotate = (vector: number[]) =>
       orientation.map((axis) => V(axis).dot(vector));
 
-    const direction = camera.getDirection();
     const [right, down, front] = camera.getWorldBasis().map(rotate);
     const origin = V(viewport.getWorldOrigin()).sub(firstVoxelCenter);
     const lightDirection = [right, V(down).neg(), V(front).neg()]
@@ -183,13 +178,13 @@ export class WebGPUVolumeRenderer implements Renderer {
       ...V(rotate(origin)).scale(volumeScale),
       (camera.fieldOfView / height) * volumeScale,
       ...right,
-      isMoving ? 0 : this.sample,
+      depth,
       ...down,
       view.mode,
       ...front,
-      isMoving ? 1 : 0,
+      1 / volumeScale,
       ...dimensionsVoxels,
-      scale,
+      this.scale,
       ...spacing,
       view.exposure ?? 0,
       ...up,
@@ -198,13 +193,8 @@ export class WebGPUVolumeRenderer implements Renderer {
       bottom,
       width,
       height,
-      depth,
-      // The lens of the path tracing, focused on the center of the volume
-      camera.fieldOfView * volumeScale * 0.005,
-      (volume.getOrientedDimensionMm(direction) / 2) * volumeScale,
       vessels?.minHU ?? 0,
       vessels?.level ?? 0,
-      1 / volumeScale,
     ]);
   }
 
@@ -214,18 +204,18 @@ export class WebGPUVolumeRenderer implements Renderer {
     return context;
   }
 
-  /** Draws a part of a sample, and gives the time that it took. */
-  private async draw(viewport: Viewport, drawing: Drawing): Promise<number> {
-    const { bottom, isShown, scale, top, view } = drawing;
+  /** Gives the time that it took. */
+  private async draw(
+    viewport: Viewport,
+    { band, bandCount, isShown, sampleCount, view }: Drawing,
+  ): Promise<number> {
     const { shaders, ...textures } = this.volume!;
     const { queue } = this.device!;
-    const [image, otherImage] = [0, 1].map(
-      (offset) => this.images[(this.sample + offset) % 2],
-    );
-    const width = Math.floor(viewport.width * scale);
-    const height = Math.floor(viewport.height * scale);
-    const firstLine = Math.round(height * top);
-    const lineCount = Math.round(height * bottom) - firstLine;
+    const width = Math.floor(viewport.width * this.scale);
+    const height = Math.floor(viewport.height * this.scale);
+    const firstLine = Math.round((height * band) / bandCount);
+    const lastLine = Math.round((height * (band + 1)) / bandCount);
+    const endSample = this.sample + sampleCount;
     const bindings: VolumeBindings = {
       bricks: textures.bricks.createView(),
       depth: textures.depth.createView(),
@@ -236,8 +226,8 @@ export class WebGPUVolumeRenderer implements Renderer {
     const encoder = this.device!.createCommandEncoder();
     const startPass = (
       entryPoint: string,
-      source: GPUTexture,
       target: GPUTexture,
+      previous: GPUTexture,
       loadOp: GPULoadOp = 'clear',
     ) => {
       const pass = encoder.beginRenderPass({
@@ -251,48 +241,38 @@ export class WebGPUVolumeRenderer implements Renderer {
         shaders.createBindGroup({
           ...bindings,
           opacity: textures.opacity.createView(),
-          previous: source.createView(),
+          previous: previous.createView(),
         }),
       );
       return pass;
     };
 
-    queue.writeBuffer(
-      this.uniforms!,
-      0,
-      this.computeUniforms(viewport, drawing),
-    );
+    queue.writeBuffer(this.uniforms!, 0, this.computeUniforms(viewport, view));
     this.drawOpacity(encoder, viewport, view, bindings);
 
-    const pass = startPass(
-      view.entryPoint,
-      otherImage,
-      image,
-      top === 0 ? 'clear' : 'load',
-    );
-    pass.setScissorRect(0, firstLine, width, lineCount);
-    pass.draw(3);
-    pass.end();
+    for (let sample = this.sample; sample < endSample; sample++) {
+      const pass = startPass(
+        view.entryPoint,
+        this.images[sample % 2],
+        this.images[(sample + 1) % 2],
+        band === 0 ? 'clear' : 'load',
+      );
+      pass.setScissorRect(0, firstLine, width, lastLine - firstLine);
+      pass.draw(3, 1, 0, sample);
+      pass.end();
+    }
 
     if (isShown) {
       // Not in `init`, as another renderer may use the canvas by then
       this.context ??= this.configureCanvas();
 
-      if (view.movingView !== undefined) {
-        // The next sample overwrites the other image anyway
-        const denoisePass = startPass('denoise', image, otherImage);
-        denoisePass.setScissorRect(0, 0, width, height);
-        denoisePass.draw(3);
-        denoisePass.end();
-      }
-      const presentPass = startPass(
+      const pass = startPass(
         'present',
-        view.movingView === undefined ? image : otherImage,
         this.context.getCurrentTexture(),
+        this.images[(endSample - 1) % 2],
       );
-      presentPass.draw(3);
-      presentPass.end();
-      this.isBlank = false;
+      pass.draw(3);
+      pass.end();
     }
 
     const startTime = performance.now();
@@ -313,76 +293,80 @@ export class WebGPUVolumeRenderer implements Renderer {
     const hasDepth = mode === MODES.cut || mode === MODES.peel;
     const key = `${mode}-${hasDepth ? depth : ''}`;
 
-    if (
-      key !== volume.opacityKey &&
-      ['surfaces', 'tissues'].includes(entryPoint)
-    ) {
+    if (key !== volume.opacityKey && entryPoint === 'surfaces') {
       volume.opacityKey = key;
       volume.shaders.drawSlices(encoder, 'opacity', volume.opacity, bindings);
       volume.shaders.generateMipmaps(encoder, volume.opacity);
     }
   }
 
-  /** A sample is drawn in several parts, which leaves time for the page. */
-  private async renderBand(
+  /** Lets the other views use the GPU. */
+  private finish(): void {
+    this.isConverging = false;
+
+    if (this.volume?.activeRenderer === this) {
+      delete this.volume.activeRenderer;
+    }
+  }
+
+  private getMovingScale(): number {
+    const { sampleTime = 0 } = this;
+    return sampleTime > FRAME_BUDGET_MS
+      ? Math.max(MIN_SCALE, Math.sqrt(FRAME_BUDGET_MS / sampleTime))
+      : 1;
+  }
+
+  /** Draws as many samples as possible before the given time, or a part of one. */
+  private async renderSamples(
     viewport: Viewport,
     view: VolumeView,
+    endTime: number,
   ): Promise<void> {
-    const { bands, scale } = this.plan ?? FIRST_SAMPLE_PLAN;
-    const isLastBand = this.band === bands - 1;
-    const time = await this.draw(viewport, {
-      bottom: (this.band + 1) / bands,
-      isMoving: false,
-      isShown:
-        isLastBand &&
-        (view.movingView === undefined ||
-          (this.sample + 1) % NOISY_SAMPLES_STEP === 0),
-      scale,
-      top: this.band / bands,
+    const { band, sampleTime, scale } = this;
+
+    if (sampleTime === undefined) {
+      const testTime = await this.draw(viewport, {
+        band: TEST_BAND_COUNT / 2,
+        bandCount: TEST_BAND_COUNT,
+        isShown: false,
+        sampleCount: 1,
+        view,
+      });
+      this.sampleTime = testTime * TEST_BAND_COUNT;
+      return;
+    }
+    // A moving image is small enough to be drawn at once
+    const bandCount = scale < 1 ? 1 : Math.ceil(sampleTime / BAND_BUDGET_MS);
+    const isShown = band === bandCount - 1;
+    const sampleCount = Math.min(
+      view.samples - this.sample,
+      Math.max(1, Math.floor((endTime - performance.now()) / sampleTime)),
+    );
+
+    this.drawingTime += await this.draw(viewport, {
+      band,
+      bandCount,
+      isShown,
+      sampleCount,
       view,
     });
 
-    this.sampleTime += time;
-    this.isConverging = true;
-
-    if (!isLastBand) {
+    if (!isShown) {
       this.band++;
       return;
     }
+    const measuredTime = this.drawingTime / sampleCount / scale ** 2;
+    // An idle GPU needs a few frames to reach its full speed
+    this.sampleTime =
+      sampleTime +
+      (measuredTime - sampleTime) * (measuredTime > sampleTime ? 0.1 : 0.5);
     this.band = 0;
-    this.sample++;
+    this.drawingTime = 0;
+    this.sample += sampleCount;
 
-    const plan = getSamplingPlan(this.sampleTime / scale ** 2, view.samples);
-    this.sampleTime = 0;
-
-    if (this.plan === undefined && plan.scale < 1) {
-      this.sample = 0;
-      this.plan = plan;
-    } else {
-      this.plan = { ...plan, scale };
+    if (this.sample >= view.samples && !this.hasChanged) {
+      this.finish();
     }
-    this.isConverging = this.sample < plan.samples;
-  }
-
-  private async renderMovingImage(
-    viewport: Viewport,
-    view: VolumeView,
-  ): Promise<void> {
-    const time = await this.draw(viewport, {
-      bottom: 1,
-      isMoving: true,
-      isShown: true,
-      scale: this.movingScale,
-      top: 0,
-      view,
-    });
-
-    // Slowly, as the time also depends on the angle
-    const ratio = Math.sqrt(FRAME_BUDGET_MS / time);
-    this.movingScale = Math.max(
-      MIN_MOVING_SCALE,
-      Math.min(1, this.movingScale * Math.max(0.85, Math.min(1.08, ratio))),
-    );
   }
 
   private resizeImages({ height, width }: Viewport): void {
@@ -398,13 +382,5 @@ export class WebGPUVolumeRenderer implements Renderer {
           GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
       }),
     );
-    this.isBlank = true;
-  }
-
-  private restart(): void {
-    this.band = 0;
-    this.sample = 0;
-    this.sampleTime = 0;
-    delete this.plan;
   }
 }

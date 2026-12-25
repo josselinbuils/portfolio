@@ -29,14 +29,10 @@ export function startTool(
   const { signal } = abortController;
   const start = typeof tool === 'function' ? tool : starters[tool];
 
-  const upListener = () => {
-    abortController.abort();
-    viewport.draft = false;
-  };
+  const upListener = () => abortController.abort();
   window.addEventListener('pointerup', upListener, { signal });
   window.addEventListener('pointercancel', upListener, { signal });
 
-  viewport.draft = true;
   window.addEventListener('pointermove', start(viewport, downEvent), {
     signal,
   });
