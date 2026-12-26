@@ -66,6 +66,14 @@ export class AudioController {
     void this.audioContext.close();
   }
 
+  /** In seconds, undefined until the duration is known. */
+  getPosition = (): MediaPositionState | undefined => {
+    const { currentTime, duration } = this.audioElement;
+    return duration
+      ? { duration, position: Math.min(currentTime, duration) }
+      : undefined;
+  };
+
   /** @returns 0 -> 1 */
   getProgress = (): number =>
     this.audioElement.currentTime / this.audioElement.duration || 0;
@@ -93,27 +101,39 @@ export class AudioController {
 
   prev = (): void => this.skip(-1);
 
+  seekBy = (seconds: number): void =>
+    this.seekTo(this.audioElement.currentTime + seconds);
+
+  /** Stops a second before the end, where the next music would start. */
+  seekTo = (seconds: number): void => {
+    const { duration } = this.audioElement;
+
+    if (!Number.isNaN(duration)) {
+      this.audioElement.currentTime = Math.min(
+        Math.max(seconds, 0),
+        duration - 1,
+      );
+    }
+  };
+
   /**
    * @param value 0 -> 1
    */
-  setCurrentTime = (value: number): void => {
-    const { duration } = this.audioElement;
-
-    if (Number.isNaN(duration)) {
-      return;
-    }
-
-    this.audioElement.currentTime = Math.min(
-      Math.round(value * duration),
-      duration - 1,
-    );
-  };
+  setCurrentTime = (value: number): void =>
+    this.seekTo(value * this.audioElement.duration);
 
   setPlaylist = (playlist: Music[]): void => {
     if (playlist !== this.playlist) {
       this.playlist = playlist;
       this.fillQueue();
     }
+  };
+
+  /**
+   * @param volume 0 -> 1
+   */
+  setVolume = (volume: number): void => {
+    this.audioElement.volume = volume;
   };
 
   togglePlay = (): void => {

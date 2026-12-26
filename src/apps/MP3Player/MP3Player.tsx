@@ -38,7 +38,7 @@ const MP3Player: WindowComponent = ({ windowRef, ...injectedWindowProps }) => {
       <AudioProvider>
         <div className={cn(baseClasses.player, classes.player)}>
           <Display classes={classes} />
-          <Controls classes={classes} />
+          <Controls active={injectedWindowProps.active} classes={classes} />
           <Stations
             activeMusicList={activeMusicList}
             classes={classes}

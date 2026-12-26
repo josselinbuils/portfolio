@@ -52,8 +52,8 @@
   flex: 1;
 }
 
-/* Laid over the seek bar drawn by the design */
-.player input {
+/* Laid over the sliders drawn by the design */
+.player input[type='range'] {
   position: absolute;
   z-index: 1;
   width: 100%;
@@ -61,6 +61,16 @@
   margin: 0;
   opacity: 0;
   inset: 0;
+}
+
+.volume {
+  display: flex;
+  align-items: center;
+}
+
+:where(.volume > div) {
+  flex: 1;
+  height: 2.4rem;
 }
 
 .failure {

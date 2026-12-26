@@ -3,6 +3,7 @@ import { type PropsWithChildren } from 'preact/compat';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 
 import { AudioController, type AudioState } from './AudioController';
+import { useMediaSession } from './hooks/useMediaSession';
 
 export const AudioContext = createContext<{
   audioController: AudioController | undefined;
@@ -26,6 +27,8 @@ export const AudioProvider: FunctionComponent<PropsWithChildren> = ({
       audioController.clear();
     };
   }, [audioController]);
+
+  useMediaSession(audioController, audioState);
 
   const value = useMemo(
     () => ({ audioController, audioState }),

@@ -352,10 +352,14 @@
 }
 
 .seekBar {
-  position: relative;
   grid-area: 3 / 1 / 4 / 3;
   margin-top: 1.4rem;
   margin-bottom: -1.4rem;
+}
+
+.seekBar,
+.level {
+  position: relative;
 
   &::before {
     position: absolute;
@@ -502,6 +506,21 @@
 
 .repeat {
   margin-left: 1.4rem;
+}
+
+/* On the right of the clock */
+.volume {
+  position: absolute;
+  top: 9.7rem;
+  right: 40.6rem;
+  width: 16rem;
+  gap: 1rem;
+}
+
+.mute {
+  width: 2.8rem;
+  height: 2.8rem;
+  border-radius: 50%;
 }
 
 .stations {
@@ -699,6 +718,13 @@
 
   .repeat {
     order: 1;
+  }
+
+  .volume {
+    position: static;
+    order: 1;
+    width: 13rem;
+    margin-left: 1.4rem;
   }
 
   .stations {

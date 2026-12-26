@@ -7,14 +7,36 @@ import { type FunctionComponent } from 'preact';
 import { use } from 'preact/compat';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
+import { useKeyMap } from '@/platform/hooks/useKeyMap';
 
 import { type Design } from '../interfaces/Design';
 import { AudioContext } from './AudioProvider/AudioProvider';
+import { Volume } from './Volume';
 
-export type ControlsProps = Pick<Design, 'classes'>;
+export type ControlsProps = Pick<Design, 'classes'> & { active: boolean };
 
-export const Controls: FunctionComponent<ControlsProps> = ({ classes }) => {
+export const Controls: FunctionComponent<ControlsProps> = ({
+  active,
+  classes,
+}) => {
   const { audioController, audioState } = use(AudioContext);
+
+  useKeyMap(
+    {
+      ' ': ({ repeat, target }) => {
+        // They use the key themselves, unlike the sliders
+        if (
+          (target as Element).matches('button, input:not([type=range]), select')
+        ) {
+          return false;
+        }
+        if (!repeat) {
+          audioController?.togglePlay();
+        }
+      },
+    },
+    active,
+  );
 
   if (audioController === undefined || audioState === undefined) {
     return null;
@@ -71,6 +93,7 @@ export const Controls: FunctionComponent<ControlsProps> = ({ classes }) => {
       >
         Repeat
       </button>
+      <Volume classes={classes} />
     </div>
   );
 };

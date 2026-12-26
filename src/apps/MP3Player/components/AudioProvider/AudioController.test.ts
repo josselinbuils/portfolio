@@ -5,6 +5,8 @@ import { AudioController, type AudioState } from './AudioController';
 
 describe('AudioController', () => {
   class FakeAudio extends EventTarget {
+    currentTime = 0;
+    duration = Number.NaN;
     paused = true;
     src = '';
     constructor() {
@@ -23,7 +25,7 @@ describe('AudioController', () => {
     }
   }
 
-  let audio: EventTarget;
+  let audio: FakeAudio;
   let controller: AudioController;
 
   function createPlaylist(): Music[] {
@@ -130,6 +132,18 @@ describe('AudioController', () => {
       paused: true,
     });
     expect(getId()).toBe('e');
+  });
+
+  it('moves in the music, without leaving it', () => {
+    function seekBy(seconds: number): number {
+      controller.seekBy(seconds);
+      return audio.currentTime;
+    }
+
+    expect(seekBy(5)).toBe(0);
+    audio.duration = 20.5;
+
+    expect([5, 5, -5, -50, 50].map(seekBy)).toEqual([5, 10, 5, 0, 19.5]);
   });
 
   it('does not skip once paused', () => {

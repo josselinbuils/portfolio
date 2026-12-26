@@ -6,10 +6,18 @@ import { type FunctionComponent } from 'preact';
 import { use } from 'preact/compat';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
+import { getKeyFromEvent } from '@/platform/utils/keys';
 
 import { type Design } from '../interfaces/Design';
 import { AudioContext } from './AudioProvider/AudioProvider';
 import { Visualizer } from './Visualizer/Visualizer';
+
+const SEEK_STEPS_S: Record<string, number> = {
+  ArrowDown: -5,
+  ArrowLeft: -5,
+  ArrowRight: 5,
+  ArrowUp: 5,
+};
 
 export type DisplayProps = Pick<Design, 'classes'>;
 
@@ -65,12 +73,23 @@ export const Display: FunctionComponent<DisplayProps> = ({ classes }) => {
       <div className={classes.seekBar} style={{ '--progress': progress / 100 }}>
         <input
           aria-label="Seek"
+          aria-valuetext={
+            currentMusic && `${currentTime} of ${currentMusic.duration}`
+          }
           disabled={currentMusic === undefined}
           max={100}
           min={0}
           onInput={({ currentTarget }) =>
             audioController.setCurrentTime(currentTarget.valueAsNumber / 100)
           }
+          onKeyDown={(event) => {
+            const key = getKeyFromEvent(event);
+
+            if (key in SEEK_STEPS_S) {
+              event.preventDefault();
+              audioController.seekBy(SEEK_STEPS_S[key]);
+            }
+          }}
           step={0.1}
           type="range"
           value={progress}
