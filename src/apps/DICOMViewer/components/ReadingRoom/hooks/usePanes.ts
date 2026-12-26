@@ -3,7 +3,7 @@ import { useLayoutEffect, useReducer, useState } from 'preact/hooks';
 import { type ViewType } from '../../../interfaces/ViewType';
 import { Viewport } from '../../../models/Viewport';
 import { V } from '../../../utils/math/Vector';
-import { moveToPosition } from '../../../utils/slices';
+import { getPoint, moveToPosition } from '../../../utils/slices';
 
 const SHARED_PROPERTIES: string[] = [
   'lutComponents',
@@ -51,8 +51,8 @@ function createPanes(viewport: Viewport): Viewport[] {
   if (viewport.viewType !== 'oblique') {
     return [viewport];
   }
-  const { camera, dataset, lutComponents, windowCenter, windowWidth } =
-    viewport;
+  const { dataset, lutComponents, windowCenter, windowWidth } = viewport;
+  const point = getPoint(viewport);
   const planes = (['axial', 'coronal', 'sagittal'] satisfies ViewType[]).map(
     (viewType) =>
       Viewport.create(dataset, viewType).clone({
@@ -63,7 +63,7 @@ function createPanes(viewport: Viewport): Viewport[] {
   );
 
   for (const plane of planes) {
-    moveToPosition(plane, V(camera.lookPoint).dot(plane.camera.getDirection()));
+    moveToPosition(plane, V(point).dot(plane.camera.getDirection()));
   }
   return [viewport, ...planes];
 }

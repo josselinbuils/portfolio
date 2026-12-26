@@ -27,6 +27,7 @@ export class Viewport extends Renderable implements CoordinateSpace {
   depth = 0; // See DEPTHS
   height = 0;
   lutComponents?: LUTComponent[] = undefined; // Value needed to be decorated by Renderable
+  declare point?: number[]; // See getPoint()
   declare viewType: ViewType;
   width = 0;
   windowCenter = 30;
@@ -76,6 +77,7 @@ export class Viewport extends Renderable implements CoordinateSpace {
       depth,
       height,
       lutComponents,
+      point,
       viewType,
       width,
       windowCenter,
@@ -88,6 +90,7 @@ export class Viewport extends Renderable implements CoordinateSpace {
       depth,
       height,
       lutComponents,
+      point,
       viewType,
       width,
       windowCenter,

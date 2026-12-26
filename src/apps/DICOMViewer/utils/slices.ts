@@ -1,10 +1,28 @@
 import { type Viewport } from '../models/Viewport';
 import { V } from './math/Vector';
 
+const PAN_LIMIT = 0.02; // In heights of the viewport
+
 export type Slices = {
   count: number;
   index: number;
 };
+
+/**
+ * The point looked at: the center of the viewport once the image is panned,
+ * otherwise the point kept from the other slices, brought to this one.
+ */
+export function getPoint({ camera, dataset, point }: Viewport): number[] {
+  const { fieldOfView, lookPoint } = camera;
+  const direction = camera.getDirection();
+  const pan = V(lookPoint).sub(dataset.volume!.center).cross(direction).norm();
+
+  if (point === undefined || pan > PAN_LIMIT * fieldOfView) {
+    return lookPoint;
+  }
+  const distance = V(lookPoint).sub(point).dot(direction);
+  return V(point).add(V(direction).scale(distance));
+}
 
 /** Slices crossed when moving along the direction of the camera. */
 export function getSlices(viewport: Viewport): Slices {

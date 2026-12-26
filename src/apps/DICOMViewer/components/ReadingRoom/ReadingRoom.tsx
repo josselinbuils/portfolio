@@ -23,6 +23,7 @@ import { Contrast } from './components/Contrast';
 import { Pane } from './components/Pane';
 import { Toolbox } from './components/Toolbox';
 import { getDatasetSummary } from './helpers/getDatasetSummary';
+import { getCrossing } from './helpers/planes';
 import { usePanes } from './hooks/usePanes';
 import classes from './ReadingRoom.module.css';
 
@@ -73,7 +74,11 @@ export const ReadingRoom: FunctionComponent<LayoutProps> = ({
     onViewportChange(
       isLinked && newViewType === viewType
         ? firstPane
-        : switchViewType(viewport, newViewType),
+        : switchViewType(
+            firstPane,
+            newViewType,
+            isLinked ? getCrossing(panes.slice(1)) : undefined,
+          ),
     );
   }
 
@@ -93,7 +98,10 @@ export const ReadingRoom: FunctionComponent<LayoutProps> = ({
           >
             <button
               aria-pressed={!isSlice}
-              onClick={() => isSlice && selectView('bones')}
+              onClick={() =>
+                isSlice &&
+                selectView(dataset.last3DViewport?.viewType ?? 'bones')
+              }
               type="button"
             >
               3D

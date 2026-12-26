@@ -39,12 +39,11 @@ export const ColorPalette: FunctionComponent<ColorPaletteProps> = ({
     if (!open) {
       return;
     }
-    const { lutComponents: initialLUTComponents } = viewport;
     // oxlint-disable-next-line react-hooks/immutability
     viewport.lutComponents = lutComponents;
 
     return () => {
-      viewport.lutComponents = initialLUTComponents;
+      viewport.lutComponents = undefined;
     };
   }, [lutComponents, open, viewport]);
 

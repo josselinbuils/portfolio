@@ -8,6 +8,7 @@ import { V } from '../utils/math/Vector';
 import { type DicomFrame } from './DicomFrame';
 import { type Frame } from './Frame';
 import { Model } from './Model';
+import { type Viewport } from './Viewport';
 import { type Volume } from './Volume';
 
 const MANDATORY_FIELDS: readonly (keyof Dataset)[] = ['frames', 'voxelSpacing'];
@@ -17,6 +18,10 @@ export class Dataset extends Model implements CoordinateSpace {
   /** Whether a contrast product shows the vessels, once the volume is analyzed. */
   hasContrast = false;
   declare is3D: boolean;
+  /** The one to go back to from a slice. */
+  declare last3DViewport?: Viewport;
+  /** What the slices share, kept while a 3D view is open. */
+  declare lastSliceProperties?: Partial<Viewport>;
   declare name: string;
   readonly onContrastUpdate = new Subject<void>();
   declare volume?: Volume;
