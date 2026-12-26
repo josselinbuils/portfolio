@@ -1,42 +1,47 @@
 .button {
-  font-size: 1.5rem;
-  float: left;
-  width: 3rem;
-  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.6rem;
+  height: 2.4rem;
   padding: 0;
   color: inherit;
   border: none;
+  border-radius: 0.6rem;
   outline: none;
   background: none;
 
-  &:hover,
-  &.active {
-    color: #f0f0f0 !important;
+  &:hover {
+    background: color-mix(in srgb, currentColor 14%, transparent);
   }
 
-  &.close:hover,
-  &.close.active {
-    background: #e20000;
+  &:active {
+    background: color-mix(in srgb, currentColor 26%, transparent);
   }
 
-  &.maximize:hover,
-  &.maximize.active,
-  &.minimize:hover,
-  &.minimize.active {
-    background: var(--primary-color);
+  &.close:hover {
+    color: white;
+    background: #d3302a;
   }
 
-  i {
-    font-size: 1.4rem;
-    line-height: 3rem;
+  &.close:active {
+    background: #a8211c;
+  }
+
+  svg {
+    width: 1.6rem;
+    height: 1.6rem;
   }
 }
 
 .buttons {
   position: absolute;
   top: 0;
-  left: 0;
+  left: 0.4rem;
+  display: flex;
+  align-items: center;
   height: var(--title-bar-height, 3rem);
+  gap: 0.2rem;
 }
 
 .content {
@@ -95,29 +100,15 @@
     cursor: default;
     user-select: none;
   }
-
-  .close {
-    border-top-left-radius: var(--radius-8);
-  }
 }
 
 .frozen {
   pointer-events: none;
 }
 
-:global(.keyboardFocused) .button {
-  &:focus {
-    color: #f0f0f0 !important;
-  }
-
-  &.close:focus {
-    background: #e20000;
-  }
-
-  &.maximize:focus,
-  &.minimize:focus {
-    background: var(--primary-color);
-  }
+:global(.keyboardFocused) .button:focus {
+  outline: 0.2rem solid currentColor;
+  outline-offset: -0.2rem;
 }
 
 /* The window buttons are useless on small screens but the content is not */

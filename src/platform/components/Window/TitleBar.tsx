@@ -1,13 +1,22 @@
-import { faMinus } from '@fortawesome/free-solid-svg-icons/faMinus';
-import { faPlus } from '@fortawesome/free-solid-svg-icons/faPlus';
-import { faTimes } from '@fortawesome/free-solid-svg-icons/faTimes';
 import cn from 'classnames';
-import { type ComponentChildren, type FunctionComponent } from 'preact';
+import {
+  type ComponentChildren,
+  type FunctionComponent,
+  type JSX,
+} from 'preact';
 
-import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
 import { useToolbar } from '@/platform/hooks/useToolbar';
 
 import classes from './TitleBar.module.css';
+
+const ICONS = {
+  close: 'M4 4l8 8M12 4l-8 8',
+  maximize:
+    'M5.5 3.5h5a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2z',
+  minimize: 'M3.5 8h9',
+  restore:
+    'M4.5 5.5h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zM6 2.5h5a2.5 2.5 0 0 1 2.5 2.5v5',
+};
 
 export type TitleBarProps = {
   className: string | undefined;
@@ -38,14 +47,7 @@ export const TitleBar: FunctionComponent<TitleBarProps> = ({
   const { className: toolbarClassName, ...otherToolbarProps } = toolbarProps;
 
   return (
-    <header
-      className={cn(
-        classes.titleBar,
-        toolbarClassName,
-        { [classes.maximized]: maximized },
-        className,
-      )}
-    >
+    <header className={cn(classes.titleBar, toolbarClassName, className)}>
       <div
         className={cn(classes.buttons, { [classes.frozen]: frozen })}
         {...otherToolbarProps}
@@ -57,26 +59,26 @@ export const TitleBar: FunctionComponent<TitleBarProps> = ({
           type="button"
           {...getToolProps<HTMLButtonElement>(`closeButton${title}`)}
         >
-          <FontAwesomeIcon icon={faTimes} />
+          {renderIcon('close')}
         </button>
         <button
           aria-label="minimize"
-          className={cn(classes.button, classes.minimize)}
+          className={classes.button}
           onClick={onMinimise}
           type="button"
           {...getToolProps<HTMLButtonElement>(`minimizeButton${title}`)}
         >
-          <FontAwesomeIcon icon={faMinus} />
+          {renderIcon('minimize')}
         </button>
         {showMaximizeButton && (
           <button
-            aria-label="maximize"
-            className={cn(classes.button, classes.maximize)}
+            aria-label={maximized ? 'restore' : 'maximize'}
+            className={classes.button}
             onClick={onToggleMaximize}
             type="button"
             {...getToolProps<HTMLButtonElement>(`toggleMaximizeButton${title}`)}
           >
-            <FontAwesomeIcon icon={faPlus} />
+            {renderIcon(maximized ? 'restore' : 'maximize')}
           </button>
         )}
       </div>
@@ -94,3 +96,19 @@ export const TitleBar: FunctionComponent<TitleBarProps> = ({
     </header>
   );
 };
+
+function renderIcon(name: keyof typeof ICONS): JSX.Element {
+  return (
+    <svg
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.4"
+      viewBox="0 0 16 16"
+    >
+      <path d={ICONS[name]} />
+    </svg>
+  );
+}

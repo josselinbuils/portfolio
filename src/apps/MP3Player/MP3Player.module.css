@@ -63,16 +63,20 @@
   inset: 0;
 }
 
-.titleBar {
-  > div {
-    display: flex;
-    align-items: center;
-  }
-}
-
 :where(.titleBar button) {
   padding: 0;
   border: none;
+}
+
+/* The window buttons keep the material of the design, but close which turns red */
+.titleBar [role='toolbar'] button:not(:first-child) {
+  &:hover {
+    opacity: 0.75;
+  }
+
+  &:active {
+    opacity: 0.55;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

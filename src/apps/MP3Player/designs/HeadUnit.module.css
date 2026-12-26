@@ -151,13 +151,9 @@
         border-radius: 0.5rem;
         box-shadow: var(--key-shadow);
 
-        &:not(:hover, :focus) {
+        &:not(:first-child:hover) {
           background: var(--key);
         }
-      }
-
-      svg {
-        font-size: 1.2rem;
       }
     }
 

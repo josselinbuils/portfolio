@@ -104,7 +104,7 @@
         border-radius: 50%;
         box-shadow: var(--jelly-shadow);
 
-        &:not(:hover, :focus) {
+        &:not(:first-child:hover) {
           background:
             radial-gradient(
               ellipse 36% 24% at 50% 22%,
@@ -113,10 +113,6 @@
             ),
             var(--jelly);
         }
-      }
-
-      svg {
-        font-size: 1.2rem;
       }
     }
 

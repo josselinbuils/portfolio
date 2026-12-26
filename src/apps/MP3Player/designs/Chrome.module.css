@@ -180,13 +180,9 @@
         border-radius: 50%;
         box-shadow: var(--bead-shadow);
 
-        &:not(:hover, :focus) {
+        &:not(:first-child:hover) {
           background: var(--bead);
         }
-      }
-
-      svg {
-        font-size: 1.2rem;
       }
     }
 
