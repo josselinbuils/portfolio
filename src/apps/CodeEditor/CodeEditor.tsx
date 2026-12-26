@@ -11,6 +11,7 @@ import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAweso
 import { useMenu } from '@/platform/components/Menu/useMenu';
 import { Window } from '@/platform/components/Window/Window';
 import { type WindowComponent } from '@/platform/components/Window/WindowComponent';
+import { useEventListener } from '@/platform/hooks/useEventListener';
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
 import { useList } from '@/platform/hooks/useList';
 import { useMemState } from '@/platform/hooks/useMemState';
@@ -46,6 +47,8 @@ import { highlightCode } from './utils/highlightCode/highlightCode';
 import { Sandbox } from './utils/sandbox/Sandbox';
 import { showShortcuts } from './utils/showShortcuts';
 
+const isSmallScreen = () => matchMedia('(max-width: 600px)').matches;
+
 const CodeEditor: WindowComponent = ({
   active,
   windowRef,
@@ -62,6 +65,7 @@ const CodeEditor: WindowComponent = ({
     y: 0,
   });
   const [chosenConsoleHeight, setChosenConsoleHeight] = useState<string>();
+  const [canShowPanel, setCanShowPanel] = useState(() => !isSmallScreen());
   const [gameLayout, setGameLayout] = useStoredState('code-editor-game-layout');
   const [positionToShow, setPositionToShow] = useState<CodePosition>();
   const [sandbox] = useState(() => new Sandbox());
@@ -74,7 +78,8 @@ const CodeEditor: WindowComponent = ({
   ) as EditorFile;
 
   const match = useMatch(activeFile, sandbox);
-  const isPanelDisplayed = match !== undefined && gameLayout === 'panel';
+  const isPanelDisplayed =
+    match !== undefined && canShowPanel && gameLayout === 'panel';
   const isMatchInConsole = match !== undefined && !isPanelDisplayed;
 
   const newFileMenuItems = SUPPORTED_LANGUAGES.map(({ label, language }) => ({
@@ -96,6 +101,8 @@ const CodeEditor: WindowComponent = ({
     void transpilePromise.then(setCodeToExec);
     return cancelTranspilePromise;
   }, [activeFile.language, code]);
+
+  useEventListener('resize', () => setCanShowPanel(!isSmallScreen()));
 
   useKeyMap({
     'CtrlCmd+O': () => open(undefined),
@@ -291,7 +298,7 @@ const CodeEditor: WindowComponent = ({
               onClick={showShortcuts}
               title="Show shortcuts"
             />
-            {match && (
+            {match && canShowPanel && (
               <ToolButton
                 icon={faTableColumns}
                 onClick={() =>

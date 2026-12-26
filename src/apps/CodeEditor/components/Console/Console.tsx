@@ -138,19 +138,21 @@ export const Console = ({
         {header}
         <div className={classes.body}>
           {children}
-          <div
-            className={cn(classes.side, {
-              [classes.withLogs]: logs.length > 0,
-            })}
-          >
-            {summary && <div className={classes.summary}>{summary}</div>}
-            <Logs
-              className={classes.logs}
-              logs={logs}
-              onShowPosition={onShowPosition}
-              placeholder={placeholder}
-              ref={logsElementRef}
-            />
+          <div className={classes.side}>
+            <div
+              className={cn(classes.sideContent, {
+                [classes.withLogs]: logs.length > 0,
+              })}
+            >
+              {summary && <div className={classes.summary}>{summary}</div>}
+              <Logs
+                className={classes.logs}
+                logs={logs}
+                onShowPosition={onShowPosition}
+                placeholder={placeholder}
+                ref={logsElementRef}
+              />
+            </div>
           </div>
         </div>
       </div>
