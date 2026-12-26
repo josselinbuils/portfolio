@@ -13,8 +13,8 @@ type DocumentProps = {
 
 const DESCRIPTION =
   "Hey, I'm Josselin, a full-stack JavaScript developer :) My portfolio is a desktop in the browser: a terminal, a " +
-  '3D CAD editor, a collaborative code editor, a 3D medical image viewer, a music player, a paint app, a Minitel, a ' +
-  'game and my blog.';
+  '3D CAD editor, a collaborative code editor, a 3D medical image viewer, a music player, a paint app, a Minitel ' +
+  'and a game.';
 // The sites that show the pictures keep them by address: new ones need a new version
 const IMAGES_VERSION = 2;
 const PERSON_ID = `${PROD_BASE_URL}/#person`;

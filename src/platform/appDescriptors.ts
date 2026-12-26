@@ -1,4 +1,3 @@
-import { BlogDescriptor } from '@/apps/Blog/BlogDescriptor';
 import { CADEditorDescriptor } from '@/apps/CADEditor/CADEditorDescriptor';
 import { CodeEditorDescriptor } from '@/apps/CodeEditor/CodeEditorDescriptor';
 import { DICOMViewerDescriptor } from '@/apps/DICOMViewer/DICOMViewerDescriptor';
@@ -10,7 +9,6 @@ import { TerminalDescriptor } from '@/apps/Terminal/TerminalDescriptor';
 
 export const APP_DESCRIPTORS = [
   TerminalDescriptor,
-  BlogDescriptor,
   CodeEditorDescriptor,
   DICOMViewerDescriptor,
   MP3PlayerDescriptor,

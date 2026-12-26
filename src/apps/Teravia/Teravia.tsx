@@ -1,10 +1,10 @@
 import cn from 'classnames';
 
-import { useFrameFocus } from '@/apps/shared/hooks/useFrameFocus';
 import { Window } from '@/platform/components/Window/Window';
 import { type WindowComponent } from '@/platform/components/Window/WindowComponent';
 import { PROD_BASE_URL } from '@/platform/constants';
 
+import { useFrameFocus } from './hooks/useFrameFocus';
 import classes from './Teravia.module.css';
 
 const Teravia: WindowComponent = ({
