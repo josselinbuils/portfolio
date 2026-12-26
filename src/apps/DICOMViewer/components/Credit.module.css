@@ -1,0 +1,8 @@
+.credit {
+  font-size: 1.2rem;
+  line-height: 1.6rem;
+  text-align: center;
+  user-select: text;
+  text-wrap: balance;
+  color: var(--dv-text-muted);
+}

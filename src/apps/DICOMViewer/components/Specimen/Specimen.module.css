@@ -15,6 +15,10 @@
   height: auto;
 }
 
+.credit {
+  padding: 0.4rem 1.4rem;
+}
+
 .text {
   top: 4rem;
   left: 3rem;

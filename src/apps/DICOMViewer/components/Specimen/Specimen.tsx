@@ -10,6 +10,7 @@ import { getDefaultTool } from '../../utils/getDefaultTool';
 import { getSlices, moveToSlice } from '../../utils/slices';
 import { switchViewType } from '../../utils/switchViewType';
 import { Button } from '../Button';
+import { Credit } from '../Credit';
 import { DatasetMenu } from '../DatasetMenu';
 import { DepthSlider } from '../DepthSlider';
 import { Slider } from '../Slider';
@@ -124,48 +125,51 @@ export const Specimen: FunctionComponent<LayoutProps> = ({
   }
 
   return (
-    <div className={classes.specimen}>
-      <ViewportElement
-        className={classes.view}
-        onError={onError}
-        tools={[getDefaultTool(viewport), 'pan', 'zoom']}
-        viewport={viewport}
-      />
-      <section className={classes.text}>
-        <h1>{title}</h1>
-        <p>{text}</p>
-        <DepthSlider viewport={viewport} />
-        {!viewport.is3D() && renderSliceSlider()}
-      </section>
-      {looks.length > 0 && (
-        <nav aria-label="Looks" className={classes.looks}>
-          {looks.map(({ lookType, thumbnail }) => (
-            <button
-              aria-pressed={lookType === viewType}
-              key={lookType}
-              onClick={() =>
-                onViewportChange(switchViewType(viewport, lookType))
-              }
-              type="button"
-            >
-              <ViewportElement
-                className={classes.thumbnail}
-                onError={onError}
-                viewport={thumbnail}
-              />
-              {VIEW_TYPE_LABELS[lookType]}
-            </button>
-          ))}
-        </nav>
-      )}
-      <div className={classes.datasets}>
-        <DatasetMenu
-          descriptors={descriptors}
-          name={dataset.name}
-          onSelect={onDatasetSelect}
+    <>
+      <div className={classes.specimen}>
+        <ViewportElement
+          className={classes.view}
+          onError={onError}
+          tools={[getDefaultTool(viewport), 'pan', 'zoom']}
+          viewport={viewport}
         />
-        <Button onClick={selectNextDataset}>Next dataset</Button>
+        <section className={classes.text}>
+          <h1>{title}</h1>
+          <p>{text}</p>
+          <DepthSlider viewport={viewport} />
+          {!viewport.is3D() && renderSliceSlider()}
+        </section>
+        {looks.length > 0 && (
+          <nav aria-label="Looks" className={classes.looks}>
+            {looks.map(({ lookType, thumbnail }) => (
+              <button
+                aria-pressed={lookType === viewType}
+                key={lookType}
+                onClick={() =>
+                  onViewportChange(switchViewType(viewport, lookType))
+                }
+                type="button"
+              >
+                <ViewportElement
+                  className={classes.thumbnail}
+                  onError={onError}
+                  viewport={thumbnail}
+                />
+                {VIEW_TYPE_LABELS[lookType]}
+              </button>
+            ))}
+          </nav>
+        )}
+        <div className={classes.datasets}>
+          <DatasetMenu
+            descriptors={descriptors}
+            name={dataset.name}
+            onSelect={onDatasetSelect}
+          />
+          <Button onClick={selectNextDataset}>Next dataset</Button>
+        </div>
       </div>
-    </div>
+      <Credit className={classes.credit} dataset={dataset} />
+    </>
   );
 };

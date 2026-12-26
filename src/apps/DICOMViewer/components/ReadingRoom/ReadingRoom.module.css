@@ -28,6 +28,10 @@
   gap: 1rem;
 }
 
+.credit {
+  flex: 1;
+}
+
 .views3D {
   width: 100%;
   box-sizing: border-box;
@@ -399,7 +403,17 @@
       'nav' auto
       'view' minmax(0, 1fr)
       'panel' auto
-      'footer' 5.2rem / minmax(0, 1fr);
+      'footer' auto / minmax(0, 1fr);
+  }
+
+  .footer {
+    flex-wrap: wrap;
+    padding: 0.8rem 1.4rem;
+  }
+
+  .credit {
+    flex-basis: 100%;
+    order: 1;
   }
 
   .summary {

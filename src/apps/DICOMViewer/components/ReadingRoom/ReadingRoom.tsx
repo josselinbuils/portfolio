@@ -15,6 +15,7 @@ import { Viewport } from '../../models/Viewport';
 import { getDefaultTool } from '../../utils/getDefaultTool';
 import { switchViewType } from '../../utils/switchViewType';
 import { Button } from '../Button';
+import { Credit } from '../Credit';
 import { DatasetMenu } from '../DatasetMenu';
 import { DepthSlider } from '../DepthSlider';
 import { ViewSelector } from '../ViewSelector';
@@ -161,6 +162,7 @@ export const ReadingRoom: FunctionComponent<LayoutProps> = ({
             Colours
           </Button>
         )}
+        <Credit className={classes.credit} dataset={dataset} />
         <span className={cn(classes.values, classes.zoom)}>
           Zoom {viewport.getImageZoom().toFixed(2)}
         </span>
