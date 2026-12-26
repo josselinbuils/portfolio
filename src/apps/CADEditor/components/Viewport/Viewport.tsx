@@ -91,6 +91,9 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   // Another one means that a document or a first body has just appeared
   const firstBodyId = model?.bodies.at(0)?.id;
   const isPickingEdges = feature !== undefined && 'edges' in feature;
+  // The other features show their result while something is picked
+  const pickableBodies = isPickingEdges ? model?.pickableBodies : undefined;
+  const assembly = feature?.type === 'assemble' ? feature : undefined;
   const sketch = feature?.type === 'sketch' ? feature : undefined;
   const sketchId = sketch?.id;
   const extrusion =
@@ -200,10 +203,10 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
       (model?.bodies ?? [])
         .map((body, index) => ({ body, index }))
         .filter(({ body }) => isVisible(features, toggledIds, body.id)),
-      model?.pickableBodies ?? [],
+      pickableBodies ?? [],
       isWireframe,
     );
-  }, [features, isWireframe, model, scene, toggledIds]);
+  }, [features, isWireframe, model, pickableBodies, scene, toggledIds]);
 
   const areSketchesOnTop =
     sketchPlane !== undefined || profileSketch !== undefined;
@@ -231,7 +234,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   }, [firstBodyId, isLoaded, scene, sketchPlane]);
 
   useEffect(() => {
-    const bodies = model?.pickableBodies ?? model?.bodies ?? [];
+    const bodies = pickableBodies ?? model?.bodies ?? [];
     const chosenItems: PickResult[] = measurement?.items ?? selection;
     const items = chosenItems.filter(isHighlighted);
 
@@ -246,6 +249,11 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
         }
       });
     }
+    if (assembly) {
+      items.push(
+        ...[assembly.from, assembly.to].filter((ref) => ref !== undefined),
+      );
+    }
     const highlights = items.map((item) => ({ isHovered: false, item }));
 
     scene?.setHighlights(
@@ -255,7 +263,16 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
       bodies,
       hovered?.kind === 'plane' ? hovered.plane : undefined,
     );
-  }, [feature, hovered, measurement, model, scene, selection]);
+  }, [
+    assembly,
+    feature,
+    hovered,
+    measurement,
+    model,
+    pickableBodies,
+    scene,
+    selection,
+  ]);
 
   useKeyMap(
     {
@@ -283,6 +300,14 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     }
     if (axisSketch) {
       return 'Click the axis: a line of the sketch, or one of its two axes';
+    }
+    if (assembly) {
+      if (assembly.from && assembly.to) {
+        return 'Drag the arrow to space them, or click another face';
+      }
+      return assembly.from
+        ? 'Click where it goes on another body'
+        : 'Click a face or a round edge of the body to move';
     }
     if (feature?.type === 'move') {
       return 'Drag an arrow to move the body, a ring to turn it';
@@ -346,6 +371,9 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     }
     if (isPickingEdges) {
       return scene?.pick(event, 'edge');
+    }
+    if (assembly) {
+      return scene?.pick(event, 'seat');
     }
     if (profileSketch) {
       return scene?.pick(
@@ -415,6 +443,17 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
           label="Distance"
           onChange={(distance, isFirst) =>
             updateDraft(setDistance(extrusion, distance, features), !isFirst)
+          }
+          scene={scene}
+        />
+      )}
+      {scene && assembly && model?.seat && (
+        <DistanceArrow
+          axis={model.seat}
+          distance={assembly.distance}
+          label="Distance"
+          onChange={(distance, isFirst) =>
+            updateDraft({ ...assembly, distance }, !isFirst)
           }
           scene={scene}
         />

@@ -33,7 +33,12 @@ import {
   type SketchShape,
 } from '../../../types/Feature';
 import { type MeasuredItem } from '../../../types/Measure';
-import { type Body, type MeshGroup, type Plane } from '../../../types/Model';
+import {
+  type Body,
+  type MeshEdge,
+  type MeshGroup,
+  type Plane,
+} from '../../../types/Model';
 import {
   type BodySelection,
   type ProfileSelection,
@@ -47,7 +52,7 @@ import {
 import { projectEdge } from '../../../utils/projectEdge';
 import { type SketchPart } from '../../../utils/sketchFillets';
 import { getClosedShapes } from '../../../utils/sketchProfile';
-import { createEdgeRefs } from '../../../utils/topologyRefs';
+import { createEdgeRefs, isClosedEdge } from '../../../utils/topologyRefs';
 import { BodyEdges, BodyFaces } from './createBodyObjects';
 import { createGrid, getGridStep } from './createGrid';
 import { createSketchObject } from './createSketchObject';
@@ -77,9 +82,12 @@ export type Highlight = {
   item: BodySelection;
 };
 
-/** Everything can be measured, even the ends of the edges. */
+/**
+ * Everything can be measured, even the ends of the edges. A body is assembled by
+ * its faces and its closed edges.
+ */
 export type PickFilter =
-  'all' | 'body' | 'edge' | 'measure' | 'plane' | 'profile';
+  'all' | 'body' | 'edge' | 'measure' | 'plane' | 'profile' | 'seat';
 
 export type PickResult =
   MeasuredItem | ProfileSelection | { kind: 'plane'; plane: BasePlane };
@@ -363,16 +371,23 @@ export class Scene3D {
     // What is on the surface is not always in front of it
     const margin = 2 * EDGE_TOLERANCE_PX * this.unitsPerPixel;
 
-    if (['all', 'edge', 'measure'].includes(filter)) {
+    if (['all', 'edge', 'measure', 'seat'].includes(filter)) {
       const edgeHit = raycaster
         .intersectObjects<BodyEdges>(
           children.filter((object) => object instanceof BodyEdges),
         )
-        .at(0);
+        .map(({ distance, faceIndex, object: { body } }) => ({
+          body,
+          distance,
+          index: findGroup(body.edges, faceIndex! * 2),
+        }))
+        .find(
+          ({ body, index }) =>
+            filter !== 'seat' || isClosedEdge(body, body.edges[index]),
+        );
 
       if (edgeHit && edgeHit.distance < faceDistance + margin) {
-        const { body } = edgeHit.object;
-        const index = findGroup(body.edges, edgeHit.faceIndex! * 2);
+        const { body, index } = edgeHit;
         const point =
           filter === 'measure'
             ? this.pickEnd(event, body, body.edges[index])
@@ -653,17 +668,18 @@ export class Scene3D {
   /** End of an edge under the pointer. A closed edge has none. */
   private pickEnd(
     { clientX, clientY }: MouseEvent,
-    { lines }: Body,
-    { count, start }: MeshGroup,
+    body: Body,
+    edge: MeshEdge,
   ): Point3 | undefined {
-    const { left, top } = this.container.getBoundingClientRect();
-    const ends = [start, start + count - 1].map(
-      (index) => [...lines.subarray(index * 3, index * 3 + 3)] as Point3,
-    );
-
-    if (ends[0].join() === ends[1].join()) {
+    if (isClosedEdge(body, edge)) {
       return;
     }
+    const { count, start } = edge;
+    const { left, top } = this.container.getBoundingClientRect();
+    const ends = [start, start + count - 1].map(
+      (index) => [...body.lines.subarray(index * 3, index * 3 + 3)] as Point3,
+    );
+
     return ends.find((end) => {
       const [x, y] = this.projectPoint(end);
 

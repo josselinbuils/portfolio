@@ -28,6 +28,13 @@ const ICONS: Record<IconName, ComponentChildren> = {
       <circle cx="20" cy="14" fill="currentColor" r="1.3" />
     </>
   ),
+  assemble: (
+    <>
+      <path d="M4 13h5v3h6v-3h5v8H4z" />
+      <path d="M9 3h6v6H9z" {...ACCENT} {...ACCENT_LINE} />
+      <path d="M12 9v5M10 12.2l2 2 2-2" {...ACCENT_LINE} />
+    </>
+  ),
   box: (
     <>
       <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" />

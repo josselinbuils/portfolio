@@ -16,6 +16,7 @@ export const DISTANCE_LABELS: Record<MeasuredDistance['kind'], string> = {
 };
 
 export const FEATURE_LABELS: Record<FeatureType, string> = {
+  assemble: 'Assemble',
   box: 'Box',
   chamfer: 'Chamfer',
   combine: 'Combine',

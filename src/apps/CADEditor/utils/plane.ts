@@ -7,6 +7,12 @@ const BASE_PLANE_NORMALS: Record<BasePlane, Point3> = {
   YZ: [1, 0, 0],
 };
 
+export function add(point: Point3, direction: Point3, distance = 1): Point3 {
+  return point.map(
+    (value, axis) => value + direction[axis] * distance,
+  ) as Point3;
+}
+
 /** The origin is the projection of the world's one, so sketches keep world coordinates. */
 export function createPlane(
   support: BasePlane | { center: Point3; normal: Point3 },
@@ -47,11 +53,13 @@ export function planeToWorld(plane: Plane, [px, py]: Point2): Point3 {
   ) as Point3;
 }
 
+export function subtract(a: Point3, b: Point3): Point3 {
+  return a.map((value, axis) => value - b[axis]) as Point3;
+}
+
 export function worldToPlane(plane: Plane, point: Point3): Point2 {
   const { x, y } = getPlaneAxes(plane);
-  const relative = point.map(
-    (value, axis) => value - plane.origin[axis],
-  ) as Point3;
+  const relative = subtract(point, plane.origin);
 
   return [dot(relative, x), dot(relative, y)];
 }

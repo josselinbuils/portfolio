@@ -1,4 +1,9 @@
-import { type EdgeRef, type FaceRef, type Point3 } from '../types/Feature';
+import {
+  type EdgeRef,
+  type FaceRef,
+  type Point3,
+  type SeatRef,
+} from '../types/Feature';
 import {
   type Body,
   type BodyMesh,
@@ -55,6 +60,42 @@ export function createFaceRef(
   }
 }
 
+/** Returns undefined for what a body cannot be assembled with. */
+export function createSeatRef(
+  item: Selection,
+  bodies: Body[],
+): SeatRef | undefined {
+  if (item.kind !== 'edge' && item.kind !== 'face') {
+    return;
+  }
+  const { bodyId, index, kind } = item;
+  const body = bodies.find(({ id }) => id === bodyId);
+
+  if (!body || (kind === 'edge' && !isClosedEdge(body, body.edges[index]))) {
+    return;
+  }
+  const items = kind === 'edge' ? body.edges : body.faces;
+
+  return {
+    bodyId,
+    center: items[index].center,
+    count: items.length,
+    index,
+    kind,
+    normal: kind === 'face' ? body.faces[index].normal : undefined,
+  };
+}
+
+/** Its two ends are the same point. */
+export function isClosedEdge(
+  { lines }: BodyMesh,
+  { count, start }: MeshEdge,
+): boolean {
+  return [0, 1, 2].every(
+    (axis) => lines[3 * start + axis] === lines[3 * (start + count - 1) + axis],
+  );
+}
+
 /** Finds an edge on a rebuilt body, if it still exists. */
 export function resolveEdge(
   ref: EdgeRef,
@@ -76,6 +117,19 @@ export function resolveFace(
       isClose(normal, ref.normal) &&
       Math.abs(dot(center, normal) - dot(ref.center, normal)) < TOLERANCE,
   );
+}
+
+/** Index of the face or of the edge on a rebuilt body, or -1. */
+export function resolveSeat(ref: SeatRef, mesh: BodyMesh): number {
+  if (ref.kind === 'edge') {
+    return mesh.edges.indexOf(resolveEdge(ref, mesh)!);
+  }
+  const { normal } = ref;
+  const face = normal
+    ? resolveFace({ ...ref, normal }, mesh)
+    : resolve(ref, mesh.faces, ({ center }) => isClose(center, ref.center));
+
+  return mesh.faces.indexOf(face!);
 }
 
 function isClose(a: Point3, b: Point3): boolean {

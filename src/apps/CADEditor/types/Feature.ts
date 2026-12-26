@@ -44,6 +44,16 @@ export type Feature = (
         type: 'extrude';
       })
   | {
+      /** Around the place where the body goes. */
+      angle: number;
+      distance: number;
+      /** Undefined as long as the user has not picked it, like the other one. */
+      from?: SeatRef;
+      isFlipped: boolean;
+      to?: SeatRef;
+      type: 'assemble';
+    }
+  | {
       /** Data URL of the file. */
       data: string;
       format: FileFormat;
@@ -86,6 +96,13 @@ export type Position = { x: number; y: number; z: number };
 
 /** One of the axes of the sketch, or one of its lines. */
 export type RevolveAxis = 'horizontal' | 'vertical' | SketchEntity;
+
+/** Where a body can be assembled: a face, or the edge of a circle. */
+export type SeatRef = EdgeRef & {
+  kind: 'edge' | 'face';
+  /** Only for the planar faces. */
+  normal?: Point3;
+};
 
 export type SketchConstraint =
   | SketchSize

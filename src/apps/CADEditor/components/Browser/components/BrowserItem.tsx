@@ -1,13 +1,16 @@
 import { faEye } from '@fortawesome/free-regular-svg-icons/faEye';
 import { faEyeSlash } from '@fortawesome/free-regular-svg-icons/faEyeSlash';
+import { faDownload } from '@fortawesome/free-solid-svg-icons/faDownload';
 import { faPen } from '@fortawesome/free-solid-svg-icons/faPen';
 import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 import { useState } from 'preact/hooks';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
+import { useMenu } from '@/platform/components/Menu/useMenu';
 
 import { renameItem, toggleVisibility } from '../../../store/actions';
+import { type FileFormat } from '../../../types/Feature';
 import classes from '../Browser.module.css';
 
 export type BrowserItemProps = {
@@ -17,6 +20,7 @@ export type BrowserItemProps = {
   isVisible: boolean;
   name: string;
   onClick: () => void;
+  onExport?: (format: FileFormat) => void;
   title: string;
 };
 
@@ -27,9 +31,11 @@ export const BrowserItem: FunctionComponent<BrowserItemProps> = ({
   isVisible,
   name,
   onClick,
+  onExport,
   title,
 }) => {
   const [isRenaming, setIsRenaming] = useState(false);
+  const { menuElement, showMenu } = useMenu();
   const swatch = (
     <span className={classes.swatch} style={{ background: color }} />
   );
@@ -85,13 +91,35 @@ export const BrowserItem: FunctionComponent<BrowserItemProps> = ({
           </button>
           <button
             aria-label={`Rename ${name}`}
-            className={cn(classes.action, classes.rename)}
+            className={cn(classes.action, classes.secondary)}
             onClick={() => setIsRenaming(true)}
             title="Rename"
             type="button"
           >
             <FontAwesomeIcon icon={faPen} />
           </button>
+          {onExport && (
+            <button
+              aria-label={`Export ${name}`}
+              className={cn(classes.action, classes.secondary)}
+              onClick={({ currentTarget }) => {
+                const { bottom, left } = currentTarget.getBoundingClientRect();
+
+                showMenu({
+                  className: classes.menu,
+                  items: (['step', 'stl'] as const).map((format) => ({
+                    onClick: () => onExport(format),
+                    title: `Export as ${format.toUpperCase()}`,
+                  })),
+                  position: { x: left, y: bottom },
+                });
+              }}
+              title="Export"
+              type="button"
+            >
+              <FontAwesomeIcon icon={faDownload} />
+            </button>
+          )}
           <button
             aria-label={`${isVisible ? 'Hide' : 'Show'} ${name}`}
             className={classes.action}
@@ -101,6 +129,7 @@ export const BrowserItem: FunctionComponent<BrowserItemProps> = ({
           >
             <FontAwesomeIcon icon={isVisible ? faEye : faEyeSlash} />
           </button>
+          {menuElement}
         </>
       )}
     </li>

@@ -38,6 +38,7 @@ import {
 } from '../../utils/sketchProfile';
 import { createEquation, solveSketch } from '../../utils/sketchSolver';
 import { resolveEdge, resolveFace } from '../../utils/topologyRefs';
+import { assemble } from './assemble';
 import { FeatureError } from './FeatureError';
 import { importFile } from './importFile';
 import { meshShape } from './meshShape';
@@ -55,6 +56,20 @@ export async function applyFeature(
   feature: Feature,
 ): Promise<KernelState> {
   switch (feature.type) {
+    case 'assemble': {
+      const { from, to } = feature;
+
+      return from && to
+        ? {
+            ...state,
+            bodies: new Map(state.bodies).set(
+              from.bodyId,
+              assemble(state.bodies, feature, from, to),
+            ),
+          }
+        : state;
+    }
+
     case 'box':
       return addSolid(
         state,

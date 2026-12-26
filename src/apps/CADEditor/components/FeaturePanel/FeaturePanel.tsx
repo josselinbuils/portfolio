@@ -47,6 +47,10 @@ const POSITION = [
 ];
 
 const NUMBERS: Record<FeatureType, NumberConfig[]> = {
+  assemble: [
+    { key: 'distance', label: 'Distance' },
+    { key: 'angle', label: 'Angle', unit: '°' },
+  ],
   box: [
     { key: 'width', label: 'Width', min: MIN_LENGTH },
     { key: 'depth', label: 'Depth', min: MIN_LENGTH },
@@ -173,6 +177,23 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
     );
   }
 
+  function renderCheckbox(
+    label: string,
+    key: string,
+    isChecked: boolean,
+  ): ComponentChildren {
+    return (
+      <label className={fieldClasses.field}>
+        {label}
+        <input
+          checked={isChecked}
+          onChange={({ currentTarget }) => setValue(key, currentTarget.checked)}
+          type="checkbox"
+        />
+      </label>
+    );
+  }
+
   function renderSelect(
     label: string,
     value: string,
@@ -234,6 +255,19 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
               sketchId: value,
             }),
         )}
+      {feature.type === 'assemble' &&
+        (['from', 'to'] as const).map((key) => {
+          const seat = feature[key];
+
+          return (
+            <p className={fieldClasses.field} key={key}>
+              {key === 'from' ? 'Move' : 'Onto'}
+              <span>
+                {seat ? getBodyName(features, seat.bodyId) : 'Click it'}
+              </span>
+            </p>
+          );
+        })}
       {'edges' in feature && (
         <p className={fieldClasses.field}>
           Edges
@@ -302,18 +336,11 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
           getBodyOptions(feature.toolId),
           (value) => setValue('toolId', value),
         )}
-      {feature.type === 'extrude' && feature.operation === 'cut' && (
-        <label className={fieldClasses.field}>
-          Through all
-          <input
-            checked={feature.throughAll}
-            onChange={({ currentTarget }) =>
-              setValue('throughAll', currentTarget.checked)
-            }
-            type="checkbox"
-          />
-        </label>
-      )}
+      {feature.type === 'assemble' &&
+        renderCheckbox('Flip', 'isFlipped', feature.isFlipped)}
+      {feature.type === 'extrude' &&
+        feature.operation === 'cut' &&
+        renderCheckbox('Through all', 'throughAll', feature.throughAll)}
       {error && (
         <p className={classes.error} role="alert">
           {error}

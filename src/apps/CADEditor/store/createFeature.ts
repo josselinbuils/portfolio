@@ -3,13 +3,19 @@ import { createGUID } from '@/platform/utils/createGUID';
 import { FEATURE_LABELS } from '../constants';
 import {
   type Feature,
+  type FeatureOf,
   type FeatureType,
+  type SeatRef,
   type SketchProfile,
   type SolidResult,
 } from '../types/Feature';
 import { type Body } from '../types/Model';
 import { type Selection } from '../types/Selection';
-import { createEdgeRefs, createFaceRef } from '../utils/topologyRefs';
+import {
+  createEdgeRefs,
+  createFaceRef,
+  createSeatRef,
+} from '../utils/topologyRefs';
 
 const POSITION = { x: 0, y: 0, z: 0 };
 
@@ -25,6 +31,16 @@ type Context = {
   selection: Selection[];
 };
 
+/** What is picked on the first body replaces what it is held by. */
+export function addSeat(
+  feature: FeatureOf<'assemble'>,
+  seat: SeatRef,
+): FeatureOf<'assemble'> {
+  const { from = seat } = feature;
+
+  return { ...feature, [seat.bodyId === from.bodyId ? 'from' : 'to']: seat };
+}
+
 /** Prepares a feature from what is selected. Throws what the user has to do first. */
 export function createFeature(
   type: Exclude<StartableType, 'sketch'>,
@@ -38,6 +54,18 @@ export function createFeature(
   const newBody: SolidResult = { operation: 'new', targetId: bodyId };
 
   switch (type) {
+    case 'assemble':
+      requireBodies(bodies, 2);
+      return bodyItems
+        .flatMap((item) => createSeatRef(item, bodies) ?? [])
+        .reduce(addSeat, {
+          ...base,
+          angle: 0,
+          distance: 0,
+          isFlipped: false,
+          type,
+        });
+
     case 'chamfer':
     case 'fillet':
       requireBodies(bodies, 1);
@@ -134,9 +162,7 @@ export function getFeatureName(type: FeatureType, features: Feature[]): string {
 function requireBodies(bodies: Body[], count: number): void {
   if (bodies.length < count) {
     throw new Error(
-      count > 1
-        ? 'Two bodies are needed to combine them.'
-        : 'Create a body first.',
+      count > 1 ? 'Two bodies are needed.' : 'Create a body first.',
     );
   }
 }

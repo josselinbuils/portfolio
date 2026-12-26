@@ -18,6 +18,7 @@ import {
 import { type Measure, type MeasuredItem } from '../types/Measure';
 import { type Body, type Model, type Pivot } from '../types/Model';
 import { applyFeature, type KernelState } from './helpers/applyFeature';
+import { getSeat } from './helpers/assemble';
 import { FeatureError } from './helpers/FeatureError';
 import { findRounding } from './helpers/findRounding';
 import { measure } from './helpers/measure';
@@ -109,10 +110,18 @@ const kernel = {
         }),
       ),
       pickableBodies:
-        draft && 'edges' in draft ? meshBodies(previousBodies) : undefined,
+        draft && ('edges' in draft || draft.type === 'assemble')
+          ? meshBodies(previousBodies)
+          : undefined,
       pivot:
         draft?.type === 'move'
           ? getPivot(previousBodies.get(draft.bodyId))
+          : undefined,
+      seat:
+        draft?.type === 'assemble' &&
+        draft.to &&
+        steps[features.indexOf(draft)].error === undefined
+          ? getSeat(previousBodies, draft.to)
           : undefined,
       sketchPlanes: Object.fromEntries(
         [...sketches].map(([id, { plane }]) => [id, plane]),

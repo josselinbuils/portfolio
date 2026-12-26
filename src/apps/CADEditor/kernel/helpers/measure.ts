@@ -19,7 +19,7 @@ import {
   type MeasuredDistance,
   type MeasuredItem,
 } from '../../types/Measure';
-import { dot } from '../../utils/plane';
+import { add, dot, subtract } from '../../utils/plane';
 import { meshShape } from './meshShape';
 
 /** Longer than any part, for an axis to go through it. */
@@ -39,6 +39,48 @@ type Part = {
   shape: AnyShape;
 };
 
+/** Returns undefined when the item no longer exists. */
+export function getPart(
+  bodies: ReadonlyMap<string, Shape3D>,
+  item: MeasuredItem,
+): Part | undefined {
+  if (item.kind === 'point') {
+    return {
+      measure: { position: item.point },
+      shape: makeVertex(item.point),
+    };
+  }
+  const body = bodies.get(item.bodyId);
+
+  if (!body) {
+    return;
+  }
+  if (item.kind === 'body') {
+    const [min, max] = body.boundingBox.bounds;
+
+    return {
+      measure: {
+        area: measureArea(body),
+        size: subtract(max, min),
+        volume: Math.abs(measureVolume(body)),
+      },
+      shape: body,
+    };
+  }
+  const { edges, faces } = meshShape(body);
+
+  if (item.kind === 'edge') {
+    const hashCode = edges.at(item.index)?.hashCode;
+    const edge = body.edges.find((other) => other.hashCode === hashCode);
+
+    return edge && getEdge(edge);
+  }
+  const hashCode = faces.at(item.index)?.hashCode;
+  const face = body.faces.find((other) => other.hashCode === hashCode);
+
+  return face && getFace(face);
+}
+
 /** Measures an item, or what separates two of them. */
 export function measure(
   bodies: ReadonlyMap<string, Shape3D>,
@@ -56,12 +98,6 @@ export function measure(
       ...getDistance(first.shape, second.shape, 'shortest'),
     ],
   };
-}
-
-function add(point: Point3, direction: Point3, distance: number): Point3 {
-  return point.map(
-    (value, axis) => value + direction[axis] * distance,
-  ) as Point3;
 }
 
 function getAngle(first: Part, second: Part): number | undefined {
@@ -189,52 +225,6 @@ function getFace(face: Face): Part {
     normal: face.geomType === 'PLANE' ? face.normalAt().toTuple() : undefined,
     shape: face,
   };
-}
-
-/** Returns undefined when the item no longer exists. */
-function getPart(
-  bodies: ReadonlyMap<string, Shape3D>,
-  item: MeasuredItem,
-): Part | undefined {
-  if (item.kind === 'point') {
-    return {
-      measure: { position: item.point },
-      shape: makeVertex(item.point),
-    };
-  }
-  const body = bodies.get(item.bodyId);
-
-  if (!body) {
-    return;
-  }
-  if (item.kind === 'body') {
-    const [min, max] = body.boundingBox.bounds;
-
-    return {
-      measure: {
-        area: measureArea(body),
-        size: subtract(max, min),
-        volume: Math.abs(measureVolume(body)),
-      },
-      shape: body,
-    };
-  }
-  const { edges, faces } = meshShape(body);
-
-  if (item.kind === 'edge') {
-    const hashCode = edges.at(item.index)?.hashCode;
-    const edge = body.edges.find((other) => other.hashCode === hashCode);
-
-    return edge && getEdge(edge);
-  }
-  const hashCode = faces.at(item.index)?.hashCode;
-  const face = body.faces.find((other) => other.hashCode === hashCode);
-
-  return face && getFace(face);
-}
-
-function subtract(a: Point3, b: Point3): Point3 {
-  return a.map((value, axis) => value - b[axis]) as Point3;
 }
 
 function toAxis(axis: gp_Ax1): Axis {

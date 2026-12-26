@@ -38,9 +38,14 @@ import { doFilletsFit } from '../utils/sketchFillets';
 import { getClosedShapes, getDefaultProfiles } from '../utils/sketchProfile';
 import { isFillet } from '../utils/sketchSizes';
 import { isIndependent, solveSketch } from '../utils/sketchSolver';
-import { createEdgeRefs, createFaceRef } from '../utils/topologyRefs';
+import {
+  createEdgeRefs,
+  createFaceRef,
+  createSeatRef,
+} from '../utils/topologyRefs';
 import { trimSketch } from '../utils/trimSketch';
 import {
+  addSeat,
   createFeature,
   getFeatureName,
   type StartableType,
@@ -53,6 +58,8 @@ const NOTHING_SELECTED = {
   selectedConstraintIndex: undefined,
   selectedEntities: [],
 };
+
+const FILE_EXTENSION = /\.(stl|step|stp)$/i;
 
 /** State without any current operation. */
 const IDLE = {
@@ -194,7 +201,8 @@ export function confirmDraft(): void {
     history.present.includes(draft.present) ||
     (feature.type === 'sketch' && feature.shapes.length === 0) ||
     ('edges' in feature && feature.edges.length === 0) ||
-    (feature.type === 'revolve' && feature.axis === undefined);
+    (feature.type === 'revolve' && feature.axis === undefined) ||
+    (feature.type === 'assemble' && !(feature.from && feature.to));
 
   if (isUseless) {
     cancelDraft();
@@ -294,11 +302,15 @@ export function escape(): void {
   }
 }
 
-export async function exportDocument(format: FileFormat): Promise<void> {
+/** Exports the visible bodies together, or a single one. */
+export async function exportDocument(
+  format: FileFormat,
+  bodyId?: string,
+): Promise<void> {
   const { history, model, toggledIds } = getState();
   const features = history.present;
   const bodies = (model?.bodies ?? []).filter(({ id }) =>
-    isVisible(features, toggledIds, id),
+    bodyId ? id === bodyId : isVisible(features, toggledIds, id),
   );
 
   if (bodies.length === 0) {
@@ -314,7 +326,10 @@ export async function exportDocument(format: FileFormat): Promise<void> {
         ),
       ),
     );
-    download(`part.${format}`, url);
+    const name = bodyId
+      ? getBodyName(features, bodyId).replace(FILE_EXTENSION, '')
+      : 'part';
+    download(`${name}.${format}`, url);
     URL.revokeObjectURL(url);
   } catch (error) {
     showError(error);
@@ -322,7 +337,7 @@ export async function exportDocument(format: FileFormat): Promise<void> {
 }
 
 export function importDocument(file: File): void {
-  const [, extension] = /\.(stl|step|stp)$/i.exec(file.name) ?? [];
+  const [, extension] = FILE_EXTENSION.exec(file.name) ?? [];
 
   if (!extension) {
     setState({ message: 'Only STEP and STL files can be imported.' });
@@ -498,6 +513,15 @@ export function selectItem(
           ? feature.edges.filter((edge) => !isSame(edge))
           : [...feature.edges, ref],
       });
+    }
+    return;
+  }
+
+  if (item && feature?.type === 'assemble') {
+    const seat = createSeatRef(item, model?.pickableBodies ?? []);
+
+    if (seat) {
+      updateDraft(addSeat(feature, seat));
     }
     return;
   }

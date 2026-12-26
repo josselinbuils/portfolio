@@ -72,6 +72,7 @@ const CADEditor: WindowComponent = ({
             E: ignoreTyping(() => startFeature('extrude')),
             F: ignoreTyping(() => startFeature('fillet')),
             I: ignoreTyping(toggleMeasuring),
+            J: ignoreTyping(() => startFeature('assemble')),
             M: ignoreTyping(() => startFeature('move')),
             S: ignoreTyping(() => startFeature('sketch')),
           }),

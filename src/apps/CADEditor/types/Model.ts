@@ -32,10 +32,12 @@ export type Model = {
   errors: Record<string, string>;
   /** New shapes of the sketches that followed a body, by sketch id. */
   movedSketches: Record<string, SketchShape[]>;
-  /** Bodies as they are before the feature whose edges are being picked. */
+  /** Bodies as they are before the feature that something is being picked for. */
   pickableBodies?: Body[];
   /** Only while a body is being moved. */
   pivot?: Pivot;
+  /** Where a body is being assembled. */
+  seat?: Plane;
   /** Plane by sketch id. */
   sketchPlanes: Record<string, Plane>;
 };

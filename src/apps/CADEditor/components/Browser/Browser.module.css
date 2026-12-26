@@ -54,6 +54,26 @@
   list-style: none;
 }
 
+ul.menu {
+  font-family: var(--cad-font-ui), sans-serif;
+  font-size: 1.2rem;
+  margin-top: var(--spacing-4);
+  padding: var(--spacing-4);
+  color: var(--cad-text);
+  border: 0.1rem solid var(--cad-border-strong);
+  border-radius: var(--radius-8);
+  background: var(--cad-bg);
+
+  button {
+    padding: var(--spacing-8) var(--spacing-12);
+    border-radius: var(--radius-4);
+
+    &[aria-current='true'] {
+      background: rgb(255 255 255 / 9%);
+    }
+  }
+}
+
 .name {
   display: flex;
   align-items: center;
@@ -66,7 +86,7 @@
 }
 
 @media (hover: hover) {
-  .item:not(:hover) .rename:not(:focus-visible) {
+  .item:not(:hover) .secondary:not(:focus-visible) {
     display: none;
   }
 }

@@ -1,8 +1,9 @@
 import { type FunctionComponent } from 'preact';
 
 import { BODY_COLORS } from '../../constants';
-import { editFeature, selectItem } from '../../store/actions';
+import { editFeature, exportDocument, selectItem } from '../../store/actions';
 import { useCADStore } from '../../store/useCADStore';
+import { type FileFormat } from '../../types/Feature';
 import { applyDraft, getBodyName, isVisible } from '../../utils/features';
 import classes from './Browser.module.css';
 import { BrowserItem } from './components/BrowserItem';
@@ -21,6 +22,7 @@ export const Browser: FunctionComponent = () => {
     ),
     name: getBodyName(features, id),
     onClick: () => selectItem({ bodyId: id, kind: 'body' }, false),
+    onExport: (format: FileFormat) => void exportDocument(format, id),
     title: 'Select the body',
   }));
   const sketchItems = sketches.map(({ id, name }) => ({

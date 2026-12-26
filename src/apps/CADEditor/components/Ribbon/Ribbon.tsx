@@ -56,6 +56,7 @@ const MODIFICATION_TOOLS: FeatureTool[] = [
   { type: 'chamfer' },
   { type: 'combine' },
   { key: 'M', type: 'move' },
+  { key: 'J', type: 'assemble' },
 ];
 const SKETCH_TOOLS: { key: string; label: string; tool: SketchTool }[] = [
   { key: 'V', label: 'Select', tool: 'select' },
