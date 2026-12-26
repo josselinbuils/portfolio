@@ -1,4 +1,22 @@
-.progressRing {
+.loading {
+  display: grid;
+  margin: auto;
+  gap: 1.4rem;
+  justify-items: center;
+
+  h1 {
+    font-size: 2rem;
+    font-weight: 600;
+    margin: 0;
+  }
+
+  p {
+    margin: -1rem 0 0;
+    color: var(--dv-text-muted);
+  }
+}
+
+.retry {
   margin: auto;
 }
 

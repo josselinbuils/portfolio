@@ -33,8 +33,13 @@ export async function getDatasetDescriptors(): Promise<DatasetDescriptor[]> {
           );
           const previewURL = preview ? `${PREVIEWS_URL}/${preview}` : undefined;
           const is3D = await is3DDataset(fileName);
+          const filePath = path.join(DATASETS_PATH, fileName);
+          // The compressed copy is the one sent, if any
+          const { size } = await fs
+            .stat(`${filePath}.gz`)
+            .catch(async () => fs.stat(filePath));
 
-          return { is3D, name, previewURL, url };
+          return { is3D, name, previewURL, size, url };
         }),
     );
   } catch (error) {

@@ -6,9 +6,11 @@ import { preloadImage } from '@/platform/utils/preloadImage';
 
 import { type DatasetDescriptor } from '../interfaces/DatasetDescriptor';
 
-export function useDatasetList(
-  onError: (message: string) => void,
-): DatasetDescriptor[] | undefined {
+export function useDatasetList(onError: (message: string) => void): {
+  descriptors: DatasetDescriptor[] | undefined;
+  reload: () => void;
+} {
+  const [attempt, setAttempt] = useState(0);
   const [descriptors, setDescriptors] = useState<DatasetDescriptor[]>();
 
   useEffect(() => {
@@ -19,9 +21,15 @@ export function useDatasetList(
       console.error(error);
     });
     return cancel;
-  }, [onError]);
+  }, [attempt, onError]);
 
-  return descriptors;
+  return {
+    descriptors,
+    reload: () => {
+      setDescriptors(undefined);
+      setAttempt(attempt + 1);
+    },
+  };
 }
 
 async function loadDatasetList(): Promise<DatasetDescriptor[]> {

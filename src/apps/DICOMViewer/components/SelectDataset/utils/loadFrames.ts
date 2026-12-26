@@ -8,9 +8,10 @@ import { untar } from '../../../utils/untar';
 export async function loadFrames(
   descriptor: DatasetDescriptor,
   onProgress: (progress: number) => void,
+  signal: AbortSignal,
 ): Promise<DicomFrame[]> {
   const { name, url } = descriptor;
-  const content = await getDICOMFile(url, onProgress);
+  const content = await getDICOMFile(url, onProgress, signal);
   const fileBuffers = url.endsWith('.tar')
     ? untar(content)
     : [{ content, name }];
@@ -21,9 +22,12 @@ export async function loadFrames(
 async function getDICOMFile(
   url: string,
   onProgress: (progress: number) => void,
+  signal: AbortSignal,
 ): Promise<ArrayBuffer> {
   try {
-    const response = await fetch(url).then(onFetchProgress(onProgress));
+    const response = await fetch(url, { signal }).then(
+      onFetchProgress(onProgress),
+    );
     return await response.arrayBuffer();
   } catch (error) {
     throw new Error(

@@ -23,7 +23,7 @@ const DICOMViewer: WindowComponent = ({
   const [errorMessage, setErrorMessage] = useState<string>();
   const [layoutId, setLayoutId] = useStoredState('dicom-viewer-layout');
   const [viewport, setViewport] = useState<Viewport>();
-  const descriptors = useDatasetList(setErrorMessage);
+  const { descriptors, reload } = useDatasetList(setErrorMessage);
   const hasWebGPU = useHasWebGPU();
   const layout = layouts.find(({ id }) => id === layoutId) ?? layouts[0];
 
@@ -41,6 +41,11 @@ const DICOMViewer: WindowComponent = ({
   function changeViewport(newViewport: Viewport): void {
     setErrorMessage(undefined);
     setViewport(newViewport);
+  }
+
+  function reloadList(): void {
+    setErrorMessage(undefined);
+    reload();
   }
 
   function selectDataset(newDescriptor: DatasetDescriptor | undefined): void {
@@ -70,6 +75,7 @@ const DICOMViewer: WindowComponent = ({
             onDatasetLoaded={openDataset}
             onDatasetSelect={selectDataset}
             onError={setErrorMessage}
+            onReload={reloadList}
           />
         ) : (
           <layout.Component
@@ -81,7 +87,11 @@ const DICOMViewer: WindowComponent = ({
             viewport={viewport}
           />
         )}
-        {errorMessage && <div className={classes.error}>{errorMessage}</div>}
+        {errorMessage && (
+          <div className={classes.error} role="alert">
+            {errorMessage}
+          </div>
+        )}
       </>
     );
   }
