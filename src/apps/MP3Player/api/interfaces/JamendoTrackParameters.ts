@@ -2,6 +2,8 @@ import { type JamendoBoost } from './JamendoBoost';
 import { type JamendoOrder } from './JamendoOrder';
 
 export type JamendoTrackParameters = {
+  /** 96 kbps for mp31, the default one. */
+  audioformat?: 'flac' | 'mp31' | 'mp32' | 'ogg';
   boost?: JamendoBoost;
   client_id: string;
   format?: 'json' | 'jsonpretty' | 'xml';

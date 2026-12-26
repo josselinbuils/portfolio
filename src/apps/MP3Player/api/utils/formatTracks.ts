@@ -4,7 +4,8 @@ import { type JamendoTrack } from '../interfaces/JamendoTrack';
 
 const JAMENDO_BITRATES: Record<string, number> = {
   mp31: 96,
-  mp32: 128,
+  // On average, its bitrate is variable
+  mp32: 200,
   mp33: 320,
 };
 

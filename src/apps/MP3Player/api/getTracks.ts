@@ -17,6 +17,7 @@ export async function getTracks(req: Request): Promise<Music[]> {
   const { order, tag } = req.query;
 
   const jamendoParameters: JamendoTrackParameters = {
+    audioformat: 'mp32',
     client_id: config.jamendo.clientId,
     format: 'json',
     imagesize: 130,
