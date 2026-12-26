@@ -82,6 +82,8 @@ export type SketchEditor = {
 
 type Drag = {
   entity: SketchEntity | undefined;
+  /** The pressed one, whose corner is dragged. */
+  fillet: Fillet | undefined;
   hasMoved: boolean;
   position: Point2;
   shapes: SketchShape[];
@@ -249,7 +251,13 @@ export function useSketchEditor(
     ) {
       return;
     }
-    const position = snap(point, [], scene.gridStep, 0);
+    // The corner of a fillet is not under the pointer
+    const [x, y] = drag.fillet?.corner ?? drag.start;
+    const target: Point2 = [
+      x + point[0] - drag.start[0],
+      y + point[1] - drag.start[1],
+    ];
+    const position = snap(target, [], scene.gridStep, 0);
 
     if (getDistance(position, drag.position) === 0) {
       return;
@@ -453,27 +461,34 @@ export function useSketchEditor(
         setProjection(undefined);
         updateDraft({ ...sketch, shapes: [...sketchShapes, edge] }, true);
       }
-      if (part && 'size' in part) {
-        selectConstraint(constraints.indexOf(part.size), sketchTool === 'size');
-      } else if (sketchTool === 'select') {
+      const fillet = part && 'size' in part ? part : undefined;
+      const entity = part && 'size' in part ? part.size.entities[0] : part;
+
+      if (sketchTool === 'select') {
         setLastDrag({
-          entity: part,
+          entity,
+          fillet,
           hasMoved: false,
           position: snap(point, [], scene.gridStep, 0),
           shapes: sketchShapes,
           source: sketch?.shapes,
           start: point,
         });
+      } else if (fillet) {
+        selectConstraint(
+          constraints.indexOf(fillet.size),
+          sketchTool === 'size',
+        );
       } else if (sketchTool === 'size') {
-        measureAt(part);
+        measureAt(entity);
       } else if (sketchTool === 'fillet') {
-        roundAt(part);
+        roundAt(entity);
       } else if (sketchTool === 'trim') {
-        if (part) {
-          trimEdge(part, point);
+        if (entity) {
+          trimEdge(entity, point);
         }
       } else {
-        constrainAt(sketchTool, part);
+        constrainAt(sketchTool, entity);
       }
     },
     releasePointer: (event) => {
@@ -484,6 +499,8 @@ export function useSketchEditor(
 
         if (drag.hasMoved) {
           updateSketch({ shapes: drag.shapes });
+        } else if (drag.fillet) {
+          selectConstraint(constraints.indexOf(drag.fillet.size), false);
         } else if (drag.entity) {
           selectEntity(drag.entity);
         } else {
