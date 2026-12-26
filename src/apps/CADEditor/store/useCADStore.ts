@@ -55,7 +55,7 @@ type CADState = {
   toggledIds: string[];
 };
 
-const savedDocument: SavedDocument = loadDocument() ?? {
+const savedDocument: SavedDocument = (await loadDocument()) ?? {
   features: SAMPLE_FEATURES,
   toggledIds: [],
 };

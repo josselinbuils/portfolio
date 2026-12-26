@@ -1,8 +1,12 @@
 import { FEATURE_LABELS } from '../constants';
 import { type Feature } from '../types/Feature';
 
+const CACHE_URL = '/cad-editor-document.json';
 const STORAGE_KEY = 'cad-editor-document';
 const VERSION = 1;
+
+let lastJSON: string;
+let lastWrite: Promise<unknown> = Promise.resolve();
 
 export type SavedDocument = {
   /** Sketch being edited. */
@@ -12,9 +16,13 @@ export type SavedDocument = {
   toggledIds: string[];
 };
 
-export function loadDocument(): SavedDocument | undefined {
+export async function loadDocument(): Promise<SavedDocument | undefined> {
   try {
-    return parseDocument(localStorage.getItem(STORAGE_KEY) ?? '');
+    const json =
+      localStorage.getItem(STORAGE_KEY) ??
+      (await (await caches.match(CACHE_URL))?.text());
+
+    return json === undefined ? undefined : parseDocument(json);
   } catch {
     // The storage is not available or its content is not a document
   }
@@ -40,11 +48,39 @@ export function parseDocument(json: string): SavedDocument | undefined {
   }
 }
 
-/** Throws when the document is too large for the browser. */
-export function saveDocument(savedDocument: SavedDocument): void {
-  localStorage.setItem(STORAGE_KEY, serialiseDocument(savedDocument));
+/**
+ * The documents too large for the local storage go in a cache, which has more
+ * room. Rejects when it is full too.
+ */
+export async function saveDocument(
+  savedDocument: SavedDocument,
+): Promise<void> {
+  const json = serialiseDocument(savedDocument);
+  lastJSON = json;
+
+  try {
+    // At once, as the page may be about to close
+    localStorage.setItem(STORAGE_KEY, json);
+  } catch {
+    const write = lastWrite.then(() => writeInCache(json));
+    lastWrite = write.catch(() => undefined);
+    await write;
+  }
 }
 
 export function serialiseDocument(savedDocument: SavedDocument): string {
   return JSON.stringify({ ...savedDocument, version: VERSION });
+}
+
+async function writeInCache(json: string): Promise<void> {
+  // The document can change faster than it is written
+  if (json !== lastJSON) {
+    return;
+  }
+  const cache = await caches.open(STORAGE_KEY);
+  await cache.put(CACHE_URL, new Response(json));
+
+  if (json === lastJSON) {
+    localStorage.removeItem(STORAGE_KEY);
+  }
 }

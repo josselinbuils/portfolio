@@ -94,7 +94,7 @@ useCADStore.subscribe((state, previousState) => {
     hasDocumentChanged ||
     getEditedSketch(state) !== getEditedSketch(previousState)
   ) {
-    save();
+    void save();
   }
   // What was measured may have changed
   if (hasDocumentChanged && state.measurement) {
@@ -992,11 +992,11 @@ function moveInHistory(move: <T>(history: History<T>) => History<T>): void {
   );
 }
 
-function save(): void {
+async function save(): Promise<void> {
   const state = getState();
 
   try {
-    saveDocument({
+    await saveDocument({
       draft: getEditedSketch(state),
       features: state.history.present,
       toggledIds: state.toggledIds,
