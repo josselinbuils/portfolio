@@ -1,3 +1,15 @@
+/* Not shown when it only lasts for the time of a normal connection */
+.message:not(:empty) {
+  float: left;
+  animation: show 1s step-end;
+}
+
+@keyframes show {
+  from {
+    visibility: hidden;
+  }
+}
+
 .statusBar {
   font-size: 1.1rem;
   line-height: 2.4rem;

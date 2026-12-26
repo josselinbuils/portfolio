@@ -4,6 +4,7 @@ import { faFileCirclePlus } from '@fortawesome/free-solid-svg-icons/faFileCircle
 import { faFolderOpen } from '@fortawesome/free-solid-svg-icons/faFolderOpen';
 import { faTableColumns } from '@fortawesome/free-solid-svg-icons/faTableColumns';
 import { faTimes } from '@fortawesome/free-solid-svg-icons/faTimes';
+import { faUsers } from '@fortawesome/free-solid-svg-icons/faUsers';
 import cn from 'classnames';
 import { useEffect, useRef, useState } from 'preact/hooks';
 
@@ -29,7 +30,7 @@ import { Tabs } from './components/Tabs/Tabs';
 import { Toolbar } from './components/Toolbar/Toolbar';
 import { PopoverToolButton } from './components/ToolButton/PopoverToolButton';
 import { ToolButton } from './components/ToolButton/ToolButton';
-import { SUPPORTED_LANGUAGES } from './constants';
+import { SHARED_FILENAME, SUPPORTED_LANGUAGES } from './constants';
 import { MatchHeader } from './games/shared/components/MatchHeader';
 import { MatchPanel } from './games/shared/components/MatchPanel';
 import { MatchSummary } from './games/shared/components/MatchSummary';
@@ -37,6 +38,7 @@ import { MatchTools } from './games/shared/components/MatchTools';
 import { MoveList } from './games/shared/components/MoveList';
 import { ShownBoard } from './games/shared/components/ShownBoard';
 import { useMatch } from './hooks/useMatch';
+import { type ClientState } from './interfaces/ClientState';
 import { type CodePosition } from './interfaces/CodePosition';
 import { type EditorFile } from './interfaces/EditorFile';
 import { type SupportedLanguage } from './interfaces/SupportedLanguage';
@@ -47,6 +49,8 @@ import { highlightCode } from './utils/highlightCode/highlightCode';
 import { Sandbox } from './utils/sandbox/Sandbox';
 import { showShortcuts } from './utils/showShortcuts';
 
+const ACTIVE_FILENAME_KEY = 'code-editor-active-file';
+
 const isSmallScreen = () => matchMedia('(max-width: 600px)').matches;
 
 const CodeEditor: WindowComponent = ({
@@ -56,8 +60,11 @@ const CodeEditor: WindowComponent = ({
 }) => {
   const [files, fileManager] = useList<EditorFile>(fileSaver.loadFiles);
   const [activeFilename, previouslyActiveFilename, setActiveFilename] =
-    useMemState<string>(files[0].name);
-  const [code, setCode] = useState('');
+    useMemState<string>(() => {
+      const storedFilename = localStorage.getItem(ACTIVE_FILENAME_KEY);
+      return (files.find(({ name }) => name === storedFilename) ?? files[0])
+        .name;
+    });
   const [codeToExec, setCodeToExec] = useState('');
   const [cursorPosition, setCursorPosition] = useState({
     offset: 0,
@@ -68,6 +75,7 @@ const CodeEditor: WindowComponent = ({
   const [canShowPanel, setCanShowPanel] = useState(() => !isSmallScreen());
   const [gameLayout, setGameLayout] = useStoredState('code-editor-game-layout');
   const [positionToShow, setPositionToShow] = useState<CodePosition>();
+  const [clientState, setClientState] = useState<ClientState>();
   const [sandbox] = useState(() => new Sandbox());
   const { menuElement, showMenu } = useMenu();
   const consoleElementRef = useRef<HTMLDivElement>(null);
@@ -76,6 +84,8 @@ const CodeEditor: WindowComponent = ({
   const activeFile = files.find(
     ({ name }) => name === activeFilename,
   ) as EditorFile;
+  const [code, setCode] = useState(activeFile.content);
+  const visitors = clientState?.cursors ?? [];
 
   const match = useMatch(activeFile, sandbox);
   const isPanelDisplayed =
@@ -92,6 +102,11 @@ const CodeEditor: WindowComponent = ({
     activeFile.content = code;
     fileSaver.saveFiles(files);
   }, [activeFile, code, files, activeFile.shared]);
+
+  useEffect(
+    () => localStorage.setItem(ACTIVE_FILENAME_KEY, activeFilename),
+    [activeFilename],
+  );
 
   useEffect(() => {
     const languageService = getLanguageService(activeFile.language);
@@ -313,13 +328,23 @@ const CodeEditor: WindowComponent = ({
             )}
           </Toolbar>
           <Tabs className={classes.tabs}>
-            {files.map(({ name }, index) => (
+            {files.map(({ name, shared }, index) => (
               <Tab
+                icon={shared ? faUsers : undefined}
                 key={name}
                 onClick={() => setActiveFilename(name)}
                 selected={name === activeFile.name}
+                title={shared ? describeVisitors(visitors.length) : undefined}
               >
                 {name}
+                {shared &&
+                  visitors.map(({ clientID, color }) => (
+                    <span
+                      className={classes.visitor}
+                      key={clientID}
+                      style={{ background: color }}
+                    />
+                  ))}
                 {index >= fileSaver.defaultFiles.length && (
                   <FontAwesomeIcon
                     className={classes.close}
@@ -338,6 +363,7 @@ const CodeEditor: WindowComponent = ({
             className={classes.editor}
             code={code}
             onChange={setCode}
+            onClientStateUpdate={setClientState}
             onCursorPositionUpdate={setCursorPosition}
             positionToShow={positionToShow}
           />
@@ -385,11 +411,21 @@ const CodeEditor: WindowComponent = ({
         <StatusBar
           className={classes.statusBar}
           cursorPosition={cursorPosition}
+          message={
+            activeFile.shared && !clientState?.isConnected
+              ? `Connecting, ${SHARED_FILENAME} is read-only`
+              : undefined
+          }
         />
       </div>
       {menuElement}
     </Window>
   );
 };
+
+function describeVisitors(count: number): string {
+  const visitors = `${count} ${count === 1 ? 'other' : 'others'} here`;
+  return `Shared live with every visitor${count > 0 ? `, ${visitors}` : ''}`;
+}
 
 export default CodeEditor;

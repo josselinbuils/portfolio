@@ -13,6 +13,7 @@ const PERSISTENT_STATE_FILE_PATH = path.join(
   process.cwd(),
   'persistentState.json',
 );
+const HEARTBEAT_INTERVAL_MS = 10_000;
 const MAX_PAYLOAD_BYTES = 1024 * 1024;
 
 export type WSPlugin = {
@@ -37,6 +38,10 @@ export class WSServer {
       noServer: true,
     });
     this.server.on('connection', this.handleConnection.bind(this));
+
+    setInterval(() => {
+      this.clients.forEach((client) => client.checkConnection());
+    }, HEARTBEAT_INTERVAL_MS).unref();
   }
 
   getClientFromWS(ws: WebSocket): WSClient {

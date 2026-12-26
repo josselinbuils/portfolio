@@ -10,15 +10,20 @@ const DEBUG = true as boolean;
 export type StatusBarProps = {
   className?: string;
   cursorPosition: CursorPosition;
+  message?: string;
 };
 
 export const StatusBar: FunctionComponent<StatusBarProps> = ({
   className,
   cursorPosition,
+  message,
 }) => {
   const { offset, x, y } = cursorPosition;
   return (
     <div className={cn(classes.statusBar, className)}>
+      <span className={classes.message} role="status">
+        {message}
+      </span>
       {x}:{y}
       {DEBUG && ` (${offset})`}
     </div>

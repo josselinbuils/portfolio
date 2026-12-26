@@ -183,3 +183,15 @@ ul.newFileMenu {
   border-width: 0 0.1rem;
   background: var(--ce-bg-primary);
 }
+
+.visitor {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  margin-left: 0.7rem;
+  border-radius: 50%;
+
+  & + & {
+    margin-left: 0.3rem;
+  }
+}

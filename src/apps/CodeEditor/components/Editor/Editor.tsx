@@ -14,7 +14,7 @@ import { useElementSize } from '@/platform/hooks/useElementSize';
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
 import { cancelable } from '@/platform/utils/cancelable';
 
-import { type ClientCursor } from '../../interfaces/ClientCursor';
+import { MAX_SHARED_CODE_LENGTH } from '../../constants';
 import { type ClientState } from '../../interfaces/ClientState';
 import { type CodePosition } from '../../interfaces/CodePosition';
 import { type CursorPosition } from '../../interfaces/CursorPosition';
@@ -56,9 +56,15 @@ export type EditorProps = {
   className?: string;
   code: string;
   onChange: (code: string) => void;
+  onClientStateUpdate: (clientState: ClientState) => void;
   onCursorPositionUpdate: (cursorPosition: CursorPosition) => void;
   /** Place of the cursor, each time it changes. */
   positionToShow?: CodePosition;
+};
+
+type FileView = {
+  scrollTop: number;
+  selection: Selection;
 };
 
 export const Editor: FunctionComponent<EditorProps> = ({
@@ -66,13 +72,12 @@ export const Editor: FunctionComponent<EditorProps> = ({
   className,
   code,
   onChange,
+  onClientStateUpdate,
   onCursorPositionUpdate,
   positionToShow,
 }) => {
   const [active, setActive] = useState(false);
   const [autoCompleteActive, setAutoCompleteActive] = useState(false);
-  const [cursorColor, setCursorColor] = useState('#f0f0f0');
-  const [cursors, setCursors] = useState<ClientCursor[]>([]);
   const [highlightedCode, setHighlightedCode] = useState<JSX.Element>();
   const [lintIssues, setLintIssues] = useState<LintIssue[]>([]);
   const [selection, setSelection] = useState<Selection>(() =>
@@ -82,6 +87,8 @@ export const Editor: FunctionComponent<EditorProps> = ({
   const codeElementRef = useRef<HTMLDivElement>(null);
   const [textAreaElement, setTextAreaElement] =
     useState<HTMLTextAreaElement | null>(null);
+  const [views] = useState(() => new WeakMap<EditorFile, FileView>());
+  const codeRef = useDynamicRef(code);
   const cursorOffset = selection[0];
   // Renders the line numbers again when the lines are wrapped elsewhere
   useElementSize(codeElementRef);
@@ -113,13 +120,10 @@ export const Editor: FunctionComponent<EditorProps> = ({
     fileName: activeFile.name,
     selection,
   });
-  const { updateClientState, updateSelection } = useSharedFile({
+  const { clientState, updateClientState, updateSelection } = useSharedFile({
     active: activeFile.shared,
-    applyClientState,
-    code,
-    filename: activeFile.name,
-    selection,
   });
+  const isReadOnly = activeFile.shared && !clientState.isConnected;
   const { hideTooltip, showTooltip, tooltipElement, tooltipRef } = useTooltip({
     className: classes.infoTooltip,
     relativePosition: 'bottom-right',
@@ -152,14 +156,45 @@ export const Editor: FunctionComponent<EditorProps> = ({
   );
 
   useLayoutEffect(() => {
-    applyState({
-      code: activeFile.content,
-      selection: createSelection(0),
-    });
-    if (textAreaElement !== null) {
-      textAreaElement.focus();
+    if (activeFile.shared) {
+      applyState(clientState);
     }
-  }, [activeFile, applyState, textAreaElement]);
+  }, [activeFile.shared, applyState, clientState]);
+
+  useEffect(() => {
+    onClientStateUpdate(clientState);
+  }, [clientState, onClientStateUpdate]);
+
+  useLayoutEffect(() => {
+    const view = views.get(activeFile);
+
+    if (!activeFile.shared) {
+      applyState({
+        code: activeFile.content,
+        selection: view?.selection ?? createSelection(0),
+      });
+    }
+    if (textAreaElement === null) {
+      return;
+    }
+    textAreaElement.focus();
+
+    // The code of the file is displayed first
+    const frameId = requestAnimationFrame(() => {
+      textAreaElement.scrollTop = view?.scrollTop ?? 0;
+    });
+
+    return () => {
+      cancelAnimationFrame(frameId);
+      views.set(activeFile, {
+        scrollTop: textAreaElement.scrollTop,
+        selection: createSelection(
+          textAreaElement.selectionStart,
+          textAreaElement.selectionEnd,
+        ),
+      });
+    };
+  }, [activeFile, applyState, textAreaElement, views]);
 
   useLayoutEffect(() => {
     setHighlightedCode(
@@ -230,24 +265,6 @@ export const Editor: FunctionComponent<EditorProps> = ({
     insertText(completion, newCursorOffset);
   }
 
-  function applyClientState(state: ClientState): void {
-    if (code !== state.code) {
-      onChange(state.code);
-    }
-    if (cursorColor !== state.cursorColor) {
-      setCursorColor(state.cursorColor);
-    }
-    if (
-      selection[0] !== state.selection[0] ||
-      selection[1] !== state.selection[1]
-    ) {
-      setSelection(state.selection);
-    }
-    if (cursors !== state.cursors) {
-      setCursors(state.cursors);
-    }
-  }
-
   function disableAutoCompletion(): void {
     if (autoCompleteActive) {
       setAutoCompleteActive(false);
@@ -259,12 +276,9 @@ export const Editor: FunctionComponent<EditorProps> = ({
       const { language } = activeFile;
       const formatted = await formatCode(code, cursorOffset, language);
 
-      if (formatted.code !== code) {
-        if (activeFile.shared) {
-          updateClientState(formatted);
-        } else {
-          updateState(formatted);
-        }
+      // The code may have changed in the meantime
+      if (formatted.code !== code && codeRef.current === code) {
+        updateState(formatted);
       }
     } catch (error) {
       console.error(error);
@@ -291,14 +305,7 @@ export const Editor: FunctionComponent<EditorProps> = ({
       selection: createSelection(newCursorOffset),
     });
 
-    if (newState !== undefined) {
-      updateState(newState);
-
-      if (activeFile.shared) {
-        // Mitigates that React issue https://github.com/facebook/react/issues/12762
-        onChange(`${code} `);
-      }
-    }
+    updateState(newState);
   }
 
   function handleMouseMove(event: MouseEvent) {
@@ -425,9 +432,8 @@ export const Editor: FunctionComponent<EditorProps> = ({
   function select(newSelection: Selection): void {
     if (activeFile.shared) {
       updateSelection(newSelection);
-    } else {
-      setSelection(newSelection);
     }
+    setSelection(newSelection);
   }
 
   function showPosition({ column, line }: CodePosition): void {
@@ -449,15 +455,18 @@ export const Editor: FunctionComponent<EditorProps> = ({
   }
 
   function updateState(newState: EditableState | undefined): void {
-    if (newState === undefined) {
+    if (newState === undefined || isReadOnly) {
       return;
     }
     if (activeFile.shared) {
+      if (newState.code.length > MAX_SHARED_CODE_LENGTH) {
+        return;
+      }
       updateClientState(newState);
     } else {
       pushState(newState);
-      applyState(newState);
     }
+    applyState(newState);
   }
 
   return (
@@ -481,7 +490,7 @@ export const Editor: FunctionComponent<EditorProps> = ({
                 style={{ transform: `translateY(${-scrollTop}px)` }}
               >
                 {activeFile.shared &&
-                  cursors.map((cursor) => (
+                  clientState.cursors.map((cursor) => (
                     <Cursor
                       code={code}
                       color={cursor.color}
@@ -538,9 +547,14 @@ export const Editor: FunctionComponent<EditorProps> = ({
             setScrollTop((target as HTMLTextAreaElement).scrollTop)
           }
           onSelect={handleSelect}
+          readOnly={isReadOnly}
           ref={setTextAreaElement}
           spellcheck={false}
-          style={activeFile.shared ? { caretColor: cursorColor } : undefined}
+          style={
+            activeFile.shared
+              ? { caretColor: clientState.cursorColor }
+              : undefined
+          }
           value={code}
         />
       </div>

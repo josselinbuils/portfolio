@@ -25,7 +25,6 @@ export const updateClientSelection = createActionFactory<
 
 export const updateCode = createActionFactory<
   SharedFileServerBaseAction & {
-    cs?: Selection; // currentSelection
     d: Diff[]; // diffs
     ns?: Selection; // newSelection
     sh?: string; // safetyHash

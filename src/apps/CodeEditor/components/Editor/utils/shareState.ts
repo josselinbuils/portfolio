@@ -1,14 +1,19 @@
 import { type Action } from '@/platform/state/interfaces/Action';
 
 const REOPEN_DELAY_MS = 1000;
+/** Longer than the time between two heartbeats of the server. */
+const SILENCE_TIMEOUT_MS = 15_000;
 const WS_API_PATHNAME = '/api/CodeEditor/ws';
 
-const clients: {
+type SocketClient = {
   dispatch: (action: Action<any>) => void;
-  id: number;
+  /** Called at each lost connection and failed attempt. */
+  onClose: () => void;
+  /** Called at each connection, as the server knows nothing about the client then. */
   onOpen: () => void;
-}[] = [];
-let clientId = -1;
+};
+
+const clients: SocketClient[] = [];
 let reopenTimeoutID: number | undefined;
 let ws: undefined | WebSocket;
 
@@ -19,45 +24,52 @@ export function dispatchToServer(action: Action<any>): void {
   }
 }
 
-/**
- * `onOpen` is called at each connection, as the server knows nothing about the
- * client then.
- */
-export function registerClient(
-  dispatch: (action: Action<any>) => void,
-  onOpen: () => void,
-): () => void {
-  const id = ++clientId;
-
-  clients.push({ dispatch, id, onOpen });
+export function registerClient(client: SocketClient): () => void {
+  clients.push(client);
   openSocket();
 
-  return () => unregisterClient(id);
+  return () => unregisterClient(client);
 }
 
 function openSocket(): void {
-  const isAlreadyOpen =
-    ws?.readyState === WebSocket.CONNECTING ||
-    ws?.readyState === WebSocket.OPEN;
-
-  if (isAlreadyOpen || clients.length === 0) {
+  if (ws !== undefined) {
     return;
   }
 
   const { host, protocol } = window.location;
   const wsProtocol = protocol === 'https:' ? `wss:` : `ws:`;
 
-  ws = new WebSocket(`${wsProtocol}//${host}${WS_API_PATHNAME}`);
+  const socket = new WebSocket(`${wsProtocol}//${host}${WS_API_PATHNAME}`);
+  let silenceTimeoutID: number | undefined;
 
-  ws.onclose = () => {
-    if (clients.length > 0) {
+  const handleClose = () => {
+    clearTimeout(silenceTimeoutID);
+
+    if (ws === socket) {
+      ws = undefined;
       reopenTimeoutID = window.setTimeout(openSocket, REOPEN_DELAY_MS);
+      clients.forEach(({ onClose }) => onClose());
     }
   };
-  ws.onopen = () => {
+  // A connection can be lost without any event
+  const waitForMessage = () => {
+    clearTimeout(silenceTimeoutID);
+    silenceTimeoutID = window.setTimeout(() => {
+      handleClose();
+      socket.close();
+    }, SILENCE_TIMEOUT_MS);
+  };
+
+  ws = socket;
+  waitForMessage();
+
+  socket.onclose = handleClose;
+  socket.onopen = () => {
     clients.forEach(({ onOpen }) => onOpen());
   };
-  ws.onmessage = (event) => {
+  socket.onmessage = (event) => {
+    waitForMessage();
+
     try {
       const action = JSON.parse(String(event.data)) as Action;
       clients.forEach(({ dispatch }) => dispatch(action));
@@ -67,14 +79,14 @@ function openSocket(): void {
   };
 }
 
-function unregisterClient(id: number): void {
-  clients.splice(
-    clients.findIndex((client) => client.id === id),
-    1,
-  );
+function unregisterClient(client: SocketClient): void {
+  clients.splice(clients.indexOf(client), 1);
+
   if (clients.length === 0) {
+    const socket = ws;
+
     clearTimeout(reopenTimeoutID);
-    ws?.close();
     ws = undefined;
+    socket?.close();
   }
 }

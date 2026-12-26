@@ -19,22 +19,14 @@ describe('SharedFileWsPlugin', () => {
   const dispatch = vi.fn<(action: Action<any>) => void>();
   const savePersistentState = vi.fn<() => void>();
   let client: WSClient;
+  let clients: WSClient[];
   let plugin: SharedFileWsPlugin;
 
   beforeEach(() => {
-    const state: Record<string, unknown> = {};
-
-    client = {
-      dispatch,
-      getState: (name: string) => state[name],
-      id: 0,
-      setState: (name: string, value: unknown) => {
-        state[name] = value;
-      },
-    } as unknown as WSClient;
-
+    client = createClient(0);
+    clients = [client];
     plugin = new SharedFileWsPlugin({
-      clients: [client],
+      clients,
       savePersistentState,
     } as unknown as WSServer);
     plugin.onWSClientOpen(client);
@@ -43,11 +35,23 @@ describe('SharedFileWsPlugin', () => {
     savePersistentState.mockClear();
   });
 
+  function createClient(id: number): WSClient {
+    const state: Record<string, unknown> = {};
+
+    return {
+      dispatch,
+      getState: (name: string) => state[name],
+      id,
+      setState: (name: string, value: unknown) => {
+        state[name] = value;
+      },
+    } as unknown as WSClient;
+  }
+
   function insert(text: string, f = filename) {
     plugin.reduce(
       client,
       serverActions.updateCode.create({
-        cs: [0, 0],
         d: [[DiffType.Addition, 0, text]],
         f,
         ns: [text.length, text.length],
@@ -66,6 +70,27 @@ describe('SharedFileWsPlugin', () => {
       }),
     );
     expect(savePersistentState).toHaveBeenCalled();
+  });
+
+  it('keeps the cursors of the others on their text', () => {
+    const other = createClient(1);
+
+    clients.push(other);
+    plugin.onWSClientOpen(other);
+    plugin.reduce(other, serverActions.subscribe.create({ f: filename }));
+    plugin.reduce(
+      other,
+      serverActions.updateClientSelection.create({ f: filename, s: 10 }),
+    );
+    insert('ab');
+    dispatch.mockClear();
+    plugin.reduce(other, serverActions.subscribe.create({ f: filename }));
+
+    expect(dispatch).toHaveBeenCalledWith(
+      clientActions.applyForeignCursors.create({
+        c: [{ clientID: 1, color: 'fuchsia', selection: [12, 12] }],
+      }),
+    );
   });
 
   it('refuses an update making the file too large', () => {

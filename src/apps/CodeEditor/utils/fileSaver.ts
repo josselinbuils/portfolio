@@ -1,5 +1,6 @@
 import { computeHash } from '@/platform/utils/computeHash';
 
+import { SHARED_FILENAME } from '../constants';
 import { type EditorFile } from '../interfaces/EditorFile';
 
 const STORAGE_KEY = 'codeEditor';
@@ -30,7 +31,7 @@ function sleep(timeMs: number) {
 }
 `,
     language: 'typescript',
-    name: 'shared.ts',
+    name: SHARED_FILENAME,
     shared: true,
   },
   {

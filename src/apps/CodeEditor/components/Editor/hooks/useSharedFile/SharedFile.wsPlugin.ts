@@ -2,9 +2,14 @@ import { type WSClient } from '@/apps/CodeEditor/api/WSClient';
 import { type WSPlugin, type WSServer } from '@/apps/CodeEditor/api/WSServer';
 import { MAX_SHARED_CODE_LENGTH } from '@/apps/CodeEditor/constants';
 import { type ClientCursor } from '@/apps/CodeEditor/interfaces/ClientCursor';
+import { type EditableState } from '@/apps/CodeEditor/interfaces/EditableState';
 import { type Selection } from '@/apps/CodeEditor/interfaces/Selection';
 import { createSelection } from '@/apps/CodeEditor/utils/createSelection';
-import { applyDiff } from '@/apps/CodeEditor/utils/diffs';
+import {
+  applyDiff,
+  getDiffs,
+  moveSelection,
+} from '@/apps/CodeEditor/utils/diffs';
 import { History, type HistoryState } from '@/apps/CodeEditor/utils/History';
 import { minifySelection } from '@/apps/CodeEditor/utils/minifySelection';
 import { type Action } from '@/platform/state/interfaces/Action';
@@ -119,15 +124,8 @@ export default class SharedFileWsPlugin implements WSPlugin {
         if (state === undefined) {
           return;
         }
-        const { code, selection } = state;
 
-        this.dispatchAll(filename, ({ id }) =>
-          clientActions.applyState.create({
-            s: id === wsClient.id ? { code, selection } : { code },
-          }),
-        );
-        this.updateClientSelection(wsClient, selection, true);
-        this.updateCode(filename, code);
+        this.updateCode(wsClient, filename, state);
         break;
       }
 
@@ -148,7 +146,6 @@ export default class SharedFileWsPlugin implements WSPlugin {
 
       case serverActions.updateCode.type: {
         const {
-          cs: currentSelection,
           d: diffs,
           ns: newSelection,
           sh: safetyHash,
@@ -157,7 +154,7 @@ export default class SharedFileWsPlugin implements WSPlugin {
         const filename = payload.f;
         const fileState = this.state[filename];
 
-        if (currentSelection === undefined || newSelection === undefined) {
+        if (newSelection === undefined) {
           return;
         }
         const code = diffs.reduce(applyDiff, fileState.code);
@@ -172,23 +169,16 @@ export default class SharedFileWsPlugin implements WSPlugin {
           );
           return;
         }
-        this.dispatchAll(filename, ({ id }) =>
-          clientActions.applyCodeChange.create(
-            id === wsClient.id ? { d: diffs, ns: newSelection } : { d: diffs },
-          ),
-        );
-        this.updateClientSelection(wsClient, newSelection, true);
+        const newState = { code, selection: newSelection };
+
         fileState.history.pushState(
           {
             code: fileState.code,
-            selection: currentSelection,
+            selection: this.getClientState(wsClient).selection,
           },
-          {
-            code,
-            selection: newSelection,
-          },
+          newState,
         );
-        this.updateCode(filename, code);
+        this.updateCode(wsClient, filename, newState);
         break;
       }
 
@@ -214,18 +204,6 @@ export default class SharedFileWsPlugin implements WSPlugin {
 
   private findClientState(client: WSClient): ClientState | undefined {
     return client.getState(this.name) as ClientState | undefined;
-  }
-
-  private fixCursorOffsets(filename: string): void {
-    const clients = this.getWSClients(filename);
-    const fileState = this.state[filename];
-    const codeLength = fileState.code.length;
-
-    for (const client of clients) {
-      if (this.getClientState(client).selection[0] > codeLength) {
-        this.updateClientSelection(client, createSelection(codeLength));
-      }
-    }
   }
 
   private getClientState(client: WSClient): ClientState {
@@ -296,15 +274,19 @@ export default class SharedFileWsPlugin implements WSPlugin {
 
   private updateClientSelection(
     client: WSClient,
-    selection: Selection,
-    excludeClient = false,
+    newSelection: Selection,
   ): void {
-    const minifiedSelection = minifySelection(selection);
     const clientState = this.findClientState(client);
 
     if (clientState?.filename === undefined) {
       return;
     }
+    const { code } = this.state[clientState.filename];
+    // The client may not know yet that the code is shorter
+    const selection = createSelection(
+      newSelection.map((offset) => Math.min(offset, code.length)),
+    );
+    const minifiedSelection = minifySelection(selection);
 
     this.setClientState(client, { selection });
     this.dispatchAll(clientState.filename, ({ id }) => {
@@ -314,19 +296,32 @@ export default class SharedFileWsPlugin implements WSPlugin {
           s: minifiedSelection,
         });
       }
-      if (!excludeClient) {
-        return clientActions.applySelection.create({ s: minifiedSelection });
-      }
     });
   }
 
-  private updateCode(filename: string, code: string): void {
+  private updateCode(
+    author: WSClient,
+    filename: string,
+    { code, selection }: EditableState,
+  ): void {
     const fileState = this.state[filename];
+    const diffs = getDiffs(fileState.code, code, selection[0]);
 
     fileState.code = code;
     fileState.codeHash = computeHash(code);
 
-    this.fixCursorOffsets(filename);
+    this.dispatchAll(filename, ({ id }) =>
+      clientActions.applyCodeChange.create(
+        id === author.id ? { d: diffs, ns: selection } : { d: diffs },
+      ),
+    );
+    // The clients do the same when they receive the change
+    this.getWSClients(filename).forEach((client) =>
+      this.setClientState(client, {
+        selection: moveSelection(this.getClientState(client).selection, diffs),
+      }),
+    );
+    this.updateClientSelection(author, selection);
     this.savePersistentState();
   }
 }
