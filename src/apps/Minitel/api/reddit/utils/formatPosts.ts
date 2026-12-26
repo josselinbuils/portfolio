@@ -1,6 +1,7 @@
 import {
   type MinitelPost,
   type PostImage,
+  type PostVideo,
 } from '../../../interfaces/MinitelPost';
 import { formatSince } from '../../utils/formatSince';
 import { getLink } from '../../utils/getLink';
@@ -34,6 +35,7 @@ export function formatPosts(
       text: toPlainText(post.selftext),
       title: post.title,
       url: `https://www.reddit.com${post.permalink}`,
+      video: getVideo(post),
     }));
 }
 
@@ -72,4 +74,21 @@ function getImages(post: RedditApiPost): RedditApiImage[] {
 function getOutsideLink(url?: string): MinitelPost['link'] {
   const link = getLink(url);
   return link && !REDDIT_SITES.test(link.site) ? link : undefined;
+}
+
+function getVideo(post: RedditApiPost): PostVideo | undefined {
+  const { media, preview } = post.crosspost_parent_list?.[0] ?? post;
+  const video = media?.reddit_video ?? preview?.reddit_video_preview;
+  const gif = preview?.images[0]?.variants?.mp4;
+
+  if (!video || video.is_gif) {
+    const mp4Url = video?.fallback_url ?? (gif && formatImage(gif).photoUrl);
+    return mp4Url ? { mp4Url } : undefined;
+  }
+  return {
+    hlsUrl: video.has_audio ? video.hls_url : undefined,
+    // Reddit takes no video of an hour
+    length: new Date(video.duration * 1000).toISOString().slice(14, 19),
+    mp4Url: video.fallback_url,
+  };
 }

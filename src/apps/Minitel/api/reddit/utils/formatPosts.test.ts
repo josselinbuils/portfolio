@@ -93,6 +93,59 @@ describe('formatPosts', () => {
     expect(format({ url })[0].link?.site).toBe(site);
   });
 
+  describe('videos', () => {
+    const video = {
+      duration: 122,
+      fallback_url: 'https://v.redd.it/abc/CMAF_1080.mp4?source=fallback',
+      has_audio: true,
+      hls_url: 'https://v.redd.it/abc/HLSPlaylist.m3u8?a=1&v=1&f=sd',
+      is_gif: false,
+    };
+    const { fallback_url: mp4Url, hls_url: hlsUrl } = video;
+    const formatted = { hlsUrl, length: '02:02', mp4Url };
+
+    it.each([
+      ['with its sound', {}, formatted],
+      [
+        'without any',
+        { has_audio: false },
+        { ...formatted, hlsUrl: undefined },
+      ],
+      ['made from a GIF', { has_audio: false, is_gif: true }, { mp4Url }],
+    ])('gives a video %s', (_, properties, expected) => {
+      const media = { reddit_video: { ...video, ...properties } };
+      expect(format({ media })[0].video).toEqual(expected);
+    });
+
+    it('gives the video of a crosspost', () => {
+      const parent = { ...apiPost, media: { reddit_video: video } };
+      const [post] = format({ crosspost_parent_list: [parent], media: null });
+
+      expect(post.video).toEqual(formatted);
+    });
+
+    it('gives the video that Reddit makes for the link of another site', () => {
+      const preview = { images: [], reddit_video_preview: video };
+      expect(format({ preview })[0].video).toEqual(formatted);
+    });
+
+    it('gives a GIF next to its still picture', () => {
+      const still = {
+        height: 497,
+        url: 'https://preview.redd.it/abc.gif?format=png8&s=1',
+        width: 498,
+      };
+      const url = 'https://preview.redd.it/abc.gif?format=mp4&s=2';
+      const variants = { mp4: { source: { ...still, url } } };
+      const [post] = format({
+        preview: { images: [{ source: still, variants }] },
+      });
+
+      expect(post.images[0].photoUrl).toBe(still.url);
+      expect(post.video).toEqual({ mp4Url: url });
+    });
+  });
+
   it('leaves the adult posts out', () => {
     expect(format({ over_18: true })).toEqual([]);
   });

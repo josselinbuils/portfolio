@@ -8,12 +8,19 @@ type TileProps = { isPreview: boolean; post: MinitelPost };
 
 export const Tile: FunctionComponent<TileProps> = ({
   isPreview,
-  post: { images, score = 0, title },
+  post: { images, score = 0, title, video },
 }) => {
+  const videoMark = video && (
+    <span className={classes.count}>
+      {video.length ? `Video ${video.length}` : 'GIF'}
+    </span>
+  );
+
   if (isPreview) {
     return (
       <span className={classes.picture}>
         <img alt={title} src={images[0].thumbnailUrl} />
+        {videoMark}
       </span>
     );
   }
@@ -29,6 +36,7 @@ export const Tile: FunctionComponent<TileProps> = ({
         {images.length > 1 && (
           <span className={classes.count}>{images.length} pictures</span>
         )}
+        {videoMark}
       </span>
       {images.length > 0 && <span className={classes.title}>{title}</span>}
     </>

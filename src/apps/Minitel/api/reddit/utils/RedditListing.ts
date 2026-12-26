@@ -12,18 +12,23 @@ export type RedditApiComment = {
 export type RedditApiImage = {
   resolutions?: RedditApiImageResolution[];
   source: RedditApiImageResolution;
+  /** Only the animated ones have a video. */
+  variants?: { mp4?: RedditApiImage };
 };
 
 export type RedditApiPost = {
   author: string;
   created_utc: number;
+  /** The post that a crosspost shares, with its media. */
+  crosspost_parent_list?: RedditApiPost[];
   gallery_data?: { items: { media_id: string }[] } | null;
   id: string;
+  media?: { reddit_video?: RedditApiVideo } | null;
   media_metadata?: Record<string, RedditApiMedia> | null;
   num_comments: number;
   over_18: boolean;
   permalink: string;
-  preview?: { images: RedditApiImage[] };
+  preview?: { images: RedditApiImage[]; reddit_video_preview?: RedditApiVideo };
   score: number;
   selftext: string;
   subreddit: string;
@@ -54,4 +59,13 @@ type RedditApiMediaResolution = {
   u: string;
   x: number;
   y: number;
+};
+
+type RedditApiVideo = {
+  duration: number;
+  /** Without any sound. */
+  fallback_url: string;
+  has_audio: boolean;
+  hls_url: string;
+  is_gif: boolean;
 };

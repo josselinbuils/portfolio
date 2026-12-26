@@ -5,6 +5,7 @@ import { formatCount } from '../../helpers/formatCount';
 import { useMinitel } from '../../hooks/useMinitel';
 import { type MinitelComment } from '../../interfaces/MinitelComment';
 import { type MinitelPost } from '../../interfaces/MinitelPost';
+import { Video } from './components/Video';
 import classes from './Post.module.css';
 
 type PostProps = {
@@ -24,7 +25,7 @@ export const Post: FunctionComponent<PostProps> = ({
   post,
   siteName,
 }) => {
-  const { author, images, link, numComments, score, since } = post;
+  const { author, images, link, numComments, score, since, video } = post;
   const contentRef = useRef<HTMLDivElement>(null);
   const { data: comments, error } = useMinitel<MinitelComment[]>(
     numComments > 0 ? post.commentsPath : undefined,
@@ -41,16 +42,20 @@ export const Post: FunctionComponent<PostProps> = ({
           <span>{position}</span>
         </header>
         <h1>{post.title}</h1>
-        {images.map(({ height, photoUrl, width }) => (
-          <img
-            alt=""
-            height={height}
-            key={photoUrl}
-            loading="lazy"
-            src={photoUrl}
-            width={width}
-          />
-        ))}
+        {video ? (
+          <Video image={images.at(0)} video={video} />
+        ) : (
+          images.map(({ height, photoUrl, width }) => (
+            <img
+              alt=""
+              height={height}
+              key={photoUrl}
+              loading="lazy"
+              src={photoUrl}
+              width={width}
+            />
+          ))
+        )}
         <p className={classes.facts}>
           {[score !== undefined && formatCount(score, 'point'), since, author]
             .filter(Boolean)

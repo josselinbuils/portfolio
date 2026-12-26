@@ -163,7 +163,8 @@
   scrollbar-width: thin;
 }
 
-.grey {
+.grey,
+.grey :fullscreen {
   filter: grayscale(1);
 }
 

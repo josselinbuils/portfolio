@@ -16,6 +16,8 @@ export type MinitelPost = {
   title: string;
   /** Page of the post on its site. */
   url: string;
+  /** Its picture is the first image. */
+  video?: PostVideo;
 };
 
 export type PostImage = {
@@ -23,4 +25,13 @@ export type PostImage = {
   photoUrl: string;
   thumbnailUrl: string;
   width: number;
+};
+
+export type PostVideo = {
+  /** With its sound, but not all the browsers play HLS. */
+  hlsUrl?: string;
+  /** Like "01:30". A GIF has none, it plays by itself in a loop. */
+  length?: string;
+  /** Without any sound. */
+  mp4Url: string;
 };
