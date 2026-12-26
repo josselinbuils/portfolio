@@ -35,4 +35,12 @@ describe('autoEditChange', () => {
       autoEditChange(state('  foo();', 8), state('  foo();\n', 9)),
     ).toEqual(state('  foo();\n  ', 11));
   });
+
+  it('keeps a pasted text as it is', () => {
+    const pasted = state('a\nb', 3);
+
+    expect(
+      autoEditChange({ code: 'a;b', selection: createSelection(0, 3) }, pasted),
+    ).toEqual(pasted);
+  });
 });

@@ -23,6 +23,14 @@ describe('diffs', () => {
     ]);
   });
 
+  it('describes a replacement by a deletion and an addition', () => {
+    expect(getDiffs('a(b, c);', 'a(d);')).toEqual([
+      [DiffType.Deletion, 2, 'b, c'],
+      [DiffType.Addition, 2, 'd'],
+    ]);
+    expect(getDiffs('aa', 'aaa')).toEqual([[DiffType.Addition, 2, 'a']]);
+  });
+
   it('applies then reverts diffs', () => {
     const before = 'const a = 1;\nconsole.log(a);';
     const after = 'const b = 2;\nconsole.info(b);';

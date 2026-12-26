@@ -31,6 +31,18 @@ export function autoEditChange(
   currentState: EditableState,
   newState: EditableState,
 ): EditableState | undefined {
+  const [selectionStart, selectionEnd] = currentState.selection;
+  const insertedLength =
+    newState.code.length -
+    currentState.code.length +
+    selectionEnd -
+    selectionStart;
+
+  if (insertedLength > 1) {
+    // Pasted text is kept as it is
+    return newState;
+  }
+
   const diffs = getDiffs(currentState.code, newState.code);
   let result: EditableState | undefined = newState;
 

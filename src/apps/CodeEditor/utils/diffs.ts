@@ -1,15 +1,8 @@
-import { diff_match_patch as DiffMatchPatch } from 'diff-match-patch';
-
 import { spliceString } from './spliceString';
 
-const MAX_DIFFS = 10000;
-
-// Plain object rather than an enum so that it compares with diff-match-patch
-// operations
 export const DiffType = {
   Addition: 1,
   Deletion: -1,
-  NoDiff: 0,
 } as const;
 
 /** [type, start, diff] */
@@ -39,44 +32,27 @@ export function getCursorOffsetBeforeDiff(
   return cursorOffsetAfterDiff - diff[0] * diff[2].length;
 }
 
+/** @returns The replacement of the only part which differs, if any. */
 export function getDiffs(a: string, b: string): Diff[] {
-  const diffObjs = [];
-  let base = a;
+  let start = 0;
+  let endA = a.length;
+  let endB = b.length;
 
-  for (let i = 0; base !== b; i++) {
-    const diffObj = getFirstDiff(base, b);
-    diffObjs.push(diffObj);
-    base = applyDiff(base, diffObj);
-
-    if (i >= MAX_DIFFS) {
-      const parts = [
-        'Max allowed number of diffs reached',
-        '############################################################',
-        a,
-        '############################################################',
-        b,
-      ];
-      throw new Error(parts.join('\n'));
-    }
+  while (start < endA && start < endB && a[start] === b[start]) {
+    start++;
+  }
+  while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) {
+    endA--;
+    endB--;
   }
 
-  return diffObjs;
+  const diffs: Diff[] = [
+    [DiffType.Deletion, start, a.slice(start, endA)],
+    [DiffType.Addition, start, b.slice(start, endB)],
+  ];
+  return diffs.filter(([, , diff]) => diff !== '');
 }
 
 export function revertDiff(code: string, [type, start, diff]: Diff): string {
   return applyDiff(code, [type * -1, start, diff]);
-}
-
-function getFirstDiff(a: string, b: string): Diff {
-  const diffs = new DiffMatchPatch().diff_main(a, b);
-  let offset = 0;
-
-  for (const [type, diff] of diffs) {
-    if (type === DiffType.NoDiff) {
-      offset += diff.length;
-    } else {
-      return [type, offset, diff];
-    }
-  }
-  return [0, 0, ''];
 }

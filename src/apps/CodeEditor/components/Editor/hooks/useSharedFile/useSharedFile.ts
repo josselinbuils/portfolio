@@ -206,7 +206,7 @@ export function useSharedFile({
         if (DEBUG) {
           console.debug('enqueue', diffs[0]);
         }
-        updateQueue.push(diffs[0]);
+        updateQueue.push(...diffs);
       }
     },
     [active, codeRef, filename, selectionRef],
