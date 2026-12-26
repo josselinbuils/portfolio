@@ -9,6 +9,8 @@ export const VIRTUAL_ENTRY_SERVER_PREFIX = 'virtual:page:entry-server:';
 
 type ServerEntry = { render: () => string };
 
+const APP_PAGE_NAME = 'app/:app';
+const appsDirPath = path.join(import.meta.dirname, '../src/apps');
 const pagesDirPath = path.join(import.meta.dirname, '../src/pages');
 const documentPath = path.join(pagesDirPath, '_document.tsx');
 
@@ -29,7 +31,7 @@ export function vitePluginPage(): Plugin {
         );
       }
 
-      pageNames = await listSourcePages();
+      pageNames = await listPages();
 
       return {
         build: {
@@ -53,6 +55,7 @@ export function vitePluginPage(): Plugin {
         const matchingPageName = pageNames.find((pageName) =>
           new RegExp(
             `^/${pageName.replace(/index$/, '').replace(/:[^/]+/, '[^/]+')}$`,
+            'i',
           ).test(url),
         );
 
@@ -89,18 +92,21 @@ hydrate(createElement(Page, null), document.getElementById('app'));
       }
       if (id.startsWith(VIRTUAL_ENTRY_SERVER_PREFIX)) {
         const pageName = id.replace(VIRTUAL_ENTRY_SERVER_PREFIX, '');
+        const sourceName = pageName.startsWith('app/')
+          ? APP_PAGE_NAME
+          : pageName;
         return `\
 import { createElement } from 'preact/compat';
 import { renderToString } from 'preact-render-to-string';
 import Document from '${VIRTUAL_DOCUMENT_ID}';
-import Page from '${VIRTUAL_ENTRY_PAGE_PREFIX}${pageName}';
+import Page from '${VIRTUAL_ENTRY_PAGE_PREFIX}${sourceName}';
 
 export function render() {
   return renderToString(
    createElement(
      Document,
      {
-       entryScriptUrl: '${VIRTUAL_ENTRY_CLIENT_PREFIX}${pageName}',
+       entryScriptUrl: '${VIRTUAL_ENTRY_CLIENT_PREFIX}${sourceName}',
        pageName: '${pageName}',
      },
      createElement(Page, null)
@@ -145,11 +151,17 @@ export function render() {
   };
 }
 
-async function listSourcePages() {
-  const filePaths = await Array.fromAsync(
-    glob('**/[!_]*.tsx', { cwd: pagesDirPath }),
+/** The page of each app comes before the one that takes any name. */
+async function listPages(): Promise<string[]> {
+  const appPages = await Array.fromAsync(
+    glob('*/*Descriptor.ts', { cwd: appsDirPath }),
+    (filePath) => `app/${path.basename(filePath, 'Descriptor.ts')}`,
   );
-  return filePaths.map((filePath) => filePath.replace(/\.tsx$/, ''));
+  const sourcePages = await Array.fromAsync(
+    glob('**/[!_]*.tsx', { cwd: pagesDirPath }),
+    (filePath) => filePath.replace(/\.tsx$/, ''),
+  );
+  return [...appPages, ...sourcePages];
 }
 
 function withDocType(html: string): string {

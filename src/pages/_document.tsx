@@ -1,20 +1,22 @@
 import type { FunctionComponent } from 'preact';
 
 import { PROD_BASE_URL } from '@/platform/constants';
+import { getAppDescriptor } from '@/platform/utils/getAppDescriptors';
+import { getAppPath } from '@/platform/utils/getAppPath';
+import { getPageTitle } from '@/platform/utils/getPageTitle';
 
 type DocumentProps = {
   entryScriptUrl?: string;
-  /** Page file path relative to src/pages, without extension (index, 404, app/:app). */
+  /** Path of the page without extension (index, 404, app/:app, app/Paint). */
   pageName?: string;
 };
 
-const TITLE = 'Josselin BUILS · Full-stack JavaScript developer';
 const DESCRIPTION =
   "Hey, I'm Josselin, a full-stack JavaScript developer :) My portfolio is a desktop in the browser: a terminal, a " +
   '3D CAD editor, a collaborative code editor, a 3D medical image viewer, a music player, a paint app, a Minitel, a ' +
   'game and my blog.';
-// The sites that show the picture keep it by address: a new one needs a new version
-const IMAGE_URL = `${PROD_BASE_URL}/og-image.jpg?v=2`;
+// The sites that show the pictures keep them by address: new ones need a new version
+const IMAGES_VERSION = 2;
 const PERSON_ID = `${PROD_BASE_URL}/#person`;
 
 const STRUCTURED_DATA = {
@@ -38,7 +40,7 @@ const STRUCTURED_DATA = {
       '@type': 'ProfilePage',
       description: DESCRIPTION,
       mainEntity: { '@id': PERSON_ID },
-      name: TITLE,
+      name: getPageTitle(),
       url: `${PROD_BASE_URL}/`,
     },
     {
@@ -55,13 +57,26 @@ const Document: FunctionComponent<DocumentProps> = ({
   entryScriptUrl,
   pageName,
 }) => {
+  const appDescriptor = getAppDescriptor(pageName?.split('/')[1] ?? '');
+  const title = getPageTitle(appDescriptor);
+  const description = appDescriptor
+    ? `${appDescriptor.description} An app of my portfolio, a desktop in the browser.`
+    : DESCRIPTION;
+  // The page of an unknown app has the address of the home page
+  const url = `${PROD_BASE_URL}${appDescriptor ? getAppPath(appDescriptor) : '/'}`;
+  const imagePath = appDescriptor
+    ? `/og/${appDescriptor.name}.jpg`
+    : '/og-image.jpg';
+  const imageAlt = appDescriptor
+    ? `${appDescriptor.name} open in the portfolio desktop`
+    : 'The portfolio desktop with the Terminal, CADEditor, DICOMViewer and Minitel apps open';
   const indexable = pageName !== '404';
 
   return (
     <html lang="en">
       <head>
         <meta charSet="UTF-8" />
-        <title>{TITLE}</title>
+        <title>{title}</title>
         <meta content="width=device-width, initial-scale=1.0" name="viewport" />
         <link
           as="image"
@@ -70,25 +85,24 @@ const Document: FunctionComponent<DocumentProps> = ({
           rel="preload"
           type="image/webp"
         />
-        <meta content={DESCRIPTION} name="description" />
+        <meta content={description} name="description" />
         {indexable ? (
-          // /app/:app pages render the same desktop as the home page
-          <link href={`${PROD_BASE_URL}/`} rel="canonical" />
+          <link href={url} rel="canonical" />
         ) : (
           <meta content="noindex" name="robots" />
         )}
         <meta content="website" property="og:type" />
         <meta content="Josselin BUILS" property="og:site_name" />
-        <meta content={TITLE} property="og:title" />
-        <meta content={DESCRIPTION} property="og:description" />
-        <meta content={`${PROD_BASE_URL}/`} property="og:url" />
-        <meta content={IMAGE_URL} property="og:image" />
+        <meta content={title} property="og:title" />
+        <meta content={description} property="og:description" />
+        <meta content={url} property="og:url" />
+        <meta
+          content={`${PROD_BASE_URL}${imagePath}?v=${IMAGES_VERSION}`}
+          property="og:image"
+        />
         <meta content="1200" property="og:image:width" />
         <meta content="630" property="og:image:height" />
-        <meta
-          content="The portfolio desktop with the Terminal, CADEditor, DICOMViewer and Minitel apps open"
-          property="og:image:alt"
-        />
+        <meta content={imageAlt} property="og:image:alt" />
         <meta content="en_US" property="og:locale" />
         <meta content="summary_large_image" name="twitter:card" />
         <link href="/favicon.ico" rel="icon" sizes="48x48" />

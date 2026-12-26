@@ -30,6 +30,8 @@ void startServer(async (router) => {
   const pagePaths = await Array.fromAsync(
     glob('**/*.html', { cwd: DIST_PATH }),
   );
+  // The pages with a parameter come last, as it takes any name
+  pagePaths.sort((a, b) => Number(a.includes(':')) - Number(b.includes(':')));
 
   for (const pagePath of pagePaths) {
     const route = `/${pagePath.replace(/\.html$/, '').replace(/index$/, '')}`;
