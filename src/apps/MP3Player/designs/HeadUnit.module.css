@@ -659,6 +659,11 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  /* The player scrolls instead */
+  .musics {
+    overflow-y: visible;
+  }
+
   .station {
     height: 5rem;
   }
