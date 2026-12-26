@@ -1,4 +1,5 @@
 import { faXmark } from '@fortawesome/free-solid-svg-icons/faXmark';
+import { useState } from 'preact/hooks';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
 import { Window } from '@/platform/components/Window/Window';
@@ -17,6 +18,7 @@ import {
   deleteSelected,
   escape,
   exportDocument,
+  importDocument,
   redoLast,
   selectSketchTool,
   startFeature,
@@ -36,6 +38,7 @@ const CADEditor: WindowComponent = ({
   const isSketching = useCADStore(
     ({ draft }) => draft?.present.type === 'sketch',
   );
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
 
   useKernel();
 
@@ -76,6 +79,13 @@ const CADEditor: WindowComponent = ({
     active,
   );
 
+  function acceptFiles(event: DragEvent): void {
+    if (event.dataTransfer?.types.includes('Files')) {
+      event.preventDefault();
+      setIsDraggingFiles(true);
+    }
+  }
+
   return (
     <Window
       active={active}
@@ -87,7 +97,20 @@ const CADEditor: WindowComponent = ({
       titleClassName={classes.cadEditorTitleBar}
       {...injectedWindowProps}
     >
-      <div className={classes.cadEditor}>
+      <div
+        className={classes.cadEditor}
+        onDragEnter={acceptFiles}
+        onDragOver={acceptFiles}
+        onDrop={(event) => {
+          const files = [...(event.dataTransfer?.files ?? [])];
+
+          if (files.length > 0) {
+            event.preventDefault();
+            files.forEach(importDocument);
+          }
+          setIsDraggingFiles(false);
+        }}
+      >
         <Ribbon />
         <div className={classes.workspace}>
           <Viewport active={active} />
@@ -107,6 +130,14 @@ const CADEditor: WindowComponent = ({
           )}
         </div>
         <Timeline />
+        {isDraggingFiles && (
+          <div
+            className={classes.dropZone}
+            onDragLeave={() => setIsDraggingFiles(false)}
+          >
+            Drop STEP or STL files to import them
+          </div>
+        )}
       </div>
     </Window>
   );

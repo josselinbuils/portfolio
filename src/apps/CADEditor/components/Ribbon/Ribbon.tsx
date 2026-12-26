@@ -101,12 +101,9 @@ export const Ribbon: FunctionComponent = () => {
 
   function handleFile(event: Event): void {
     const input = event.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
 
-    if (file) {
-      importDocument(file);
-      input.value = '';
-    }
+    [...(input.files ?? [])].forEach(importDocument);
+    input.value = '';
   }
 
   function renderFeatureTools(tools: FeatureTool[]) {
@@ -262,7 +259,7 @@ export const Ribbon: FunctionComponent = () => {
         <button
           className={classes.tool}
           onClick={() => fileInputRef.current?.click()}
-          title="Import a STEP or STL file"
+          title="Import STEP or STL files, or drop them in the window"
           type="button"
         >
           <FontAwesomeIcon icon={faFolderOpen} />
@@ -298,8 +295,9 @@ export const Ribbon: FunctionComponent = () => {
       </Group>
       <input
         accept=".step,.stl,.stp"
-        aria-label="STEP or STL file"
+        aria-label="STEP or STL files"
         className={classes.fileInput}
+        multiple
         onChange={handleFile}
         ref={fileInputRef}
         tabIndex={-1}

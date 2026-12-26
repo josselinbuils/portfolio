@@ -322,7 +322,13 @@ export async function exportDocument(format: FileFormat): Promise<void> {
 }
 
 export function importDocument(file: File): void {
-  const format = /\.(?:step|stp)$/i.test(file.name) ? 'step' : 'stl';
+  const [, extension] = /\.(stl|step|stp)$/i.exec(file.name) ?? [];
+
+  if (!extension) {
+    setState({ message: 'Only STEP and STL files can be imported.' });
+    return;
+  }
+  const format = extension.toLowerCase() === 'stl' ? 'stl' : 'step';
   const reader = new FileReader();
 
   reader.addEventListener('load', () => {

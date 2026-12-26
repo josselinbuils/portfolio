@@ -3,6 +3,7 @@
   font-size: 1.2rem;
   display: flex;
   flex-direction: column;
+  position: relative;
   height: 100%;
   user-select: none;
   color: var(--cad-text);
@@ -52,6 +53,18 @@
 .cadEditorWindow {
   border-color: black;
   background: var(--cad-bg);
+}
+
+/* Covers the app, so that a drag only leaves it once out of the window */
+.dropZone {
+  font-size: 1.6rem;
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 0.2rem dashed var(--cad-accent);
+  background: hsl(from var(--cad-bg) h s l / 75%);
 }
 
 .message {
