@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useLayoutEffect, useState } from 'preact/hooks';
 
 import { getBaseURL } from '@/platform/utils/getBaseURL';
+
+import { remember } from '../utils/remember';
 
 const HTTP_NOT_FOUND = 404;
 
@@ -20,7 +22,8 @@ export function useMinitel<T>(
 ): Omit<Answer<T>, 'path'> {
   const [answer, setAnswer] = useState<Answer<T>>({});
 
-  useEffect(() => {
+  // An answer already known is there from the first frame
+  useLayoutEffect(() => {
     if (path === undefined) {
       return;
     }
@@ -32,20 +35,20 @@ export function useMinitel<T>(
         signal,
       });
 
-      return response.ok
-        ? { data: (await response.json()) as T, path }
-        : {
-            error:
-              response.status === HTTP_NOT_FOUND
-                ? ('missing' as const)
-                : ('unavailable' as const),
-            path,
-          };
+      if (!response.ok) {
+        throw new Error(`No ${path}`, { cause: response.status });
+      }
+      return (await response.json()) as T;
     }
 
     setAnswer({});
-    void load()
-      .catch(() => ({ error: 'unavailable' as const, path }))
+    void remember(path, load)
+      .then((data): Answer<T> => ({ data, path }))
+      .catch((error: unknown): Answer<T> => ({
+        error:
+          (error as Error).cause === HTTP_NOT_FOUND ? 'missing' : 'unavailable',
+        path,
+      }))
       .then((newAnswer) => {
         if (!signal.aborted) {
           setAnswer(newAnswer);
