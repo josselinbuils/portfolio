@@ -1,5 +1,6 @@
 import cn from 'classnames';
 
+import { useFrameFocus } from '@/apps/shared/hooks/useFrameFocus';
 import { Window } from '@/platform/components/Window/Window';
 import { type WindowComponent } from '@/platform/components/Window/WindowComponent';
 import { PROD_BASE_URL } from '@/platform/constants';
@@ -10,29 +11,35 @@ const Teravia: WindowComponent = ({
   active,
   windowRef,
   ...injectedWindowProps
-}) => (
-  <Window
-    active={active}
-    className={classes.teraviaWindow}
-    keepContentRatio
-    maxHeight={791}
-    maxWidth={1367}
-    minHeight={472}
-    minWidth={800}
-    ref={windowRef}
-    title="Teravia"
-    titleClassName={classes.teraviaTitleBar}
-    {...injectedWindowProps}
-  >
-    <iframe
-      allow="fullscreen"
-      className={cn(classes.iframe, { [classes.inactive]: !active })}
-      height="100%"
-      src={`${PROD_BASE_URL}/teravia`}
+}) => {
+  // The game is paused as long as it does not have the focus
+  const iframeRef = useFrameFocus(active);
+
+  return (
+    <Window
+      active={active}
+      className={classes.teraviaWindow}
+      keepContentRatio
+      maxHeight={791}
+      maxWidth={1367}
+      minHeight={472}
+      minWidth={800}
+      ref={windowRef}
       title="Teravia"
-      width="100%"
-    />
-  </Window>
-);
+      titleClassName={classes.teraviaTitleBar}
+      {...injectedWindowProps}
+    >
+      <iframe
+        allow="fullscreen"
+        className={cn(classes.iframe, { [classes.inactive]: !active })}
+        height="100%"
+        ref={iframeRef}
+        src={`${PROD_BASE_URL}/teravia`}
+        title="Teravia"
+        width="100%"
+      />
+    </Window>
+  );
+};
 
 export default Teravia;
