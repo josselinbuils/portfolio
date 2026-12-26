@@ -9,20 +9,76 @@
   }
 }
 
+/* Where the window goes if it is dropped now, under it */
+.nextTile {
+  position: absolute;
+  box-sizing: border-box;
+  border: 0.2rem solid rgb(255 255 255 / 80%);
+  border-radius: var(--radius-8);
+  background: rgb(140 190 255 / 40%);
+}
+
 .resize {
+  --outside: 0.6rem;
+  --thickness: 0.8rem;
+
   position: absolute;
   z-index: 1;
-  right: -0.2rem;
-  bottom: -0.2rem;
-  width: 1rem;
-  height: 1rem;
-  padding: 0;
-  cursor: nwse-resize;
-  user-select: none;
-  border: none;
-  background: transparent;
+  inset: 0;
+  touch-action: none;
 
-  appearance: none;
+  &.left,
+  &.right {
+    width: var(--thickness);
+    cursor: ew-resize;
+  }
+
+  &.top,
+  &.bottom {
+    height: var(--thickness);
+    cursor: ns-resize;
+  }
+
+  &.left {
+    right: auto;
+    left: calc(-1 * var(--outside));
+  }
+
+  &.right {
+    right: calc(-1 * var(--outside));
+    left: auto;
+  }
+
+  &.top {
+    top: calc(-1 * var(--outside));
+    bottom: auto;
+  }
+
+  &.bottom {
+    top: auto;
+    bottom: calc(-1 * var(--outside));
+  }
+
+  &:is(.left, .right):is(.top, .bottom) {
+    width: calc(var(--thickness) + 0.6rem);
+    height: calc(var(--thickness) + 0.6rem);
+    margin: var(--window-corner-inset, 0);
+  }
+
+  &.left.top,
+  &.right.bottom {
+    cursor: nwse-resize;
+  }
+
+  &.left.bottom,
+  &.right.top {
+    cursor: nesw-resize;
+  }
+
+  @media (pointer: coarse) {
+    --outside: 1.6rem;
+    --thickness: 2rem;
+  }
 }
 
 .window {
@@ -72,5 +128,10 @@
     width: 100% !important;
     height: 100% !important;
     border-radius: 0 !important;
+  }
+
+  .nextTile,
+  .resize {
+    display: none;
   }
 }

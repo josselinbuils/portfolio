@@ -25,7 +25,7 @@ export type TitleBarProps = {
   maximized: boolean;
   onClose: () => void;
   onMinimise: () => void;
-  onMoveStart: (downEvent: MouseEvent) => void;
+  onMoveStart: (downEvent: PointerEvent) => void;
   onToggleMaximize: () => void;
   showMaximizeButton: boolean;
   title: string;
@@ -51,8 +51,7 @@ export const TitleBar: FunctionComponent<TitleBarProps> = ({
       {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- It is a toolbar */}
       <div
         className={cn(classes.buttons, { [classes.frozen]: frozen })}
-        // The content keeps the focus
-        onMouseDown={(event) => event.preventDefault()}
+        onMouseDown={keepFocus}
         {...otherToolbarProps}
       >
         <button
@@ -89,7 +88,8 @@ export const TitleBar: FunctionComponent<TitleBarProps> = ({
       <h2
         className={classes.title}
         onDblClick={onToggleMaximize}
-        onMouseDown={onMoveStart}
+        onMouseDown={keepFocus}
+        onPointerDown={onMoveStart}
       >
         <span>{title}</span>
       </h2>
@@ -99,6 +99,11 @@ export const TitleBar: FunctionComponent<TitleBarProps> = ({
     </header>
   );
 };
+
+/** Leaves the focus to the content. */
+function keepFocus(event: MouseEvent): void {
+  event.preventDefault();
+}
 
 function renderIcon(name: keyof typeof ICONS): JSX.Element {
   return (

@@ -1,16 +1,40 @@
 import cn from 'classnames';
 import { Component, type ComponentChildren, createRef, type JSX } from 'preact';
-import { type MutableRefObject, type PropsWithChildren } from 'preact/compat';
+import { type PropsWithChildren } from 'preact/compat';
 
-import { MouseButton } from '@/platform/constants';
+import { MOBILE_BREAKPOINT_PX, MouseButton } from '@/platform/constants';
 import { type Size } from '@/platform/interfaces/Size';
+import { noop } from '@/platform/utils/noop';
 
+import { type Box, resizeBox } from './helpers/resizeBox';
+import { getTileAt, type Tile, TILE_STYLES } from './helpers/tiles';
 import { TitleBar } from './TitleBar';
 import classes from './Window.module.css';
 
 const BUTTONS_WIDTH = 86;
+const MIN_MOVE = 4;
 const MIN_USABLE_SIZE = 20;
 const TOOLBAR_HEIGHT = 22;
+
+// The corners come last, to be above the sides
+const RESIZE_DIRECTIONS = [
+  { x: -1, y: 0 },
+  { x: 1, y: 0 },
+  { x: 0, y: -1 },
+  { x: 0, y: 1 },
+  { x: -1, y: -1 },
+  { x: 1, y: -1 },
+  { x: -1, y: 1 },
+  { x: 1, y: 1 },
+];
+
+/** With Ctrl+Alt. The one without a tile gives its previous box back to the window. */
+const TILE_KEYS: Record<string, Tile | undefined> = {
+  ArrowDown: undefined,
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+  ArrowUp: 'full',
+};
 
 export type WindowProps = PropsWithChildren & {
   active: boolean;
@@ -24,7 +48,6 @@ export type WindowProps = PropsWithChildren & {
   minWidth: number;
   onClose: (id: number) => void;
   onMinimise: (id: number) => void;
-  onResize?: (size: Size) => void;
   onSelect: (id: number) => void;
   onUnselect: (id: number) => void;
   resizable?: boolean;
@@ -36,24 +59,14 @@ export type WindowProps = PropsWithChildren & {
   zIndex: number;
 };
 
-type WindowAnimation = {
-  finished: (finishedCallback: () => void) => WindowAnimation;
-
-  ready: (readyCallback: () => void) => WindowAnimation;
-
-  start: () => void;
-};
-
 type WindowState = {
   animated: boolean;
-  height: string;
-  left: string;
-  maximized: boolean;
   minimized: boolean;
   moving: boolean;
+  /** Where the window goes if it is dropped now. */
+  nextTile?: Tile;
   resizing: boolean;
-  top: string;
-  width: string;
+  tile?: Tile;
 };
 
 export class Window extends Component<WindowProps, WindowState> {
@@ -62,48 +75,44 @@ export class Window extends Component<WindowProps, WindowState> {
 
   private contentRatio?: number;
   private readonly contentRef = createRef<HTMLElement>();
-  private readonly lastDisplayProperties: {
-    maximize?: { height: number; left: number; top: number; width: number };
-    minimize?: { height: number; left: number; top: number; width: number };
-  } = {};
+  private readonly initialStyle: Box<string>;
+  /** Boxes to give back to the window once it is shown, or out of its tile. */
+  private readonly lastBoxes: { minimize?: Box; tile?: Box } = {};
 
   constructor(props: WindowProps) {
     super(props);
 
     const { minHeight, minWidth } = this.props;
 
-    this.state = {
-      animated: false,
+    this.initialStyle = {
       height: `min(${minHeight / 10}rem, 100%)`,
       left: `max((100% - ${minWidth / 10}rem) * 0.5, 0rem)`,
-      maximized: false,
+      top: `max((100% - ${minHeight / 10}rem) * 0.2, 0rem)`,
+      width: `min(${minWidth / 10}rem, 100%)`,
+    };
+    this.state = {
+      animated: false,
       minimized: false,
       moving: false,
       resizing: false,
-      top: `max((100% - ${minHeight / 10}rem) * 0.2, 0rem)`,
-      width: `min(${minWidth / 10}rem, 100%)`,
     };
   }
 
   override componentDidMount(): void {
-    const { keepContentRatio, startMaximized } = this.props;
-
-    if (startMaximized) {
-      this.lastDisplayProperties.maximize = {
-        ...this.getPosition(),
-        ...this.getSize(),
-      };
-      this.setPosition(0, 0);
-      this.setMaxSize();
-      this.setState({ maximized: true });
-    } else {
-      const { minHeight, minWidth } = this.props;
-      this.setSize(minWidth, minHeight);
-    }
+    const { keepContentRatio, minHeight, minWidth, startMaximized } =
+      this.props;
 
     if (keepContentRatio) {
-      const contentSize = this.getContentSize();
-      this.contentRatio = contentSize.width / contentSize.height;
+      const { height, width } = this.getContentSize();
+      this.contentRatio = width / height;
+    }
+
+    if (startMaximized) {
+      this.lastBoxes.tile = this.getBox();
+      this.setStyle(TILE_STYLES.full);
+      this.setState({ tile: 'full' });
+    } else {
+      this.setSize(minWidth, minHeight);
     }
     this.focus();
   }
@@ -111,19 +120,15 @@ export class Window extends Component<WindowProps, WindowState> {
   override componentDidUpdate(prevProps: WindowProps): void {
     const { props, state } = this;
 
-    if (state.maximized) {
+    if (state.tile !== undefined) {
       if (!props.resizable && prevProps.resizable) {
-        this.setState({ maximized: false });
-        delete this.lastDisplayProperties.maximize;
-      }
-      if (props.visibleAreaSize !== prevProps.visibleAreaSize) {
-        this.setMaxSize();
+        this.leaveTile();
       }
     } else if (
       props.visibleAreaSize !== prevProps.visibleAreaSize &&
       !state.minimized
     ) {
-      const { height, width } = this.getSize();
+      const { height, width } = this.getBox();
       this.keepInVisibleArea(width, height);
     }
     if (
@@ -134,8 +139,8 @@ export class Window extends Component<WindowProps, WindowState> {
     ) {
       const { minHeight: height, minWidth: width } = props;
 
-      if (this.lastDisplayProperties.maximize !== undefined) {
-        Object.assign(this.lastDisplayProperties.maximize, { height, width });
+      if (this.lastBoxes.tile !== undefined) {
+        Object.assign(this.lastBoxes.tile, { height, width });
       } else {
         this.setSize(width, height);
         this.keepInVisibleArea(width, height);
@@ -155,29 +160,27 @@ export class Window extends Component<WindowProps, WindowState> {
     const { props } = this;
 
     if (this.visible && this.windowRef.current !== null) {
-      this.createAnimation()
-        .ready(() => {
-          this.lastDisplayProperties.minimize = {
-            ...this.getPosition(),
-            ...this.getSize(),
-          };
+      this.animate(
+        () => {
+          this.lastBoxes.minimize = this.getBox();
           this.setState({ minimized: true });
           this.setSize(0, 0, true);
           if (props.minimizedTopPosition !== undefined) {
             this.setPosition(60, props.minimizedTopPosition);
           }
-        })
-        .finished(() => {
+        },
+        () => {
           this.visible = false;
-        })
-        .start();
+        },
+      );
     }
   }
 
   render(): JSX.Element {
     const {
       contentRef,
-      isFrozen,
+      handleKeyDown,
+      initialStyle,
       props,
       startMove,
       startResize,
@@ -202,126 +205,154 @@ export class Window extends Component<WindowProps, WindowState> {
       zIndex,
     } = props;
 
-    const { animated, height, left, maximized, minimized, top, width } = state;
-    const frozen = isFrozen();
+    const { animated, minimized, moving, nextTile, resizing, tile } = state;
+    const frozen = animated || moving || resizing;
 
     return (
-      // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
-      <dialog
-        aria-label={`Window: ${title}`}
-        className={cn(
-          classes.window,
-          {
-            [classes.active]: active,
-            [classes.animated]: animated,
-            [classes.maximized]: maximized,
-            [classes.minimized]: minimized,
-          },
-          className,
-        )}
-        onBlur={unselectIfNoChildFocused}
-        onFocus={() => onSelect(id)}
-        onMouseDown={() => onSelect(id)}
-        ref={windowRef}
-        style={{ height, left, top, width, zIndex }}
-        tabIndex={-1}
-      >
-        <TitleBar
-          className={titleClassName}
-          content={titleBarContent}
-          frozen={frozen}
-          maximized={maximized}
-          onClose={() => onClose(id)}
-          onMinimise={() => onMinimise(id)}
-          onMoveStart={startMove}
-          // Don't know why but cannot remove the arrow function there
-          onToggleMaximize={() => toggleMaximize()}
-          showMaximizeButton={resizable}
-          title={title}
-        />
-        <main
-          className={cn(classes.content, { [classes.frozen]: frozen })}
-          ref={contentRef}
-        >
-          {children}
-        </main>
-        {resizable && (
-          <button
-            aria-hidden
-            aria-label="Window resize corner"
-            className={classes.resize}
-            onMouseDown={startResize}
-            tabIndex={-1}
-            type="button"
+      <>
+        {nextTile && (
+          <div
+            className={classes.nextTile}
+            style={{ ...TILE_STYLES[nextTile], zIndex }}
           />
         )}
-      </dialog>
+        {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
+        <dialog
+          aria-label={`Window: ${title}`}
+          className={cn(
+            classes.window,
+            {
+              [classes.active]: active,
+              [classes.animated]: animated,
+              [classes.minimized]: minimized,
+            },
+            className,
+          )}
+          onBlur={unselectIfNoChildFocused}
+          onFocus={() => onSelect(id)}
+          onKeyDown={handleKeyDown}
+          onPointerDown={() => onSelect(id)}
+          ref={windowRef}
+          style={{ ...initialStyle, zIndex }}
+          tabIndex={-1}
+        >
+          <TitleBar
+            className={titleClassName}
+            content={titleBarContent}
+            frozen={frozen}
+            maximized={tile === 'full'}
+            onClose={() => onClose(id)}
+            onMinimise={() => onMinimise(id)}
+            onMoveStart={startMove}
+            onToggleMaximize={toggleMaximize}
+            showMaximizeButton={resizable}
+            title={title}
+          />
+          <main
+            className={cn(classes.content, { [classes.frozen]: frozen })}
+            ref={contentRef}
+          >
+            {children}
+          </main>
+          {resizable &&
+            tile !== 'full' &&
+            RESIZE_DIRECTIONS.map((directions) => (
+              <div
+                aria-hidden
+                className={cn(classes.resize, {
+                  [classes.bottom]: directions.y > 0,
+                  [classes.left]: directions.x < 0,
+                  [classes.right]: directions.x > 0,
+                  [classes.top]: directions.y < 0,
+                })}
+                key={`${directions.x} ${directions.y}`}
+                // The content keeps the focus
+                onMouseDown={(event) => event.preventDefault()}
+                onPointerDown={(event) => startResize(event, directions)}
+              />
+            ))}
+        </dialog>
+      </>
     );
   }
 
   show(): void {
-    if (!this.visible && this.lastDisplayProperties.minimize !== undefined) {
-      this.createAnimation()
-        .ready(() => {
-          if (this.lastDisplayProperties.minimize !== undefined) {
-            const { height, left, top, width } =
-              this.lastDisplayProperties.minimize;
+    const box = this.lastBoxes.minimize;
 
-            this.setState({ minimized: false });
-            this.setSize(width, height);
-            this.setPosition(left, top, true);
+    if (!this.visible && box !== undefined) {
+      const { tile } = this.state;
+
+      this.animate(
+        () => {
+          this.setState({ minimized: false });
+
+          if (tile !== undefined) {
+            this.setStyle(TILE_STYLES[tile]);
+          } else {
+            this.setSize(box.width, box.height);
+            this.setPosition(box.left, box.top, true);
           }
-        })
-        .finished(() => {
-          const { left, top } = this.getPosition();
-
+        },
+        () => {
           this.visible = true;
-          // The visible area may have changed since the window was minimized
-          this.setPosition(left, top);
 
+          if (tile === undefined) {
+            const { left, top } = this.getBox();
+            // The visible area may have changed since the window was minimized
+            this.setPosition(left, top);
+          }
           if (this.props.active) {
             this.focus();
           }
-        })
-        .start();
+        },
+      );
     }
   }
 
-  startMove = (downEvent: MouseEvent): void => {
-    if (downEvent.button !== MouseButton.Left) {
+  startMove = (downEvent: PointerEvent): void => {
+    const windowElement = this.windowRef.current;
+    const { resizable = true } = this.props;
+
+    if (!canDrag(downEvent) || !windowElement?.offsetParent) {
       return;
     }
 
-    downEvent.preventDefault();
+    const area = windowElement.offsetParent.getBoundingClientRect();
+    const box = this.getBox();
+    const freeBox = this.lastBoxes.tile ?? box;
+    const dy = box.top - downEvent.clientY;
+    let dx = box.left - downEvent.clientX;
+    let isLeavingTile = false;
+    let isReleased = false;
+    let lastMoveEvent = downEvent;
 
-    const windowElement = this.windowRef.current as HTMLElement;
-    const dy = windowElement.offsetTop - downEvent.clientY;
-    let dx = windowElement.offsetLeft - downEvent.clientX;
-    let isUnmaximazing = false;
-    const lastMoveEventRef = createRef() as MutableRefObject<MouseEvent>;
+    const drop = () => {
+      const { nextTile } = this.state;
 
-    const moveHandler = (moveEvent: MouseEvent) => {
-      if (
-        moveEvent.clientX === downEvent.clientX &&
-        moveEvent.clientY === downEvent.clientY
-      ) {
-        return;
+      this.setState({ moving: false, nextTile: undefined });
+
+      if (nextTile !== undefined) {
+        this.lastBoxes.tile = freeBox;
+        this.setTile(nextTile);
       }
-      const { state } = this;
+    };
 
-      lastMoveEventRef.current = moveEvent;
+    const moveHandler = (moveEvent: PointerEvent) => {
+      const { state } = this;
+      const moveX = moveEvent.clientX - downEvent.clientX;
+      const moveY = moveEvent.clientY - downEvent.clientY;
 
       if (!state.moving) {
-        this.setState({ moving: true });
+        if (Math.hypot(moveX, moveY) >= MIN_MOVE) {
+          this.setState({ moving: true });
+        }
         return;
       }
 
-      if (
-        !isUnmaximazing &&
-        this.lastDisplayProperties.maximize !== undefined
-      ) {
-        const widthRatio =
-          this.lastDisplayProperties.maximize.width / windowElement.clientWidth;
+      lastMoveEvent = moveEvent;
+
+      if (!isLeavingTile && this.lastBoxes.tile !== undefined) {
+        const widthRatio = freeBox.width / box.width;
 
         // Keeps the same position on the title bar in proportion to its width
         const { offsetX } = downEvent;
@@ -330,166 +361,123 @@ export class Window extends Component<WindowProps, WindowState> {
             ? offsetX * (1 - widthRatio)
             : offsetX - BUTTONS_WIDTH;
 
-        isUnmaximazing = true;
+        isLeavingTile = true;
 
-        this.toggleMaximize(
-          true,
+        this.animate(
           () => {
             this.setPosition(downEvent.clientX + dx, downEvent.clientY + dy);
+            this.setSize(freeBox.width, freeBox.height);
+            this.leaveTile();
           },
           () => {
-            isUnmaximazing = false;
-            this.setStyle('transform', '');
+            isLeavingTile = false;
+            this.setStyle({ transform: '' });
             this.setPosition(
-              lastMoveEventRef.current.clientX + dx,
-              lastMoveEventRef.current.clientY + dy,
+              lastMoveEvent.clientX + dx,
+              lastMoveEvent.clientY + dy,
             );
+            if (isReleased) {
+              drop();
+            }
           },
         );
       }
 
-      if (isUnmaximazing) {
-        this.setStyle(
-          'transform',
-          `translate(${(moveEvent.clientX - downEvent.clientX) / 10}rem, ${
-            (moveEvent.clientY - downEvent.clientY) / 10
-          }rem)`,
-        );
+      if (isLeavingTile) {
+        this.setStyle({
+          transform: `translate(${moveX / 10}rem, ${moveY / 10}rem)`,
+        });
       } else {
         this.setPosition(moveEvent.clientX + dx, moveEvent.clientY + dy);
       }
+
+      const nextTile = resizable ? getTileAt(moveEvent, area) : undefined;
+
+      if (nextTile !== state.nextTile) {
+        this.setState({ nextTile });
+      }
     };
 
-    const upHandler = () => {
-      this.setState({ moving: false });
-      window.removeEventListener('mousemove', moveHandler);
-      window.removeEventListener('mouseup', upHandler);
-    };
+    followPointer(downEvent, moveHandler, () => {
+      isReleased = true;
 
-    window.addEventListener('mousemove', moveHandler);
-    window.addEventListener('mouseup', upHandler);
+      if (!isLeavingTile) {
+        drop();
+      }
+    });
   };
 
-  startResize = (downEvent: MouseEvent): void => {
-    if (downEvent.button !== MouseButton.Left) {
-      return;
-    }
-    downEvent.preventDefault();
-
-    if (this.state.maximized) {
-      return;
-    }
-
-    const startSize = this.getSize();
-
-    // Before any move, as the content could catch the first ones
-    this.setState({ resizing: true });
-
-    const moveHandler = (moveEvent: MouseEvent) => {
-      const width = startSize.width + moveEvent.clientX - downEvent.clientX;
-      const height = startSize.height + moveEvent.clientY - downEvent.clientY;
-
-      this.setSize(width, height);
-    };
-
-    const upHandler = () => {
-      const size = this.getSize();
-      this.setSize(size.width, size.height);
-      this.setState({ resizing: false });
-      window.removeEventListener('mousemove', moveHandler);
-      window.removeEventListener('mouseup', upHandler);
-    };
-
-    window.addEventListener('mousemove', moveHandler);
-    window.addEventListener('mouseup', upHandler);
-  };
-
-  toggleMaximize = (
-    keepPosition = false,
-    onReady: () => void = () => {},
-    onFinished: () => void = () => {},
+  startResize = (
+    downEvent: PointerEvent,
+    directions: { x: number; y: number },
   ): void => {
-    const { props, state } = this;
-    if (props.resizable === false) {
+    const { visibleAreaSize: area, ...limits } = this.props;
+
+    if (!canDrag(downEvent) || area === undefined) {
       return;
     }
-    this.createAnimation()
-      .ready(() => {
-        onReady();
 
-        if (
-          state.maximized &&
-          this.lastDisplayProperties.maximize !== undefined
-        ) {
-          const { height, left, top, width } =
-            this.lastDisplayProperties.maximize;
+    const { contentRatio: ratio } = this;
+    const box = this.getBox();
+    const content = ratio ? { frame: this.getFrameSize(), ratio } : undefined;
 
-          this.setState({ maximized: false });
+    const moveHandler = ({ clientX, clientY }: PointerEvent) => {
+      if (this.state.tile !== undefined) {
+        this.leaveTile();
+      }
+      const distance = {
+        x: clientX - downEvent.clientX,
+        y: clientY - downEvent.clientY,
+      };
 
-          if (!keepPosition) {
-            this.setPosition(left, top);
-          }
-          this.setSize(width, height, true);
+      this.setBox(
+        resizeBox(box, directions, distance, { ...limits, area, content }),
+      );
+    };
 
-          delete this.lastDisplayProperties.maximize;
-        } else {
-          this.lastDisplayProperties.maximize = {
-            ...this.getPosition(),
-            ...this.getSize(),
-          };
-
-          if (!keepPosition) {
-            this.setPosition(0, 0);
-          }
-          this.setMaxSize();
-        }
-      })
-      .finished(() => {
-        if (this.lastDisplayProperties.maximize !== undefined) {
-          this.setState({ maximized: true });
-        }
-        onFinished();
-      })
-      .start();
+    this.setState({ resizing: true });
+    followPointer(downEvent, moveHandler, () =>
+      this.setState({ resizing: false }),
+    );
   };
 
-  private createAnimation(): WindowAnimation {
-    let finished: () => void;
-    let ready: () => void;
+  toggleMaximize = (): void => {
+    this.setTile(this.state.tile === 'full' ? undefined : 'full');
+  };
 
-    const windowAnimation: WindowAnimation = {
-      finished: (finishedCallback: () => void): WindowAnimation => {
-        finished = finishedCallback;
-        return windowAnimation;
-      },
-      ready: (readyCallback: () => void): WindowAnimation => {
-        ready = readyCallback;
-        return windowAnimation;
-      },
-      start: () => {
-        const windowElement = this.windowRef.current;
+  /** Applies a change of the box with a transition. */
+  private animate(change: () => void, onFinished: () => void = noop): void {
+    this.setState({ animated: true }, () => {
+      change();
 
-        const transitionEndListener = () => {
-          windowElement?.removeEventListener(
-            'transitionend',
-            transitionEndListener,
-          );
-          this.setState({ animated: false }, () => {
-            if (typeof finished === 'function') {
-              finished();
-            }
-          });
-        };
-        windowElement?.addEventListener('transitionend', transitionEndListener);
+      const finish = () => {
+        const transitions = (
+          this.windowRef.current?.getAnimations() ?? []
+        ).filter((animation) => animation instanceof CSSTransition);
 
-        this.setState({ animated: true }, () => {
-          if (typeof ready === 'function') {
-            ready();
-          }
-        });
-      },
-    };
-    return windowAnimation;
+        // Another change can start before the end of this one
+        if (transitions.length > 0) {
+          void Promise.allSettled(
+            transitions.map(({ finished }) => finished),
+          ).then(finish);
+        } else {
+          this.setState({ animated: false }, onFinished);
+        }
+      };
+
+      finish();
+    });
+  }
+
+  private getBox(): Box {
+    const {
+      offsetHeight: height = 0,
+      offsetLeft: left = 0,
+      offsetTop: top = 0,
+      offsetWidth: width = 0,
+    } = this.windowRef.current ?? {};
+
+    return { height, left, top, width };
   }
 
   private getContentSize(): { height: number; width: number } {
@@ -504,40 +492,29 @@ export class Window extends Component<WindowProps, WindowState> {
     return { height, width };
   }
 
-  private getPosition(): { left: number; top: number } {
-    const windowElement = this.windowRef.current;
-    let left = 0;
-    let top = 0;
+  /** Size of what surrounds the content. */
+  private getFrameSize(): Size {
+    const box = this.getBox();
+    const content = this.getContentSize();
 
-    if (windowElement !== null) {
-      left = windowElement.offsetLeft;
-      top = windowElement.offsetTop;
-    }
-    return { left, top };
+    return {
+      height: box.height - content.height,
+      width: box.width - content.width,
+    };
   }
 
-  private getSize(): { height: number; width: number } {
-    const windowElement = this.windowRef.current;
-    let width = 0;
-    let height = 0;
-
-    if (windowElement !== null) {
-      width = windowElement.offsetWidth;
-      height = windowElement.offsetHeight;
+  private handleKeyDown = (event: KeyboardEvent): void => {
+    if (event.altKey && event.ctrlKey && Object.hasOwn(TILE_KEYS, event.key)) {
+      event.preventDefault();
+      this.setTile(TILE_KEYS[event.key]);
     }
-    return { height, width };
-  }
-
-  private isFrozen = (): boolean => {
-    const { animated, moving, resizing } = this.state;
-    return animated || moving || resizing;
   };
 
   private keepInVisibleArea(width: number, height: number): void {
     const { visibleAreaSize } = this.props;
 
     if (visibleAreaSize !== undefined) {
-      const { left, top } = this.getPosition();
+      const { left, top } = this.getBox();
       const xMax = Math.max(visibleAreaSize.width - width, 0);
       const yMax = Math.max(visibleAreaSize.height - height, 0);
 
@@ -547,13 +524,21 @@ export class Window extends Component<WindowProps, WindowState> {
     }
   }
 
-  private setMaxSize(): void {
-    const { visibleAreaSize } = this.props;
+  /** The window keeps the box it has now. */
+  private leaveTile(): void {
+    delete this.lastBoxes.tile;
+    this.setState({ tile: undefined });
+  }
 
-    if (visibleAreaSize !== undefined) {
-      const { height, width } = visibleAreaSize;
-      this.setSize(width, height, true);
-    }
+  private setBox(box: Partial<Box>): void {
+    this.setStyle(
+      Object.fromEntries(
+        Object.entries(box).map(([key, value]) => [
+          key,
+          `${Math.round(value) / 10}rem`,
+        ]),
+      ),
+    );
   }
 
   private setPosition(x: number, y: number, force = false): void {
@@ -561,7 +546,7 @@ export class Window extends Component<WindowProps, WindowState> {
 
     if (!force && visibleAreaSize !== undefined) {
       // This cannot be done when showing again a minimized window because its dimensions are null
-      const xMin = -this.getSize().width + MIN_USABLE_SIZE;
+      const xMin = -this.getBox().width + MIN_USABLE_SIZE;
       const yMin = 0;
       const xMax = visibleAreaSize.width - BUTTONS_WIDTH - MIN_USABLE_SIZE;
       const yMax = visibleAreaSize.height - TOOLBAR_HEIGHT;
@@ -570,30 +555,12 @@ export class Window extends Component<WindowProps, WindowState> {
       y = Math.min(Math.max(y, yMin), yMax);
     }
 
-    x = Math.round(x);
-    y = Math.round(y);
-
-    if (this.isFrozen()) {
-      this.setStyle('left', `${x / 10}rem`);
-      this.setStyle('top', `${y / 10}rem`);
-    } else {
-      this.setState({
-        left: `${x / 10}rem`,
-        top: `${y / 10}rem`,
-      });
-    }
+    this.setBox({ left: x, top: y });
   }
 
   private setSize(width: number, height: number, force = false): void {
-    const {
-      maxHeight,
-      maxWidth,
-      minHeight,
-      minWidth,
-      onResize,
-      visibleAreaSize,
-    } = this.props;
-    const frozen = this.isFrozen();
+    const { maxHeight, maxWidth, minHeight, minWidth, visibleAreaSize } =
+      this.props;
 
     if (visibleAreaSize === undefined) {
       return;
@@ -615,38 +582,40 @@ export class Window extends Component<WindowProps, WindowState> {
       height = Math.min(height, visibleAreaSize.height);
 
       if (typeof this.contentRatio === 'number') {
-        const size = this.getSize();
-        const contentSize = this.getContentSize();
-        const dx = size.width - contentSize.width;
-        const dy = size.height - contentSize.height;
-        height = Math.round((width - dx) / this.contentRatio) + dy;
+        const frame = this.getFrameSize();
+        height =
+          Math.round((width - frame.width) / this.contentRatio) + frame.height;
       }
     }
 
-    if (frozen) {
-      this.setStyle('width', `${width / 10}rem`);
-      this.setStyle('height', `${height / 10}rem`);
-    } else {
-      this.setState({
-        height: `${height / 10}rem`,
-        width: `${width / 10}rem`,
-      });
-    }
+    this.setBox({ height, width });
+  }
 
-    if (onResize !== undefined) {
-      onResize({ height, width });
+  private setStyle(style: Partial<CSSStyleDeclaration>): void {
+    if (this.windowRef.current !== null) {
+      Object.assign(this.windowRef.current.style, style);
     }
   }
 
-  private setStyle(
-    key: 'height' | 'left' | 'top' | 'transform' | 'width',
-    value: string,
-  ): void {
-    const windowElement = this.windowRef.current;
-
-    if (windowElement !== null) {
-      windowElement.style[key] = value;
+  /** Fills a part of the screen, or gives its previous box back to the window. */
+  private setTile(tile: Tile | undefined): void {
+    if (this.props.resizable === false) {
+      return;
     }
+
+    this.animate(() => {
+      if (tile !== undefined) {
+        this.lastBoxes.tile ??= this.getBox();
+        this.setStyle(TILE_STYLES[tile]);
+        this.setState({ tile });
+      } else if (this.lastBoxes.tile !== undefined) {
+        const { height, left, top, width } = this.lastBoxes.tile;
+
+        this.setPosition(left, top);
+        this.setSize(width, height);
+        this.leaveTile();
+      }
+    });
   }
 
   private unselectIfNoChildFocused = ({ currentTarget }: FocusEvent): void => {
@@ -668,4 +637,41 @@ export class Window extends Component<WindowProps, WindowState> {
       }
     }, 0);
   };
+}
+
+/** The windows always fill the small screens. */
+function canDrag({ button, isPrimary }: PointerEvent): boolean {
+  return (
+    button === MouseButton.Left &&
+    isPrimary &&
+    window.innerWidth > MOBILE_BREAKPOINT_PX
+  );
+}
+
+/** Follows a pointer until its release, even over a frame or out of the page. */
+function followPointer(
+  downEvent: PointerEvent,
+  onMove: (moveEvent: PointerEvent) => void,
+  onRelease: () => void,
+): void {
+  const { pointerId } = downEvent;
+  const element = downEvent.currentTarget as HTMLElement;
+
+  const moveHandler = (moveEvent: PointerEvent) => {
+    if (moveEvent.pointerId === pointerId) {
+      onMove(moveEvent);
+    }
+  };
+
+  const releaseHandler = (releaseEvent: PointerEvent) => {
+    if (releaseEvent.pointerId === pointerId) {
+      element.removeEventListener('pointermove', moveHandler);
+      element.removeEventListener('lostpointercapture', releaseHandler);
+      onRelease();
+    }
+  };
+
+  element.setPointerCapture(pointerId);
+  element.addEventListener('pointermove', moveHandler);
+  element.addEventListener('lostpointercapture', releaseHandler);
 }

@@ -80,6 +80,7 @@
   height: var(--title-bar-height, 3rem);
   margin: 0;
   text-align: center;
+  touch-action: none;
 
   span {
     pointer-events: none;
