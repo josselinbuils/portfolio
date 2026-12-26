@@ -6,6 +6,7 @@ import { type WindowComponent } from '@/platform/components/Window/WindowCompone
 import { useDynamicRef } from '@/platform/hooks/useDynamicRef';
 import { useElementSize } from '@/platform/hooks/useElementSize';
 import { useEventListener } from '@/platform/hooks/useEventListener';
+import { useFileDrop } from '@/platform/hooks/useFileDrop';
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
 import { download } from '@/platform/utils/download';
 import { throttle } from '@/platform/utils/throttle';
@@ -86,7 +87,6 @@ export const Paint: WindowComponent = ({
   const [firstImage, setFirstImage] = useState<'blank' | 'loading' | 'stored'>(
     'loading',
   );
-  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
   const mainRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
@@ -320,24 +320,12 @@ export const Paint: WindowComponent = ({
     pasteImage(image, center, data);
   }
 
-  function acceptFiles(event: DragEvent) {
-    if (event.dataTransfer?.types.includes('Files')) {
-      event.preventDefault();
-      setIsDraggingFiles(true);
-    }
-  }
-
-  function handleDrop(event: DragEvent) {
-    const file = event.dataTransfer?.files[0];
-
-    setIsDraggingFiles(false);
-
-    if (file) {
-      event.preventDefault();
+  const { coverProps, dropProps, isDraggingFiles } = useFileDrop(
+    ([file], event) => {
       windowRef.current?.focus();
       void insertImage(file, getPositionInCanvas(event, mainRef.current!));
-    }
-  }
+    },
+  );
 
   function handlePaste(event: ClipboardEvent) {
     if (isTyping(event)) {
@@ -641,12 +629,7 @@ export const Paint: WindowComponent = ({
       title="Paint"
       {...injectedWindowProps}
     >
-      <div
-        className={classes.paint}
-        onDragEnter={acceptFiles}
-        onDragOver={acceptFiles}
-        onDrop={handleDrop}
-      >
+      <div className={classes.paint} {...dropProps}>
         <Toolbar
           canRedo={undoRedoState.redoStack.length > 0}
           canUndo={undoRedoState.undoStack.length > 0}
@@ -727,10 +710,7 @@ export const Paint: WindowComponent = ({
           type="file"
         />
         {isDraggingFiles && (
-          <div
-            className={classes.dropZone}
-            onDragLeave={() => setIsDraggingFiles(false)}
-          >
+          <div className={classes.dropZone} {...coverProps}>
             Drop an image to add it
           </div>
         )}

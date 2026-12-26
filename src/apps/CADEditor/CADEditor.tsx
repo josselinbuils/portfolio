@@ -1,9 +1,9 @@
 import { faXmark } from '@fortawesome/free-solid-svg-icons/faXmark';
-import { useState } from 'preact/hooks';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
 import { Window } from '@/platform/components/Window/Window';
 import { type WindowComponent } from '@/platform/components/Window/WindowComponent';
+import { useFileDrop } from '@/platform/hooks/useFileDrop';
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
 
 import classes from './CADEditor.module.css';
@@ -39,7 +39,9 @@ const CADEditor: WindowComponent = ({
   const isSketching = useCADStore(
     ({ draft }) => draft?.present.type === 'sketch',
   );
-  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
+  const { coverProps, dropProps, isDraggingFiles } = useFileDrop((files) =>
+    files.forEach(importDocument),
+  );
 
   useKernel();
 
@@ -82,13 +84,6 @@ const CADEditor: WindowComponent = ({
     active,
   );
 
-  function acceptFiles(event: DragEvent): void {
-    if (event.dataTransfer?.types.includes('Files')) {
-      event.preventDefault();
-      setIsDraggingFiles(true);
-    }
-  }
-
   return (
     <Window
       active={active}
@@ -100,20 +95,7 @@ const CADEditor: WindowComponent = ({
       titleClassName={classes.cadEditorTitleBar}
       {...injectedWindowProps}
     >
-      <div
-        className={classes.cadEditor}
-        onDragEnter={acceptFiles}
-        onDragOver={acceptFiles}
-        onDrop={(event) => {
-          const files = [...(event.dataTransfer?.files ?? [])];
-
-          if (files.length > 0) {
-            event.preventDefault();
-            files.forEach(importDocument);
-          }
-          setIsDraggingFiles(false);
-        }}
-      >
+      <div className={classes.cadEditor} {...dropProps}>
         <Ribbon />
         <div className={classes.workspace}>
           <Viewport active={active} />
@@ -134,10 +116,7 @@ const CADEditor: WindowComponent = ({
         </div>
         <Timeline />
         {isDraggingFiles && (
-          <div
-            className={classes.dropZone}
-            onDragLeave={() => setIsDraggingFiles(false)}
-          >
+          <div className={classes.dropZone} {...coverProps}>
             Drop STEP or STL files to import them
           </div>
         )}
