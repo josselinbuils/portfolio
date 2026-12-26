@@ -6,6 +6,7 @@ import { useFrameFocus } from '@/apps/shared/hooks/useFrameFocus';
 import { Window } from '@/platform/components/Window/Window';
 import { type WindowComponent } from '@/platform/components/Window/WindowComponent';
 import { PROD_BASE_URL } from '@/platform/constants';
+import { useEventListener } from '@/platform/hooks/useEventListener';
 
 import classes from './Blog.module.css';
 
@@ -19,6 +20,9 @@ const Blog: WindowComponent = ({
     () =>
       /^\/app\/blog#([\w-]+)$/i.exec(location.pathname + location.hash)?.[1],
   );
+  const [theme, setTheme] = useState(readTheme);
+
+  useEventListener('storage', () => setTheme(readTheme()));
 
   // Closing the window gives its previous address back to the page
   useEffect(() => {
@@ -29,7 +33,10 @@ const Blog: WindowComponent = ({
   return (
     <Window
       active={active}
-      className={classes.blogWindow}
+      className={cn(classes.blogWindow, {
+        [classes.dark]: theme === 'dark',
+        [classes.light]: theme === 'light',
+      })}
       minHeight={700}
       minWidth={830}
       ref={windowRef}
@@ -52,6 +59,15 @@ const Blog: WindowComponent = ({
 };
 
 export default Blog;
+
+/** Theme chosen in the blog, which has the same origin in production. */
+function readTheme(): string | null {
+  try {
+    return localStorage.getItem('blog-theme');
+  } catch {
+    return null; // The storage is not available
+  }
+}
 
 function showArticleInAddress({
   currentTarget,
