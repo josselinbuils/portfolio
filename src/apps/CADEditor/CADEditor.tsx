@@ -24,6 +24,7 @@ import {
   startFeature,
   toggleConstruction,
   toggleMeasuring,
+  toggleSection,
   undoLast,
 } from './store/actions';
 import { useCADStore } from './store/useCADStore';
@@ -73,6 +74,7 @@ const CADEditor: WindowComponent = ({
             F: ignoreTyping(() => startFeature('fillet')),
             I: ignoreTyping(toggleMeasuring),
             J: ignoreTyping(() => startFeature('assemble')),
+            K: ignoreTyping(toggleSection),
             M: ignoreTyping(() => startFeature('move')),
             S: ignoreTyping(() => startFeature('sketch')),
           }),

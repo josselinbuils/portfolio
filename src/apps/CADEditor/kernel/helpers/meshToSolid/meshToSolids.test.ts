@@ -14,7 +14,7 @@ import initOpenCascade from 'replicad-opencascadejs';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { SAMPLE_FEATURES } from '../../../store/sampleFeatures';
-import { applyFeature } from '../applyFeature';
+import { applyFeature, INITIAL_STATE } from '../applyFeature';
 import { rebuildTimeline } from '../rebuildTimeline';
 import { meshToSolids } from './meshToSolids';
 
@@ -180,7 +180,7 @@ describe('meshToSolids', () => {
     const steps = await rebuildTimeline(
       SAMPLE_FEATURES,
       [],
-      { bodies: new Map(), sketches: new Map() },
+      INITIAL_STATE,
       applyFeature,
       String,
     );

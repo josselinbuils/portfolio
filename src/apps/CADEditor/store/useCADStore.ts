@@ -1,6 +1,8 @@
 import { create } from 'zustand/react';
 
 import {
+  type BasePlane,
+  type FaceRef,
   type Feature,
   type SketchEntity,
   type SketchShape,
@@ -17,6 +19,12 @@ import { SAMPLE_FEATURES } from './sampleFeatures';
 /** Only the sample still has a polyline, the sketches are drawn with lines. */
 export type DrawingTool = Exclude<SketchShape['type'], 'polyline'>;
 
+export type Section = {
+  isFlipped: boolean;
+  offset: number;
+  plane: BasePlane | FaceRef;
+};
+
 export type SketchTool =
   'fillet' | 'select' | 'size' | 'trim' | ConstraintType | DrawingTool;
 
@@ -28,6 +36,7 @@ type CADState = {
   history: History<Feature[]>;
   isBusy: boolean;
   isPickingPlane: boolean;
+  isSectionOpen: boolean;
   isSelectingBodies: boolean;
   isWireframe: boolean;
   /** Items being measured, only while the tool is open. */
@@ -35,6 +44,8 @@ type CADState = {
   message?: string;
   /** Undefined until the kernel is loaded. */
   model?: Model;
+  /** Hides a part of the bodies, which are not changed. */
+  section?: Section;
   selectedConstraintIndex?: number;
   /** Parts of the edited sketch. */
   selectedEntities: SketchEntity[];
@@ -54,6 +65,7 @@ export const useCADStore = create<CADState>(() => ({
   history: createHistory(savedDocument.features),
   isBusy: false,
   isPickingPlane: false,
+  isSectionOpen: false,
   isSelectingBodies: false,
   isWireframe: false,
   selectedEntities: [],

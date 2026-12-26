@@ -23,6 +23,8 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 
 import { BODY_COLORS } from '../../../constants';
 import {
@@ -43,19 +45,22 @@ import {
   type BodySelection,
   type ProfileSelection,
 } from '../../../types/Selection';
-import {
-  createPlane,
-  getPlaneAxes,
-  planeToWorld,
-  worldToPlane,
-} from '../../../utils/plane';
+import { createPlane, planeToWorld, worldToPlane } from '../../../utils/plane';
 import { projectEdge } from '../../../utils/projectEdge';
 import { type SketchPart } from '../../../utils/sketchFillets';
 import { getClosedShapes } from '../../../utils/sketchProfile';
 import { createEdgeRefs, isClosedEdge } from '../../../utils/topologyRefs';
 import { BodyEdges, BodyFaces } from './createBodyObjects';
 import { createGrid, getGridStep } from './createGrid';
+import { createGuide } from './createGuide';
+import {
+  createCap,
+  createCapMaterial,
+  createStencilMaterials,
+  getOutline,
+} from './createSection';
 import { createSketchObject } from './createSketchObject';
+import { getPlaneMatrix } from './getPlaneMatrix';
 import { findShapeAt } from './sketchShapes';
 import {
   getViewAngles,
@@ -70,6 +75,7 @@ const BASE_PLANES: BasePlane[] = ['XY', 'XZ', 'YZ'];
 const BASE_PLANE_SIZE_PX = 130;
 /** Nothing further than this from the center of the view is drawn. */
 const CAMERA_DISTANCE = 10_000;
+const CUT_TOLERANCE = 1e-3;
 const EDGE_TOLERANCE_PX = 7;
 const EMPTY_VIEW_SIZE = 60;
 /** Number of small flat faces above which a body is seen as made of facets. */
@@ -90,7 +96,7 @@ export type Highlight = {
  * its faces and its closed edges.
  */
 export type PickFilter =
-  'all' | 'body' | 'edge' | 'measure' | 'plane' | 'profile' | 'seat';
+  'all' | 'body' | 'edge' | 'face' | 'measure' | 'plane' | 'profile' | 'seat';
 
 export type PickResult =
   MeasuredItem | ProfileSelection | { kind: 'plane'; plane: BasePlane };
@@ -141,6 +147,9 @@ export class Scene3D {
       }),
   );
   private readonly camera = new OrthographicCamera();
+  private readonly capMaterials = BODY_COLORS.map((color, index) =>
+    createCapMaterial(color, index % 2 > 0),
+  );
   private readonly controls: OrbitControls;
   /** Lines of the construction shapes. */
   private readonly dashedLineMaterials = createSketchLineMaterials(true);
@@ -158,6 +167,7 @@ export class Scene3D {
   /** View the camera is moving to. */
   private goal?: CameraView;
   private readonly grid = createGrid();
+  private readonly guide = new Group();
   private readonly highlightMaterials = {
     face: new MeshBasicMaterial({
       color: '#ffb02e',
@@ -201,6 +211,13 @@ export class Scene3D {
   private readonly renderer: WebGLRenderer;
   private readonly resizeObserver: ResizeObserver;
   private readonly scene = new Scene();
+  /** Fills the bodies where they are cut. */
+  private readonly section = new Group();
+  private readonly sectionLineMaterial = new LineMaterial({
+    color: '#18202a',
+    linewidth: 2,
+  });
+  private sectionPlane?: Plane;
   private readonly sketches = new Group();
   private readonly sketchFillMaterials = {
     default: createSketchFillMaterial('#4fb3ff', 0.16),
@@ -208,9 +225,17 @@ export class Scene3D {
     selected: createSketchFillMaterial('#ffb02e', 0.45),
   };
   private readonly sketchLineMaterials = createSketchLineMaterials();
+  private readonly stencilMaterials = createStencilMaterials();
+  /** Share the geometry of the bodies. */
+  private readonly stencils = new Group();
 
   constructor(private readonly container: HTMLElement) {
-    this.renderer = new WebGLRenderer({ alpha: true, antialias: true });
+    this.renderer = new WebGLRenderer({
+      alpha: true,
+      antialias: true,
+      stencil: true,
+    });
+    this.renderer.localClippingEnabled = true;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     container.append(this.renderer.domElement);
 
@@ -242,6 +267,9 @@ export class Scene3D {
       this.grid,
       this.basePlanes,
       this.bodies,
+      this.stencils,
+      this.section,
+      this.guide,
       this.sketches,
       this.highlights,
     );
@@ -277,7 +305,7 @@ export class Scene3D {
   /** Frames what is visible, from the current direction unless another one is given. */
   fit(normal?: Point3, plane?: Plane): void {
     this.scene.updateMatrixWorld();
-    const box = new Box3().setFromObject(this.bodies);
+    const box = this.getBodiesBox();
     this.sketches.children.forEach((sketch) => box.expandByObject(sketch));
 
     if (box.isEmpty()) {
@@ -303,6 +331,10 @@ export class Scene3D {
       target,
       zoom: Math.min(clientWidth / size.x, clientHeight / size.y) / FIT_MARGIN,
     });
+  }
+
+  getBodiesCenter(): Point3 {
+    return this.getBodiesBox().getCenter(new Vector3()).toArray();
   }
 
   /** Transform of a cube that shows the orientation of the camera, for CSS. */
@@ -366,8 +398,15 @@ export class Scene3D {
       .intersectObjects<BodyFaces>(
         children.filter((object) => object instanceof BodyFaces),
       )
-      .at(0);
-    const faceDistance = faceHit?.distance ?? Infinity;
+      .find(({ point }) => !this.isCut(point));
+    // Where a body is cut, the first face behind is seen from the inside
+    const isFilled =
+      this.sectionPlane !== undefined &&
+      faceHit !== undefined &&
+      faceHit.face!.normal.dot(raycaster.ray.direction) > 0;
+    const faceDistance = isFilled
+      ? raycaster.ray.distanceToPlane(toMathPlane(this.sectionPlane!))!
+      : (faceHit?.distance ?? Infinity);
 
     if (filter === 'plane') {
       const planeHit = raycaster.intersectObjects(this.basePlaneObjects).at(0);
@@ -393,6 +432,7 @@ export class Scene3D {
         .intersectObjects<BodyEdges>(
           children.filter((object) => object instanceof BodyEdges),
         )
+        .filter(({ point }) => !this.isCut(point))
         .map(({ distance, faceIndex, object: { body } }) => ({
           body,
           distance,
@@ -420,7 +460,7 @@ export class Scene3D {
       return profile.item;
     }
 
-    if (faceHit && filter !== 'edge') {
+    if (faceHit && filter !== 'edge' && (!isFilled || filter === 'body')) {
       const { body } = faceHit.object;
 
       return filter === 'body'
@@ -503,6 +543,16 @@ export class Scene3D {
       );
     }
     this.edgeMaterial.color.set(isWireframe ? '#a7b6c8' : '#18202a');
+    this.setSection(this.sectionPlane);
+  }
+
+  /** Shows a plane around the bodies. */
+  setGuide(plane: Plane | undefined): void {
+    clear(this.guide);
+
+    if (plane) {
+      this.guide.add(createGuide(plane, this.getBodiesBox()));
+    }
     this.requestRender();
   }
 
@@ -542,6 +592,61 @@ export class Scene3D {
     this.basePlaneObjects.forEach(({ material }, index) => {
       material.opacity = BASE_PLANES[index] === hoveredPlane ? 0.5 : 0.2;
     });
+    this.requestRender();
+  }
+
+  /** Hides what is on the side that the normal of the plane points to. */
+  setSection(plane: Plane | undefined): void {
+    const clippingPlanes = plane ? [toMathPlane(plane).negate()] : null;
+    this.sectionPlane = plane;
+    this.stencils.clear();
+    clear(this.section);
+
+    [
+      ...this.bodyMaterials,
+      ...this.stencilMaterials,
+      ...Object.values(this.highlightMaterials),
+      this.edgeMaterial,
+      this.facetEdgeMaterial,
+    ].forEach((material) => {
+      material.clippingPlanes = clippingPlanes;
+    });
+
+    if (plane) {
+      const size =
+        2 *
+        this.getBodiesBox()
+          .expandByPoint(new Vector3(...plane.origin))
+          .getSize(new Vector3())
+          .length();
+
+      this.bodies.children
+        .filter((object) => object instanceof BodyFaces)
+        .forEach(({ body, geometry, material }, index) => {
+          const cap = createCap(
+            plane,
+            size,
+            this.capMaterials[
+              this.bodyMaterials.findIndex((other) => other === material)
+            ],
+          );
+          const stencils = this.stencilMaterials.map(
+            (stencilMaterial) => new Mesh(geometry, stencilMaterial),
+          );
+          // Each body is filled before the next one is marked
+          [...stencils, cap].forEach((object, position) => {
+            object.renderOrder = 3 * index + position + 1;
+          });
+          this.stencils.add(...stencils);
+          this.section.add(
+            cap,
+            new LineSegments2(
+              new LineSegmentsGeometry().setPositions(getOutline(body, plane)),
+              this.sectionLineMaterial,
+            ),
+          );
+        });
+    }
     this.requestRender();
   }
 
@@ -586,13 +691,8 @@ export class Scene3D {
 
   /** Lets the pointer draw instead of rotating the view when a plane is given. */
   setSketchPlane(plane: Plane | undefined): void {
-    const { normal, origin } = plane ?? createPlane('XY');
-    const { x, y } = getPlaneAxes({ normal });
-
     this.grid.matrixAutoUpdate = false;
-    this.grid.matrix
-      .makeBasis(new Vector3(...x), new Vector3(...y), new Vector3(...normal))
-      .setPosition(...origin);
+    this.grid.matrix.copy(getPlaneMatrix(plane ?? createPlane('XY')));
     this.controls.mouseButtons = {
       LEFT: plane ? null : MOUSE.ROTATE,
       MIDDLE: plane ? MOUSE.ROTATE : MOUSE.PAN,
@@ -675,6 +775,17 @@ export class Scene3D {
       .sub(this.controls.target)
       .normalize();
     return { azimuth: Math.atan2(x, -y), polar: Math.acos(z) };
+  }
+
+  private getBodiesBox(): Box3 {
+    return new Box3().setFromObject(this.bodies);
+  }
+
+  private isCut(point: Vector3): boolean {
+    return (
+      this.sectionPlane !== undefined &&
+      toMathPlane(this.sectionPlane).distanceToPoint(point) > CUT_TOLERANCE
+    );
   }
 
   private onCameraChange(): void {
@@ -766,8 +877,6 @@ function clear(group: Group): void {
 function createBasePlaneObject(
   basePlane: BasePlane,
 ): Mesh<PlaneGeometry, MeshBasicMaterial> {
-  const { normal } = createPlane(basePlane);
-  const { x, y } = getPlaneAxes({ normal });
   const object = new Mesh(
     new PlaneGeometry(1, 1).translate(0.5, 0.5, 0),
     new MeshBasicMaterial({
@@ -778,11 +887,7 @@ function createBasePlaneObject(
     }),
   );
   object.quaternion.setFromRotationMatrix(
-    new Matrix4().makeBasis(
-      new Vector3(...x),
-      new Vector3(...y),
-      new Vector3(...normal),
-    ),
+    getPlaneMatrix(createPlane(basePlane)),
   );
   return object;
 }

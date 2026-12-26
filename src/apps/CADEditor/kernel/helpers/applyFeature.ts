@@ -27,7 +27,12 @@ import {
   type SolidResult,
 } from '../../types/Feature';
 import { type Plane } from '../../types/Model';
-import { createPlane, getPlaneAxes, planeToWorld } from '../../utils/plane';
+import {
+  add,
+  createPlane,
+  getPlaneAxes,
+  planeToWorld,
+} from '../../utils/plane';
 import { projectEdge } from '../../utils/projectEdge';
 import { getAxisPoints } from '../../utils/sketchEntities';
 import { doFilletsFit } from '../../utils/sketchFillets';
@@ -38,7 +43,7 @@ import {
 } from '../../utils/sketchProfile';
 import { createEquation, solveSketch } from '../../utils/sketchSolver';
 import { resolveEdge, resolveFace } from '../../utils/topologyRefs';
-import { assemble } from './assemble';
+import { assemble, getSeat } from './assemble';
 import { FeatureError } from './FeatureError';
 import { importFile } from './importFile';
 import { meshShape } from './meshShape';
@@ -48,6 +53,16 @@ const MIN_VOLUME = 1e-6;
 export type KernelState = {
   bodies: ReadonlyMap<string, Shape3D>;
   sketches: ReadonlyMap<string, SketchContent & { plane: Plane }>;
+  /** What each feature adds to the bodies or removes from them, to repeat it. */
+  tools: ReadonlyMap<string, Tool>;
+};
+
+type Tool = SolidResult & { solids: Shape3D[] };
+
+export const INITIAL_STATE: KernelState = {
+  bodies: new Map(),
+  sketches: new Map(),
+  tools: new Map(),
 };
 
 /** Returns a new state, the given one is kept for the next rebuilds. */
@@ -60,13 +75,11 @@ export async function applyFeature(
       const { from, to } = feature;
 
       return from && to
-        ? {
-            ...state,
-            bodies: new Map(state.bodies).set(
-              from.bodyId,
-              assemble(state.bodies, feature, from, to),
-            ),
-          }
+        ? moveBody(
+            state,
+            from.bodyId,
+            assemble(state.bodies, feature, from, to),
+          )
         : state;
     }
 
@@ -145,31 +158,51 @@ export async function applyFeature(
       if (solids.length === 0) {
         throw new FeatureError('This file does not contain any solid.');
       }
-      const bodies = new Map(state.bodies);
-      solids.forEach((solid, index) =>
-        bodies.set(
-          index > 0 ? `${feature.id}/${index + 1}` : feature.id,
-          solid,
-        ),
-      );
-      return { ...state, bodies };
+      return addSolids(state, feature.id, solids, {
+        operation: 'new',
+        targetId: '',
+      });
+    }
+
+    case 'mirror': {
+      const { bodyId, id, operation, plane } = feature;
+      const { normal, origin } = resolvePlane(state, { offset: 0, plane });
+      const copy = getBody(state, bodyId).clone().mirror(normal, origin);
+
+      return addSolids(state, id, [copy], { operation, targetId: bodyId });
     }
 
     case 'move': {
-      const body = getBody(state, feature.bodyId);
-      const { center } = body.boundingBox;
+      const { center } = getBody(state, feature.bodyId).boundingBox;
+
+      return moveBody(state, feature.bodyId, (shape) =>
+        shape
+          .clone()
+          .rotate(feature.rotationX, center, [1, 0, 0])
+          .rotate(feature.rotationY, center, [0, 1, 0])
+          .rotate(feature.rotationZ, center, [0, 0, 1])
+          .translate(feature.x, feature.y, feature.z),
+      );
+    }
+
+    case 'pattern': {
+      const { operation, solids, targetId } = getPatternTool(state, feature);
+      const copies = getPlacements(state, feature).flatMap((place) =>
+        solids.map((solid) => place(solid.clone())),
+      );
+      const newState = addSolids(state, feature.id, copies, {
+        operation,
+        targetId,
+      });
 
       return {
-        ...state,
-        bodies: new Map(state.bodies).set(
-          feature.bodyId,
-          body
-            .clone()
-            .rotate(feature.rotationX, center, [1, 0, 0])
-            .rotate(feature.rotationY, center, [0, 1, 0])
-            .rotate(feature.rotationZ, center, [0, 0, 1])
-            .translate(feature.x, feature.y, feature.z),
-        ),
+        ...newState,
+        // The original too, so that a row can itself be repeated
+        tools: new Map(state.tools).set(feature.id, {
+          operation,
+          solids: [...solids, ...copies],
+          targetId,
+        }),
       };
     }
 
@@ -226,6 +259,39 @@ export async function applyFeature(
   }
 }
 
+export function getPatternAxis(
+  { bodies }: KernelState,
+  { axis }: FeatureOf<'pattern'>,
+): Plane {
+  return typeof axis === 'string'
+    ? {
+        normal: [
+          Number(axis === 'X'),
+          Number(axis === 'Y'),
+          Number(axis === 'Z'),
+        ],
+        origin: [0, 0, 0],
+      }
+    : getSeat(bodies, axis);
+}
+
+/** What a pattern repeats. */
+export function getPatternTool(
+  state: KernelState,
+  { operation, source }: FeatureOf<'pattern'>,
+): Tool {
+  if (source.kind === 'body') {
+    const { id } = source;
+    return { operation, solids: [getBody(state, id)], targetId: id };
+  }
+  const tool = state.tools.get(source.id);
+
+  if (!tool) {
+    throw new FeatureError('The feature it repeats no longer exists.');
+  }
+  return tool;
+}
+
 function addSolid(
   state: KernelState,
   { id, operation, targetId }: Feature & SolidResult,
@@ -245,7 +311,39 @@ function addSolid(
             targetId,
             combine(getBody(state, targetId), solid, operation),
           ),
+    tools: new Map(state.tools).set(id, {
+      operation,
+      solids: [solid],
+      targetId,
+    }),
   };
+}
+
+/** Adds several bodies, or changes one several times. */
+function addSolids(
+  state: KernelState,
+  id: string,
+  solids: Shape3D[],
+  { operation, targetId }: SolidResult,
+): KernelState {
+  const bodies = new Map(state.bodies);
+
+  if (operation === 'new') {
+    solids.forEach((solid, index) =>
+      bodies.set(index > 0 ? `${id}/${index + 1}` : id, solid),
+    );
+  } else {
+    // Some of the copies of a hole may be out of the body
+    const body = solids.reduce(
+      (result, solid) => runBoolean(result, solid, operation),
+      getBody(state, targetId),
+    );
+    if (getVolume(body) < MIN_VOLUME) {
+      throw new FeatureError('Nothing would be left of the body.');
+    }
+    bodies.set(targetId, body);
+  }
+  return { ...state, bodies };
 }
 
 function combine(
@@ -372,6 +470,25 @@ function getFace(body: Shape3D, ref: FaceRef): Face {
   return body.faces.find((face) => face.hashCode === hashCode)!;
 }
 
+/** How each copy of a pattern is moved from the original. */
+function getPlacements(
+  state: KernelState,
+  feature: FeatureOf<'pattern'>,
+): ((solid: Shape3D) => Shape3D)[] {
+  const { angle, count, layout, spacing } = feature;
+  const { normal, origin } = getPatternAxis(state, feature);
+  // The last copy of a full turn would be on the original
+  const step = angle / (angle === 360 ? count : count - 1);
+
+  return Array.from(
+    { length: count - 1 },
+    (_, index) => (solid) =>
+      layout === 'row'
+        ? solid.translate(add([0, 0, 0], normal, spacing * (index + 1)))
+        : solid.rotate(step * (index + 1), origin, normal),
+  );
+}
+
 /** Distance that goes through every body from a plane. */
 function getReach({ bodies }: KernelState, { origin }: Plane): number {
   const coordinates = [...bodies.values()].flatMap((body) =>
@@ -426,6 +543,26 @@ function isValid({ wrapped }: Shape3D): boolean {
   analyzer.delete();
 
   return result;
+}
+
+/** Moves a body, with what can still be repeated on it. */
+function moveBody(
+  state: KernelState,
+  bodyId: string,
+  move: (shape: Shape3D) => Shape3D,
+): KernelState {
+  return {
+    ...state,
+    bodies: new Map(state.bodies).set(bodyId, move(getBody(state, bodyId))),
+    tools: new Map(
+      [...state.tools].map(([id, tool]) => [
+        id,
+        tool.operation !== 'new' && tool.targetId === bodyId
+          ? { ...tool, solids: tool.solids.map(move) }
+          : tool,
+      ]),
+    ),
+  };
 }
 
 function resolvePlane(

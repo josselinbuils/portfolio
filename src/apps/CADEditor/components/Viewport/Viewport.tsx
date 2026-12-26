@@ -30,6 +30,7 @@ import { setDistance } from '../../utils/extrusion';
 import { applyDraft, isVisible } from '../../utils/features';
 import { ignoreTyping } from '../../utils/ignoreTyping';
 import { isDrawingTool } from '../../utils/isDrawingTool';
+import { createPlane } from '../../utils/plane';
 import {
   CONSTRAINT_RULES,
   type ConstraintType,
@@ -41,10 +42,12 @@ import { AxisPicker } from './components/AxisPicker';
 import { DistanceArrow } from './components/DistanceArrow';
 import { MeasureOverlay } from './components/MeasureOverlay';
 import { MoveHandles } from './components/MoveHandles';
+import { SectionArrow } from './components/SectionArrow';
 import { SketchOverlay } from './components/SketchOverlay';
 import { ViewCube } from './components/ViewCube';
 import { getExtrusionAxis } from './helpers/getExtrusionAxis';
 import { type Highlight, type PickResult, Scene3D } from './helpers/Scene3D';
+import { useSection } from './hooks/useSection';
 import { useSketchEditor } from './hooks/useSketchEditor';
 import classes from './Viewport.module.css';
 
@@ -69,10 +72,12 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     history,
     isBusy,
     isPickingPlane,
+    isSectionOpen,
     isSelectingBodies,
     isWireframe,
     measurement,
     model,
+    section,
     selection,
     sketchTool,
     toggledIds,
@@ -91,9 +96,11 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   );
   const isLoaded = model !== undefined;
   const isPickingEdges = feature !== undefined && 'edges' in feature;
-  // The other features show their result while something is picked
-  const pickableBodies = isPickingEdges ? model?.pickableBodies : undefined;
   const assembly = feature?.type === 'assemble' ? feature : undefined;
+  const mirror = feature?.type === 'mirror' ? feature : undefined;
+  const pattern = feature?.type === 'pattern' ? feature : undefined;
+  // An assembly is picked where it is shown
+  const pickableBodies = assembly ? undefined : model?.pickableBodies;
   const sketch = feature?.type === 'sketch' ? feature : undefined;
   const sketchId = sketch?.id;
   const extrusion =
@@ -119,6 +126,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     () => (planeJson ? (JSON.parse(planeJson) as Plane) : undefined),
     [planeJson],
   );
+  const cutPlane = useSection(scene, sketchPlane !== undefined);
   const editor = useSketchEditor(scene, sketchPlane, sketch, active);
   const { cursor, getLook, pendingShapes, shapes } = editor;
 
@@ -208,6 +216,20 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     );
   }, [features, isWireframe, model, pickableBodies, scene, toggledIds]);
 
+  const mirrorPlane = mirror?.plane;
+
+  useEffect(
+    () =>
+      scene?.setGuide(
+        mirrorPlane
+          ? createPlane(mirrorPlane)
+          : isSectionOpen
+            ? cutPlane
+            : undefined,
+      ),
+    [cutPlane, isSectionOpen, mirrorPlane, model, scene],
+  );
+
   const areSketchesOnTop =
     sketchPlane !== undefined || profileSketch !== undefined;
 
@@ -271,6 +293,9 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
         ...[assembly.from, assembly.to].filter((ref) => ref !== undefined),
       );
     }
+    if (typeof pattern?.axis === 'object') {
+      items.push(pattern.axis);
+    }
     const highlights = items.map((item) => ({ isHovered: false, item }));
 
     scene?.setHighlights(
@@ -286,6 +311,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     hovered,
     measurement,
     model,
+    pattern,
     pickableBodies,
     scene,
     selection,
@@ -325,6 +351,17 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
       return assembly.from
         ? 'Click where it goes on another body'
         : 'Click a face or a round edge of the body to move';
+    }
+    if (mirror) {
+      return 'Click the flat face to mirror by, or choose a plane';
+    }
+    if (pattern) {
+      return pattern.layout === 'row'
+        ? 'Drag the arrow to space the copies, or click a flat face to go away from it'
+        : 'Click a round face or a round edge to turn around it';
+    }
+    if (isSectionOpen) {
+      return 'Drag the arrow to move the cut, or click a flat face';
     }
     if (feature?.type === 'move') {
       return 'Drag an arrow to move the body, a ring to turn it';
@@ -389,8 +426,11 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     if (isPickingEdges) {
       return scene?.pick(event, 'edge');
     }
-    if (assembly) {
+    if (assembly || pattern) {
       return scene?.pick(event, 'seat');
+    }
+    if (mirror || isSectionOpen) {
+      return scene?.pick(event, 'face');
     }
     if (profileSketch) {
       return scene?.pick(
@@ -464,9 +504,23 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
           scene={scene}
         />
       )}
-      {scene && assembly && model?.seat && (
+      {scene && section && isSectionOpen && (
+        <SectionArrow scene={scene} section={section} />
+      )}
+      {scene && pattern?.layout === 'row' && model?.axis && (
         <DistanceArrow
-          axis={model.seat}
+          axis={model.axis}
+          distance={pattern.spacing}
+          label="Spacing"
+          onChange={(spacing, isFirst) =>
+            updateDraft({ ...pattern, spacing }, !isFirst)
+          }
+          scene={scene}
+        />
+      )}
+      {scene && assembly && model?.axis && (
+        <DistanceArrow
+          axis={model.axis}
           distance={assembly.distance}
           label="Distance"
           onChange={(distance, isFirst) =>

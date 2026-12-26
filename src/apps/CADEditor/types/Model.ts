@@ -27,6 +27,8 @@ export type MeshGroup = { center: Point3; count: number; start: number };
 
 /** What the kernel sends back after a rebuild. */
 export type Model = {
+  /** Along which the distance of an assembly, or the spacing of a row, is set. */
+  axis?: Plane;
   bodies: Body[];
   /** Message by feature id. */
   errors: Record<string, string>;
@@ -36,8 +38,6 @@ export type Model = {
   pickableBodies?: Body[];
   /** Only while a body is being moved. */
   pivot?: Pivot;
-  /** Where a body is being assembled. */
-  seat?: Plane;
   /** Plane by sketch id. */
   sketchPlanes: Record<string, Plane>;
 };

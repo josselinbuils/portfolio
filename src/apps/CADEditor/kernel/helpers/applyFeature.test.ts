@@ -1,4 +1,10 @@
-import { exportSTEP, makeBaseBox, measureVolume, setOC } from 'replicad';
+import {
+  exportSTEP,
+  makeBaseBox,
+  measureVolume,
+  setOC,
+  type Shape3D,
+} from 'replicad';
 import initOpenCascade from 'replicad-opencascadejs';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -14,15 +20,13 @@ import {
 import { type MeshEdge, type Plane } from '../../types/Model';
 import { projectEdge } from '../../utils/projectEdge';
 import { createEdgeRefs, createFaceRef } from '../../utils/topologyRefs';
-import { applyFeature, type KernelState } from './applyFeature';
+import { applyFeature, INITIAL_STATE } from './applyFeature';
 import { meshShape } from './meshShape';
 import { rebuildTimeline } from './rebuildTimeline';
 
 describe('applyFeature', () => {
-  const EMPTY_STATE: KernelState = { bodies: new Map(), sketches: new Map() };
-
   const rebuild = async (features: Feature[]) =>
-    rebuildTimeline(features, [], EMPTY_STATE, applyFeature, (error) =>
+    rebuildTimeline(features, [], INITIAL_STATE, applyFeature, (error) =>
       error instanceof Error ? error.message : 'Kernel error',
     );
 
@@ -358,5 +362,150 @@ describe('applyFeature', () => {
     ]);
     // The triangles of a same plane are merged
     expect(bodies.map(({ faces }) => faces.length)).toEqual([6, 6]);
+  });
+
+  describe('mirror and pattern', () => {
+    const createBox = (
+      change: Partial<FeatureOf<'box'>> = {},
+    ): FeatureOf<'box'> => ({
+      depth: 10,
+      height: 10,
+      id: 'box',
+      name: 'Box',
+      operation: 'new',
+      targetId: '',
+      type: 'box',
+      width: 10,
+      x: 5,
+      y: 0,
+      z: 0,
+      ...change,
+    });
+    const createPattern = (
+      change: Partial<FeatureOf<'pattern'>> = {},
+    ): FeatureOf<'pattern'> => ({
+      angle: 360,
+      axis: 'X',
+      count: 3,
+      id: 'pattern',
+      layout: 'row',
+      name: 'Pattern',
+      operation: 'new',
+      source: { id: 'hole', kind: 'feature' },
+      spacing: 20,
+      type: 'pattern',
+      ...change,
+    });
+    const plate = createBox({ depth: 100, id: 'plate', width: 100, x: 0 });
+    const hole: FeatureOf<'cylinder'> = {
+      diameter: 8,
+      height: 10,
+      id: 'hole',
+      name: 'Hole',
+      operation: 'cut',
+      targetId: 'plate',
+      type: 'cylinder',
+      x: -40,
+      y: -40,
+      z: 0,
+    };
+
+    const build = async (features: Feature[]) => {
+      const steps = await rebuild(features);
+      expect(getErrors(steps)).toEqual([]);
+
+      return steps.at(-1)!.state.bodies;
+    };
+    const countHoles = (body: Shape3D) =>
+      (100 * 100 * 10 - measureVolume(body)) / (Math.PI * 4 ** 2 * 10);
+
+    it('mirrors a body', async () => {
+      const mirror: FeatureOf<'mirror'> = {
+        bodyId: 'box',
+        id: 'mirror',
+        name: 'Mirror',
+        operation: 'new',
+        plane: 'YZ',
+        type: 'mirror',
+      };
+      const bodies = await build([createBox(), mirror]);
+      const joined = await build([
+        createBox(),
+        { ...mirror, operation: 'join' },
+      ]);
+
+      expect([...bodies.keys()]).toEqual(['box', 'mirror']);
+      expect(bodies.get('mirror')!.boundingBox.center[0]).toBeCloseTo(-5);
+      expect([...joined.keys()]).toEqual(['box']);
+      expect(measureVolume(joined.get('box')!)).toBeCloseTo(2000);
+      expect(joined.get('box')!.faces).toHaveLength(6);
+    });
+
+    it('repeats a hole on a grid', async () => {
+      const bodies = await build([
+        plate,
+        hole,
+        createPattern(),
+        createPattern({
+          axis: 'Y',
+          count: 4,
+          id: 'grid',
+          source: { id: 'pattern', kind: 'feature' },
+        }),
+      ]);
+
+      expect([...bodies.keys()]).toEqual(['plate']);
+      expect(countHoles(bodies.get('plate')!)).toBeCloseTo(12);
+    });
+
+    it('repeats a hole around an axis', async () => {
+      const count = async (angle: number) => {
+        const bodies = await build([
+          plate,
+          hole,
+          createPattern({ angle, axis: 'Z', count: 4, layout: 'circle' }),
+        ]);
+        return countHoles(bodies.get('plate')!);
+      };
+
+      expect(await count(360)).toBeCloseTo(4);
+      // Two of the copies are out of the plate
+      expect(await count(90)).toBeCloseTo(2);
+    });
+
+    it('repeats a hole where its body was moved', async () => {
+      const bodies = await build([
+        plate,
+        hole,
+        {
+          bodyId: 'plate',
+          id: 'move',
+          name: 'Move',
+          rotationX: 0,
+          rotationY: 0,
+          rotationZ: 0,
+          type: 'move',
+          x: 0,
+          y: 500,
+          z: 0,
+        },
+        createPattern(),
+      ]);
+
+      expect(countHoles(bodies.get('plate')!)).toBeCloseTo(3);
+    });
+
+    it('repeats a body', async () => {
+      const source = { id: 'box', kind: 'body' } as const;
+      const bodies = await build([createBox(), createPattern({ source })]);
+      const joined = await build([
+        createBox(),
+        createPattern({ operation: 'join', source, spacing: 10 }),
+      ]);
+
+      expect([...bodies.keys()]).toEqual(['box', 'pattern', 'pattern/2']);
+      expect(bodies.get('pattern/2')!.boundingBox.center[0]).toBeCloseTo(45);
+      expect(measureVolume(joined.get('box')!)).toBeCloseTo(3000);
+    });
   });
 });

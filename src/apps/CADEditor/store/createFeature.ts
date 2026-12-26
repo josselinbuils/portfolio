@@ -2,6 +2,7 @@ import { createGUID } from '@/platform/utils/createGUID';
 
 import { FEATURE_LABELS } from '../constants';
 import {
+  type FaceRef,
   type Feature,
   type FeatureOf,
   type FeatureType,
@@ -28,6 +29,7 @@ export type StartableType = Exclude<
 type Context = {
   bodies: Body[];
   features: Feature[];
+  selectedFeatureId?: string;
   selection: Selection[];
 };
 
@@ -44,7 +46,7 @@ export function addSeat(
 /** Prepares a feature from what is selected. Throws what the user has to do first. */
 export function createFeature(
   type: Exclude<StartableType, 'sketch'>,
-  { bodies, features, selection }: Context,
+  { bodies, features, selectedFeatureId, selection }: Context,
 ): Feature {
   const base = { id: createGUID(), name: getFeatureName(type, features) };
   const bodyItems = selection.filter((item) => item.kind !== 'profile');
@@ -87,9 +89,7 @@ export function createFeature(
 
     case 'extrude':
     case 'revolve': {
-      const face = selection
-        .map((item) => createFaceRef(item, bodies))
-        .find((ref) => ref !== undefined);
+      const face = findFace(selection, bodies);
 
       if (face && type === 'extrude') {
         return {
@@ -137,6 +137,19 @@ export function createFeature(
         : { ...base, ...result, angle: 360, type };
     }
 
+    case 'mirror': {
+      requireBodies(bodies, 1);
+      const plane = findFace(selection, bodies);
+
+      return {
+        ...base,
+        bodyId,
+        operation: plane ? 'join' : 'new',
+        plane: plane ?? 'YZ',
+        type,
+      };
+    }
+
     case 'move':
       requireBodies(bodies, 1);
       return {
@@ -148,7 +161,44 @@ export function createFeature(
         rotationZ: 0,
         type,
       };
+
+    case 'pattern': {
+      requireBodies(bodies, 1);
+      const selectedFeature = features.find(
+        ({ id }) => id === selectedFeatureId,
+      );
+      const repeatedFeature =
+        selectedFeature && isRepeatable(selectedFeature)
+          ? selectedFeature
+          : bodyItems.some(({ kind }) => kind === 'body')
+            ? undefined
+            : features.findLast(isRepeatable);
+
+      return {
+        ...base,
+        angle: 360,
+        axis: 'Z',
+        count: 4,
+        layout: 'circle',
+        operation: 'new',
+        source: repeatedFeature
+          ? { id: repeatedFeature.id, kind: 'feature' }
+          : { id: bodyId, kind: 'body' },
+        spacing: 20,
+        type,
+      };
+    }
   }
+}
+
+/** First flat face among the selected items. */
+export function findFace(
+  selection: Selection[],
+  bodies: Body[],
+): FaceRef | undefined {
+  return selection
+    .map((item) => createFaceRef(item, bodies))
+    .find((ref) => ref !== undefined);
 }
 
 export function getFeatureName(type: FeatureType, features: Feature[]): string {
@@ -157,6 +207,17 @@ export function getFeatureName(type: FeatureType, features: Feature[]): string {
     name.startsWith(`${label} `) ? Number(name.slice(label.length)) || 0 : 0,
   );
   return `${label} ${Math.max(0, ...numbers) + 1}`;
+}
+
+/** What changes a body can be repeated on it, otherwise the body can be. */
+export function isRepeatable(feature: Feature): boolean {
+  return (
+    !feature.suppressed &&
+    (feature.type === 'pattern' ||
+      ('targetId' in feature &&
+        feature.type !== 'combine' &&
+        ['cut', 'join'].includes(feature.operation)))
+  );
 }
 
 function requireBodies(bodies: Body[], count: number): void {

@@ -4,13 +4,12 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { type Feature, type FeatureOf } from '../../types/Feature';
 import { createEdgeRefs } from '../../utils/topologyRefs';
-import { applyFeature, type KernelState } from './applyFeature';
+import { applyFeature, INITIAL_STATE } from './applyFeature';
 import { findRounding } from './findRounding';
 import { meshShape } from './meshShape';
 import { rebuildTimeline } from './rebuildTimeline';
 
 describe('findRounding', () => {
-  const EMPTY_STATE: KernelState = { bodies: new Map(), sketches: new Map() };
   const box: FeatureOf<'box'> = {
     depth: 30,
     height: 10,
@@ -26,7 +25,7 @@ describe('findRounding', () => {
   };
 
   const rebuild = async (features: Feature[]) =>
-    rebuildTimeline(features, [], EMPTY_STATE, applyFeature, String);
+    rebuildTimeline(features, [], INITIAL_STATE, applyFeature, String);
 
   beforeAll(async () => {
     setOC(await initOpenCascade({ print: () => {} }));

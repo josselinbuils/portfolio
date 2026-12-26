@@ -2,13 +2,11 @@ import {
   type BufferGeometry,
   Group,
   type Material,
-  Matrix4,
   Mesh,
   Path,
   Shape,
   ShapeGeometry,
   Vector2,
-  Vector3,
 } from 'three';
 import { type LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
@@ -21,7 +19,6 @@ import {
   type SketchShape,
 } from '../../../types/Feature';
 import { type Plane } from '../../../types/Model';
-import { getPlaneAxes } from '../../../utils/plane';
 import {
   getEnds,
   getEntities,
@@ -40,6 +37,7 @@ import {
   getNestingDepths,
   isInside,
 } from '../../../utils/sketchProfile';
+import { getPlaneMatrix } from './getPlaneMatrix';
 
 export type SketchFill = {
   material: Material;
@@ -55,7 +53,6 @@ export function createSketchObject(
   getMaterial: (part: SketchPart) => LineMaterial,
 ): Group {
   const group = new Group();
-  const { x, y } = getPlaneAxes(plane);
   const { shapes } = sketch;
   const fillets = getFillets(sketch);
   const lines = [
@@ -88,15 +85,7 @@ export function createSketchObject(
         new Mesh(createFill(sketch, profiles), material),
     ),
   );
-  group.applyMatrix4(
-    new Matrix4()
-      .makeBasis(
-        new Vector3(...x),
-        new Vector3(...y),
-        new Vector3(...plane.normal),
-      )
-      .setPosition(...plane.origin),
-  );
+  group.applyMatrix4(getPlaneMatrix(plane));
 
   return group;
 }

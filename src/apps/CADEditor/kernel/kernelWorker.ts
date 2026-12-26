@@ -14,10 +14,17 @@ import {
   type Feature,
   type FeatureType,
   type FileFormat,
+  type Point3,
 } from '../types/Feature';
 import { type Measure, type MeasuredItem } from '../types/Measure';
-import { type Body, type Model, type Pivot } from '../types/Model';
-import { applyFeature, type KernelState } from './helpers/applyFeature';
+import { type Body, type Model, type Pivot, type Plane } from '../types/Model';
+import {
+  applyFeature,
+  getPatternAxis,
+  getPatternTool,
+  INITIAL_STATE,
+  type KernelState,
+} from './helpers/applyFeature';
 import { getSeat } from './helpers/assemble';
 import { FeatureError } from './helpers/FeatureError';
 import { findRounding } from './helpers/findRounding';
@@ -31,7 +38,6 @@ const HINTS: Partial<Record<FeatureType, string>> = {
   import: 'This file could not be read.',
   revolve: 'The sketch must stay on one side of the axis.',
 };
-const INITIAL_STATE: KernelState = { bodies: new Map(), sketches: new Map() };
 
 let steps: TimelineStep<KernelState>[] = [];
 
@@ -40,7 +46,7 @@ const kernel = {
     format: FileFormat,
     bodyNames: Record<string, string>,
   ): Promise<Blob> {
-    const shapes = [...getBodies(steps)]
+    const shapes = [...getState(steps).bodies]
       .map(([id, shape], index) => ({
         color: BODY_COLORS[index % BODY_COLORS.length],
         id,
@@ -70,7 +76,7 @@ const kernel = {
   },
 
   measure(items: MeasuredItem[]): Promise<Measure> {
-    return Promise.resolve(measure(getBodies(steps), items));
+    return Promise.resolve(measure(getState(steps).bodies, items));
   },
 
   /** Also gives what the feature being created or edited needs to be shown. */
@@ -85,14 +91,18 @@ const kernel = {
     );
     deleteUnusedShapes(previousSteps);
 
-    const { sketches } = steps.at(-1)?.state ?? INITIAL_STATE;
+    const { bodies, sketches } = getState(steps);
     const draft = features.find(({ id }) => id === draftId);
-    const previousBodies = getBodies(
+    const previousState = getState(
       steps.slice(0, draft ? features.indexOf(draft) : 0),
     );
+    const previousBodies = previousState.bodies;
+    const isDraftValid =
+      draft && steps[features.indexOf(draft)].error === undefined;
 
     return {
-      bodies: meshBodies(getBodies(steps)),
+      axis: isDraftValid ? getAxis(previousState, draft) : undefined,
+      bodies: meshBodies(bodies),
       errors: Object.fromEntries(
         steps.flatMap(({ error, feature }) =>
           error === undefined ? [] : [[feature.id, error]],
@@ -110,18 +120,14 @@ const kernel = {
         }),
       ),
       pickableBodies:
-        draft && ('edges' in draft || draft.type === 'assemble')
+        draft &&
+        ('edges' in draft ||
+          ['assemble', 'mirror', 'pattern'].includes(draft.type))
           ? meshBodies(previousBodies)
           : undefined,
       pivot:
         draft?.type === 'move'
           ? getPivot(previousBodies.get(draft.bodyId))
-          : undefined,
-      seat:
-        draft?.type === 'assemble' &&
-        draft.to &&
-        steps[features.indexOf(draft)].error === undefined
-          ? getSeat(previousBodies, draft.to)
           : undefined,
       sketchPlanes: Object.fromEntries(
         [...sketches].map(([id, { plane }]) => [id, plane]),
@@ -174,17 +180,39 @@ self.addEventListener(
 /** The kernel's memory is not garbage collected. */
 function deleteUnusedShapes(previousSteps: TimelineStep<KernelState>[]): void {
   const getShapes = (items: TimelineStep<KernelState>[]) =>
-    new Set<Shape3D>(items.flatMap(({ state }) => [...state.bodies.values()]));
+    new Set<Shape3D>(
+      items.flatMap(({ state: { bodies, tools } }) => [
+        ...bodies.values(),
+        ...[...tools.values()].flatMap(({ solids }) => solids),
+      ]),
+    );
 
   getShapes(previousSteps)
     .difference(getShapes(steps))
     .forEach((shape) => shape.delete());
 }
 
-function getBodies(
-  items: TimelineStep<KernelState>[],
-): ReadonlyMap<string, Shape3D> {
-  return (items.at(-1)?.state ?? INITIAL_STATE).bodies;
+/** Axis the arrow of the feature being edited is dragged along. */
+function getAxis(state: KernelState, feature: Feature): Plane | undefined {
+  if (feature.type === 'assemble') {
+    return feature.to && getSeat(state.bodies, feature.to);
+  }
+  if (feature.type === 'pattern' && feature.layout === 'row') {
+    const { normal } = getPatternAxis(state, feature);
+    const {
+      solids: [solid],
+      targetId,
+    } = getPatternTool(state, feature);
+    const [min, max] = (state.bodies.get(targetId) ?? solid).boundingBox.bounds;
+
+    return {
+      normal,
+      // What cuts through a body goes far away from it
+      origin: solid.boundingBox.center.map((value, index) =>
+        Math.min(Math.max(value, min[index]), max[index]),
+      ) as Point3,
+    };
+  }
 }
 
 function getErrorMessage(error: unknown, { type }: Feature): string {
@@ -209,6 +237,10 @@ function getPivot(body: Shape3D | undefined): Pivot | undefined {
     const { center, depth, height, width } = body.boundingBox;
     return { center, radius: Math.hypot(depth, height, width) / 2 };
   }
+}
+
+function getState(items: TimelineStep<KernelState>[]): KernelState {
+  return items.at(-1)?.state ?? INITIAL_STATE;
 }
 
 function meshBodies(bodies: ReadonlyMap<string, AnyShape>): Body[] {

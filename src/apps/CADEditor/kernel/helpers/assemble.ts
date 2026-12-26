@@ -18,13 +18,13 @@ const TOLERANCE = 1e-6;
 /** Where two bodies meet. An axis has no outside, so its normal can be reversed. */
 type Seat = Plane & { isAxis: boolean };
 
-/** Returns the body of the first seat, once moved against the second one. */
+/** Returns what moves the body of the first seat against the second one. */
 export function assemble(
   bodies: ReadonlyMap<string, Shape3D>,
   { angle, distance, isFlipped }: FeatureOf<'assemble'>,
   from: SeatRef,
   to: SeatRef,
-): Shape3D {
+): (shape: Shape3D) => Shape3D {
   const start = getSeat(bodies, from);
   const end = getSeat(bodies, to);
   // Two faces look at each other, and an axis turns as little as possible
@@ -36,18 +36,18 @@ export function assemble(
   const cosine = Math.max(-1, Math.min(dot(start.normal, normal), 1));
   const target = add(end.origin, end.normal, distance);
 
-  return bodies
-    .get(from.bodyId)!
-    .clone()
-    .rotate(
-      (Math.acos(cosine) * 180) / Math.PI,
-      start.origin,
-      1 - Math.abs(cosine) < TOLERANCE
-        ? getPlaneAxes(start).x
-        : cross(start.normal, normal),
-    )
-    .translate(subtract(target, start.origin))
-    .rotate(angle, target, end.normal);
+  return (shape) =>
+    shape
+      .clone()
+      .rotate(
+        (Math.acos(cosine) * 180) / Math.PI,
+        start.origin,
+        1 - Math.abs(cosine) < TOLERANCE
+          ? getPlaneAxes(start).x
+          : cross(start.normal, normal),
+      )
+      .translate(subtract(target, start.origin))
+      .rotate(angle, target, end.normal);
 }
 
 export function getSeat(

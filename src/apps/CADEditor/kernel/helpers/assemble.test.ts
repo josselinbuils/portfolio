@@ -46,7 +46,7 @@ describe('assemble', () => {
       },
       from,
       to,
-    ).boundingBox.bounds.map((point) =>
+    )(bodies.get(from.bodyId)!).boundingBox.bounds.map((point) =>
       point.map((value) => Math.round(value)),
     );
 

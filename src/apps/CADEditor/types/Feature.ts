@@ -59,6 +59,24 @@ export type Feature = (
       format: FileFormat;
       type: 'import';
     }
+  | {
+      angle: number;
+      axis: PatternAxis;
+      /** With the original. */
+      count: number;
+      layout: 'circle' | 'row';
+      /** Only used for a body, a feature is repeated with its own operation. */
+      operation: 'join' | 'new';
+      source: PatternSource;
+      spacing: number;
+      type: 'pattern';
+    }
+  | {
+      bodyId: string;
+      operation: 'join' | 'new';
+      plane: BasePlane | FaceRef;
+      type: 'mirror';
+    }
   | { edges: EdgeRef[]; size: number; type: 'chamfer' | 'fillet' }
   | (SketchContent & {
       offset: number;
@@ -87,6 +105,11 @@ export type FeatureOf<Type extends FeatureType> = Extract<
 export type FeatureType = Feature['type'];
 
 export type FileFormat = 'step' | 'stl';
+
+/** Goes through the origin, or through what was picked on a body. */
+export type PatternAxis = 'X' | 'Y' | 'Z' | SeatRef;
+
+export type PatternSource = { id: string; kind: 'body' | 'feature' };
 
 export type Point2 = [number, number];
 

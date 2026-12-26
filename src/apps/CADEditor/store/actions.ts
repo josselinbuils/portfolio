@@ -47,11 +47,12 @@ import { trimSketch } from '../utils/trimSketch';
 import {
   addSeat,
   createFeature,
+  findFace,
   getFeatureName,
   type StartableType,
 } from './createFeature';
 import { inferConstraints } from './inferConstraints';
-import { type SketchTool, useCADStore } from './useCADStore';
+import { type Section, type SketchTool, useCADStore } from './useCADStore';
 
 const NOTHING_SELECTED = {
   editedSize: undefined,
@@ -67,6 +68,7 @@ const IDLE = {
   ...NOTHING_SELECTED,
   draft: undefined,
   isPickingPlane: false,
+  isSectionOpen: false,
   measurement: undefined,
   message: undefined,
 };
@@ -279,6 +281,7 @@ export function escape(): void {
     draft,
     editedSize,
     isPickingPlane,
+    isSectionOpen,
     measurement,
     selectedConstraintIndex,
     selectedEntities,
@@ -297,7 +300,7 @@ export function escape(): void {
     }
   } else if (measurement && measurement.items.length > 0) {
     void measureItems([]);
-  } else if (draft || isPickingPlane || measurement) {
+  } else if (draft || isPickingPlane || isSectionOpen || measurement) {
     cancelDraft();
   } else {
     setState({
@@ -381,6 +384,7 @@ export function openDocument(features: Feature[]): void {
   setState({
     ...IDLE,
     history: commit(getState().history, features),
+    section: undefined,
     selectedFeatureId: undefined,
     selection: [],
   });
@@ -480,7 +484,8 @@ export function selectItem(
   item: MeasuredItem | Selection | undefined,
   isAdding: boolean,
 ): void {
-  const { draft, history, measurement, model, selection } = getState();
+  const { draft, history, isSectionOpen, measurement, model, selection } =
+    getState();
   const feature = draft?.present;
 
   if (measurement || item?.kind === 'point') {
@@ -530,6 +535,33 @@ export function selectItem(
 
     if (seat) {
       updateDraft(addSeat(feature, seat));
+    }
+    return;
+  }
+
+  if (item && feature?.type === 'pattern') {
+    const axis = createSeatRef(item, model?.pickableBodies ?? []);
+
+    if (axis) {
+      updateDraft({ ...feature, axis });
+    }
+    return;
+  }
+
+  if (item && feature?.type === 'mirror') {
+    const plane = createFaceRef(item, model?.pickableBodies ?? []);
+
+    if (plane) {
+      updateDraft({ ...feature, plane });
+    }
+    return;
+  }
+
+  if (item && isSectionOpen) {
+    const plane = createFaceRef(item, model?.bodies ?? []);
+
+    if (plane) {
+      updateSection({ offset: 0, plane });
     }
     return;
   }
@@ -598,7 +630,7 @@ export function setSizeValue(value: number): void {
 }
 
 export function startFeature(type: StartableType): void {
-  const { history, model, selection } = getState();
+  const { history, model, selectedFeatureId, selection } = getState();
 
   if (type === 'sketch') {
     const face = selection.find(({ kind }) => kind === 'face');
@@ -615,6 +647,7 @@ export function startFeature(type: StartableType): void {
       createFeature(type, {
         bodies: model?.bodies ?? [],
         features: history.present,
+        selectedFeatureId,
         selection,
       }),
     );
@@ -680,6 +713,29 @@ export function toggleMeasuring(): void {
   void measureItems(items.slice(0, 2));
 }
 
+/** The bodies stay cut once the panel is closed. */
+export function toggleSection(): void {
+  const { isSectionOpen, model, section, selection } = getState();
+
+  if (isSectionOpen) {
+    setState(IDLE);
+    return;
+  }
+  confirmDraft();
+  const plane = findFace(selection, model?.bodies ?? []);
+
+  setState({
+    ...IDLE,
+    isSectionOpen: true,
+    section:
+      section && !plane
+        ? section
+        : { isFlipped: false, offset: 0, plane: plane ?? 'XZ' },
+    selectedFeatureId: undefined,
+    selection: [],
+  });
+}
+
 export function toggleSuppressed(featureId: string): void {
   const { history } = getState();
 
@@ -729,6 +785,12 @@ export function updateDraft(feature: Feature, isMoving = false): void {
       draft: isMoving ? { ...draft, present: feature } : commit(draft, feature),
     });
   }
+}
+
+export function updateSection(change: Partial<Section>): void {
+  setState(({ section }) => ({
+    section: section && { ...section, ...change },
+  }));
 }
 
 export function updateSketch(change: Partial<SketchContent>): void {

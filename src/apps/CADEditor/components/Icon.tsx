@@ -10,6 +10,7 @@ export type IconName =
   | 'line'
   | 'measure'
   | 'rectangle'
+  | 'section'
   | 'select'
   | 'size'
   | 'trim'
@@ -145,6 +146,13 @@ const ICONS: Record<IconName, ComponentChildren> = {
       <path d="M12 7l5 11H7z" {...ACCENT} {...ACCENT_LINE} />
     </>
   ),
+  mirror: (
+    <>
+      <path d="M12 2.5v19" strokeDasharray="3 2" />
+      <path d="M9 6L3 18h6z" />
+      <path d="M15 6l6 12h-6z" {...ACCENT} {...ACCENT_LINE} />
+    </>
+  ),
   move: (
     <>
       <path d="M12 3v18M3 12h18" />
@@ -157,6 +165,15 @@ const ICONS: Record<IconName, ComponentChildren> = {
     <>
       <path d="M5 20L13 4" />
       <path d="M11 20l8-16" {...ACCENT_LINE} />
+    </>
+  ),
+  pattern: (
+    <>
+      <circle cx="12" cy="5" r="2.6" />
+      <circle cx="18.7" cy="9.9" r="2.6" {...ACCENT} {...ACCENT_LINE} />
+      <circle cx="16.1" cy="17.7" r="2.6" {...ACCENT} {...ACCENT_LINE} />
+      <circle cx="7.9" cy="17.7" r="2.6" {...ACCENT} {...ACCENT_LINE} />
+      <circle cx="5.3" cy="9.9" r="2.6" {...ACCENT} {...ACCENT_LINE} />
     </>
   ),
   perpendicular: (
@@ -182,6 +199,13 @@ const ICONS: Record<IconName, ComponentChildren> = {
         {...ACCENT_LINE}
       />
       <path d="M5.5 8.8l3 1.3-1.2 3" {...ACCENT_LINE} />
+    </>
+  ),
+  section: (
+    <>
+      <path d="M4 8l8-4.5L20 8v8.5L12 21l-8-4.5z" strokeOpacity="0.55" />
+      <path d="M12 3.5L20 8v8.5L12 21z" {...ACCENT} {...ACCENT_LINE} />
+      <path d="M12 10l8-1.6M12 15l8-1.6" {...ACCENT_LINE} strokeWidth="1.1" />
     </>
   ),
   select: <path d="M6 3l12.5 9.5-6 .8L9.5 19z" {...ACCENT} />,

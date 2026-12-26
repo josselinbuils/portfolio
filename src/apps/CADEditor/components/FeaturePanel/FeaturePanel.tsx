@@ -1,4 +1,4 @@
-import { type ComponentChildren, type FunctionComponent } from 'preact';
+import { type FunctionComponent } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 
 import {
@@ -7,19 +7,20 @@ import {
   startSketch,
   updateDraft,
 } from '../../store/actions';
+import { isRepeatable } from '../../store/createFeature';
 import { useCADStore } from '../../store/useCADStore';
-import {
-  type BasePlane,
-  type Feature,
-  type FeatureType,
-} from '../../types/Feature';
+import { type Feature, type FeatureType } from '../../types/Feature';
 import { isOnFace, setDistance } from '../../utils/extrusion';
 import { getBodyName } from '../../utils/features';
+import { CheckboxField } from '../CheckboxField';
 import fieldClasses from '../Field.module.css';
 import { Icon } from '../Icon';
 import { NumberField } from '../NumberField';
+import { SelectField } from '../SelectField';
 import { MeasurePanel } from './components/MeasurePanel';
-import { MIN_LENGTH } from './constants';
+import { PlaneField } from './components/PlaneField';
+import { SectionPanel } from './components/SectionPanel';
+import { BASE_PLANES, MIN_LENGTH } from './constants';
 import classes from './FeaturePanel.module.css';
 
 export type FeaturePanelProps = { active: boolean };
@@ -31,12 +32,6 @@ type NumberConfig = {
   min?: number;
   unit?: string;
 };
-
-const BASE_PLANES: { label: string; plane: BasePlane }[] = [
-  { label: 'Top (XY)', plane: 'XY' },
-  { label: 'Front (XZ)', plane: 'XZ' },
-  { label: 'Right (YZ)', plane: 'YZ' },
-];
 
 const DIAMETER = { key: 'diameter', label: 'Diameter', min: MIN_LENGTH };
 const HEIGHT = { key: 'height', label: 'Height', min: MIN_LENGTH };
@@ -63,16 +58,27 @@ const NUMBERS: Record<FeatureType, NumberConfig[]> = {
   extrude: [{ key: 'distance', label: 'Distance' }],
   fillet: [{ key: 'size', label: 'Radius', min: MIN_LENGTH }],
   import: [],
+  mirror: [],
   move: [
     ...POSITION,
     { key: 'rotationX', label: 'Rotation X', unit: '°' },
     { key: 'rotationY', label: 'Rotation Y', unit: '°' },
     { key: 'rotationZ', label: 'Rotation Z', unit: '°' },
   ],
+  pattern: [
+    { key: 'count', label: 'Quantity', max: 100, min: 2, unit: '' },
+    { key: 'spacing', label: 'Spacing' },
+    { key: 'angle', label: 'Angle', max: 360, min: 1, unit: '°' },
+  ],
   revolve: [{ key: 'angle', label: 'Angle', max: 360, min: 1, unit: '°' }],
   sketch: [],
   sphere: [DIAMETER, ...POSITION],
 };
+
+const LAYOUTS = [
+  ['circle', 'Around an axis'],
+  ['row', 'In a row'],
+];
 
 const OPERATIONS = [
   ['join', 'Join'],
@@ -84,7 +90,15 @@ const OPERATIONS = [
 export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
   active,
 }) => {
-  const { draft, history, isPickingPlane, measurement, model } = useCADStore();
+  const {
+    draft,
+    history,
+    isPickingPlane,
+    isSectionOpen,
+    measurement,
+    model,
+    section,
+  } = useCADStore();
   const feature = draft?.present;
   const featureId = feature?.id;
   const formRef = useRef<HTMLFormElement>(null);
@@ -123,6 +137,9 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
         </div>
       </div>
     );
+  }
+  if (section && isSectionOpen) {
+    return <SectionPanel {...section} />;
   }
   if (measurement) {
     return <MeasurePanel {...measurement} />;
@@ -166,54 +183,11 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
     updateDraft(change);
   }
 
-  function setValue(
-    key: string,
-    value: boolean | number | string | undefined,
-  ): void {
+  function setValue(key: string, value: unknown): void {
     updateDraft(
       feature?.type === 'extrude' && key === 'distance'
         ? setDistance(feature, value as number, previousFeatures)
         : ({ ...feature, [key]: value } as Feature),
-    );
-  }
-
-  function renderCheckbox(
-    label: string,
-    key: string,
-    isChecked: boolean,
-  ): ComponentChildren {
-    return (
-      <label className={fieldClasses.field}>
-        {label}
-        <input
-          checked={isChecked}
-          onChange={({ currentTarget }) => setValue(key, currentTarget.checked)}
-          type="checkbox"
-        />
-      </label>
-    );
-  }
-
-  function renderSelect(
-    label: string,
-    value: string,
-    options: string[][],
-    onChange: (value: string) => void,
-  ): ComponentChildren {
-    return (
-      <label className={fieldClasses.field}>
-        {label}
-        <select
-          onChange={({ currentTarget }) => onChange(currentTarget.value)}
-          value={value}
-        >
-          {options.map(([key, text]) => (
-            <option key={key} value={key}>
-              {text}
-            </option>
-          ))}
-        </select>
-      </label>
     );
   }
 
@@ -233,19 +207,10 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
         <Icon name={feature.type} />
         {feature.name}
       </h2>
-      {'sketchId' in feature &&
-        renderSelect(
-          'Profile',
-          feature.sketchId,
-          [
-            ...('face' in feature && feature.face
-              ? [['', `Face of ${getBodyName(features, feature.face.bodyId)}`]]
-              : []),
-            ...previousFeatures
-              .filter(({ type }) => type === 'sketch')
-              .map(({ id, name }) => [id, name]),
-          ],
-          (value) =>
+      {'sketchId' in feature && (
+        <SelectField
+          label="Profile"
+          onChange={(value) =>
             updateDraft({
               ...feature,
               // The line belongs to the previous sketch
@@ -253,8 +218,19 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
                 typeof feature.axis === 'object' && { axis: undefined }),
               profiles: undefined,
               sketchId: value,
-            }),
-        )}
+            })
+          }
+          options={[
+            ...('face' in feature && feature.face
+              ? [['', `Face of ${getBodyName(features, feature.face.bodyId)}`]]
+              : []),
+            ...previousFeatures
+              .filter(({ type }) => type === 'sketch')
+              .map(({ id, name }) => [id, name]),
+          ]}
+          value={feature.sketchId}
+        />
+      )}
       {feature.type === 'assemble' &&
         (['from', 'to'] as const).map((key) => {
           const seat = feature[key];
@@ -278,17 +254,60 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
           </span>
         </p>
       )}
-      {feature.type === 'move' &&
-        renderSelect(
-          'Body',
-          feature.bodyId,
-          getBodyOptions(feature.bodyId),
-          (value) => setValue('bodyId', value),
-        )}
-      {NUMBERS[feature.type].map(({ key, ...config }, fieldIndex) =>
-        key === 'distance' &&
-        feature.type === 'extrude' &&
-        feature.throughAll ? null : (
+      {'bodyId' in feature && (
+        <SelectField
+          label="Body"
+          onChange={(value) => setValue('bodyId', value)}
+          options={getBodyOptions(feature.bodyId)}
+          value={feature.bodyId}
+        />
+      )}
+      {feature.type === 'mirror' && (
+        <PlaneField
+          onChange={(plane) => updateDraft({ ...feature, plane })}
+          plane={feature.plane}
+        />
+      )}
+      {feature.type === 'pattern' && (
+        <>
+          <SelectField
+            label="Repeat"
+            onChange={(value) => {
+              const [kind, id] = value.split(' ');
+              setValue('source', { id, kind });
+            }}
+            options={[
+              ...previousFeatures
+                .filter(isRepeatable)
+                .map(({ id, name }) => [`feature ${id}`, name]),
+              ...getBodyOptions(
+                feature.source.kind === 'body' ? feature.source.id : '',
+              ).map(([id, name]) => [`body ${id}`, `Whole body: ${name}`]),
+            ]}
+            value={`${feature.source.kind} ${feature.source.id}`}
+          />
+          <SelectField
+            label="Layout"
+            onChange={(value) => setValue('layout', value)}
+            options={LAYOUTS}
+            value={feature.layout}
+          />
+          <SelectField
+            label={feature.layout === 'row' ? 'Along' : 'Axis'}
+            onChange={(value) => setValue('axis', value)}
+            options={[
+              ...['X', 'Y', 'Z'].map((axis) => [axis, axis]),
+              ...(typeof feature.axis === 'object'
+                ? [['', `On ${getBodyName(features, feature.axis.bodyId)}`]]
+                : []),
+            ]}
+            value={typeof feature.axis === 'object' ? '' : feature.axis}
+          />
+        </>
+      )}
+      {NUMBERS[feature.type]
+        .filter(({ key }) => isNumberUsed(feature, key))
+        .map(({ key, ...config }, fieldIndex) => (
           <NumberField
             isFocused={active && fieldIndex === 0}
             key={key}
@@ -296,51 +315,63 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
             value={(feature as unknown as Record<string, number>)[key]}
             {...config}
           />
-        ),
-      )}
-      {feature.type === 'revolve' &&
-        renderSelect(
-          'Axis',
-          typeof feature.axis === 'object' ? 'line' : (feature.axis ?? ''),
-          [
+        ))}
+      {feature.type === 'revolve' && (
+        <SelectField
+          label="Axis"
+          onChange={(value) => setValue('axis', value || undefined)}
+          options={[
             ['', 'Click it'],
             ['vertical', 'Vertical'],
             ['horizontal', 'Horizontal'],
             ...(typeof feature.axis === 'object'
               ? [['line', 'Line of the sketch']]
               : []),
-          ],
-          (value) => setValue('axis', value || undefined),
-        )}
+          ]}
+          value={
+            typeof feature.axis === 'object' ? 'line' : (feature.axis ?? '')
+          }
+        />
+      )}
       {'operation' in feature &&
-        renderSelect(
-          'Result',
-          feature.operation,
-          feature.type === 'combine'
-            ? OPERATIONS
-            : [['new', 'New body'], ...OPERATIONS],
-          changeOperation,
+        !(feature.type === 'pattern' && feature.source.kind === 'feature') && (
+          <SelectField
+            label="Result"
+            onChange={changeOperation}
+            options={getOperations(feature)}
+            value={feature.operation}
+          />
         )}
-      {'operation' in feature &&
-        feature.operation !== 'new' &&
-        renderSelect(
-          'Body',
-          feature.targetId,
-          getBodyOptions(feature.targetId),
-          (value) => setValue('targetId', value),
-        )}
-      {feature.type === 'combine' &&
-        renderSelect(
-          'With',
-          feature.toolId,
-          getBodyOptions(feature.toolId),
-          (value) => setValue('toolId', value),
-        )}
-      {feature.type === 'assemble' &&
-        renderCheckbox('Flip', 'isFlipped', feature.isFlipped)}
-      {feature.type === 'extrude' &&
-        feature.operation === 'cut' &&
-        renderCheckbox('Through all', 'throughAll', feature.throughAll)}
+      {'targetId' in feature && feature.operation !== 'new' && (
+        <SelectField
+          label="Body"
+          onChange={(value) => setValue('targetId', value)}
+          options={getBodyOptions(feature.targetId)}
+          value={feature.targetId}
+        />
+      )}
+      {feature.type === 'combine' && (
+        <SelectField
+          label="With"
+          onChange={(value) => setValue('toolId', value)}
+          options={getBodyOptions(feature.toolId)}
+          value={feature.toolId}
+        />
+      )}
+      {feature.type === 'assemble' && (
+        <CheckboxField
+          label="Flip"
+          onChange={(value) => setValue('isFlipped', value)}
+          value={feature.isFlipped}
+        />
+      )}
+      {feature.type === 'extrude' && feature.operation === 'cut' && (
+        <CheckboxField
+          label="Through all"
+          onChange={(value) => setValue('throughAll', value)}
+          value={feature.throughAll}
+        />
+      )}
       {error && (
         <p className={classes.error} role="alert">
           {error}
@@ -357,3 +388,26 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
     </form>
   );
 };
+
+function getOperations({ type }: Feature): string[][] {
+  if (type === 'combine') {
+    return OPERATIONS;
+  }
+  return [
+    ['new', 'New body'],
+    ...(type === 'mirror' || type === 'pattern'
+      ? OPERATIONS.slice(0, 1)
+      : OPERATIONS),
+  ];
+}
+
+function isNumberUsed(feature: Feature, key: string): boolean {
+  switch (feature.type) {
+    case 'extrude':
+      return !feature.throughAll;
+    case 'pattern':
+      return key !== (feature.layout === 'row' ? 'angle' : 'spacing');
+    default:
+      return true;
+  }
+}

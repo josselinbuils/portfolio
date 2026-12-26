@@ -27,6 +27,7 @@ import {
   startFeature,
   toggleConstruction,
   toggleMeasuring,
+  toggleSection,
   undoLast,
 } from '../../store/actions';
 import { type StartableType } from '../../store/createFeature';
@@ -57,6 +58,8 @@ const MODIFICATION_TOOLS: FeatureTool[] = [
   { type: 'combine' },
   { key: 'M', type: 'move' },
   { key: 'J', type: 'assemble' },
+  { type: 'mirror' },
+  { type: 'pattern' },
 ];
 const SKETCH_TOOLS: { key: string; label: string; tool: SketchTool }[] = [
   { key: 'V', label: 'Select', tool: 'select' },
@@ -87,6 +90,7 @@ export const Ribbon: FunctionComponent = () => {
     history,
     isPickingPlane,
     measurement,
+    section,
     selectedEntities,
     sketchTool,
   } = useCADStore();
@@ -209,6 +213,16 @@ export const Ribbon: FunctionComponent = () => {
             >
               <Icon name="measure" />
               Measure
+            </button>
+            <button
+              aria-pressed={section !== undefined}
+              className={classes.tool}
+              onClick={toggleSection}
+              title="Section: see inside the bodies (K)"
+              type="button"
+            >
+              <Icon name="section" />
+              Section
             </button>
           </Group>
         </>
