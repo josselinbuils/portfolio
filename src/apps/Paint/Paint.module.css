@@ -12,7 +12,9 @@
   position: relative;
   display: flex;
   overflow: hidden;
+  align-items: center;
   flex: 1 1 auto;
+  justify-content: center;
   min-height: 0;
   padding: var(--spacing-20);
   background-color: #dce1eb;
@@ -43,7 +45,6 @@
 .viewportInner {
   position: relative;
   flex-shrink: 0;
-  margin: auto;
   background-image:
     linear-gradient(
       45deg,
@@ -84,20 +85,25 @@
   pointer-events: none;
 }
 
+/* In pixels of the image, except its outline and its smallest size */
 .textOverlay {
   font-family: inherit;
   position: absolute;
   z-index: 4;
-  left: 0;
+  top: calc(var(--y) * var(--zoom) * 1px);
+  left: calc(var(--x) * var(--zoom) * 1px);
   overflow: hidden;
-  min-width: 6rem;
-  min-height: 2rem;
+  min-width: calc(6rem / var(--zoom));
+  min-height: calc(2rem / var(--zoom));
   margin: 0;
-  padding: 0 var(--spacing-4);
+  padding: 0;
   resize: none;
+  transform: scale(var(--zoom));
+  transform-origin: 0 0;
   white-space: pre;
   color: inherit;
-  border: 0.1rem dashed var(--primary-color);
-  outline: 0;
+  border: 0;
+  outline: calc(0.1rem / var(--zoom)) dashed var(--primary-color);
+  outline-offset: calc(0.3rem / var(--zoom));
   background: transparent;
 }

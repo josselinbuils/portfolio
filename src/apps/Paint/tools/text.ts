@@ -11,6 +11,8 @@ import { getCanvasContext } from '../utils/getCanvasContext';
 import { getPositionInCanvas } from '../utils/getPositionInCanvas';
 import { usePaletteStore } from './palette/usePaletteStore';
 
+const LINE_HEIGHT = 1.2;
+
 type TextState = {
   fontFamily: string;
   fontSize: number;
@@ -60,12 +62,18 @@ export function commitText(
 
   context.fillStyle = color;
   context.font = `${size}px ${fontFamily}`;
-  context.textBaseline = 'top';
+  context.textBaseline = 'alphabetic';
+
+  // Each line is in the middle of its height, as in the input
+  const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } =
+    context.measureText(text);
+  const lineHeight = size * LINE_HEIGHT;
+  const baseline = y + (lineHeight + ascent - descent) / 2;
 
   text
     .split('\n')
     .forEach((line, lineIndex) =>
-      context.fillText(line, x, y + lineIndex * size * 1.2),
+      context.fillText(line, x, baseline + lineIndex * lineHeight),
     );
 }
 
@@ -81,9 +89,7 @@ function openText(
   const position = getPositionInCanvas(event, mainCanvas);
   const { strokeColor } = usePaletteStore.getState();
   const { fontFamily, fontSize } = useTextStore.getState();
-  const rect = mainCanvas.getBoundingClientRect();
   const textarea = document.createElement('textarea');
-  const scale = rect.width / mainCanvas.width;
 
   textarea.setAttribute(
     'aria-label',
@@ -95,11 +101,11 @@ function openText(
   textarea.dataset.size = String(fontSize);
   textarea.dataset.family = fontFamily;
   textarea.dataset.color = strokeColor;
-  textarea.style.left = `${position.x * scale}px`;
-  textarea.style.top = `${position.y * scale}px`;
-  textarea.style.font = `${fontSize * scale}px ${fontFamily}`;
+  textarea.style.setProperty('--x', String(position.x));
+  textarea.style.setProperty('--y', String(position.y));
+  textarea.style.font = `${fontSize}px ${fontFamily}`;
   textarea.style.color = strokeColor;
-  textarea.style.lineHeight = '1.2';
+  textarea.style.lineHeight = String(LINE_HEIGHT);
 
   textarea.addEventListener('blur', () => commitText(mainCanvas, snapshot));
 
@@ -115,8 +121,8 @@ function openText(
   });
 
   textarea.addEventListener('input', () => {
-    textarea.style.width = `${Math.max(60, textarea.scrollWidth + 8)}px`;
-    textarea.style.height = `${Math.max(20, textarea.scrollHeight + 4)}px`;
+    textarea.style.width = `${textarea.scrollWidth + 8}px`;
+    textarea.style.height = `${textarea.scrollHeight + 4}px`;
   });
 
   viewportElement.appendChild(textarea);

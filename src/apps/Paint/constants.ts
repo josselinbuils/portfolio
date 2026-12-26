@@ -17,7 +17,9 @@ export const PIXELS_PER_WHEEL_LINE = 20;
 export const SECONDARY_BUTTON = 2;
 export const UNDO_MAX = 40;
 export const UNDO_MAX_BYTES = 400 * 1024 ** 2;
+export const ZOOM_DELTA_MAX = 20;
 export const ZOOM_LEVELS = [
   0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 2, 3,
   4, 5, 6, 7, 8,
 ];
+export const ZOOM_TOLERANCE = 0.005;

@@ -7,7 +7,13 @@ describe('commitText', () => {
     const snapshot = vi.fn<() => void>();
     const fillText = vi.fn<CanvasRenderingContext2D['fillText']>();
     const canvas = {
-      getContext: () => ({ fillText }),
+      getContext: () => ({
+        fillText,
+        measureText: () => ({
+          fontBoundingBoxAscent: 9,
+          fontBoundingBoxDescent: 3,
+        }),
+      }),
     } as unknown as HTMLCanvasElement;
     const remove = vi.fn<() => void>(() => commitText(canvas, snapshot));
 
@@ -22,7 +28,7 @@ describe('commitText', () => {
 
     expect(remove).toHaveBeenCalledOnce();
     expect(snapshot).toHaveBeenCalledOnce();
-    expect(fillText).toHaveBeenCalledExactlyOnceWith('text', 1, 2);
+    expect(fillText).toHaveBeenCalledExactlyOnceWith('text', 1, 11);
     expect(useTextStore.getState().input).toBeNull();
   });
 });
