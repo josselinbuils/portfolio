@@ -34,7 +34,8 @@
   padding: 0 var(--spacing-8);
 
   & + & {
-    border-left: 0.1rem solid var(--cad-border);
+    /* Unlike a border, out of sight at the start of a line */
+    box-shadow: -0.1rem 0 var(--cad-border);
   }
 }
 
@@ -51,11 +52,16 @@
   display: flex;
   overflow-x: auto;
   flex-shrink: 0;
+  row-gap: var(--spacing-4);
   padding: var(--spacing-8) 0;
   border-bottom: 0.1rem solid black;
   background: var(--cad-bg);
 
   scrollbar-width: none;
+
+  @media (min-width: 600px) {
+    flex-wrap: wrap;
+  }
 }
 
 .tool {
