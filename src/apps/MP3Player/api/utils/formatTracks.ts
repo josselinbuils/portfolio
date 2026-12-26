@@ -1,6 +1,5 @@
-import dayjs from 'dayjs';
-
 import { type Music } from '../../interfaces/Music';
+import { formatDuration } from '../../utils/formatDuration';
 import { type JamendoTrack } from '../interfaces/JamendoTrack';
 
 const JAMENDO_BITRATES: Record<string, number> = {
@@ -14,7 +13,7 @@ export function formatTracks(tracks: JamendoTrack[]): Music[] {
     artistName: unescapeAmpersands(track.artist_name),
     audio: track.audio,
     bitrateKbps: parseBitrateKbps(track.audio),
-    duration: dayjs(track.duration * 1000).format('mm:ss'),
+    duration: formatDuration(track.duration),
     id: track.id,
     image: track.image,
     name: unescapeAmpersands(track.name),

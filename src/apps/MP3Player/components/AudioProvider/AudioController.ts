@@ -1,7 +1,7 @@
 import { Subject } from '@josselinbuils/utils/Subject';
-import dayjs from 'dayjs';
 
 import { type Music } from '../../interfaces/Music';
+import { formatDuration } from '../../utils/formatDuration';
 
 export type AudioState = {
   currentMusic?: Music;
@@ -174,6 +174,7 @@ export class AudioController {
     this.currentMusic = music;
     this.audioElement.src = music.audio;
     this.audioElement.load();
+    this.currentTime = formatDuration(0);
     this.progress = 0;
     this.publishState();
   }
@@ -203,9 +204,9 @@ export class AudioController {
   };
 
   private readonly timeUpdateListener = () => {
-    this.currentTime = dayjs(
-      Math.round(this.audioElement.currentTime) * 1000,
-    ).format('mm:ss');
+    this.currentTime = formatDuration(
+      Math.round(this.audioElement.currentTime),
+    );
     this.progress = Math.round(this.getProgress() * 10000) / 100;
     this.publishState();
   };
