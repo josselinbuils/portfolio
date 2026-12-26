@@ -13,6 +13,7 @@ import { type DatasetDescriptor } from './interfaces/DatasetDescriptor';
 import { layouts } from './layouts';
 import { type Dataset } from './models/Dataset';
 import { Viewport } from './models/Viewport';
+import { has3DViews } from './utils/has3DViews';
 
 const DICOMViewer: WindowComponent = ({
   active,
@@ -30,7 +31,10 @@ const DICOMViewer: WindowComponent = ({
   function openDataset(dataset: Dataset): void {
     try {
       changeViewport(
-        Viewport.create(dataset, dataset.is3D ? 'bones' : 'native'),
+        Viewport.create(
+          dataset,
+          has3DViews(dataset.frames) ? 'bones' : 'native',
+        ),
       );
     } catch (error) {
       setErrorMessage('Unable to create viewport');

@@ -27,36 +27,32 @@ export function computeVolume(
     V(orient).scale(dimensionsVoxels[index]),
   );
 
-  const getCorner = (x: number, y: number, z: number): number[] =>
-    V(firstVoxelCenter)
-      .add(V(orientedDimensionsMm[0]).scale(x))
-      .add(V(orientedDimensionsMm[1]).scale(y))
-      .add(V(orientedDimensionsMm[2]).scale(z))
-      .sub([
-        V(voxelSpacing).scale(x).dot(orientation[0]),
-        V(voxelSpacing).scale(y).dot(orientation[1]),
-        V(voxelSpacing).scale(z).dot(orientation[2]),
-      ]);
+  // From 0, the center of the first voxel, to 1, the one of the last, on each axis
+  const getPoint = (...ratios: number[]): number[] => {
+    const point = V(firstVoxelCenter);
 
-  const corners = {
-    x0y0z0: getCorner(0, 0, 0),
-    x0y0z1: getCorner(0, 0, 1),
-    x0y1z0: getCorner(0, 1, 0),
-    x0y1z1: getCorner(0, 1, 1),
-    x1y0z0: getCorner(1, 0, 0),
-    x1y0z1: getCorner(1, 0, 1),
-    x1y1z0: getCorner(1, 1, 0),
-    x1y1z1: getCorner(1, 1, 1),
+    orientedDimensionsMm.forEach((dimension, axis) =>
+      point.add(V(dimension).scale(ratios[axis])),
+    );
+    orientation.forEach((vector, axis) =>
+      point.sub(V(vector).scale(voxelSpacing[axis] * ratios[axis])),
+    );
+    return point;
   };
 
-  const center = V(firstVoxelCenter)
-    .add(V(orientedDimensionsMm[0]).scale(0.5))
-    .add(V(orientedDimensionsMm[1]).scale(0.5))
-    .add(V(orientedDimensionsMm[2]).scale(0.5))
-    .sub(V(voxelSpacing).scale(0.5));
+  const corners = {
+    x0y0z0: getPoint(0, 0, 0),
+    x0y0z1: getPoint(0, 0, 1),
+    x0y1z0: getPoint(0, 1, 0),
+    x0y1z1: getPoint(0, 1, 1),
+    x1y0z0: getPoint(1, 0, 0),
+    x1y0z1: getPoint(1, 0, 1),
+    x1y1z0: getPoint(1, 1, 0),
+    x1y1z1: getPoint(1, 1, 1),
+  };
 
   return new Volume({
-    center,
+    center: getPoint(0.5, 0.5, 0.5),
     corners,
     dimensionsMm,
     dimensionsVoxels,

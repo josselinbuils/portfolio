@@ -60,6 +60,7 @@ export const ReadingRoom: FunctionComponent<LayoutProps> = ({
   const isSlice = !viewport.is3D();
   const viewTypes = useAvailableViewTypes(dataset);
   const sliceTypes = viewTypes.filter((type) => !VIEW_TYPES_3D.includes(type));
+  const viewTypes3D = viewTypes.filter((type) => VIEW_TYPES_3D.includes(type));
 
   // A new view gets the default tools
   const currentSelection: ToolSelection =
@@ -96,16 +97,18 @@ export const ReadingRoom: FunctionComponent<LayoutProps> = ({
             viewType={viewType}
             viewTypes={sliceTypes}
           >
-            <button
-              aria-pressed={!isSlice}
-              onClick={() =>
-                isSlice &&
-                selectView(dataset.last3DViewport?.viewType ?? 'bones')
-              }
-              type="button"
-            >
-              3D
-            </button>
+            {viewTypes3D.length > 0 && (
+              <button
+                aria-pressed={!isSlice}
+                onClick={() =>
+                  isSlice &&
+                  selectView(dataset.last3DViewport?.viewType ?? 'bones')
+                }
+                type="button"
+              >
+                3D
+              </button>
+            )}
           </ViewSelector>
         )}
         <span className={classes.summary}>{getDatasetSummary(dataset)}</span>
@@ -114,7 +117,7 @@ export const ReadingRoom: FunctionComponent<LayoutProps> = ({
             className={classes.views3D}
             onSelect={selectView}
             viewType={viewType}
-            viewTypes={viewTypes.filter((type) => VIEW_TYPES_3D.includes(type))}
+            viewTypes={viewTypes3D}
           />
         )}
       </nav>

@@ -7,7 +7,7 @@ import { extendError } from '@/platform/utils/extendError';
 import { type DatasetDescriptor } from '../interfaces/DatasetDescriptor';
 import { computeFrames } from '../utils/computeFrames';
 import { decodeFrames } from '../utils/decodeFrames';
-import { isVolume } from '../utils/isVolume';
+import { has3DViews } from '../utils/has3DViews';
 import { untar } from '../utils/untar';
 import {
   DATASETS_PATH,
@@ -58,7 +58,7 @@ async function is3DDataset(fileName: string): Promise<boolean> {
       ? untar(content)
       : [{ content, name: fileName }];
     const frames = computeFrames(decodeFrames(files));
-    return isVolume(frames);
+    return has3DViews(frames);
   } catch (error) {
     throw extendError(
       `Unable to determine if "${fileName}" is a 3D dataset`,

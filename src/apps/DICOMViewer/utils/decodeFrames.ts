@@ -1,13 +1,16 @@
-import dicomParser, { type DataSet, type Element } from 'dicom-parser';
+import dicomParser, { type DataSet } from 'dicom-parser';
 
 import { extendError } from '@/platform/utils/extendError';
 
 import { type File } from '../interfaces/File';
 import { DicomFrame } from '../models/DicomFrame';
 
-type Windowing = {
-  windowCenter: number;
-  windowWidth: number;
+/**
+ * By file name, when the header is wrong. The one of BR3DFSE divides the width of
+ * the acquisition, 165 mm, by all the columns, black margins included.
+ */
+const PIXEL_SPACINGS: Partial<Record<string, number[]>> = {
+  BR3DFSE: [0.429688, 0.429688],
 };
 
 export function decodeFrames(files: File[]): DicomFrame[] {
@@ -34,32 +37,31 @@ export function decodeFrames(files: File[]): DicomFrame[] {
   return frames;
 }
 
-function findWindowingInFunctionalGroup(
-  functionalGroup: Element | undefined,
-  index = 0,
-): undefined | Windowing {
-  const voiLUT = functionalGroup?.items?.at(index)?.dataSet?.elements.x00289132;
-  const dataset = voiLUT?.items?.at(0)?.dataSet;
-  const windowCenter = dataset?.intString('x00281050');
-  const windowWidth = dataset?.intString('x00281051');
+/** In a multi-frame file, a group is shared by the frames or given for each one. */
+function findFunctionalGroup(
+  { elements }: { elements: Partial<DataSet['elements']> },
+  tag: string,
+  frameIndex: number,
+): DataSet | undefined {
+  const { x52009229: shared, x52009230: perFrame } = elements;
 
-  return windowCenter !== undefined && windowWidth !== undefined
-    ? { windowCenter, windowWidth }
-    : undefined;
+  return [shared?.items?.[0], perFrame?.items?.[frameIndex]]
+    .map((item) => item?.dataSet?.elements[tag]?.items?.[0]?.dataSet)
+    .find((group) => group !== undefined);
 }
 
 function floatStringsToArray(
-  parsedFile: DataSet,
+  dataSet: DataSet | undefined,
   tag: string,
   slice?: number,
 ): number[] | number[][] | undefined {
-  const nbValues = parsedFile.numStringValues(tag);
+  const nbValues = dataSet?.numStringValues(tag);
 
-  if (nbValues !== undefined && nbValues > 0) {
+  if (dataSet !== undefined && nbValues !== undefined && nbValues > 0) {
     const array: number[] = [];
 
     for (let i = 0; i < nbValues; i++) {
-      array.push(parsedFile.floatString(tag, i) as number);
+      array.push(dataSet.floatString(tag, i) as number);
     }
 
     if (slice !== undefined) {
@@ -123,15 +125,6 @@ function loadInstance(file: File): DicomFrame[] {
         throw new Error(`frameLength shall be an integer: ${frameLength}`);
       }
 
-      const sharedWindowing = findWindowingInFunctionalGroup(
-        parsedFile.elements.x52009229,
-      );
-
-      if (sharedWindowing !== undefined) {
-        instance.windowCenter = sharedWindowing.windowCenter;
-        instance.windowWidth = sharedWindowing.windowWidth;
-      }
-
       for (let i = 0; i < numberOfFrames; i++) {
         const frame = JSON.parse(JSON.stringify(instance)) as Record<
           string,
@@ -146,16 +139,27 @@ function loadInstance(file: File): DicomFrame[] {
           frameLength,
         );
 
-        if (sharedWindowing === undefined) {
-          const frameWindowing = findWindowingInFunctionalGroup(
-            parsedFile.elements.x52009230,
-            i,
-          );
+        const orientation = findFunctionalGroup(parsedFile, 'x00209116', i);
+        const pixelMeasures = findFunctionalGroup(parsedFile, 'x00289110', i);
+        const position = findFunctionalGroup(parsedFile, 'x00209113', i);
+        const windowing = findFunctionalGroup(parsedFile, 'x00289132', i);
+        const windowCenter = windowing?.intString('x00281050');
+        const windowWidth = windowing?.intString('x00281051');
 
-          if (frameWindowing !== undefined) {
-            frame.windowCenter = frameWindowing.windowCenter;
-            frame.windowWidth = frameWindowing.windowWidth;
-          }
+        frame.imageOrientation ??= floatStringsToArray(
+          orientation,
+          'x00200037',
+          3,
+        );
+        frame.imagePosition ??= floatStringsToArray(position, 'x00200032');
+        frame.pixelSpacing ??=
+          PIXEL_SPACINGS[file.name] ??
+          floatStringsToArray(pixelMeasures, 'x00280030');
+        frame.spacingBetweenSlices ??= pixelMeasures?.floatString('x00180088');
+
+        if (windowCenter !== undefined && windowWidth !== undefined) {
+          frame.windowCenter = windowCenter;
+          frame.windowWidth = windowWidth;
         }
 
         frames.push(new DicomFrame(frame));

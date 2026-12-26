@@ -105,11 +105,9 @@ fn bilinearInterpolate(
 }
 
 fn getLPSPixelValue(pointLPS: vec3<f32>) -> f32 {
-  let frameIndexVector = (pointLPS - volume.firstVoxelCenter) /
-    volume.voxelSpacing * volume.orientationZ;
-
-  let frameIndex = frameIndexVector[0] + frameIndexVector[1] +
-    frameIndexVector[2];
+  let frameIndex = dot(
+    pointLPS - volume.firstVoxelCenter, volume.orientationZ
+  ) / volume.voxelSpacing.z;
 
   let frameIndex0 = floor(frameIndex);
   let frameIndex1 = ceil(frameIndex);
@@ -150,14 +148,11 @@ fn getRawValue(pointLPS: vec3<f32>, frameIndex: f32) -> f32 {
 
   let frame = frames[frameIndexUnsigned];
 
-  let imagePositionToPoint = (pointLPS - frame.imagePosition) /
-    volume.voxelSpacing;
-
-  let xVector = imagePositionToPoint * frame.imageOrientationX;
-  let x = xVector[0] + xVector[1] + xVector[2];
-
-  let yVector = imagePositionToPoint * frame.imageOrientationY;
-  let y = yVector[0] + yVector[1] + yVector[2];
+  let imagePositionToPoint = pointLPS - frame.imagePosition;
+  let x = dot(imagePositionToPoint, frame.imageOrientationX) /
+    volume.voxelSpacing.x;
+  let y = dot(imagePositionToPoint, frame.imageOrientationY) /
+    volume.voxelSpacing.y;
 
   let x0 = floor(x);
   let y0 = floor(y);
@@ -192,12 +187,12 @@ fn getRawValue(pointLPS: vec3<f32>, frameIndex: f32) -> f32 {
 
 fn isInVolume(pointLPS: vec3<f32>) -> bool {
   let frame = frames[0];
-  let position = (pointLPS - volume.firstVoxelCenter) / volume.voxelSpacing;
+  let position = pointLPS - volume.firstVoxelCenter;
   let voxel = vec3(
     dot(position, frame.imageOrientationX),
     dot(position, frame.imageOrientationY),
     dot(position, volume.orientationZ),
-  );
+  ) / volume.voxelSpacing;
   let size = vec3(frame.columns, frame.rows, f32(arrayLength(&frames)));
 
   return all(voxel >= vec3(-0.5)) && all(voxel < size - 0.5);

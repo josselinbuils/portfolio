@@ -1,17 +1,38 @@
 import { describe, expect, it } from 'vitest';
 
 import { Dataset } from '../models/Dataset';
+import { type Frame } from '../models/Frame';
 import { getAvailableViewTypes } from './getAvailableViewTypes';
 
 describe('getAvailableViewTypes', () => {
-  function createDataset(is3D: boolean): Dataset {
-    const dataset = new Dataset({ frames: [], voxelSpacing: [1, 1, 1] });
+  function createDataset(is3D: boolean, modality = 'CT'): Dataset {
+    const dicom = {
+      imageOrientation: [],
+      imagePosition: [],
+      modality,
+      pixelSpacing: [],
+    };
+    const frames = Array.from(
+      { length: 31 },
+      () => ({ dicom }) as unknown as Frame,
+    );
+    const dataset = new Dataset({ frames, voxelSpacing: [1, 1, 1] });
     dataset.is3D = is3D;
     return dataset;
   }
 
   it('only offers the frames of a 2D dataset', () => {
     expect(getAvailableViewTypes(createDataset(false))).toEqual(['native']);
+  });
+
+  it('only cuts a volume without densities', () => {
+    expect(getAvailableViewTypes(createDataset(true, 'MR'))).toEqual([
+      'native',
+      'axial',
+      'coronal',
+      'sagittal',
+      'oblique',
+    ]);
   });
 
   it('offers the vessels once a contrast product is found', () => {
