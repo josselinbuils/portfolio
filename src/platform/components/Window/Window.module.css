@@ -90,7 +90,6 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
-  opacity: 0.9;
   color: inherit;
   border: 0.1rem solid black;
   border-radius: var(--radius-8);
@@ -102,12 +101,8 @@
   }
 }
 
-.active {
-  opacity: 1;
-
-  .content {
-    user-select: inherit;
-  }
+.active .content {
+  user-select: inherit;
 }
 
 .animated {
