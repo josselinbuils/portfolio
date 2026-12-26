@@ -1,0 +1,41 @@
+ul.menu {
+  font-family: var(--sheet-font);
+  font-size: 1.3rem;
+  width: var(--sheet-menu-width, 22rem);
+  max-height: var(--sheet-menu-height, calc(100dvh - 2rem));
+  padding: var(--spacing-4);
+  color: var(--sheet-text);
+  border: 0.1rem solid var(--sheet-border-strong);
+  border-radius: var(--radius-4);
+  background: var(--sheet-bg);
+  box-shadow: var(--sheet-shadow);
+
+  button {
+    overflow: hidden;
+    height: 2.8rem;
+    padding: 0 var(--spacing-8);
+    text-align: left;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    border-radius: var(--radius-2);
+
+    &[aria-current='true'] {
+      background: var(--sheet-hover);
+    }
+
+    /* Otherwise it is cut without any dots */
+    > div {
+      display: inline;
+    }
+  }
+
+  li:has(.separated) {
+    margin-top: var(--spacing-4);
+    padding-top: var(--spacing-4);
+    border-top: 0.1rem solid var(--sheet-border);
+  }
+}
+
+.separated {
+  display: inline;
+}

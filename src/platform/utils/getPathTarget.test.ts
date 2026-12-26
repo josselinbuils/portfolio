@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { getAppPath } from '@/platform/utils/getAppPath';
+import { MinitelDescriptor } from '@/apps/Minitel/MinitelDescriptor';
 
-import { MinitelDescriptor } from '../MinitelDescriptor';
+import { getAppPath } from './getAppPath';
 import { getPathTarget } from './getPathTarget';
 
 describe('getPathTarget', () => {

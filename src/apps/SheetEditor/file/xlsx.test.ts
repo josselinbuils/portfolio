@@ -1,0 +1,702 @@
+import { describe, expect, it } from 'vitest';
+
+import { changeStructure } from '../formulas/changeStructure';
+import { createCalculator } from '../formulas/createCalculator';
+import { renameSheet } from '../formulas/renameSheet';
+import { type OpenedFile } from '../types/OpenedFile';
+import { type Cell, type Workbook } from '../types/Workbook';
+import { createFile } from './createFile';
+import { getStructureLimit } from './getStructureLimit';
+import { createPart, readPart, writeZip } from './helpers/zip';
+import { readFile } from './readFile';
+import { writeFile } from './writeFile';
+
+describe('xlsx', () => {
+  const SHEET = 'xl/worksheets/sheet1.xml';
+  const SHEET_RELATIONS = 'xl/worksheets/_rels/sheet1.xml.rels';
+  const STYLES = 'xl/styles.xml';
+  const WORKBOOK = 'xl/workbook.xml';
+  const WORKBOOK_RELATIONS = 'xl/_rels/workbook.xml.rels';
+  const NAMESPACES =
+    'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  const TYPES =
+    'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+
+  const TABLE_PARTS = {
+    [SHEET]: createSheet(
+      '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Tea</t></is></c><c r="B1" t="inlineStr"><is><t>Price</t></is></c></row><row r="2"><c r="A2"><v>1</v></c><c r="B2"><v>2</v></c><c r="D2"><f>SUM(Teas[Price])</f><v>2</v></c></row></sheetData><tableParts count="1"><tablePart r:id="rId1"/></tableParts>',
+    ),
+    [SHEET_RELATIONS]: createRelations('table', '../tables/table1.xml'),
+    'xl/tables/table1.xml': `<table ${NAMESPACES} id="1" name="Teas" displayName="Teas" ref="A1:B2"><autoFilter ref="A1:B2"/><tableColumns count="2"><tableColumn id="1" name="Tea"/><tableColumn id="2" name="Price"/></tableColumns></table>`,
+  };
+
+  function createRelations(type: string, target: string): string {
+    return `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${TYPES}/${type}" Target="${target}"/></Relationships>`;
+  }
+
+  function createSheet(content: string): string {
+    return `<worksheet ${NAMESPACES}>${content}</worksheet>`;
+  }
+
+  /** Other cells, or undefined to remove one, by address of one letter. */
+  function edit(
+    workbook: Workbook,
+    cells: Record<string, Cell | undefined>,
+  ): Workbook {
+    const [sheet, ...others] = workbook.sheets;
+    const rows = new Map(sheet.rows);
+
+    Object.entries(cells).forEach(([address, cell]) => {
+      const row = Number(address.slice(1)) - 1;
+      const rowCells = new Map(rows.get(row)?.cells);
+      const column = address.charCodeAt(0) - 65;
+
+      if (cell) {
+        rowCells.set(column, cell);
+      } else {
+        rowCells.delete(column);
+      }
+      rows.set(row, { ...rows.get(row), cells: rowCells });
+    });
+    return { ...workbook, sheets: [{ ...sheet, rows }, ...others] };
+  }
+
+  function getCell(
+    { sheets }: Workbook,
+    address: string,
+    sheetIndex = 0,
+  ): Cell | undefined {
+    return sheets[sheetIndex].rows
+      .get(Number(address.slice(1)) - 1)
+      ?.cells.get(address.charCodeAt(0) - 65);
+  }
+
+  async function openParts(parts: Record<string, string>): Promise<OpenedFile> {
+    const newParts = new Map((await createFile()).parts);
+
+    for (const [path, content] of Object.entries(parts)) {
+      newParts.set(path, await createPart(content));
+    }
+    return readFile(writeZip(newParts));
+  }
+
+  function openSheet(content: string): Promise<OpenedFile> {
+    return openParts({ [SHEET]: createSheet(content) });
+  }
+
+  async function readSource(
+    { parts }: OpenedFile,
+    path: string,
+  ): Promise<string> {
+    const part = parts.get(path);
+
+    return part ? readPart(part) : '';
+  }
+
+  /** The file as it is once saved and opened again. */
+  async function save(
+    file: OpenedFile,
+    workbook: Workbook,
+  ): Promise<OpenedFile> {
+    const { getFilledRange, getValue, isOutdated, update } = createCalculator(
+      file.workbook,
+    );
+    update(workbook);
+
+    return readFile(
+      await writeFile(file, workbook, getValue, isOutdated, getFilledRange),
+    );
+  }
+
+  function getChangedPaths(file: OpenedFile, other: OpenedFile): string[] {
+    return [...new Set([...file.parts.keys(), ...other.parts.keys()])]
+      .filter((path) => {
+        const [part, otherPart] = [file, other].map(({ parts }) =>
+          parts.get(path),
+        );
+
+        return part?.crc !== otherPart?.crc || part?.size !== otherPart?.size;
+      })
+      .sort();
+  }
+
+  describe('readFile', () => {
+    it('reads all the kinds of values', async () => {
+      const { workbook } = await openParts({
+        [SHEET]: createSheet(
+          `<sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="b"><v>1</v></c><c r="D1" t="e"><v>#N/A</v></c><c r="E1" t="d"><v>2024-12-26T12:00:00</v></c><c r="F1" t="str"><f>"a"&amp;"b"</f><v>ab</v></c><c r="G1" t="inlineStr"><is><r><t>in</t></r><r><t xml:space="preserve"> line</t></r></is></c></row><row><c><v>1.5</v></c><c/><c><v>-2E-3</v></c></row></sheetData>`,
+        ),
+        [WORKBOOK_RELATIONS]: createRelations(
+          'worksheet',
+          'worksheets/sheet1.xml',
+        ).replace(
+          '</Relationships>',
+          `<Relationship Id="rId2" Type="${TYPES}/sharedStrings" Target="/xl/sharedStrings.xml"/></Relationships>`,
+        ),
+        'xl/sharedStrings.xml': `<sst ${NAMESPACES}><si><t>a &lt;b&gt; &#233;_x000a_c</t></si><si><r><t>rich </t></r><r><rPr><b/></rPr><t>text</t></r><rPh sb="0" eb="1"><t>no</t></rPh></si></sst>`,
+      });
+
+      expect(
+        ['A1', 'B1', 'C1', 'D1', 'E1', 'F1', 'G1', 'A2', 'C2'].map(
+          (address) => getCell(workbook, address)?.value,
+        ),
+      ).toEqual([
+        'a <b> é\nc',
+        'rich text',
+        true,
+        { error: '#N/A' },
+        45_652.5,
+        'ab',
+        'in line',
+        1.5,
+        -0.002,
+      ]);
+    });
+
+    it('gives its own formula to each cell', async () => {
+      const { workbook } = await openSheet(
+        '<sheetData><row r="1"><c r="A1"><f t="shared" ref="A1:A2" si="0">B1+$C$1</f><v>1</v></c><c r="B1"><f t="array" ref="B1:C1">_xlfn._xlws.SORT(D1:E1)</f><v>1</v></c></row><row r="2"><c r="A2"><f t="shared" si="0"/><v>1</v></c></row></sheetData>',
+      );
+
+      expect(getCell(workbook, 'A2')?.formula).toBe('B2+$C$1');
+      expect(getCell(workbook, 'B1')).toMatchObject({
+        arrayRange: { bottom: 0, left: 1, right: 2, top: 0 },
+        formula: 'SORT(D1:E1)',
+      });
+    });
+
+    it('reads the layout and the styles', async () => {
+      const { workbook } = await openParts({
+        [SHEET]: createSheet(
+          '<sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane xSplit="1" ySplit="2" topLeftCell="B3" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols><col min="2" max="3" width="20" customWidth="1"/><col min="4" max="4" width="0" hidden="1"/></cols><sheetData><row r="1" ht="30" customHeight="1"><c r="A1" s="1"><v>1</v></c></row><row r="2" hidden="1"/></sheetData><mergeCells count="1"><mergeCell ref="B5:C6"/></mergeCells>',
+        ),
+        [STYLES]: `<styleSheet ${NAMESPACES}><numFmts count="1"><numFmt numFmtId="164" formatCode="0.0&quot;x&quot;"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><color indexed="10"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor theme="0" tint="-0.5"/></patternFill></fill></fills><borders count="2"><border/><border><top style="thin"><color rgb="FF112233"/></top></border></borders><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/><xf numFmtId="164" fontId="1" fillId="2" borderId="1"><alignment horizontal="center" wrapText="1"/></xf></cellXfs></styleSheet>`,
+      });
+      const [sheet] = workbook.sheets;
+
+      expect(sheet).toMatchObject({
+        defaultRowHeight: 20,
+        frozen: { columns: 1, rows: 2 },
+        hasGridLines: false,
+        merges: [{ bottom: 5, left: 1, right: 2, top: 4 }],
+      });
+      expect(sheet.columns.get(2)?.width).toBe(140);
+      expect(sheet.columns.get(3)?.isHidden).toBe(true);
+      expect(sheet.rows.get(0)?.height).toBe(40);
+      expect(sheet.rows.get(1)?.isHidden).toBe(true);
+      expect(workbook.styles[1]).toMatchObject({
+        borderTop: { color: '#112233', kind: 'solid', width: 1 },
+        color: '#ff0000',
+        fill: '#808080',
+        fontFamily: 'Arial',
+        fontSize: 14,
+        format: '0.0"x"',
+        horizontal: 'center',
+        isBold: true,
+        isWrapped: true,
+      });
+    });
+
+    it('reads the links, even the ones that it cannot open', async () => {
+      const { workbook } = await openParts({
+        [SHEET]: createSheet(
+          '<sheetData/><hyperlinks><hyperlink ref="A1:A2" r:id="rId1" location="top"/><hyperlink ref="B1" location="Sheet1!C3"/></hyperlinks>',
+        ),
+        [SHEET_RELATIONS]: createRelations(
+          'hyperlink',
+          'https://example.com/',
+        ).replace('/><', ' TargetMode="External"/><'),
+      });
+
+      expect([...workbook.sheets[0].links]).toEqual([
+        ['A1', 'https://example.com/#top'],
+        ['A2', 'https://example.com/#top'],
+        ['B1', ''],
+      ]);
+    });
+
+    it('says why a file cannot be opened', async () => {
+      const { parts } = await createFile();
+      const zip = writeZip(parts);
+      const bigZip = zip.slice();
+      const directory = new DataView(zip.buffer).getUint32(
+        zip.length - 6,
+        true,
+      );
+      new DataView(bigZip.buffer).setUint32(directory + 24, 0x7fffffff, true);
+      const encryptedZip = zip.slice();
+      encryptedZip[directory + 8] |= 1;
+      const oldFile = [0xd0, 0xcf, 0x11, 0xe0];
+      const encoder = new TextEncoder();
+
+      await expect(readFile(new Uint8Array(oldFile))).rejects.toThrow(
+        'old .xls file',
+      );
+      await expect(
+        readFile(
+          new Uint8Array([
+            ...oldFile,
+            ...encoder.encode('E\0n\0c\0r\0y\0p\0t\0'),
+          ]),
+        ),
+      ).rejects.toThrow('protected by a password');
+      await expect(readFile(encryptedZip)).rejects.toThrow('password');
+      await expect(readFile(bigZip)).rejects.toThrow('too large');
+      await expect(readFile(zip.slice(0, -40))).rejects.toThrow('damaged');
+      await expect(readFile(encoder.encode('a,b'))).rejects.toThrow(
+        'not a spreadsheet',
+      );
+      await expect(openParts({ mimetype: '' })).rejects.toThrow('OpenDocument');
+    });
+
+    it('stops when a part is larger than what the file says', async () => {
+      const { parts } = await createFile();
+      const part = await createPart('a'.repeat(1_000_000));
+      const file = writeZip(new Map(parts).set(SHEET, { ...part, size: 10 }));
+
+      await expect(readFile(file)).rejects.toThrow('damaged');
+    });
+  });
+
+  describe('writeFile', () => {
+    it('keeps all the parts as they were without edit', async () => {
+      const file = await openSheet('<sheetData/><unknown a="1"/>');
+      const newFile = await save(file, file.workbook);
+
+      expect(newFile.parts).toEqual(file.parts);
+    });
+
+    it('only changes the sheet of an edited cell', async () => {
+      const file = await openSheet(
+        '<sheetData><row r="1" x="kept"><c r="A1"><v>1.0</v></c><c r="B1"><v>2</v></c></row></sheetData><unknown a="1"/>',
+      );
+      const value = ' <a> & "b"\u0007 _x0041_ é\n😀';
+      const newFile = await save(
+        file,
+        edit(file.workbook, { B1: { styleIndex: 0, value } }),
+      );
+      const source = await readSource(newFile, SHEET);
+
+      expect(getCell(newFile.workbook, 'B1')?.value).toBe(value);
+      expect(getChangedPaths(file, newFile)).toEqual([SHEET]);
+      expect(source).toContain('<c r="A1"><v>1.0</v></c>');
+      expect(source).toContain('x="kept"');
+      expect(source).toContain('<unknown a="1"/>');
+    });
+
+    it('writes the new styles, the layout and the formulas', async () => {
+      const file = await openSheet(
+        '<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData><pageMargins left="1" right="1" top="1" bottom="1" header="0" footer="0"/>',
+      );
+      const { styles } = file.workbook;
+      const workbook = edit(
+        {
+          ...file.workbook,
+          names: [{ formula: 'Sheet1!$A$1', name: 'First' }],
+          styles: [
+            ...styles,
+            { ...styles[0], fill: '#aabbcc', format: '0.0', isItalic: true },
+          ],
+        },
+        {
+          A1: { styleIndex: 1, value: 1 },
+          C3: { formula: 'XLOOKUP(1,A1,A1)&"<"', styleIndex: 0 },
+        },
+      );
+      const [sheet] = workbook.sheets;
+      const newFile = await save(file, {
+        ...workbook,
+        sheets: [
+          {
+            ...sheet,
+            columns: new Map([[1, { width: 100 }]]),
+            frozen: { columns: 0, rows: 1 },
+            merges: [{ bottom: 5, left: 0, right: 1, top: 4 }],
+            rows: new Map(sheet.rows).set(1, { cells: new Map(), height: 50 }),
+          },
+        ],
+      });
+      const [newSheet] = newFile.workbook.sheets;
+
+      expect(getChangedPaths(file, newFile)).toEqual([STYLES, WORKBOOK, SHEET]);
+      expect(newFile.workbook.names).toEqual(workbook.names);
+      expect(newFile.workbook.styles).toEqual(workbook.styles);
+      expect(getCell(newFile.workbook, 'A1')?.styleIndex).toBe(1);
+      expect(getCell(newFile.workbook, 'C3')).toMatchObject({
+        formula: 'XLOOKUP(1,A1,A1)&"<"',
+        value: '1<',
+      });
+      expect(await readSource(newFile, SHEET)).toContain('_xlfn.XLOOKUP(');
+      expect(newSheet).toMatchObject({
+        frozen: { columns: 0, rows: 1 },
+        merges: [{ bottom: 5, left: 0, right: 1, top: 4 }],
+      });
+      expect(await readSource(newFile, SHEET)).toMatch(
+        /<sheetViews>.*<cols>.*<sheetData>.*<mergeCells .*<pageMargins /,
+      );
+      expect(newSheet.columns.get(1)?.width).toBe(100);
+      expect(newSheet.rows.get(1)?.height).toBe(50);
+    });
+
+    it('gives a formula to the cells that shared the one that was edited', async () => {
+      const file = await openSheet(
+        '<sheetData><row r="1"><c r="A1"><f t="shared" ref="A1:A3" si="0">B1+1</f><v>1</v></c></row><row r="2"><c r="A2"><f t="shared" si="0"/><v>1</v></c></row><row r="3"><c r="A3"><f t="shared" si="0"/><v>1</v></c></row></sheetData>',
+      );
+      const newFile = await save(
+        file,
+        edit(file.workbook, { A1: undefined, A2: { styleIndex: 0, value: 5 } }),
+      );
+
+      expect(getCell(newFile.workbook, 'A3')).toEqual({
+        formula: 'B3+1',
+        styleIndex: 0,
+        value: 1,
+      });
+      expect(await readSource(newFile, SHEET)).not.toContain('shared');
+    });
+
+    it('asks to calculate again what cannot be calculated here', async () => {
+      const file = await openSheet(
+        '<sheetData><row r="1"><c r="A1"><v>1</v></c><c r="B1"><f>UNKNOWN(A1)</f><v>7</v></c></row></sheetData>',
+      );
+      const newFile = await save(
+        file,
+        edit(file.workbook, { A1: { styleIndex: 0, value: 2 } }),
+      );
+
+      expect(getCell(newFile.workbook, 'B1')?.value).toBe(7);
+      expect(await readSource(newFile, WORKBOOK)).toContain(
+        'fullCalcOnLoad="1"',
+      );
+    });
+
+    it('saves the formulas that fill several cells', async () => {
+      const file = await openSheet(
+        '<sheetData><row r="1"><c r="A1"><v>2</v></c></row><row r="2"><c r="A2"><v>1</v></c></row></sheetData>',
+      );
+      const newFile = await save(
+        file,
+        edit(file.workbook, { C1: { formula: 'SORT(A1:A2)', styleIndex: 0 } }),
+      );
+
+      expect(getCell(newFile.workbook, 'C1')).toMatchObject({
+        arrayRange: { bottom: 1, left: 2, right: 2, top: 0 },
+        value: 1,
+      });
+      expect(getCell(newFile.workbook, 'C2')?.value).toBe(2);
+      expect(await readSource(newFile, SHEET)).toContain(
+        '<c r="C1" cm="1"><f t="array" ref="C1:C2">_xlfn._xlws.SORT(A1:A2)</f><v>1</v></c>',
+      );
+      expect(await readSource(newFile, 'xl/metadata.xml')).toContain('XLDAPR');
+    });
+
+    it('adds, renames, copies, moves and removes sheets', async () => {
+      const file = await openSheet(
+        '<sheetViews><sheetView tabSelected="1" workbookViewId="0"/></sheetViews><sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData>',
+      );
+      const [sheet] = file.workbook.sheets;
+      const { sheets, ...workbook } = renameSheet(
+        file.workbook,
+        sheet.id,
+        "It's <1>",
+      );
+      const other = { ...sheet, id: 'other', name: 'Other', objects: [] };
+      const newFile = await save(file, {
+        ...workbook,
+        names: [{ formula: '1', name: 'Local', sheetId: sheet.id }],
+        sheets: [other, { ...sheet, id: 'copy', name: 'Copy' }, ...sheets],
+      });
+
+      expect(newFile.workbook.sheets.map(({ name }) => name)).toEqual([
+        'Other',
+        'Copy',
+        "It's <1>",
+      ]);
+      expect(newFile.workbook.names[0].sheetId).toBe(SHEET);
+      expect(getCell(newFile.workbook, 'A1', 1)?.value).toBe(1);
+
+      const lastFile = await save(newFile, {
+        ...newFile.workbook,
+        names: [],
+        sheets: newFile.workbook.sheets.slice(1, 2),
+      });
+
+      expect(lastFile.workbook.sheets.map(({ name }) => name)).toEqual([
+        'Copy',
+      ]);
+      expect(lastFile.parts.size).toBe(file.parts.size);
+    });
+
+    it('refuses the names that a sheet cannot have', async () => {
+      const file = await createFile();
+      const [sheet] = file.workbook.sheets;
+      const rename = (name: string) =>
+        save(file, { ...file.workbook, sheets: [{ ...sheet, name }] });
+
+      await expect(rename('a/b')).rejects.toThrow('cannot be the name');
+      await expect(rename('a'.repeat(32))).rejects.toThrow(
+        'cannot be the name',
+      );
+      await expect(
+        save(file, {
+          ...file.workbook,
+          sheets: [sheet, { ...sheet, id: 'copy', name: 'SHEET1' }],
+        }),
+      ).rejects.toThrow('Two sheets');
+    });
+
+    it('moves what the app does not know with the rows', async () => {
+      const file = await openParts({
+        '[Content_Types].xml':
+          '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/charts/chart1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/></Types>',
+        [SHEET]: createSheet(
+          '<sheetData><row r="3"><c r="B3"><v>1</v></c></row></sheetData><conditionalFormatting sqref="B3:B9"><cfRule type="iconSet" priority="1"><iconSet><cfvo type="percent" val="0"/><cfvo type="percent" val="33"/><cfvo type="percent" val="67"/></iconSet></cfRule></conditionalFormatting><dataValidations count="1"><dataValidation type="list" sqref="B3"><formula1>$D$3:$D$5</formula1></dataValidation></dataValidations><drawing r:id="rId1"/>',
+        ),
+        [SHEET_RELATIONS]: createRelations(
+          'drawing',
+          '../drawings/drawing1.xml',
+        ),
+        'xl/charts/chart1.xml':
+          '<c:chartSpace xmlns:c="c"><c:f>Sheet1!$B$3:$B$9</c:f></c:chartSpace>',
+        'xl/drawings/_rels/drawing1.xml.rels': createRelations(
+          'chart',
+          '../charts/chart1.xml',
+        ),
+        'xl/drawings/drawing1.xml':
+          '<xdr:wsDr xmlns:xdr="xdr" xmlns:c="c" xmlns:r="r"><xdr:twoCellAnchor><xdr:from><xdr:col>3</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>4</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>5</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>9</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame><c:chart r:id="rId1"/></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>',
+      });
+      const newFile = await save(
+        file,
+        changeStructure(file.workbook, {
+          axis: 'row',
+          count: 2,
+          index: 1,
+          sheetId: SHEET,
+          type: 'insert',
+        }),
+      );
+      const source = await readSource(newFile, SHEET);
+
+      expect(getCell(newFile.workbook, 'B5')?.value).toBe(1);
+      expect(source).toContain('<conditionalFormatting sqref="B5:B11">');
+      expect(source).toContain(
+        'sqref="B5"><formula1>$D$5:$D$7</formula1></dataValidation>',
+      );
+      expect(await readSource(newFile, 'xl/charts/chart1.xml')).toContain(
+        'Sheet1!$B$5:$B$11',
+      );
+      expect(newFile.workbook.sheets[0].objects).toEqual(
+        file.workbook.sheets[0].objects.map((object) => ({
+          ...object,
+          rows: {
+            end: { index: 11, offset: 0 },
+            start: { index: 6, offset: 0 },
+          },
+        })),
+      );
+    });
+
+    it('refuses to damage what it cannot move', async () => {
+      const file = await openParts({
+        [SHEET_RELATIONS]: createRelations(
+          'pivotTable',
+          '../pivotTables/pivotTable1.xml',
+        ),
+      });
+      const [sheet] = file.workbook.sheets;
+
+      expect(getStructureLimit(file, SHEET)).toContain('a pivot table');
+      await expect(
+        save(file, {
+          ...file.workbook,
+          sheets: [{ ...sheet, id: 'copy', name: 'Copy' }, sheet],
+        }),
+      ).rejects.toThrow('cannot be duplicated');
+    });
+
+    it('names the columns of the tables and of their copies', async () => {
+      const file = await openParts({
+        ...TABLE_PARTS,
+        'xl/tables/table1.xml': TABLE_PARTS['xl/tables/table1.xml'].replace(
+          'name="Price"/>',
+          'name="Price"><calculatedColumnFormula>Teas[[#This Row],[Tea]]+SUM(Teas[Price])</calculatedColumnFormula></tableColumn>',
+        ),
+      });
+      const [sheet] = file.workbook.sheets;
+      const [table] = file.workbook.tables;
+      const value = 'Price [€]';
+      const workbook = edit(file.workbook, { B1: { styleIndex: 0, value } });
+      const newFile = await save(file, {
+        ...workbook,
+        sheets: [...workbook.sheets, { ...sheet, id: 'copy', name: 'Copy' }],
+        tables: [
+          { ...table, columns: ['Tea', value] },
+          { ...table, name: 'Copies', sheetId: 'copy' },
+        ],
+      });
+
+      expect(
+        newFile.workbook.tables.map(({ columns, name }) => [name, ...columns]),
+      ).toEqual([
+        ['Teas', 'Tea', value],
+        ['Copies', 'Tea', 'Price'],
+      ]);
+      expect(await readSource(newFile, 'xl/tables/table1.xml')).toContain(
+        "Teas[[#This Row],[Tea]]+SUM(Teas[Price '[€']])",
+      );
+      expect(await readSource(newFile, 'xl/tables/table2.xml')).toContain(
+        'Copies[[#This Row],[Tea]]+SUM(Copies[Price])',
+      );
+    });
+
+    it('adds columns to the tables and removes the ones that are gone', async () => {
+      const file = await openParts(TABLE_PARTS);
+      const newFile = await save(
+        file,
+        changeStructure(file.workbook, {
+          axis: 'column',
+          count: 1,
+          index: 1,
+          sheetId: SHEET,
+          type: 'insert',
+        }),
+      );
+
+      expect(newFile.workbook.tables[0]).toMatchObject({
+        columns: ['Tea', 'Column1', 'Price'],
+        range: { bottom: 1, left: 0, right: 2, top: 0 },
+      });
+
+      const lastFile = await save(newFile, { ...newFile.workbook, tables: [] });
+
+      expect(lastFile.parts.has('xl/tables/table1.xml')).toBe(false);
+      expect(await readSource(lastFile, SHEET)).not.toContain('tablePart');
+    });
+
+    it('keeps the lists of the validations that come from another sheet', async () => {
+      const validation =
+        '<extLst><ext xmlns:x14="x14"><x14:dataValidations xmlns:xm="xm"><x14:dataValidation type="list"><x14:formula1><xm:f>Sheet1!$D$3:$D$5</xm:f></x14:formula1><xm:sqref>A3</xm:sqref></x14:dataValidation></x14:dataValidations></ext></extLst>';
+      const file = await openSheet(`<sheetData/>${validation}`);
+      const newFile = await save(
+        file,
+        changeStructure(file.workbook, {
+          axis: 'row',
+          count: 1,
+          index: 1,
+          sheetId: SHEET,
+          type: 'insert',
+        }),
+      );
+
+      expect(await readSource(newFile, SHEET)).toContain(
+        validation.replace('$D$3:$D$5', '$D$4:$D$6').replace('A3', 'A4'),
+      );
+    });
+
+    it('forgets the columns that are gone in the formulas of a table', async () => {
+      const file = await openParts({
+        ...TABLE_PARTS,
+        'xl/tables/table1.xml': TABLE_PARTS['xl/tables/table1.xml'].replace(
+          'name="Price"/>',
+          'name="Price"><calculatedColumnFormula>SUM(Teas[Tea])</calculatedColumnFormula></tableColumn>',
+        ),
+      });
+      const newFile = await save(
+        file,
+        changeStructure(file.workbook, {
+          axis: 'column',
+          count: 1,
+          index: 0,
+          sheetId: SHEET,
+          type: 'delete',
+        }),
+      );
+
+      expect(await readSource(newFile, 'xl/tables/table1.xml')).toContain(
+        '<calculatedColumnFormula>SUM(#REF!)</calculatedColumnFormula>',
+      );
+    });
+
+    it('selects a single tab once the active sheet is hidden', async () => {
+      const file = await openSheet(
+        '<sheetViews><sheetView tabSelected="1" workbookViewId="0"/></sheetViews><sheetData/>',
+      );
+      const [sheet] = file.workbook.sheets;
+      const twoSheets = await save(file, {
+        ...file.workbook,
+        sheets: [sheet, { ...sheet, id: 'other', name: 'Other' }],
+      });
+      const [first, second] = twoSheets.workbook.sheets;
+      const newFile = await save(twoSheets, {
+        ...twoSheets.workbook,
+        sheets: [{ ...first, isHidden: true }, second],
+      });
+      const sources = await Promise.all(
+        [first, second].map(({ id }) => readSource(newFile, id)),
+      );
+
+      expect(
+        sources.map((source) => source.includes('tabSelected="1"')),
+      ).toEqual([false, true]);
+    });
+
+    it('writes no size that Excel refuses', async () => {
+      const file = await openSheet('<sheetData/>');
+      const [sheet] = file.workbook.sheets;
+      const newFile = await save(file, {
+        ...file.workbook,
+        sheets: [
+          {
+            ...sheet,
+            columns: new Map([[0, { width: 5000 }]]),
+            rows: new Map([[0, { cells: new Map(), height: 3000 }]]),
+          },
+        ],
+      });
+      const source = await readSource(newFile, SHEET);
+
+      expect(source).toContain('width="255"');
+      expect(source).toContain('ht="409.5"');
+    });
+
+    it('makes an ordinary file of a template', async () => {
+      const { parts } = await createFile();
+      const types = await readSource(
+        { parts } as OpenedFile,
+        '[Content_Types].xml',
+      );
+      const file = await openParts({
+        '[Content_Types].xml': types.replace('.sheet.main', '.template.main'),
+      });
+
+      expect(
+        await readSource(
+          await save(file, file.workbook),
+          '[Content_Types].xml',
+        ),
+      ).toBe(types);
+    });
+
+    it('tells which formulas give all the values of their ranges', async () => {
+      const file = await openSheet(
+        '<sheetData><row r="1"><c r="A1"><v>1</v></c><c r="B1"><v>2</v></c></row><row r="2"><c r="A2"><v>3</v></c><c r="B2"><v>4</v></c></row></sheetData>',
+      );
+      const newFile = await save(
+        file,
+        edit(file.workbook, {
+          C1: { formula: 'SUM(A1:A2*B1:B2)', isDynamic: true, styleIndex: 0 },
+          D1: { formula: 'SUM(A1:A2)', isDynamic: true, styleIndex: 0 },
+          E1: { formula: 'A1:A2*2', styleIndex: 0 },
+        }),
+      );
+
+      expect(await readSource(newFile, SHEET)).toContain(
+        '<c r="C1" cm="1"><f t="array" ref="C1">SUM(A1:A2*B1:B2)</f><v>14</v></c><c r="D1"><f>SUM(A1:A2)</f><v>4</v></c><c r="E1"><f>A1:A2*2</f><v>2</v></c>',
+      );
+      expect(getCell(newFile.workbook, 'C1')).toMatchObject({
+        isDynamic: true,
+        value: 14,
+      });
+    });
+  });
+});

@@ -64,4 +64,18 @@
   --dv-shadow: 0 0.4rem 1.8rem rgb(0 0 0 / 48%);
   --dv-surface: #1a2026;
   --dv-text-muted: #a3afba;
+
+  /* SheetEditor */
+  --sheet-accent: #18794e;
+  --sheet-active: #d5e5dc;
+  --sheet-bg: #ffffff;
+  --sheet-border: #e1e4e2;
+  --sheet-border-strong: #c3c9c5;
+  --sheet-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --sheet-hover: #e8ece9;
+  --sheet-link: #1a66cc;
+  --sheet-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 16%);
+  --sheet-surface: #f4f5f4;
+  --sheet-text: #1c211e;
+  --sheet-text-muted: #5d665f;
 }

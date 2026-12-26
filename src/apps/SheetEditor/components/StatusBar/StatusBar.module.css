@@ -1,0 +1,31 @@
+.statusBar {
+  font-size: 1.2rem;
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: var(--spacing-20);
+  height: 2.2rem;
+  padding: 0 var(--spacing-12);
+  user-select: text;
+  white-space: nowrap;
+  color: var(--sheet-text-muted);
+  border-top: 0.1rem solid var(--sheet-border);
+  background: var(--sheet-surface);
+
+  strong {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--sheet-text);
+  }
+
+  @container (max-width: 500px) {
+    gap: var(--spacing-8);
+  }
+}
+
+.title {
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
+}

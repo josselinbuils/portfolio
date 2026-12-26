@@ -1,0 +1,320 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+describe('cellActions', () => {
+  let app: Awaited<ReturnType<typeof loadApp>>;
+
+  /** The store needs a page as soon as it is loaded, and starts with an empty file. */
+  async function loadApp() {
+    vi.stubGlobal('window', { addEventListener: vi.fn<() => void>() });
+    vi.stubGlobal('document', {
+      addEventListener: vi.fn<() => void>(),
+      createElement: () => ({ getContext: () => null }),
+    });
+
+    return {
+      ...(await import('./cellActions')),
+      ...(await import('./clipboardActions')),
+      ...(await import('./documentActions')),
+      ...(await import('./editingActions')),
+      ...(await import('./getDisplay')),
+      ...(await import('./selectionActions')),
+      ...(await import('./sheetActions')),
+      ...(await import('./useSheetStore')),
+      ...(await import('./utils/cells')),
+    };
+  }
+
+  function getSheetState() {
+    const state = app.useSheetStore.getState();
+
+    return {
+      sheet: app.getActiveSheet(state),
+      state,
+      workbook: state.history.present.workbook,
+    };
+  }
+
+  function getText(column: number, row: number): string {
+    const { sheet, workbook } = getSheetState();
+
+    return app.getDisplay(workbook, sheet, { column, row }).text;
+  }
+
+  function getStyle(column: number, row: number) {
+    const { sheet, workbook } = getSheetState();
+
+    return workbook.styles[app.getStyleIndex(sheet, { column, row })];
+  }
+
+  /** Texts of the first rows of a column. */
+  function getColumn(column: number, count: number): string[] {
+    return Array.from({ length: count }, (_, row) => getText(column, row));
+  }
+
+  /** From addresses such as A1:B2. */
+  function selectCells(address: string): void {
+    expect(app.goTo(address)).toBe(true);
+  }
+
+  /** Copies or cuts cells, then pastes them. */
+  function transfer(from: string, to: string, isCut = false): void {
+    selectCells(from);
+    const { text = '' } = app.copySelection(isCut) ?? {};
+    selectCells(to);
+    app.paste({ html: '', text });
+  }
+
+  /** Opens an empty document, then fills it from rows of texts. */
+  async function fillSheet(...rows: string[]): Promise<void> {
+    await app.openNewDocument();
+    app.paste({
+      html: '',
+      text: rows.map((row) => row.replaceAll('|', '\t')).join('\n'),
+    });
+  }
+
+  function typeInColumn(row: number, text: string): boolean {
+    app.select({ column: 0, row });
+    app.startEditing(text);
+
+    return app.commitEditing();
+  }
+
+  beforeEach(async () => {
+    app = await loadApp();
+  });
+
+  it('calculates what is typed, and undoes it', () => {
+    typeInColumn(0, '2');
+    typeInColumn(1, '3');
+    typeInColumn(2, '=SUM(A1:A2)');
+    expect(getText(0, 2)).toBe('5');
+
+    typeInColumn(0, '10%');
+    expect([getText(0, 0), getText(0, 2)]).toEqual(['10%', '3.1']);
+
+    app.undoLast();
+    expect([getText(0, 0), getText(0, 2)]).toEqual(['2', '5']);
+  });
+
+  it('leaves a wrong formula to be corrected', () => {
+    expect(typeInColumn(2, '=SUM(A1')).toBe(true);
+    expect(typeInColumn(2, '=1+*')).toBe(false);
+    expect(getSheetState().state.editing?.text).toBe('=1+*');
+
+    app.cancelEditing();
+    expect(getText(0, 2)).toBe('2');
+  });
+
+  it('removes the borders that the next cells have on the same lines', () => {
+    const border = { color: '#000000', kind: 'solid', width: 1 } as const;
+
+    app.select({ column: 1, row: 1 });
+    app.setBorders('all', border);
+    app.select({ column: 1, row: 2 });
+    app.setBorders('none', border);
+
+    expect(getStyle(1, 1).borderBottom).toBeUndefined();
+    expect(getStyle(1, 1).borderTop).toBeDefined();
+  });
+
+  it('keeps the rows that a filter hides', async () => {
+    const fillList = async () => {
+      await fillSheet('Name|Count', 'pear|1', 'fig|2', 'kiwi|3', 'apple|4');
+      const { sheet, workbook } = getSheetState();
+      app.commitWorkbook({
+        ...workbook,
+        sheets: [
+          {
+            ...sheet,
+            filter: {
+              isActive: true,
+              range: { bottom: 4, left: 0, right: 1, top: 0 },
+            },
+          },
+        ],
+      });
+      selectCells('A3:A4');
+      app.setLinesHidden('row', true);
+      selectCells('A2:A5');
+    };
+
+    await fillList();
+    app.clearSelection();
+    expect(getColumn(0, 5)).toEqual(['Name', '', 'fig', 'kiwi', '']);
+
+    await fillList();
+    selectCells('A2:B5');
+    app.sortSelection(false);
+    expect(getColumn(0, 5)).toEqual(['Name', 'apple', 'fig', 'kiwi', 'pear']);
+    expect(getColumn(1, 5)).toEqual(['Count', '4', '2', '3', '1']);
+
+    await fillList();
+    app.changeLines('row', 'delete');
+    expect(getColumn(0, 4)).toEqual(['Name', 'fig', 'kiwi', '']);
+
+    await fillList();
+    transfer('B1', 'A2:A5');
+    expect(getColumn(0, 5)).toEqual(['Name', 'Count', 'fig', 'kiwi', 'Count']);
+  });
+
+  it('keeps the titles of a list first', async () => {
+    await fillSheet('Name|Age', 'Tom|31', 'Ana|28', 'Zoe|45');
+    selectCells('A3');
+    app.sortSelection(false);
+    expect(getColumn(0, 4)).toEqual(['Name', 'Ana', 'Tom', 'Zoe']);
+
+    await fillSheet('Tom|Paris', 'Ana|Rome');
+    app.sortSelection(false);
+    expect(getColumn(0, 2)).toEqual(['Ana', 'Tom']);
+  });
+
+  it('pastes the cells as they were when they were copied', async () => {
+    await fillSheet('one', 'two', '=A2&"!"');
+    selectCells('A2:A3');
+    const { text = '' } = app.copySelection(false) ?? {};
+    typeInColumn(1, 'changed');
+    selectCells('A1');
+    app.changeLines('row', 'insertBefore');
+    selectCells('C1');
+    app.paste({ html: '', text });
+    expect(getColumn(2, 2)).toEqual(['two', 'two!']);
+
+    selectCells('E1');
+    app.paste({ html: '', text }, { isValuesOnly: true });
+    expect(getColumn(4, 2)).toEqual(['two', 'two!']);
+  });
+
+  it('calculates with all the values of the ranges, also once copied', async () => {
+    await fillSheet('1|10', '2|20', '3|30', '|', '=SUM(A1:A3*B1:B3)');
+    expect(getText(0, 4)).toBe('140');
+
+    transfer('A5', 'A6');
+    expect(getText(0, 5)).toBe('130');
+
+    // The cells filled by a formula come from the copy of the formula
+    selectCells('C1');
+    app.startEditing('=A1:A3*2');
+    app.commitEditing();
+    transfer('C1:C3', 'D1');
+    expect(getColumn(3, 3)).toEqual(['20', '40', '60']);
+    typeInColumn(0, '5');
+    expect(getColumn(2, 3)).toEqual(['10', '4', '6']);
+  });
+
+  it('refuses the changes that would damage the sheet', async () => {
+    await fillSheet('Tea|Price', 'mint|1', 'rooibos|2', '1', '2');
+    const { sheet, workbook } = getSheetState();
+    app.commitWorkbook({
+      ...workbook,
+      sheets: [
+        app.setCells(sheet, [
+          {
+            cell: {
+              arrayRange: { bottom: 5, left: 3, right: 3, top: 3 },
+              formula: 'ROW(1:3)',
+              styleIndex: 0,
+            },
+            position: { column: 3, row: 3 },
+          },
+        ]),
+      ],
+      tables: [
+        {
+          columns: ['Tea', 'Price'],
+          hasTotals: false,
+          name: 'Teas',
+          range: { bottom: 2, left: 0, right: 1, top: 0 },
+          sheetId: sheet.id,
+        },
+      ],
+    });
+    const getMessage = () => getSheetState().state.message;
+
+    app.commitWorkbook({
+      ...getSheetState().workbook,
+      sheets: [
+        { ...getSheetState().sheet, comments: new Map([['H2', 'A note']]) },
+      ],
+    });
+    transfer('H2', 'F4', true);
+    expect(getMessage()).toBe(
+      'Cells with a note or a link cannot be moved or sorted.',
+    );
+
+    transfer('D4', 'F4', true);
+    expect(getMessage()).toBe('A part of an array formula cannot be changed.');
+    transfer('A1:B3', 'F4', true);
+    expect(getMessage()).toBe('A whole table cannot be moved.');
+
+    selectCells('F1:G1');
+    app.toggleMerge();
+    transfer('F1:G1', 'A2');
+    expect(getMessage()).toBe('The cells of a table cannot be merged.');
+
+    // No merge goes out of the sheet
+    transfer('F1:G1', 'XFD1');
+    expect(getSheetState().sheet.merges).toHaveLength(1);
+  });
+
+  it.each([
+    'PI(1)',
+    'SUM()',
+    'COUNTIF({1,2},1)',
+    'SUMIFS(A1:A2,A1:A2*1,1)',
+    'Missing!A1',
+    'SUM(Sheet1:Missing!A1)',
+    'Nope[Price]',
+    '[@Price]',
+    "'[Book.xlsx]Sheet1'!A1",
+    `LEN("${'a'.repeat(256)}")`,
+    `1${'+1'.repeat(4096)}`,
+  ])('refuses to type =%s', (formula) => {
+    expect(typeInColumn(9, `=${formula}`)).toBe(false);
+    app.cancelEditing();
+  });
+
+  it('copies nothing more than the name of a font', async () => {
+    await app.openNewDocument();
+    app.setStyle({ fontFamily: "Arial';background:url(//a.b)" });
+
+    expect(app.copySelection(false)?.html).not.toMatch(/;background|url\(/);
+  });
+
+  it('edits a text as it is', async () => {
+    await app.openNewDocument();
+    app.setStyle({ format: '@' });
+    typeInColumn(0, '00123');
+    app.startEditing();
+    expect(getSheetState().state.editing?.text).toBe('00123');
+    app.cancelEditing();
+  });
+
+  it('fills the hours and the months', async () => {
+    await fillSheet('10:30', '1/1/2024', '2/1/2024');
+    app.fillRange(
+      { bottom: 0, left: 0, right: 0, top: 0 },
+      { bottom: 0, left: 0, right: 2, top: 0 },
+    );
+    app.fillRange(
+      { bottom: 2, left: 0, right: 0, top: 1 },
+      { bottom: 4, left: 0, right: 0, top: 1 },
+    );
+
+    expect(getText(2, 0)).toBe('12:30');
+    expect(getColumn(0, 5).slice(3)).toEqual(['3/1/2024', '4/1/2024']);
+  });
+
+  it('commits what is typed before it opens another document', async () => {
+    await app.openNewDocument();
+    app.select({ column: 0, row: 0 });
+    app.startEditing('typed');
+    const first = app.openNewDocument();
+    const second = app.openNewDocument();
+    await Promise.all([first, second]);
+    expect(getText(0, 0)).toBe('');
+
+    app.undoLast();
+    expect(getText(0, 0)).toBe('typed');
+  });
+});

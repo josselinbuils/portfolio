@@ -1,0 +1,266 @@
+import { COLUMNS_MAX, ROWS_MAX } from '../../../formulas/addresses';
+import { getGeometry } from '../../../store/geometry';
+import { type Axis } from '../../../store/utils/axis';
+import {
+  type Position,
+  type Range,
+  type Sheet,
+  type Workbook,
+} from '../../../types/Workbook';
+
+export const HEADER_HEIGHT = 22;
+
+const DIGIT_WIDTH = 7;
+/** Beyond, too little room would be left to scroll. */
+const FROZEN_PART_MAX = 0.7;
+const HEADER_MIN_WIDTH = 34;
+const HEADER_PADDING = 12;
+
+/** What the grid shows of a sheet, in pixels from its top left corner. */
+export type GridView = GridViewport & {
+  columns: Axis;
+  frozen: { columns: number; rows: number };
+  frozenBottom: number;
+  /** Where the cells that scroll start. */
+  frozenRight: number;
+  headerWidth: number;
+  rows: Axis;
+  sheet: Sheet;
+  workbook: Workbook;
+};
+
+export type GridViewport = {
+  height: number;
+  scrollLeft: number;
+  scrollTop: number;
+  width: number;
+};
+
+/** Part of the grid between its headers and its frozen rows and columns. */
+export type Pane = {
+  range: Range;
+  rect: Rect;
+  /** Between the offsets of the axes and the pixels of the grid. */
+  shift: { x: number; y: number };
+};
+
+export type Rect = { height: number; width: number; x: number; y: number };
+
+export function createView(
+  workbook: Workbook,
+  sheet: Sheet,
+  viewport: GridViewport,
+): GridView {
+  const { columns, rows } = getGeometry(workbook, sheet);
+  const { height, scrollTop, width } = viewport;
+  const lastRow = Math.min(rows.getIndex(scrollTop + height), ROWS_MAX - 1);
+  const headerWidth = Math.max(
+    String(lastRow + 1).length * DIGIT_WIDTH + HEADER_PADDING,
+    HEADER_MIN_WIDTH,
+  );
+  const frozen = {
+    columns: fit(columns, sheet.frozen.columns, width - headerWidth),
+    rows: fit(rows, sheet.frozen.rows, height - HEADER_HEIGHT),
+  };
+
+  return {
+    ...viewport,
+    columns,
+    frozen,
+    frozenBottom: HEADER_HEIGHT + rows.getOffset(frozen.rows),
+    frozenRight: headerWidth + columns.getOffset(frozen.columns),
+    headerWidth,
+    rows,
+    sheet,
+    workbook,
+  };
+}
+
+/** Cell at a point, the closest one if the point is over the headers. */
+export function getCellAt(view: GridView, x: number, y: number): Position {
+  return { column: getColumnAt(view, x), row: getRowAt(view, y) };
+}
+
+/** To find a cell among others. */
+export function getCellKey({ column, row }: Position): number {
+  return row * COLUMNS_MAX + column;
+}
+
+export function getPanes(view: GridView): Pane[] {
+  const {
+    columns,
+    frozen,
+    frozenBottom,
+    frozenRight,
+    headerWidth,
+    height,
+    rows,
+    scrollLeft,
+    scrollTop,
+    width,
+  } = view;
+  const columnSpans = [
+    {
+      end: Math.min(frozenRight, width),
+      first: 0,
+      last: frozen.columns - 1,
+      shift: headerWidth,
+      start: headerWidth,
+    },
+    {
+      end: width,
+      first: getColumnAt(view, frozenRight),
+      last: getColumnAt(view, width - 1),
+      shift: headerWidth - scrollLeft,
+      start: frozenRight,
+    },
+  ];
+  const rowSpans = [
+    {
+      end: Math.min(frozenBottom, height),
+      first: 0,
+      last: frozen.rows - 1,
+      shift: HEADER_HEIGHT,
+      start: HEADER_HEIGHT,
+    },
+    {
+      end: height,
+      first: getRowAt(view, frozenBottom),
+      last: getRowAt(view, height - 1),
+      shift: HEADER_HEIGHT - scrollTop,
+      start: frozenBottom,
+    },
+  ];
+
+  return rowSpans.flatMap((rowSpan) =>
+    columnSpans
+      .filter(
+        (columnSpan) =>
+          columnSpan.end > columnSpan.start &&
+          rowSpan.end > rowSpan.start &&
+          columns.getOffset(columnSpan.last + 1) > 0 &&
+          rows.getOffset(rowSpan.last + 1) > 0,
+      )
+      .map((columnSpan) => ({
+        range: {
+          bottom: rowSpan.last,
+          left: columnSpan.first,
+          right: columnSpan.last,
+          top: rowSpan.first,
+        },
+        rect: {
+          height: rowSpan.end - rowSpan.start,
+          width: columnSpan.end - columnSpan.start,
+          x: columnSpan.start,
+          y: rowSpan.start,
+        },
+        shift: { x: columnSpan.shift, y: rowSpan.shift },
+      })),
+  );
+}
+
+/** Where a range is, as if everything was scrolled as its first cell. */
+export function getRangeRect(
+  { columns, frozen, headerWidth, rows, scrollLeft, scrollTop }: GridView,
+  range: Range,
+): Rect {
+  return getRect(columns, rows, range, {
+    x: headerWidth - (range.left < frozen.columns ? 0 : scrollLeft),
+    y: HEADER_HEIGHT - (range.top < frozen.rows ? 0 : scrollTop),
+  });
+}
+
+export function getRect(
+  columns: Axis,
+  rows: Axis,
+  { bottom, left, right, top }: Range,
+  shift: Pane['shift'],
+): Rect {
+  const x = columns.getOffset(left);
+  const y = rows.getOffset(top);
+
+  return {
+    height: rows.getOffset(bottom + 1) - y,
+    width: columns.getOffset(right + 1) - x,
+    x: x + shift.x,
+    y: y + shift.y,
+  };
+}
+
+/** Scroll position that shows a cell with the smallest move. */
+export function getScrollTo(
+  view: GridView,
+  { column, row }: Position,
+): { left: number; top: number } {
+  const {
+    columns,
+    frozen,
+    frozenBottom,
+    frozenRight,
+    headerWidth,
+    height,
+    rows,
+    scrollLeft,
+    scrollTop,
+    width,
+  } = view;
+
+  return {
+    left:
+      column < frozen.columns
+        ? scrollLeft
+        : getScrollOffset(
+            scrollLeft,
+            headerWidth + columns.getOffset(column),
+            columns.getSize(column),
+            frozenRight,
+            width,
+          ),
+    top:
+      row < frozen.rows
+        ? scrollTop
+        : getScrollOffset(
+            scrollTop,
+            HEADER_HEIGHT + rows.getOffset(row),
+            rows.getSize(row),
+            frozenBottom,
+            height,
+          ),
+  };
+}
+
+function fit(axis: Axis, count: number, space: number): number {
+  return axis.getOffset(count) > space * FROZEN_PART_MAX ? 0 : count;
+}
+
+function getColumnAt(
+  { columns, frozenRight, headerWidth, scrollLeft }: GridView,
+  x: number,
+): number {
+  const offset = x - headerWidth + (x < frozenRight ? 0 : scrollLeft);
+
+  return Math.min(columns.getIndex(Math.max(offset, 0)), COLUMNS_MAX - 1);
+}
+
+function getRowAt(
+  { frozenBottom, rows, scrollTop }: GridView,
+  y: number,
+): number {
+  const offset = y - HEADER_HEIGHT + (y < frozenBottom ? 0 : scrollTop);
+
+  return Math.min(rows.getIndex(Math.max(offset, 0)), ROWS_MAX - 1);
+}
+
+function getScrollOffset(
+  scroll: number,
+  start: number,
+  size: number,
+  visibleStart: number,
+  visibleEnd: number,
+): number {
+  // The start of a cell larger than the grid is shown
+  return Math.min(
+    Math.max(scroll, start + size - visibleEnd),
+    start - visibleStart,
+  );
+}

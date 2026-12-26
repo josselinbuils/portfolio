@@ -1,0 +1,65 @@
+.formulaBar {
+  display: flex;
+  flex: none;
+  border-bottom: 0.1rem solid var(--sheet-border);
+  background: var(--sheet-bg);
+}
+
+.nameBox {
+  font: inherit;
+  box-sizing: border-box;
+  width: 8rem;
+  height: 2.6rem;
+  padding: 0 var(--spacing-8);
+  color: inherit;
+  border: none;
+  border-right: 0.1rem solid var(--sheet-border);
+  outline: none;
+  background: none;
+
+  &:focus {
+    box-shadow: inset 0 0 0 0.1rem var(--sheet-accent);
+  }
+
+  @container (max-width: 500px) {
+    width: 6rem;
+  }
+}
+
+.buttons {
+  display: flex;
+  flex: none;
+
+  button {
+    width: 2.6rem;
+    height: 2.6rem;
+    padding: 0;
+    color: var(--sheet-text-muted);
+    border: none;
+    background: none;
+
+    &:hover {
+      color: var(--sheet-text);
+      background: var(--sheet-hover);
+    }
+
+    @media (pointer: coarse) {
+      width: 3.6rem;
+    }
+  }
+}
+
+.field {
+  font-size: 1.3rem;
+  line-height: 1.8rem;
+  overflow-y: auto;
+  flex: 1;
+  min-width: 0;
+  max-height: 9rem;
+
+  --sheet-field-padding: 0.4rem var(--spacing-8);
+
+  @media (pointer: coarse) {
+    font-size: 1.6rem;
+  }
+}

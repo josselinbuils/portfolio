@@ -7,6 +7,7 @@ import { useKeyMap } from '@/platform/hooks/useKeyMap';
 import { useStoredState } from '@/platform/hooks/useStoredState';
 import { windowManager } from '@/platform/services/windowManager/windowManager';
 import { getAppPath } from '@/platform/utils/getAppPath';
+import { getPathTarget } from '@/platform/utils/getPathTarget';
 
 import { Contents } from './components/Contents/Contents';
 import { Post } from './components/Post/Post';
@@ -14,7 +15,6 @@ import { PostList } from './components/PostList/PostList';
 import { Search } from './components/Search';
 import { findList } from './helpers/findList';
 import { getCode } from './helpers/getCode';
-import { getPathTarget } from './helpers/getPathTarget';
 import { type MinitelPost } from './interfaces/MinitelPost';
 import classes from './Minitel.module.css';
 import { MinitelDescriptor } from './MinitelDescriptor';

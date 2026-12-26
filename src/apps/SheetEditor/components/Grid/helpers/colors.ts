@@ -1,0 +1,16 @@
+export const COLORS = {
+  accent: '#18794e',
+  accentTint: 'rgb(24 121 78 / 9%)',
+  comment: '#c2410c',
+  frozenLine: '#8d9691',
+  gridLine: '#e1e4e2',
+  headerActiveFill: '#d5e5dc',
+  headerFill: '#f4f5f4',
+  headerLine: '#cdd2cf',
+  headerText: '#4a524d',
+  objectFill: '#f7f8f7',
+  objectText: '#5d665f',
+  outdated: '#d99a00',
+  sheet: '#ffffff',
+  text: '#000000',
+};

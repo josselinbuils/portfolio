@@ -1,0 +1,83 @@
+.window {
+  border-color: var(--sheet-border-strong);
+  background: var(--sheet-surface);
+}
+
+.titleBar {
+  color: var(--sheet-text);
+}
+
+.sheetEditor {
+  font-family: var(--sheet-font);
+  font-size: 1.3rem;
+  position: relative;
+  display: flex;
+  container-type: inline-size;
+  flex-direction: column;
+  height: 100%;
+  user-select: none;
+  color: var(--sheet-text);
+  background: var(--sheet-bg);
+}
+
+.workspace {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.message {
+  position: absolute;
+  z-index: 2;
+  bottom: var(--spacing-20);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 2.4rem);
+  margin: 0;
+  padding: var(--spacing-4) var(--spacing-4) var(--spacing-4) var(--spacing-12);
+  transform: translateX(-50%);
+  user-select: text;
+  border: 0.1rem solid var(--sheet-border-strong);
+  border-left: 0.3rem solid #b3261e;
+  background: var(--sheet-bg);
+  box-shadow: var(--sheet-shadow);
+  gap: var(--spacing-8);
+
+  button {
+    flex: none;
+    width: 2.6rem;
+    height: 2.6rem;
+    color: var(--sheet-text-muted);
+    border: none;
+    border-radius: var(--radius-2);
+    background: none;
+
+    &:hover {
+      background: var(--sheet-hover);
+    }
+  }
+}
+
+/* Covers the app, so that a drag only leaves it once out of the window */
+.dropZone {
+  font-size: 1.6rem;
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: grid;
+  border: 0.2rem dashed var(--sheet-accent);
+  background: rgb(255 255 255 / 85%);
+  place-items: center;
+}
+
+/* Safari zooms on the fields that have a smaller text */
+@media (pointer: coarse) {
+  .sheetEditor :is(input, select) {
+    font-size: 1.6rem;
+  }
+}
