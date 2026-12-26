@@ -226,6 +226,7 @@ export const Paint: WindowComponent = ({
 
   function resetTool() {
     toolDescriptor.onDeactivate?.(createListenerData());
+    useObjectStore.setState({ failure: null });
     clearSelection();
   }
 
@@ -240,29 +241,45 @@ export const Paint: WindowComponent = ({
   }
 
   function handleImageFile(event: Event) {
-    const file = (event.target as HTMLInputElement).files?.[0];
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+
+    // Lets the same file be opened again
+    input.value = '';
+
     if (!file) {
       return;
     }
-
     const url = URL.createObjectURL(file);
     const img = new Image();
 
     img.onload = () => {
-      setUndoRedoState({ redoStack: [], undoStack: [] });
-      showImage(img, img.naturalHeight, img.naturalWidth);
+      replaceImage(img, img.naturalHeight, img.naturalWidth);
       URL.revokeObjectURL(url);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
     };
-
+    img.onerror = () => {
+      useObjectStore.setState({
+        failure: { message: 'This file cannot be opened as an image.' },
+      });
+      URL.revokeObjectURL(url);
+    };
     img.src = url;
+  }
+
+  /** Starts with a blank image when there is none. */
+  function replaceImage(
+    image: HTMLImageElement | ImageData | null,
+    height: number,
+    width: number,
+  ) {
+    resetToolRef.current();
+    snapshot();
+    showImage(image, height, width);
   }
 
   /** Resizes the canvas to the image, which it draws once it has its new size. */
   function showImage(
-    image: HTMLImageElement | ImageData,
+    image: HTMLImageElement | ImageData | null,
     height: number,
     width: number,
   ) {
@@ -298,16 +315,9 @@ export const Paint: WindowComponent = ({
   }
 
   function clearCanvas() {
-    if (!confirm('Start a new image? Unsaved work will be lost.')) {
-      return;
-    }
-    resetTool();
-    setUndoRedoState({ redoStack: [], undoStack: [] });
-    setView(INITIAL_VIEW);
-    if (!viewportRef.current) {
-      return;
-    }
-    setCanvasSize(computeFitCanvasSize(viewportRef.current));
+    const { height, width } = computeFitCanvasSize(viewportRef.current!);
+
+    replaceImage(null, height, width);
   }
 
   function createListenerData(): ToolListenerData {
@@ -332,6 +342,7 @@ export const Paint: WindowComponent = ({
       return;
     }
 
+    useObjectStore.setState({ failure: null });
     toolDescriptor.onMouseDown(event, createListenerData());
   }
 
