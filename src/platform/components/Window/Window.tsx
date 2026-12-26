@@ -214,7 +214,6 @@ export class Window extends Component<WindowProps, WindowState> {
           {
             [classes.active]: active,
             [classes.animated]: animated,
-            [classes.frozen]: frozen,
             [classes.maximized]: maximized,
             [classes.minimized]: minimized,
           },

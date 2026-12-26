@@ -49,10 +49,6 @@
 .active {
   opacity: 1;
 
-  &.frozen {
-    opacity: 0.8;
-  }
-
   .content {
     user-select: inherit;
   }
