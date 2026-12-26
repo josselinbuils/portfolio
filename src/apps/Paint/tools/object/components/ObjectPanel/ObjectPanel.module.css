@@ -70,3 +70,18 @@
 .size {
   font-variant-numeric: tabular-nums;
 }
+
+@container (max-width: 700px) {
+  .panel {
+    flex-wrap: wrap;
+    gap: var(--spacing-8);
+  }
+
+  .message {
+    flex-basis: 100%;
+  }
+
+  .hint {
+    display: none;
+  }
+}

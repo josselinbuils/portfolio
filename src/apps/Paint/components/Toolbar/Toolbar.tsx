@@ -227,9 +227,8 @@ export const Toolbar: FunctionComponent<ToolbarProps> = ({
       )}
       <div
         aria-label="Zoom"
-        className={classes.group}
+        className={cn(classes.group, classes.zoomGroup)}
         role="group"
-        style={{ marginLeft: 'auto' }}
       >
         <button
           aria-label="Zoom out"

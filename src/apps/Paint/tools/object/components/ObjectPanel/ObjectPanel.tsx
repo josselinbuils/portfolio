@@ -163,7 +163,12 @@ export const ObjectPanel: FunctionComponent<ObjectPanelProps> = ({
               )}
             </>
           ) : (
-            <p className={classes.message} role="status">
+            <p
+              className={cn(classes.message, {
+                [classes.hint]: status === 'idle',
+              })}
+              role="status"
+            >
               {status === 'segmenting' && 'Looking for the object…'}
               {status === 'blurring' && 'Blurring the background…'}
               {status === 'filling' && 'Filling the hole…'}

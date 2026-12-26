@@ -1,6 +1,7 @@
 .paint {
   position: relative;
   display: flex;
+  container-type: inline-size;
   overflow: hidden;
   flex-direction: column;
   height: 100%;
