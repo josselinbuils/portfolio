@@ -49,6 +49,7 @@ describe('getTracks', () => {
     expect(parameters).toMatchObject({
       boost: 'popularity_total',
       search: 'a & b',
+      type: 'single albumtrack',
     });
     expect(parameters).not.toHaveProperty('order');
   });

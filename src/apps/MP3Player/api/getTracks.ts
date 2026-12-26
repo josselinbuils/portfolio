@@ -41,6 +41,8 @@ export async function getTracks(req: Request): Promise<Music[]> {
       throw new HttpError(HTTP_BAD_REQUEST, 'Invalid search');
     }
     jamendoParameters.search = search;
+    // Jamendo leaves the singles out by default
+    jamendoParameters.type = 'single albumtrack';
   }
 
   if (order !== undefined) {

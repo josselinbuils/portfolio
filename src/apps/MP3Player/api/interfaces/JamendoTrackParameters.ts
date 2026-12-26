@@ -29,4 +29,5 @@ export type JamendoTrackParameters = {
   order?: JamendoOrder;
   search?: string;
   tags?: string;
+  type?: 'albumtrack' | 'single' | 'single albumtrack';
 };
