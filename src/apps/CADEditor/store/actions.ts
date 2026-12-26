@@ -60,6 +60,7 @@ const NOTHING_SELECTED = {
 };
 
 const FILE_EXTENSION = /\.(stl|step|stp)$/i;
+const MAX_FILE_NAME_LENGTH = 100;
 
 /** State without any current operation. */
 const IDLE = {
@@ -331,9 +332,11 @@ export async function exportDocument(
         ),
       ),
     );
-    const name =
-      bodies.length === 1 ? getBodyName(features, bodies[0].id) : 'part';
-    download(`${name.replace(FILE_EXTENSION, '')}.${format}`, url);
+    const name = bodies
+      .map(({ id }) => getBodyName(features, id).replace(FILE_EXTENSION, ''))
+      .join(' + ')
+      .slice(0, MAX_FILE_NAME_LENGTH);
+    download(`${name}.${format}`, url);
     URL.revokeObjectURL(url);
   } catch (error) {
     showError(error);
