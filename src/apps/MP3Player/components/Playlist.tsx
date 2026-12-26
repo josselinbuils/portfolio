@@ -56,9 +56,9 @@ export const Playlist: FunctionComponent<PlaylistProps> = ({
 
   const { playMusic, setPlaylist } = audioController;
 
-  async function play(music: Music): Promise<void> {
+  function play(music: Music): void {
     setPlaylist(musics);
-    return playMusic(music);
+    playMusic(music);
   }
 
   return (

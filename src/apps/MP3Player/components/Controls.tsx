@@ -20,7 +20,8 @@ export const Controls: FunctionComponent<ControlsProps> = ({ classes }) => {
     return null;
   }
 
-  const { next, play, prev, toggleRandom, toggleRepeat } = audioController;
+  const { next, prev, togglePlay, toggleRandom, toggleRepeat } =
+    audioController;
   const { currentMusic, paused, playlist, progress, random, repeat } =
     audioState;
 
@@ -39,7 +40,7 @@ export const Controls: FunctionComponent<ControlsProps> = ({ classes }) => {
         aria-label={paused ? 'Play' : 'Pause'}
         className={cn(classes.button, classes.play)}
         disabled={playlist.length === 0}
-        onClick={play}
+        onClick={togglePlay}
         style={{ '--progress': progress / 100 }}
         type="button"
       >

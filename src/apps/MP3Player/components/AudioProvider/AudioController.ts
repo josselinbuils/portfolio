@@ -1,7 +1,10 @@
 import { Subject } from '@josselinbuils/utils/Subject';
 
+import { noop } from '@/platform/utils/noop';
+
 import { type Music } from '../../interfaces/Music';
 import { formatDuration } from '../../utils/formatDuration';
+import { shuffle } from './helpers/shuffle';
 
 export type AudioState = {
   currentMusic?: Music;
@@ -23,6 +26,8 @@ export class AudioController {
   private currentTime = '00:00';
   private playlist: Music[] = [];
   private progress = 0;
+  /** The playlist in the order it is played. */
+  private queue: Music[] = [];
   private random = false;
   private repeat = false;
   private get paused(): boolean {
@@ -49,79 +54,22 @@ export class AudioController {
   getProgress = (): number =>
     this.audioElement.currentTime / this.audioElement.duration || 0;
 
-  next = async (): Promise<void> => {
-    if (this.currentMusic === undefined) {
-      return;
-    }
+  next = (): void => this.skip(1);
 
-    if (this.random) {
-      return this.rand();
-    }
-
-    let newIndex = this.playlist.indexOf(this.currentMusic) + 1;
-
-    if (newIndex >= this.playlist.length) {
-      newIndex = 0;
-    }
-
-    const { paused } = this;
-
-    this.loadMusic(this.playlist[newIndex]);
-
-    if (!paused) {
-      await this.play();
-    }
-  };
-
-  play = async (): Promise<void> => {
-    if (this.currentMusic === undefined) {
-      if (this.playlist.length === 0) {
-        return;
+  /** Keeps playing the current music when it is given again. */
+  playMusic = (music: Music): void => {
+    if (music.id !== this.currentMusic?.id) {
+      if (this.random) {
+        this.queueNext(music);
       }
-      this.loadMusic(this.playlist[0]);
-    }
-
-    let promise = Promise.resolve();
-
-    if (this.paused) {
-      promise = this.audioElement.play();
-    } else {
-      this.audioElement.pause();
-    }
-    this.publishState();
-    await promise;
-  };
-
-  playMusic = async (music: Music): Promise<void> => {
-    if (this.currentMusic === undefined || music.id !== this.currentMusic.id) {
       this.loadMusic(music);
     }
-    await this.play();
+    // Loading another music interrupts it
+    this.audioElement.play().catch(noop);
+    this.publishState();
   };
 
-  prev = async (): Promise<void> => {
-    if (this.currentMusic === undefined) {
-      return;
-    }
-
-    if (this.random) {
-      return this.rand();
-    }
-
-    let newIndex = this.playlist.indexOf(this.currentMusic) - 1;
-
-    if (newIndex < 0) {
-      newIndex = this.playlist.length - 1;
-    }
-
-    const { paused } = this;
-
-    this.loadMusic(this.playlist[newIndex]);
-
-    if (!paused) {
-      await this.play();
-    }
-  };
+  prev = (): void => this.skip(-1);
 
   /**
    * @param value 0 -> 1
@@ -140,19 +88,42 @@ export class AudioController {
   };
 
   setPlaylist = (playlist: Music[]): void => {
-    this.playlist = playlist;
-    this.publishState();
+    if (playlist !== this.playlist) {
+      this.playlist = playlist;
+      this.fillQueue();
+    }
+  };
+
+  togglePlay = (): void => {
+    const music = this.currentMusic ?? this.queue.at(0);
+
+    if (!this.paused) {
+      this.audioElement.pause();
+      this.publishState();
+    } else if (music) {
+      this.playMusic(music);
+    }
   };
 
   toggleRandom = (): void => {
     this.random = !this.random;
-    this.publishState();
+    this.fillQueue();
   };
 
   toggleRepeat = (): void => {
     this.repeat = !this.repeat;
     this.publishState();
   };
+
+  private fillQueue(): void {
+    this.queue = this.random ? shuffle(this.playlist) : this.playlist;
+    this.publishState();
+  }
+
+  /** The lists are loaded again at each visit, so the musics are compared by id. */
+  private findCurrentIndex(musics: Music[]): number {
+    return musics.findIndex(({ id }) => id === this.currentMusic?.id);
+  }
 
   private getState(): AudioState {
     return {
@@ -168,9 +139,6 @@ export class AudioController {
   }
 
   private loadMusic(music: Music): void {
-    if (!this.playlist.includes(music)) {
-      throw new Error('playlist does not contain the given music');
-    }
     this.currentMusic = music;
     this.audioElement.src = music.audio;
     this.audioElement.load();
@@ -180,28 +148,38 @@ export class AudioController {
   }
 
   private readonly musicEndListener = (): void => {
-    void (async () => {
-      if (!this.repeat) {
-        await this.next();
-      }
-      await this.play();
-    })();
+    if (!this.repeat) {
+      this.next();
+    }
+    this.togglePlay();
   };
 
   private publishState(): void {
     this.audioStateSubject.next(this.getState());
   }
 
-  private readonly rand = async (): Promise<void> => {
-    const newIndex = Math.floor(this.playlist.length * Math.random());
-    const { paused } = this.audioElement;
+  /** Moves a music right after the current one. */
+  private queueNext(music: Music): void {
+    const queue = this.queue.filter(({ id }) => id !== music.id);
+    queue.splice(this.findCurrentIndex(queue) + 1, 0, music);
+    this.queue = queue;
+  }
 
-    this.loadMusic(this.playlist[newIndex]);
+  private skip(step: -1 | 1): void {
+    const { paused, queue } = this;
+    const index = this.findCurrentIndex(queue);
+
+    if (index === -1) {
+      return;
+    }
+    const music = queue.at((index + step) % queue.length) as Music;
+
+    this.loadMusic(music);
 
     if (!paused) {
-      await this.play();
+      this.playMusic(music);
     }
-  };
+  }
 
   private readonly timeUpdateListener = () => {
     this.currentTime = formatDuration(
