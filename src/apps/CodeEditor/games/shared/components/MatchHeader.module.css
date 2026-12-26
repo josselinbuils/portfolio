@@ -10,18 +10,24 @@
   color: var(--ce-text-primary);
   border-bottom: 0.1rem solid var(--ce-border-primary);
 
+  &::first-letter {
+    text-transform: uppercase;
+  }
+
   @container (max-width: 60rem) {
     display: none;
   }
 }
 
 .levels {
+  width: 40rem;
+
   @container (max-width: 60rem) {
     width: 100%;
   }
 }
 
-.matchTabs {
+.matchHeader {
   display: flex;
   background: var(--ce-bg-primary);
 }

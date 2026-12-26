@@ -29,9 +29,9 @@ import { Toolbar } from './components/Toolbar/Toolbar';
 import { PopoverToolButton } from './components/ToolButton/PopoverToolButton';
 import { ToolButton } from './components/ToolButton/ToolButton';
 import { SUPPORTED_LANGUAGES } from './constants';
+import { MatchHeader } from './games/shared/components/MatchHeader';
 import { MatchPanel } from './games/shared/components/MatchPanel';
 import { MatchSummary } from './games/shared/components/MatchSummary';
-import { MatchTabs } from './games/shared/components/MatchTabs';
 import { MatchTools } from './games/shared/components/MatchTools';
 import { MoveList } from './games/shared/components/MoveList';
 import { ShownBoard } from './games/shared/components/ShownBoard';
@@ -75,7 +75,7 @@ const CodeEditor: WindowComponent = ({
 
   const match = useMatch(activeFile, sandbox);
   const isPanelDisplayed = match !== undefined && gameLayout === 'panel';
-  const areTabsDisplayed = match !== undefined && !isPanelDisplayed;
+  const isMatchInConsole = match !== undefined && !isPanelDisplayed;
 
   const newFileMenuItems = SUPPORTED_LANGUAGES.map(({ label, language }) => ({
     onClick: () => createFile(language),
@@ -243,7 +243,7 @@ const CodeEditor: WindowComponent = ({
     >
       <div
         className={cn(classes.codeEditor, {
-          [classes.withMatchTabs]: areTabsDisplayed,
+          [classes.withMatchHeader]: isMatchInConsole,
           [classes.withPanel]: isPanelDisplayed,
         })}
         style={
@@ -338,7 +338,7 @@ const CodeEditor: WindowComponent = ({
         <div className={classes.resizeBar} onPointerDown={resizeStartHandler} />
         <Console
           active={active}
-          header={areTabsDisplayed && <MatchTabs match={match} />}
+          header={isMatchInConsole && <MatchHeader match={match} />}
           isExecutable={codeToExec !== ''}
           onExecute={execute}
           onShowPosition={showPosition}
@@ -346,11 +346,11 @@ const CodeEditor: WindowComponent = ({
           ref={consoleElementRef}
           sandbox={sandbox}
           summary={
-            areTabsDisplayed && <MatchSummary match={match} onRun={execute} />
+            isMatchInConsole && <MatchSummary match={match} onRun={execute} />
           }
           tools={match && <MatchTools match={match} />}
         >
-          {areTabsDisplayed && (
+          {isMatchInConsole && (
             <>
               <div
                 className={cn(classes.game, {

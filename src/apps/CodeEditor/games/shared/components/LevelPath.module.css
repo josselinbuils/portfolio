@@ -1,0 +1,76 @@
+.levelPath {
+  display: flex;
+  overflow-x: auto;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  height: var(--ce-tabs-height);
+  margin: 0;
+  padding: 0 var(--spacing-8);
+  list-style: none;
+  border-bottom: 0.1rem solid var(--ce-border-primary);
+  background: var(--ce-bg-primary);
+  scrollbar-width: none;
+
+  li {
+    display: flex;
+    align-items: center;
+
+    & + li {
+      flex: 1 1 auto;
+
+      &::before {
+        flex: 1;
+        min-width: 0.4rem;
+        height: 0.2rem;
+        content: '';
+        background: #696c70;
+      }
+    }
+
+    &.beaten + li::before {
+      background: #29b9ad;
+    }
+  }
+
+  button {
+    font: inherit;
+    font-size: 1.2rem;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 2.4rem;
+    height: 2.4rem;
+    padding: 0 0.6rem;
+    white-space: nowrap;
+    color: var(--ce-text-primary);
+    border: 0.2rem solid #7b7e82;
+    border-radius: 1.2rem;
+    background: none;
+
+    .beaten & {
+      color: #29b9ad;
+      border-color: #29b9ad;
+    }
+
+    &:hover {
+      background: #55585b;
+    }
+
+    &[aria-current='step'] {
+      color: white;
+      border-color: #0068b8;
+      background: #0068b8;
+    }
+
+    &:focus-visible {
+      outline: 0.2rem solid var(--ce-secondary);
+      outline-offset: 0.1rem;
+    }
+
+    span {
+      padding: 0 0.4rem 0 0.6rem;
+    }
+  }
+}

@@ -3,7 +3,7 @@ import { type FunctionComponent } from 'preact';
 import { useStore } from 'zustand/react';
 
 import { type Match } from '../utils/createMatch';
-import { LevelTabs } from './LevelTabs';
+import { LevelPath } from './LevelPath';
 import classes from './MatchPanel.module.css';
 import { MatchSummary } from './MatchSummary';
 import { MoveList } from './MoveList';
@@ -25,7 +25,7 @@ export const MatchPanel: FunctionComponent<MatchPanelProps> = ({
 
   return (
     <div className={cn(classes.matchPanel, className)}>
-      <LevelTabs match={match} />
+      <LevelPath match={match} />
       <div className={classes.goal}>
         {name}: {goal}
       </div>
