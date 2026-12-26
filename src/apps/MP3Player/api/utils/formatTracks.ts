@@ -18,7 +18,7 @@ export function formatTracks(tracks: JamendoTrack[]): Music[] {
     id: track.id,
     image: track.image,
     name: unescapeAmpersands(track.name),
-    waveform: JSON.parse(track.waveform) as Music['waveform'],
+    waveform: JSON.parse(track.waveform || '{"peaks":[]}') as Music['waveform'],
   }));
 }
 

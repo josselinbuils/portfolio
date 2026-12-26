@@ -2,15 +2,22 @@ import { getBaseURL } from '@/platform/utils/getBaseURL';
 import { preloadImage } from '@/platform/utils/preloadImage';
 
 import { type Music } from '../interfaces/Music';
+import { type MusicList } from '../interfaces/MusicList';
 
 export async function loadMusics(
-  jamendoTag: string,
-  jamendoOrder = 'popularity_total',
+  { jamendoTag, search }: MusicList,
+  jamendoOrder: string,
 ): Promise<Music[]> {
+  const params = new URLSearchParams({ order: jamendoOrder });
+
+  if (jamendoTag) {
+    params.set('tag', jamendoTag);
+  }
+  if (search) {
+    params.set('search', search);
+  }
   const response = await fetch(
-    `${getBaseURL()}/api/MP3Player/tracks?order=${jamendoOrder}${
-      jamendoTag ? `&tag=${jamendoTag}` : ''
-    }`,
+    `${getBaseURL()}/api/MP3Player/tracks?${params}`,
   );
 
   if (!response.ok) {

@@ -40,13 +40,30 @@ describe('getTracks', () => {
     );
   });
 
+  it('keeps the relevance of a search', async () => {
+    await getTracks(
+      requestWith({ order: 'popularity_total', search: 'a & b' }),
+    );
+
+    const [, parameters] = vi.mocked(requestJamendoAPI).mock.lastCall!;
+    expect(parameters).toMatchObject({
+      boost: 'popularity_total',
+      search: 'a & b',
+    });
+    expect(parameters).not.toHaveProperty('order');
+  });
+
   it.each([
     { order: 'unknown' },
     // Valid order, but not a valid boost
     { order: 'relevance', tag: 'jazz' },
     { order: 'popularity_total', tag: ['rock', 'pop'] },
     { order: 'popularity_total', tag: 'rock&client_id=other' },
-  ])('rejects $order / $tag with a 400', async (query) => {
+    { order: 'relevance', search: 'jazz' },
+    { search: ' ' },
+    { search: ['rock', 'pop'] },
+    { search: 'a'.repeat(101) },
+  ])('rejects $order / $tag / $search with a 400', async (query) => {
     const promise = getTracks(requestWith(query));
 
     await expect(promise).rejects.toBeInstanceOf(HttpError);

@@ -212,7 +212,7 @@
   font-size: 1.6rem;
   font-weight: 600;
   display: grid;
-  grid-template: 19rem 5rem minmax(0, 1fr) / 19rem minmax(0, 1fr) 20.4rem;
+  grid-template: 19rem 5rem 4rem minmax(0, 1fr) / 19rem minmax(0, 1fr) 20.4rem;
   padding: 0.2rem 2.4rem 2.2rem;
   gap: 1.6rem;
 
@@ -488,7 +488,7 @@
 .next,
 .shuffle,
 .repeat {
-  grid-area: 3 / 3;
+  grid-area: 3 / 3 / 5 / 4;
   width: 9.8rem;
 }
 
@@ -511,7 +511,7 @@
 
 .volume {
   align-self: start;
-  grid-area: 3 / 3;
+  grid-area: 3 / 3 / 5 / 4;
   height: 4.4rem;
   margin-top: 12.2rem;
   padding-right: 1.4rem;
@@ -536,10 +536,18 @@
   display: none;
 }
 
+.search {
+  grid-area: 3 / 1 / 4 / 3;
+  color: var(--lcd);
+  border-radius: 0.8rem;
+  background: var(--glass);
+  box-shadow: var(--glass-shadow);
+}
+
 .orders {
   display: grid;
   align-self: end;
-  grid-area: 3 / 3;
+  grid-area: 3 / 3 / 5 / 4;
   grid-template-columns: repeat(3, 1fr);
   margin-bottom: 7rem;
 }
@@ -552,7 +560,7 @@
 
 .musics {
   overflow-y: auto;
-  grid-area: 3 / 1 / 4 / 3;
+  grid-area: 4 / 1 / 5 / 3;
   padding: 0.6rem;
   counter-reset: music;
   color: var(--lcd);
@@ -612,7 +620,7 @@
 .player .jamendoLink {
   line-height: 3.6rem;
   align-self: end;
-  grid-area: 3 / 3;
+  grid-area: 3 / 3 / 5 / 4;
   text-align: center;
   color: var(--ink);
   border-radius: 0.8rem;
@@ -630,6 +638,7 @@
 
     > .stations,
     .volume,
+    .search,
     .musics,
     .orders,
     .jamendoLink {
@@ -685,6 +694,10 @@
 
   .stations {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .search {
+    height: 4.4rem;
   }
 
   /* The player scrolls instead */

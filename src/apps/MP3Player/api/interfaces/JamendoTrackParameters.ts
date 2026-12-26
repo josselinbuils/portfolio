@@ -27,5 +27,6 @@ export type JamendoTrackParameters = {
     | 600;
   limit?: string;
   order?: JamendoOrder;
+  search?: string;
   tags?: string;
 };

@@ -4,6 +4,7 @@ import { config } from '@/platform/api/config';
 import { HTTP_BAD_REQUEST } from '@/platform/api/constants';
 import { HttpError } from '@/platform/api/HttpError';
 
+import { SEARCH_MAX_LENGTH } from '../constants';
 import { type Music } from '../interfaces/Music';
 import { JAMENDO_BOOSTS } from './interfaces/JamendoBoost';
 import { JAMENDO_ORDERS } from './interfaces/JamendoOrder';
@@ -14,7 +15,7 @@ import { requestJamendoAPI } from './utils/requestJamendoAPI';
 const TAG_REGEX = /^[\w-]+$/;
 
 export async function getTracks(req: Request): Promise<Music[]> {
-  const { order, tag } = req.query;
+  const { order, search, tag } = req.query;
 
   const jamendoParameters: JamendoTrackParameters = {
     audioformat: 'mp32',
@@ -29,13 +30,27 @@ export async function getTracks(req: Request): Promise<Music[]> {
       throw new HttpError(HTTP_BAD_REQUEST, 'Invalid tag');
     }
     jamendoParameters.tags = tag;
+  }
 
-    // Jamendo sorts tag searches with boost, which accepts fewer values
-    if (order !== undefined) {
+  if (search !== undefined) {
+    if (
+      typeof search !== 'string' ||
+      search.trim() === '' ||
+      search.length > SEARCH_MAX_LENGTH
+    ) {
+      throw new HttpError(HTTP_BAD_REQUEST, 'Invalid search');
+    }
+    jamendoParameters.search = search;
+  }
+
+  if (order !== undefined) {
+    // An order would replace the relevance of the tags and of the search, which
+    // boost only weights. It accepts fewer values.
+    if (search === undefined && tag === undefined) {
+      jamendoParameters.order = parseEnum(order, JAMENDO_ORDERS, 'order');
+    } else {
       jamendoParameters.boost = parseEnum(order, JAMENDO_BOOSTS, 'order');
     }
-  } else if (order !== undefined) {
-    jamendoParameters.order = parseEnum(order, JAMENDO_ORDERS, 'order');
   }
 
   return formatTracks(await requestJamendoAPI('/tracks', jamendoParameters));

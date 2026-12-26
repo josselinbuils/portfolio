@@ -585,6 +585,16 @@
   text-shadow: 0 0.1rem 0.4rem #000000;
 }
 
+.search {
+  z-index: 1;
+  flex: 0 0 auto;
+  height: 3.6rem;
+  margin: 0 0.8rem;
+  color: #ffffff;
+  border-radius: 1.8rem;
+  background: rgb(0 0 0 / 50%);
+}
+
 .orders {
   z-index: 1;
   display: flex;

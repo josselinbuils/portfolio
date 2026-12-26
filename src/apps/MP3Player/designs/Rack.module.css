@@ -636,6 +636,16 @@
   }
 }
 
+.search {
+  font-family: VT323, monospace;
+  font-size: 2rem;
+  flex: 0 0 auto;
+  height: 3rem;
+  color: var(--lcd);
+  background: var(--lcd-bg);
+  box-shadow: var(--inset);
+}
+
 .orders {
   display: flex;
   order: 1;

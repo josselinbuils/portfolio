@@ -1,5 +1,5 @@
 import cn from 'classnames';
-import { useState } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 
 import { Window } from '@/platform/components/Window/Window';
 import { type WindowComponent } from '@/platform/components/Window/WindowComponent';
@@ -11,6 +11,7 @@ import { Display } from './components/Display';
 import { Playlist } from './components/Playlist';
 import { Stations } from './components/Stations';
 import { ThemePicker } from './components/ThemePicker';
+import { type MusicList } from './interfaces/MusicList';
 import baseClasses from './MP3Player.module.css';
 import { musicLists } from './musicLists';
 import { findTheme } from './utils/findTheme';
@@ -18,7 +19,12 @@ import { findTheme } from './utils/findTheme';
 const MP3Player: WindowComponent = ({ windowRef, ...injectedWindowProps }) => {
   const [themeId, setThemeId] = useStoredState('mp3-player-theme');
   const { design, skin } = findTheme(themeId);
-  const [activeMusicList, setActiveMusicList] = useState(musicLists[0]);
+  const [search, setSearch] = useState('');
+  const [station, setStation] = useState(musicLists[0]);
+  const activeMusicList = useMemo<MusicList>(
+    () => (search ? { jamendoTag: '', name: 'Results', search } : station),
+    [search, station],
+  );
   const { classes, minHeight, minWidth } = design;
 
   return (
@@ -42,9 +48,16 @@ const MP3Player: WindowComponent = ({ windowRef, ...injectedWindowProps }) => {
           <Stations
             activeMusicList={activeMusicList}
             classes={classes}
-            onSelect={setActiveMusicList}
+            onSelect={(newStation) => {
+              setSearch('');
+              setStation(newStation);
+            }}
           />
-          <Playlist classes={classes} musicList={activeMusicList} />
+          <Playlist
+            classes={classes}
+            musicList={activeMusicList}
+            onSearch={setSearch}
+          />
           <a
             className={classes.jamendoLink}
             href="https://www.jamendo.com"
