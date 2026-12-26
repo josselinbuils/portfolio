@@ -122,7 +122,9 @@ const kernel = {
       pickableBodies:
         draft &&
         ('edges' in draft ||
-          ['assemble', 'mirror', 'pattern'].includes(draft.type))
+          ['assemble', 'combine', 'extrude', 'mirror', 'pattern'].includes(
+            draft.type,
+          ))
           ? meshBodies(previousBodies)
           : undefined,
       pivot:
@@ -199,16 +201,14 @@ function getAxis(state: KernelState, feature: Feature): Plane | undefined {
   }
   if (feature.type === 'pattern' && feature.layout === 'row') {
     const { normal } = getPatternAxis(state, feature);
-    const {
-      solids: [solid],
-      targetId,
-    } = getPatternTool(state, feature);
-    const [min, max] = (state.bodies.get(targetId) ?? solid).boundingBox.bounds;
+    const { roundings, solids, targetId } = getPatternTool(state, feature);
+    const shape = solids.at(0) ?? roundings[0].edges[0];
+    const [min, max] = (state.bodies.get(targetId) ?? shape).boundingBox.bounds;
 
     return {
       normal,
       // What cuts through a body goes far away from it
-      origin: solid.boundingBox.center.map((value, index) =>
+      origin: shape.boundingBox.center.map((value, index) =>
         Math.min(Math.max(value, min[index]), max[index]),
       ) as Point3,
     };

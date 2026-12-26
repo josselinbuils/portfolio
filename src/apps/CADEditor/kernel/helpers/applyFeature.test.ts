@@ -495,6 +495,75 @@ describe('applyFeature', () => {
       expect(countHoles(bodies.get('plate')!)).toBeCloseTo(3);
     });
 
+    describe('of rounded edges', () => {
+      const boss: FeatureOf<'cylinder'> = {
+        ...hole,
+        height: 20,
+        id: 'boss',
+        name: 'Boss',
+        operation: 'join',
+      };
+
+      const roundTop = async (
+        features: Feature[],
+        type: 'chamfer' | 'fillet',
+        height: number,
+      ): Promise<FeatureOf<'chamfer' | 'fillet'>> => {
+        const body = meshShape((await build(features)).get('plate')!);
+        const edges = createEdgeRefs(
+          body.edges.flatMap(({ center: [x, , z] }, index) =>
+            Math.abs(x - hole.x) < 5 && Math.abs(z - height) < 1e-3
+              ? [{ bodyId: 'plate', index, kind: 'edge' }]
+              : [],
+          ),
+          [{ ...body, id: 'plate' }],
+        );
+        expect(edges).toHaveLength(1);
+
+        return { edges, id: type, name: type, size: 1, type };
+      };
+      const getVolume = async (features: Feature[]) =>
+        measureVolume((await build(features)).get('plate')!);
+
+      it('repeats a boss with its rounded edges', async () => {
+        const chamfer = await roundTop([plate, boss], 'chamfer', 20);
+        const features = [plate, boss, chamfer];
+        // The edge left by the chamfer
+        const fillet = await roundTop(features, 'fillet', 20);
+        const volume = await getVolume([...features, fillet]);
+        const pattern = createPattern({
+          source: { id: 'boss', kind: 'feature' },
+        });
+
+        expect(volume).toBeLessThan(await getVolume(features));
+        expect(await getVolume([...features, fillet, pattern])).toBeCloseTo(
+          3 * volume - 2 * 100 * 100 * 10,
+          1,
+        );
+      });
+
+      it('repeats a rounded edge on what is already repeated', async () => {
+        const pattern = createPattern({
+          id: 'holes',
+          source: { id: 'hole', kind: 'feature' },
+        });
+        const repeated = [plate, hole, pattern];
+        const chamfer = await roundTop([plate, hole], 'chamfer', 10);
+        const getRemoved = async (features: Feature[]) =>
+          (await getVolume(repeated)) - (await getVolume(features));
+        const removed = await getRemoved([...repeated, chamfer]);
+
+        expect(removed).toBeGreaterThan(1);
+        expect(
+          await getRemoved([
+            ...repeated,
+            chamfer,
+            createPattern({ source: { id: 'chamfer', kind: 'feature' } }),
+          ]),
+        ).toBeCloseTo(3 * removed, 1);
+      });
+    });
+
     it('repeats a body', async () => {
       const source = { id: 'box', kind: 'body' } as const;
       const bodies = await build([createBox(), createPattern({ source })]);

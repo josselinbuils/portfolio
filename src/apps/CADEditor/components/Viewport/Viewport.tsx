@@ -23,9 +23,11 @@ import {
   startSketch,
   updateDraft,
 } from '../../store/actions';
+import { getShownBodies } from '../../store/getShownBodies';
 import { type SketchTool, useCADStore } from '../../store/useCADStore';
 import { type Feature } from '../../types/Feature';
 import { type Plane } from '../../types/Model';
+import { type BodySelection } from '../../types/Selection';
 import { setDistance } from '../../utils/extrusion';
 import { applyDraft, isVisible } from '../../utils/features';
 import { ignoreTyping } from '../../utils/ignoreTyping';
@@ -37,7 +39,7 @@ import {
   isConstraintType,
 } from '../../utils/sketchConstraints';
 import { getClosedShapes } from '../../utils/sketchProfile';
-import { resolveEdge } from '../../utils/topologyRefs';
+import { resolveEdge, resolveFace } from '../../utils/topologyRefs';
 import { AxisPicker } from './components/AxisPicker';
 import { DistanceArrow } from './components/DistanceArrow';
 import { MeasureOverlay } from './components/MeasureOverlay';
@@ -97,6 +99,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   const isLoaded = model !== undefined;
   const isPickingEdges = feature !== undefined && 'edges' in feature;
   const assembly = feature?.type === 'assemble' ? feature : undefined;
+  const combination = feature?.type === 'combine' ? feature : undefined;
   const mirror = feature?.type === 'mirror' ? feature : undefined;
   const pattern = feature?.type === 'pattern' ? feature : undefined;
   // An assembly is picked where it is shown
@@ -206,15 +209,17 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     ],
   );
 
+  const shownBodies = useCADStore(getShownBodies);
+
   useEffect(() => {
     scene?.setBodies(
-      (model?.bodies ?? [])
+      (shownBodies ?? [])
         .map((body, index) => ({ body, index }))
         .filter(({ body }) => isVisible(features, toggledIds, body.id)),
       pickableBodies ?? [],
       isWireframe,
     );
-  }, [features, isWireframe, model, pickableBodies, scene, toggledIds]);
+  }, [features, isWireframe, pickableBodies, scene, shownBodies, toggledIds]);
 
   const mirrorPlane = mirror?.plane;
 
@@ -288,6 +293,22 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
         }
       });
     }
+    if (combination) {
+      items.push(
+        ...[combination.targetId, combination.toolId].map(
+          (bodyId): BodySelection => ({ bodyId, kind: 'body' }),
+        ),
+      );
+    }
+    if (feature?.type === 'extrude' && feature.sketchId === '') {
+      const body = bodies.find(({ id }) => id === feature.face?.bodyId);
+      const face = body && resolveFace(feature.face!, body);
+
+      if (face) {
+        const index = body.faces.indexOf(face);
+        items.push({ bodyId: body.id, index, kind: 'face' });
+      }
+    }
     if (assembly) {
       items.push(
         ...[assembly.from, assembly.to].filter((ref) => ref !== undefined),
@@ -307,6 +328,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     );
   }, [
     assembly,
+    combination,
     feature,
     hovered,
     measurement,
@@ -352,6 +374,11 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
         ? 'Click where it goes on another body'
         : 'Click a face or a round edge of the body to move';
     }
+    if (combination) {
+      return combination.targetId && !combination.toolId
+        ? 'Click the other body'
+        : 'Click the body to keep, then the other one';
+    }
     if (mirror) {
       return 'Click the flat face to mirror by, or choose a plane';
     }
@@ -368,6 +395,11 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     }
     if (profileSketch && getClosedShapes(profileSketch).length > 1) {
       return 'Click the parts of the sketch to use or leave out';
+    }
+    if (feature?.type === 'extrude') {
+      return feature.face || profileSketch
+        ? 'Drag the arrow, or click another flat face or sketch'
+        : 'Click a flat face or a sketch';
     }
     if (measurement) {
       return isSelectingBodies
@@ -432,11 +464,20 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     if (mirror || isSectionOpen) {
       return scene?.pick(event, 'face');
     }
-    if (profileSketch) {
-      return scene?.pick(
-        event,
-        'profile',
-        sketches.filter(({ id }) => id === profileSketch.id),
+    if (feature && 'sketchId' in feature) {
+      const others = sketches.filter(({ id }) => id !== profileSketch?.id);
+
+      return (
+        scene?.pick(
+          event,
+          'profile',
+          sketches.filter(({ id }) => id === profileSketch?.id),
+        ) ??
+        scene?.pick(
+          event,
+          feature.type === 'extrude' ? 'face' : 'profile',
+          others,
+        )
       );
     }
     if (measurement) {
@@ -444,7 +485,9 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     }
     return scene?.pick(
       event,
-      isSelectingBodies || feature?.type === 'move' ? 'body' : 'all',
+      isSelectingBodies || combination || feature?.type === 'move'
+        ? 'body'
+        : 'all',
       feature || isSelectingBodies ? [] : sketches,
     );
   }

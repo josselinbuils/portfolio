@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import {
   cancelDraft,
   confirmDraft,
+  setSketch,
   startSketch,
   updateDraft,
 } from '../../store/actions';
@@ -156,16 +157,14 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
   const getBodyOptions = (currentId: string) =>
     [
       ...new Set([
-        ...(model?.bodies ?? [])
+        ...(model?.pickableBodies ?? model?.bodies ?? [])
           .map(({ id }) => id)
           .filter((id) =>
             previousFeatures.some((other) => id.startsWith(other.id)),
           ),
         currentId,
       ]),
-    ]
-      .filter((id) => id !== '')
-      .map((id) => [id, getBodyName(features, id)]);
+    ].map((id) => [id, id ? getBodyName(features, id) : 'Click it']);
 
   function changeOperation(operation: string): void {
     if (!feature) {
@@ -210,20 +209,13 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
       {'sketchId' in feature && (
         <SelectField
           label="Profile"
-          onChange={(value) =>
-            updateDraft({
-              ...feature,
-              // The line belongs to the previous sketch
-              ...('axis' in feature &&
-                typeof feature.axis === 'object' && { axis: undefined }),
-              profiles: undefined,
-              sketchId: value,
-            })
-          }
+          onChange={(value) => setSketch(value)}
           options={[
             ...('face' in feature && feature.face
               ? [['', `Face of ${getBodyName(features, feature.face.bodyId)}`]]
-              : []),
+              : feature.sketchId === ''
+                ? [['', 'Click it']]
+                : []),
             ...previousFeatures
               .filter(({ type }) => type === 'sketch')
               .map(({ id, name }) => [id, name]),

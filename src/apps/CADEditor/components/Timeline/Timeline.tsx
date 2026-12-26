@@ -13,6 +13,7 @@ import {
   editFeature,
   toggleSuppressed,
 } from '../../store/actions';
+import { isImporting } from '../../store/isImporting';
 import { useCADStore } from '../../store/useCADStore';
 import { applyDraft } from '../../utils/features';
 import { Icon } from '../Icon';
@@ -21,7 +22,8 @@ import classes from './Timeline.module.css';
 
 /** Every operation of the document, in the order they are applied. */
 export const Timeline: FunctionComponent = () => {
-  const { draft, history, isBusy, model, selectedFeatureId } = useCADStore();
+  const state = useCADStore();
+  const { draft, history, isBusy, model, selectedFeatureId } = state;
   const listRef = useRef<HTMLOListElement>(null);
 
   const features = history.present;
@@ -76,7 +78,7 @@ export const Timeline: FunctionComponent = () => {
       <div className={classes.details}>
         {isBusy && model && (
           <span className={classes.busy} role="status">
-            Rebuilding…
+            {isImporting(state) ? 'Importing… Escape to stop' : 'Working…'}
           </span>
         )}
         {draftFeature?.type === 'sketch' && (

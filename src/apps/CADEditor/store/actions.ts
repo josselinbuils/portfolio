@@ -1,7 +1,7 @@
 import { createGUID } from '@/platform/utils/createGUID';
 import { download } from '@/platform/utils/download';
 
-import { kernelClient } from '../kernel/kernelClient';
+import { kernelClient, stopKernel } from '../kernel/kernelClient';
 import {
   type BasePlane,
   type EdgeRef,
@@ -52,6 +52,7 @@ import {
   type StartableType,
 } from './createFeature';
 import { inferConstraints } from './inferConstraints';
+import { isImporting } from './isImporting';
 import { type Section, type SketchTool, useCADStore } from './useCADStore';
 
 const NOTHING_SELECTED = {
@@ -302,6 +303,9 @@ export function escape(): void {
     void measureItems([]);
   } else if (draft || isPickingPlane || isSectionOpen || measurement) {
     cancelDraft();
+  } else if (isImporting(getState())) {
+    undoLast();
+    stopKernel('The import is stopped.');
   } else {
     setState({
       message: undefined,
@@ -326,6 +330,8 @@ export async function exportDocument(
     setState({ message: 'There is no visible body to export.' });
     return;
   }
+  setState({ isBusy: true });
+
   try {
     const url = URL.createObjectURL(
       await kernelClient.exportFile(
@@ -344,6 +350,7 @@ export async function exportDocument(
   } catch (error) {
     showError(error);
   }
+  setState({ isBusy: isRebuilding });
 }
 
 export function importDocument(file: File): void {
@@ -497,6 +504,11 @@ export function selectItem(
 
   if (item?.kind === 'profile' && feature && 'sketchId' in feature) {
     const { index } = item;
+
+    if (item.sketchId !== feature.sketchId) {
+      setSketch(item.sketchId, [index]);
+      return;
+    }
     const sketch = history.present.find(({ id }) => id === item.sketchId);
     const {
       profiles = sketch?.type === 'sketch'
@@ -526,6 +538,35 @@ export function selectItem(
           ? feature.edges.filter((edge) => !isSame(edge))
           : [...feature.edges, ref],
       });
+    }
+    return;
+  }
+
+  if (item && feature?.type === 'extrude') {
+    const face = createFaceRef(item, model?.pickableBodies ?? []);
+
+    if (face) {
+      updateDraft({
+        ...feature,
+        ...(feature.sketchId !== '' || !feature.face
+          ? { distance: Math.abs(feature.distance), operation: 'join' }
+          : {}),
+        face,
+        profiles: undefined,
+        sketchId: '',
+        targetId: face.bodyId,
+      });
+    }
+    return;
+  }
+
+  if (item && item.kind !== 'profile' && feature?.type === 'combine') {
+    const { targetId, toolId } = feature;
+
+    if (targetId === '' || toolId !== '') {
+      updateDraft({ ...feature, targetId: item.bodyId, toolId: '' });
+    } else if (item.bodyId !== targetId) {
+      updateDraft({ ...feature, toolId: item.bodyId });
     }
     return;
   }
@@ -626,6 +667,22 @@ export function setSizeValue(value: number): void {
     setState({ selectedConstraintIndex });
   } catch (error) {
     showError(error);
+  }
+}
+
+/** Changes the sketch that the edited feature is made from. */
+export function setSketch(sketchId: string, profiles?: number[]): void {
+  const feature = getState().draft?.present;
+
+  if (feature && 'sketchId' in feature) {
+    updateDraft({
+      ...feature,
+      // The line belongs to the previous sketch
+      ...('axis' in feature &&
+        typeof feature.axis === 'object' && { axis: undefined }),
+      profiles,
+      sketchId,
+    });
   }
 }
 
@@ -876,6 +933,8 @@ function getFinishedDraft(): Feature | undefined {
     (feature.type === 'sketch' && feature.shapes.length === 0) ||
     ('edges' in feature && feature.edges.length === 0) ||
     (feature.type === 'revolve' && feature.axis === undefined) ||
+    (feature.type === 'extrude' && feature.sketchId === '' && !feature.face) ||
+    (feature.type === 'combine' && !(feature.targetId && feature.toolId)) ||
     (feature.type === 'assemble' && !(feature.from && feature.to));
 
   return isUseless ? undefined : feature;

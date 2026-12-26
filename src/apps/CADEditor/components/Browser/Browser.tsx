@@ -2,6 +2,7 @@ import { type FunctionComponent } from 'preact';
 
 import { BODY_COLORS } from '../../constants';
 import { editFeature, exportDocument, selectItem } from '../../store/actions';
+import { getShownBodies } from '../../store/getShownBodies';
 import { useCADStore } from '../../store/useCADStore';
 import { type FileFormat } from '../../types/Feature';
 import { applyDraft, getBodyName, isVisible } from '../../utils/features';
@@ -10,11 +11,12 @@ import { BrowserItem } from './components/BrowserItem';
 
 /** Lists the bodies and the sketches of the document. */
 export const Browser: FunctionComponent = () => {
-  const { draft, history, model, selection, toggledIds } = useCADStore();
+  const { draft, history, selection, toggledIds } = useCADStore();
+  const bodies = useCADStore(getShownBodies) ?? [];
   const features = applyDraft(history.present, draft?.present);
   const sketches = features.filter(({ type }) => type === 'sketch');
 
-  const bodyItems = (model?.bodies ?? []).map(({ id }, index) => ({
+  const bodyItems = bodies.map(({ id }, index) => ({
     color: BODY_COLORS[index % BODY_COLORS.length],
     id,
     isSelected: selection.some(

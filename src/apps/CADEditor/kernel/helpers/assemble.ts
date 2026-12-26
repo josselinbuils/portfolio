@@ -1,7 +1,9 @@
 import {
+  type AnyShape,
   type Face,
   makeFace,
   measureShapeSurfaceProperties,
+  type Shape,
   type Shape3D,
 } from 'replicad';
 
@@ -15,6 +17,12 @@ import { meshShape } from './meshShape';
 
 const TOLERANCE = 1e-6;
 
+/** Any shape, but as one type that keeps its own when it moves. */
+export type MovableShape = Shape<AnyShape['wrapped']>;
+
+/** Returns a moved copy. */
+export type Move = <Type extends MovableShape>(shape: Type) => Type;
+
 /** Where two bodies meet. An axis has no outside, so its normal can be reversed. */
 type Seat = Plane & { isAxis: boolean };
 
@@ -24,7 +32,7 @@ export function assemble(
   { angle, distance, isFlipped }: FeatureOf<'assemble'>,
   from: SeatRef,
   to: SeatRef,
-): (shape: Shape3D) => Shape3D {
+): Move {
   const start = getSeat(bodies, from);
   const end = getSeat(bodies, to);
   // Two faces look at each other, and an axis turns as little as possible

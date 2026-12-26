@@ -80,9 +80,10 @@ export function createFeature(
 
     case 'combine': {
       requireBodies(bodies, 2);
-      const [targetId, toolId] = new Set([
+      // Without a doubt on the bodies, there is nothing to click
+      const [targetId = '', toolId = ''] = new Set([
         ...selectedBodyIds,
-        ...bodies.map(({ id }) => id),
+        ...(bodies.length === 2 ? bodies.map(({ id }) => id) : []),
       ]);
       return { ...base, operation: 'join', targetId, toolId, type };
     }
@@ -112,8 +113,18 @@ export function createFeature(
       const sketch =
         sketches.find(({ id }) => id === pickedId) ??
         sketches.findLast(({ id }) => !isUsed(id)) ??
-        sketches.at(-1);
+        (type === 'revolve' ? sketches.at(-1) : undefined);
 
+      if (!sketch && type === 'extrude' && bodies.length > 0) {
+        return {
+          ...base,
+          ...newBody,
+          distance: 10,
+          sketchId: '',
+          throughAll: false,
+          type,
+        };
+      }
       if (!sketch) {
         throw new Error(
           type === 'extrude'
@@ -172,7 +183,9 @@ export function createFeature(
           ? selectedFeature
           : bodyItems.some(({ kind }) => kind === 'body')
             ? undefined
-            : features.findLast(isRepeatable);
+            : features.findLast(
+                (feature) => isRepeatable(feature) && !('edges' in feature),
+              );
 
       return {
         ...base,
@@ -214,6 +227,7 @@ export function isRepeatable(feature: Feature): boolean {
   return (
     !feature.suppressed &&
     (feature.type === 'pattern' ||
+      'edges' in feature ||
       ('targetId' in feature &&
         feature.type !== 'combine' &&
         ['cut', 'join'].includes(feature.operation)))

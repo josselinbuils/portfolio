@@ -43,21 +43,23 @@ import {
 } from '../../utils/sketchProfile';
 import { createEquation, solveSketch } from '../../utils/sketchSolver';
 import { resolveEdge, resolveFace } from '../../utils/topologyRefs';
-import { assemble, getSeat } from './assemble';
+import { assemble, getSeat, type MovableShape, type Move } from './assemble';
 import { FeatureError } from './FeatureError';
 import { importFile } from './importFile';
 import { meshShape } from './meshShape';
+import { addRoundings, findEdges, getEdges, type Rounding } from './roundings';
 
 const MIN_VOLUME = 1e-6;
 
 export type KernelState = {
   bodies: ReadonlyMap<string, Shape3D>;
   sketches: ReadonlyMap<string, SketchContent & { plane: Plane }>;
-  /** What each feature adds to the bodies or removes from them, to repeat it. */
+  /** What each feature does to the bodies, to repeat it. */
   tools: ReadonlyMap<string, Tool>;
 };
 
-type Tool = SolidResult & { solids: Shape3D[] };
+/** Solids to add or remove, then the edges to round on the result. */
+export type Tool = SolidResult & { roundings: Rounding[]; solids: Shape3D[] };
 
 export const INITIAL_STATE: KernelState = {
   bodies: new Map(),
@@ -95,10 +97,38 @@ export async function applyFeature(
       );
 
     case 'chamfer':
-    case 'fillet':
-      return roundEdges(state, feature);
+    case 'fillet': {
+      const { edges, id, size, type } = feature;
+      const roundings = [...Map.groupBy(edges, ({ bodyId }) => bodyId)].map(
+        ([bodyId, refs]) => ({
+          bodyId,
+          edges: getEdges(getBody(state, bodyId), refs),
+          size,
+          type,
+        }),
+      );
+
+      return {
+        ...state,
+        bodies: roundings.reduce(roundEdges, state.bodies),
+        tools: new Map(
+          [...state.tools].map(([toolId, tool]) => [
+            toolId,
+            addRoundings(tool, roundings),
+          ]),
+        ).set(id, {
+          operation: 'join',
+          roundings,
+          solids: [],
+          targetId: roundings.at(0)?.bodyId ?? '',
+        }),
+      };
+    }
 
     case 'combine': {
+      if (feature.targetId === '' || feature.toolId === '') {
+        return state;
+      }
       if (feature.targetId === feature.toolId) {
         throw new FeatureError('Select two different bodies.');
       }
@@ -131,7 +161,10 @@ export async function applyFeature(
       const getLength = (plane: Plane) =>
         throughAll ? Math.sign(distance) * getReach(state, plane) : distance;
 
-      if (face && sketchId === '') {
+      if (sketchId === '') {
+        if (!face) {
+          return state;
+        }
         const plane = resolvePlane(state, { offset: 0, plane: face });
 
         return addSolid(
@@ -186,22 +219,45 @@ export async function applyFeature(
     }
 
     case 'pattern': {
-      const { operation, solids, targetId } = getPatternTool(state, feature);
-      const copies = getPlacements(state, feature).flatMap((place) =>
-        solids.map((solid) => place(solid.clone())),
-      );
+      const tool = getPatternTool(state, feature);
+      const { operation, roundings, solids, targetId } = tool;
+      const placements = getPlacements(state, feature);
+      const copy = <Type extends MovableShape>(shapes: Type[]) =>
+        placements.flatMap((place) => shapes.map((shape) => place(shape)));
+      const copies = copy(solids);
+      const copiedRoundings = roundings.map((rounding) => ({
+        ...rounding,
+        edges: copy(rounding.edges),
+      }));
       const newState = addSolids(state, feature.id, copies, {
         operation,
         targetId,
       });
+      // An edge may come from the rounding before
+      const bodies = copiedRoundings.reduce((result, rounding) => {
+        const body = getBody({ ...state, bodies: result }, rounding.bodyId);
+        const edges = findEdges(body, rounding.edges);
+
+        // Some of the copies may be out of the body
+        return edges.length > 0
+          ? roundEdges(result, { ...rounding, edges })
+          : result;
+      }, newState.bodies);
+
+      if (solids.length === 0 && bodies === newState.bodies) {
+        throw new FeatureError(
+          'There is no edge to round where it is repeated.',
+        );
+      }
 
       return {
         ...newState,
+        bodies,
         // The original too, so that a row can itself be repeated
         tools: new Map(state.tools).set(feature.id, {
-          operation,
+          ...tool,
+          roundings: [...roundings, ...copiedRoundings],
           solids: [...solids, ...copies],
-          targetId,
         }),
       };
     }
@@ -282,7 +338,12 @@ export function getPatternTool(
 ): Tool {
   if (source.kind === 'body') {
     const { id } = source;
-    return { operation, solids: [getBody(state, id)], targetId: id };
+    return {
+      operation,
+      roundings: [],
+      solids: [getBody(state, id)],
+      targetId: id,
+    };
   }
   const tool = state.tools.get(source.id);
 
@@ -313,6 +374,7 @@ function addSolid(
           ),
     tools: new Map(state.tools).set(id, {
       operation,
+      roundings: [],
       solids: [solid],
       targetId,
     }),
@@ -474,7 +536,7 @@ function getFace(body: Shape3D, ref: FaceRef): Face {
 function getPlacements(
   state: KernelState,
   feature: FeatureOf<'pattern'>,
-): ((solid: Shape3D) => Shape3D)[] {
+): Move[] {
   const { angle, count, layout, spacing } = feature;
   const { normal, origin } = getPatternAxis(state, feature);
   // The last copy of a full turn would be on the original
@@ -482,10 +544,13 @@ function getPlacements(
 
   return Array.from(
     { length: count - 1 },
-    (_, index) => (solid) =>
-      layout === 'row'
-        ? solid.translate(add([0, 0, 0], normal, spacing * (index + 1)))
-        : solid.rotate(step * (index + 1), origin, normal),
+    (_, index): Move =>
+      (shape) =>
+        layout === 'row'
+          ? shape
+              .clone()
+              .translate(add([0, 0, 0], normal, spacing * (index + 1)))
+          : shape.clone().rotate(step * (index + 1), origin, normal),
   );
 }
 
@@ -546,22 +611,24 @@ function isValid({ wrapped }: Shape3D): boolean {
 }
 
 /** Moves a body, with what can still be repeated on it. */
-function moveBody(
-  state: KernelState,
-  bodyId: string,
-  move: (shape: Shape3D) => Shape3D,
-): KernelState {
+function moveBody(state: KernelState, bodyId: string, move: Move): KernelState {
+  const moveTool = (tool: Tool): Tool => ({
+    ...tool,
+    roundings: tool.roundings.map((rounding) =>
+      rounding.bodyId === bodyId
+        ? { ...rounding, edges: rounding.edges.map((edge) => move(edge)) }
+        : rounding,
+    ),
+    solids:
+      tool.operation !== 'new' && tool.targetId === bodyId
+        ? tool.solids.map((solid) => move(solid))
+        : tool.solids,
+  });
+
   return {
     ...state,
     bodies: new Map(state.bodies).set(bodyId, move(getBody(state, bodyId))),
-    tools: new Map(
-      [...state.tools].map(([id, tool]) => [
-        id,
-        tool.operation !== 'new' && tool.targetId === bodyId
-          ? { ...tool, solids: tool.solids.map(move) }
-          : tool,
-      ]),
-    ),
+    tools: new Map([...state.tools].map(([id, tool]) => [id, moveTool(tool)])),
   };
 }
 
@@ -582,38 +649,20 @@ function resolvePlane(
 }
 
 function roundEdges(
-  state: KernelState,
-  { edges, size, type }: FeatureOf<'chamfer' | 'fillet'>,
-): KernelState {
-  const bodies = new Map(state.bodies);
+  bodies: KernelState['bodies'],
+  { bodyId, edges, size, type }: Rounding,
+): KernelState['bodies'] {
+  const hashCodes = new Set(edges.map(({ hashCode }) => hashCode));
+  const result = bodies
+    .get(bodyId)!
+    [type](({ hashCode }) => (hashCodes.has(hashCode) ? size : null));
 
-  for (const [bodyId, refs] of Map.groupBy(edges, (ref) => ref.bodyId)) {
-    const body = getBody(state, bodyId);
-    const mesh = meshShape(body);
-    const hashCodes = new Set(
-      refs.map((ref) => {
-        const edge = resolveEdge(ref, mesh);
-
-        if (!edge) {
-          throw new FeatureError(
-            'An edge it uses no longer exists. Edit it to pick the edges again.',
-          );
-        }
-        return edge.hashCode;
-      }),
-    );
-    const result = body[type](({ hashCode }) =>
-      hashCodes.has(hashCode) ? size : null,
-    );
-
-    if (!isValid(result)) {
-      result.delete();
-      // Explained like any other failure of the kernel
-      throw new Error('The result is not a valid solid.');
-    }
-    bodies.set(bodyId, result);
+  if (!isValid(result)) {
+    result.delete();
+    // Explained like any other failure of the kernel
+    throw new Error('The result is not a valid solid.');
   }
-  return { ...state, bodies };
+  return new Map(bodies).set(bodyId, result);
 }
 
 function runBoolean(

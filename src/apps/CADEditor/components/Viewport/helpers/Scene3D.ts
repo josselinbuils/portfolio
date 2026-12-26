@@ -93,7 +93,7 @@ export type Highlight = {
 
 /**
  * Everything can be measured, even the ends of the edges. A body is assembled by
- * its faces and its closed edges.
+ * its faces and its closed edges. Only the flat faces are picked as such.
  */
 export type PickFilter =
   'all' | 'body' | 'edge' | 'face' | 'measure' | 'plane' | 'profile' | 'seat';
@@ -463,13 +463,14 @@ export class Scene3D {
     if (faceHit && filter !== 'edge' && (!isFilled || filter === 'body')) {
       const { body } = faceHit.object;
 
-      return filter === 'body'
-        ? { bodyId: body.id, kind: 'body' }
-        : {
-            bodyId: body.id,
-            index: findGroup(body.faces, faceHit.faceIndex! * 3),
-            kind: 'face',
-          };
+      if (filter === 'body') {
+        return { bodyId: body.id, kind: 'body' };
+      }
+      const index = findGroup(body.faces, faceHit.faceIndex! * 3);
+
+      if (filter !== 'face' || body.faces[index].normal) {
+        return { bodyId: body.id, index, kind: 'face' };
+      }
     }
   }
 
