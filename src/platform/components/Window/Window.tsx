@@ -375,25 +375,20 @@ export class Window extends Component<WindowProps, WindowState> {
     if (downEvent.button !== MouseButton.Left) {
       return;
     }
-    let { state } = this;
-
     downEvent.preventDefault();
 
-    if (state.maximized) {
+    if (this.state.maximized) {
       return;
     }
 
     const startSize = this.getSize();
 
+    // Before any move, as the content could catch the first ones
+    this.setState({ resizing: true });
+
     const moveHandler = (moveEvent: MouseEvent) => {
       const width = startSize.width + moveEvent.clientX - downEvent.clientX;
       const height = startSize.height + moveEvent.clientY - downEvent.clientY;
-      ({ state } = this); // State reference will change if not yet frozen
-
-      if (!state.resizing) {
-        this.setState({ resizing: true });
-        return;
-      }
 
       this.setSize(width, height);
     };

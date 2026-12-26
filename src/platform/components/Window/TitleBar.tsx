@@ -48,8 +48,11 @@ export const TitleBar: FunctionComponent<TitleBarProps> = ({
 
   return (
     <header className={cn(classes.titleBar, toolbarClassName, className)}>
+      {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- It is a toolbar */}
       <div
         className={cn(classes.buttons, { [classes.frozen]: frozen })}
+        // The content keeps the focus
+        onMouseDown={(event) => event.preventDefault()}
         {...otherToolbarProps}
       >
         <button
