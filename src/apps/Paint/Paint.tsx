@@ -27,6 +27,7 @@ import { isBlank } from './helpers/isBlank';
 import { isTyping } from './helpers/isTyping';
 import { loadImage } from './helpers/loadImage';
 import { boundView, type View, zoomView } from './helpers/view';
+import { useStoredImage } from './hooks/useStoredImage';
 import classes from './Paint.module.css';
 import { ObjectPanel } from './tools/object/components/ObjectPanel/ObjectPanel';
 import { ObjectPoints } from './tools/object/components/ObjectPoints/ObjectPoints';
@@ -82,6 +83,9 @@ export const Paint: WindowComponent = ({
     width: CANVAS_WIDTH,
   });
   const [view, setView] = useState<View>(INITIAL_VIEW);
+  const [firstImage, setFirstImage] = useState<'blank' | 'loading' | 'stored'>(
+    'loading',
+  );
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
   const mainRef = useRef<HTMLCanvasElement>(null);
@@ -104,10 +108,12 @@ export const Paint: WindowComponent = ({
   );
   const isSelecting = toolDescriptor.dragsSelection ?? false;
   const isUntouched =
+    firstImage !== 'stored' &&
     undoRedoState.undoStack.length + undoRedoState.redoStack.length === 0;
   const isWand = currentTool === 'object';
 
-  useEffect(() => {
+  // Draws before the canvas is shown with its new size
+  useLayoutEffect(() => {
     if (!mainRef.current) {
       return;
     }
@@ -118,6 +124,7 @@ export const Paint: WindowComponent = ({
     if (pendingImageRef.current instanceof ImageData) {
       context.putImageData(pendingImageRef.current, 0, 0);
     } else if (pendingImageRef.current) {
+      context.clearRect(0, 0, canvasSize.width, canvasSize.height);
       context.drawImage(pendingImageRef.current, 0, 0);
     } else {
       context.fillStyle = '#ffffff';
@@ -135,6 +142,14 @@ export const Paint: WindowComponent = ({
     },
     [resetToolRef],
   );
+
+  // After the effect above, since a tool can still draw when it is reset
+  const handleImageChange = useStoredImage(mainRef, (image) => {
+    if (image && isUntouched && viewportRef.current) {
+      showImage(image, image.naturalHeight, image.naturalWidth);
+    }
+    setFirstImage(image ? 'stored' : 'blank');
+  });
 
   // The window can still change size once open, as when it starts maximised
   useLayoutEffect(() => {
@@ -160,6 +175,7 @@ export const Paint: WindowComponent = ({
     );
 
     revisionRef.current = {};
+    handleImageChange();
 
     // A tool can hold this function through several renders
     setUndoRedoState(({ undoStack }) => ({
@@ -173,6 +189,8 @@ export const Paint: WindowComponent = ({
 
   function restore(imageData: ImageData) {
     const { height, width } = imageData;
+
+    handleImageChange();
 
     if (height !== canvasSize.height || width !== canvasSize.width) {
       showImage(imageData, height, width);
@@ -654,6 +672,7 @@ export const Paint: WindowComponent = ({
               '--zoom': view.zoom,
               height: canvasSize.height * view.zoom,
               transform: `translate(${view.x}px, ${view.y}px)`,
+              visibility: firstImage === 'loading' ? 'hidden' : undefined,
               width: canvasSize.width * view.zoom,
             }}
           >
