@@ -9,10 +9,7 @@
 }
 
 .caret {
-  position: absolute;
-  top: 0;
-  width: 1.1ch;
-  height: 100%;
+  padding: 0.3rem 0;
   background: #4d4d4d;
 }
 
@@ -33,8 +30,6 @@
 }
 
 .userInput {
-  position: relative;
-
   div + & {
     margin-top: 0.2rem;
   }

@@ -5,11 +5,12 @@ import { Window } from '@/platform/components/Window/Window';
 import { type WindowComponent } from '@/platform/components/Window/WindowComponent';
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
 import { useList } from '@/platform/hooks/useList';
+import { isMacOs } from '@/platform/utils/keys';
 
 import { About } from './executors/About/About';
 import { type AsyncExecutor, isAsyncExecutor } from './executors/AsyncExecutor';
 import { BashError } from './executors/BashError/BashError';
-import { Command, PREFIX_SIZE_CH } from './executors/Command/Command';
+import { Command } from './executors/Command/Command';
 import { type Executor } from './executors/Executor';
 import { UserQuery } from './executors/UserQuery';
 import classes from './Terminal.module.css';
@@ -48,6 +49,9 @@ const Terminal: WindowComponent = ({
   const [commandIndex, setCommandIndex] = useState(commands.length);
   const [executions, executionManager] = useList<Execution>(initialExecutions);
   const [userInput, setUserInput] = useState('');
+  const completionRef = useRef<{ index: number; input: string } | undefined>(
+    undefined,
+  );
   const executorIdRef = useRef(initialExecutions.length - 1);
   const terminalRef = useRef<HTMLDivElement>(null);
   const lastExec = executions.at(-1);
@@ -59,6 +63,18 @@ const Terminal: WindowComponent = ({
       '*': (event) => {
         if (waiting && !query) {
           return false;
+        }
+
+        if (
+          !userInput &&
+          [' ', 'Enter'].includes(event.key) &&
+          (event.target as Element).closest('a, button')
+        ) {
+          return false;
+        }
+
+        if (event.key !== 'Tab') {
+          completionRef.current = undefined;
         }
 
         if (event.key.length === 1) {
@@ -76,7 +92,13 @@ const Terminal: WindowComponent = ({
           return false;
         }
       },
-      'Control+C': cancel,
+      'Control+C': () => {
+        // Copies, where it is the shortcut for it
+        if (!isMacOs() && getSelection()?.toString()) {
+          return false;
+        }
+        void cancel();
+      },
       'CtrlCmd+K': () => {
         if (waiting && !query) {
           return false;
@@ -95,6 +117,7 @@ const Terminal: WindowComponent = ({
     });
 
     observer.observe(terminal, {
+      characterData: true,
       childList: true,
       subtree: true,
     });
@@ -123,6 +146,22 @@ const Terminal: WindowComponent = ({
       setUserInput('');
       setCaretIndex(0);
       await loadExecutor(Command, [userInput]);
+    }
+  }
+
+  /** Each call in a row gives the next match of what was typed. */
+  async function complete(): Promise<void> {
+    const { index, input } = completionRef.current ?? {
+      index: 0,
+      input: userInput,
+    };
+    const matches = await suggest(input);
+
+    if (matches.length > 0) {
+      const match = matches[index % matches.length];
+      completionRef.current = { index: index + 1, input };
+      setUserInput(match);
+      setCaretIndex(match.length);
     }
   }
 
@@ -189,16 +228,6 @@ const Terminal: WindowComponent = ({
 
   function formatAnswer(str: string, hide: boolean): string {
     return hide ? str.replace(/./g, '*') : str;
-  }
-
-  function getCaretOffset(): number {
-    if (!waiting) {
-      return PREFIX_SIZE_CH + caretIndex;
-    }
-    if (query) {
-      return query.str.length + caretIndex + 1;
-    }
-    return 0;
   }
 
   async function loadExecutor(
@@ -284,46 +313,46 @@ const Terminal: WindowComponent = ({
 
       case 'Tab':
         if (!query && userInput.length > 0) {
-          void suggest(userInput).then((suggestedUserInput) => {
-            if (suggestedUserInput !== undefined) {
-              setUserInput(suggestedUserInput);
-              setCaretIndex(suggestedUserInput.length);
-            }
-          });
+          void complete();
         } else {
           return false;
         }
+        break;
+
+      default:
+        return false;
     }
   }
 
-  async function suggest(str: string): Promise<string | undefined> {
-    // Removes unnecessary spaces
-    const cleanStr = str.split(' ').filter(Boolean).join(' ');
-    const args = cleanStr.split(' ');
-    const command = args[0];
+  async function suggest(str: string): Promise<string[]> {
+    const args = str.trimStart().split(/ +/);
+    const [command, arg] = args;
 
-    if (!command) {
-      return undefined;
+    if (args.length === 1) {
+      return ['clear', ...Object.keys(executors)]
+        .sort()
+        .filter((name) => name.startsWith(command.toLowerCase()));
     }
 
-    if ('clear'.startsWith(command)) {
-      return 'clear';
+    if (!Object.hasOwn(executors, command) || args.length > 2) {
+      return [];
     }
 
-    if (!Object.hasOwn(executors, command) && args.length === 1) {
-      return Object.keys(executors).find((c) => c.startsWith(command));
-    }
+    const { getSuggestions } = await executors[command]();
 
-    if (Object.hasOwn(executors, command) && args.length === 2) {
-      const executor = await executors[command]();
-      const suggestedArg = executor.suggest?.(args[1]);
-
-      if (suggestedArg !== undefined) {
-        return `${command} ${suggestedArg}`;
-      }
-    }
-    return undefined;
+    return (getSuggestions?.() ?? [])
+      .filter((suggestion) => suggestion.startsWith(arg.toLowerCase()))
+      .map((suggestion) => `${command} ${suggestion}`);
   }
+
+  const input = formatAnswer(userInput, query?.hideAnswer === true);
+  const editedInput = (
+    <>
+      {input.slice(0, caretIndex)}
+      <span className={classes.caret}>{input[caretIndex] ?? '\u00A0'}</span>
+      {input.slice(caretIndex + 1)}
+    </>
+  );
 
   return (
     <Window
@@ -337,46 +366,37 @@ const Terminal: WindowComponent = ({
       {...injectedWindowProps}
     >
       <div className={classes.terminal} ref={terminalRef}>
-        {executions.map(
-          ({
-            args,
-            executor: ExecutorComponent,
-            id,
-            inProgress,
-            queryUserHandler,
-            releaseHandler,
-          }) =>
-            isAsyncExecutor(ExecutorComponent) ? (
-              <ExecutorComponent
-                alive={inProgress as boolean}
-                args={args}
-                key={id}
-                onQueryUser={queryUserHandler as () => void}
-                onRelease={releaseHandler as () => void}
-                userInput={userInput}
-              />
-            ) : (
-              <ExecutorComponent args={args} key={id} />
-            ),
-        )}
+        <div role="log">
+          {executions.map(
+            ({
+              args,
+              executor: ExecutorComponent,
+              id,
+              inProgress,
+              queryUserHandler,
+              releaseHandler,
+            }) =>
+              isAsyncExecutor(ExecutorComponent) ? (
+                <ExecutorComponent
+                  alive={inProgress as boolean}
+                  args={args}
+                  key={id}
+                  onQueryUser={queryUserHandler as () => void}
+                  onRelease={releaseHandler as () => void}
+                  userInput={userInput}
+                />
+              ) : (
+                <ExecutorComponent args={args} key={id} />
+              ),
+          )}
+        </div>
         <noscript className={classes.error}>
           ✘ failed to run command bin/zsh: JavaScript disabled
         </noscript>
         <div className={classes.userInput}>
-          {!waiting && <Command args={[userInput]} />}
-          {query && (
-            <UserQuery
-              args={[query.str, formatAnswer(userInput, query.hideAnswer)]}
-            />
-          )}
-          <span
-            className={classes.caret}
-            style={{
-              left: `${getCaretOffset()}ch`,
-            }}
-          >
-            {userInput.slice(caretIndex, caretIndex + 1)}
-          </span>
+          {!waiting && <Command args={[]}>{editedInput}</Command>}
+          {query && <UserQuery args={[query.str]}>{editedInput}</UserQuery>}
+          {waiting && !query && editedInput}
         </div>
       </div>
     </Window>

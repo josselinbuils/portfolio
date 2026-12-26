@@ -15,6 +15,10 @@ export function getKeyFromEvent({
   return eventKeyStr;
 }
 
+export function isMacOs(): boolean {
+  return navigator.platform.startsWith('Mac');
+}
+
 export function makeKeysHumanReadable(input: string): string {
   let humanReadableInput = input.replace(/Control/g, 'Ctrl');
 
@@ -26,8 +30,4 @@ export function makeKeysHumanReadable(input: string): string {
 
 export function normaliseKeys(input: string): string {
   return input.replace(/CtrlCmd/g, isMacOs() ? 'Meta' : 'Control');
-}
-
-function isMacOs() {
-  return navigator.platform.startsWith('Mac');
 }

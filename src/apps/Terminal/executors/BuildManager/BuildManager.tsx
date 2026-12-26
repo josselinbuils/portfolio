@@ -256,5 +256,4 @@ export const BuildManager: AsyncExecutor = ({
 
 BuildManager.async = true;
 
-BuildManager.suggest = (arg: string): string | undefined =>
-  COMMANDS.find((command) => command.startsWith(arg));
+BuildManager.getSuggestions = () => [...COMMANDS];

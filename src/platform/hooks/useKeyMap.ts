@@ -9,7 +9,8 @@ const priorities = [] as number[];
  * Allows listening keyboard events.
  */
 export function useKeyMap(
-  // A handler can return false to keep the default behaviour of the event
+  // A handler can return false to keep the default behaviour of the event. The
+  // one of * takes the keys that no other handler has.
   keyMap: Record<string, (event: KeyboardEvent) => unknown>,
   active = true,
   priority = 1,
@@ -34,19 +35,13 @@ export function useKeyMap(
 
       const eventKeyStr = getKeyFromEvent(event);
 
-      for (const [keyStr, handler] of Object.entries(keyMap)) {
-        const isTarget =
-          keyStr === '*' ||
-          normaliseKeys(keyStr)
-            .split(',')
-            .some((subKeyStr) => subKeyStr === eventKeyStr);
+      const keyStr =
+        Object.keys(keyMap).find((keys) =>
+          normaliseKeys(keys).split(',').includes(eventKeyStr),
+        ) ?? '*';
 
-        if (isTarget) {
-          if (handler(event) !== false) {
-            event.preventDefault();
-          }
-          break;
-        }
+      if (Object.hasOwn(keyMap, keyStr) && keyMap[keyStr](event) !== false) {
+        event.preventDefault();
       }
     },
     active,

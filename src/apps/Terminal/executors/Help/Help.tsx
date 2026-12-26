@@ -2,6 +2,7 @@ import { type Executor } from '../Executor';
 import classes from './Help.module.css';
 
 const commands = [
+  ['about', 'who I am'],
   ['bm', 'build manager'],
   ['clear', 'clear the terminal'],
   ['open', 'open an application'],

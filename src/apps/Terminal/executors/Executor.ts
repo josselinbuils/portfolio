@@ -1,7 +1,7 @@
 import { type FunctionComponent } from 'preact';
 
 export type Executor = FunctionComponent<ExecutorProps> & {
-  suggest?: (arg: string) => string | undefined;
+  getSuggestions?: () => string[];
 };
 
 export type ExecutorProps = {

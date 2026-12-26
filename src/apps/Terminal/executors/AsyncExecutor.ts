@@ -6,7 +6,7 @@ export type AsyncExecutor = FunctionComponent<
   AsyncExecutorProps & ExecutorProps
 > & {
   async: boolean;
-  suggest?: (arg: string) => string | undefined;
+  getSuggestions?: () => string[];
 };
 
 type AsyncExecutorProps = {
