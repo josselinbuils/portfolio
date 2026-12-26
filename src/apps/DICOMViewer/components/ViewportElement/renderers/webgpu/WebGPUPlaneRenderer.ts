@@ -111,7 +111,7 @@ export class WebGPUPlaneRenderer implements Renderer {
       return;
     }
 
-    const { dataset, height, width, windowWidth } = viewport;
+    const { dataset, height, pixelRatio, width, windowWidth } = viewport;
 
     this.resources.pixelDataTexture ??= this.createTexture(dataset);
 
@@ -136,8 +136,9 @@ export class WebGPUPlaneRenderer implements Renderer {
 
     const { firstVoxelCenter, orientation, voxelSpacing } = dataset.volume!;
 
-    xAxis = V(xAxis).scale(displayWidth / imageWidth);
-    yAxis = V(yAxis).scale(displayHeight / imageHeight);
+    // For a pixel of the canvas
+    xAxis = V(xAxis).scale(displayWidth / imageWidth / pixelRatio);
+    yAxis = V(yAxis).scale(displayHeight / imageHeight / pixelRatio);
 
     // Convert dst pixel coordinates to clip space coordinates
     const clipX = (imageX0 / width) * 2 - 1;

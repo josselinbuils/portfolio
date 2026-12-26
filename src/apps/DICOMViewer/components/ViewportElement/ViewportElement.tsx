@@ -41,6 +41,7 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
   const canvasElementRef = useRef<HTMLCanvasElement>(null);
   const wheelDeltaRef = useRef(0);
   const [deviceLossCount, setDeviceLossCount] = useState(0);
+  const [pixelRatio, setPixelRatio] = useState(window.devicePixelRatio);
   const [viewportWidth, viewportHeight] = useElementSize(canvasElementRef);
   // The renderer is kept while the window is minimized
   const [isStarted, setIsStarted] = useState(false);
@@ -100,6 +101,9 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
       });
 
     const render = async () => {
+      // Changes with the zoom of the browser, and with the screen of the window
+      setPixelRatio(window.devicePixelRatio);
+
       if (
         canvasElementRef.current &&
         renderer &&
@@ -196,8 +200,9 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
   useLayoutEffect(() => {
     // oxlint-disable-next-line react-hooks/immutability
     viewport.height = viewportHeight;
+    viewport.pixelRatio = pixelRatio;
     viewport.width = viewportWidth;
-  }, [viewport, viewportHeight, viewportWidth]);
+  }, [pixelRatio, viewport, viewportHeight, viewportWidth]);
 
   const pointerDownListener = (downEvent: PointerEvent) => {
     const tool = tools?.[downEvent.button];
@@ -251,12 +256,12 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
   return (
     <div className={cn(classes.viewport, className)}>
       <canvas
-        height={viewportHeight}
+        height={Math.round(viewportHeight * pixelRatio)}
         onContextMenu={() => false}
         onPointerDown={pointerDownListener}
         onWheel={tools && wheelListener}
         ref={canvasElementRef}
-        width={viewportWidth}
+        width={Math.round(viewportWidth * pixelRatio)}
       />
       {tools && progress !== undefined && (
         <ProgressRing className={classes.progressRing} progress={progress} />

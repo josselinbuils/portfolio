@@ -16,9 +16,11 @@ import { type VolumeBindings } from './helpers/VolumeShaders';
 
 /** Beyond, a slow GPU would freeze the page, or be reset by the system. */
 const BAND_BUDGET_MS = 24;
-const FRAME_BUDGET_MS = 14;
+/** Leaves the browser the time to show the image, at 60 images per second. */
+const FRAME_BUDGET_MS = 10.5;
 /** To the right of the camera, above it and behind it. */
 const LIGHT_POSITION = [-0.75, 0.75, 0.6];
+/** In pixels per CSS pixel. */
 const MIN_SCALE = 0.35;
 /** Part of the image that is drawn first, to measure the speed of the GPU. */
 const TEST_BAND_COUNT = 8;
@@ -95,7 +97,7 @@ export class WebGPUVolumeRenderer implements Renderer {
     await Promise.all([
       shaders.loadPipelines('bgra8unorm', ['present']),
       shaders.loadPipelines('r8unorm', ['downsample', 'opacity']),
-      shaders.loadPipelines('rgba32float', [entryPoint]),
+      shaders.loadPipelines('rgba16float', [entryPoint]),
     ]);
 
     this.uniforms = shaders.createUniforms();
@@ -127,12 +129,12 @@ export class WebGPUVolumeRenderer implements Renderer {
     }
 
     if (this.hasChanged || this.scale < 1) {
-      this.scale = this.hasChanged ? this.getMovingScale() : 1;
+      this.scale = this.hasChanged ? this.getMovingScale(viewport) : 1;
       this.hasChanged = false;
       this.band = 0;
       this.drawingTime = 0;
       this.sample = 0;
-      this.resizeImages(viewport);
+      this.resizeImages();
     }
 
     do {
@@ -153,7 +155,8 @@ export class WebGPUVolumeRenderer implements Renderer {
     viewport: Viewport,
     view: VolumeView,
   ): Float32Array<ArrayBuffer> {
-    const { camera, dataset, depth, height, width } = viewport;
+    const { camera, dataset, depth } = viewport;
+    const { height, width } = this.images[0];
     const volume = dataset.volume!;
     const { dimensionsVoxels, firstVoxelCenter, orientation } = volume;
     const { scale: volumeScale, vessels } = this.volume!;
@@ -211,8 +214,8 @@ export class WebGPUVolumeRenderer implements Renderer {
   ): Promise<number> {
     const { shaders, ...textures } = this.volume!;
     const { queue } = this.device!;
-    const width = Math.floor(viewport.width * this.scale);
-    const height = Math.floor(viewport.height * this.scale);
+    const width = Math.floor(this.images[0].width * this.scale);
+    const height = Math.floor(this.images[0].height * this.scale);
     const firstLine = Math.round((height * band) / bandCount);
     const lastLine = Math.round((height * (band + 1)) / bandCount);
     const endSample = this.sample + sampleCount;
@@ -271,7 +274,7 @@ export class WebGPUVolumeRenderer implements Renderer {
         this.context.getCurrentTexture(),
         this.images[(endSample - 1) % 2],
       );
-      pass.draw(3);
+      pass.draw(3, 1, 0, endSample - 1);
       pass.end();
     }
 
@@ -309,11 +312,12 @@ export class WebGPUVolumeRenderer implements Renderer {
     }
   }
 
-  private getMovingScale(): number {
+  private getMovingScale({ pixelRatio }: Viewport): number {
     const { sampleTime = 0 } = this;
-    return sampleTime > FRAME_BUDGET_MS
-      ? Math.max(MIN_SCALE, Math.sqrt(FRAME_BUDGET_MS / sampleTime))
-      : 1;
+    return Math.max(
+      MIN_SCALE / pixelRatio,
+      Math.min(Math.sqrt(FRAME_BUDGET_MS / sampleTime), 1),
+    );
   }
 
   /** Draws as many samples as possible before the given time, or a part of one. */
@@ -369,14 +373,16 @@ export class WebGPUVolumeRenderer implements Renderer {
     }
   }
 
-  private resizeImages({ height, width }: Viewport): void {
+  private resizeImages(): void {
+    const { height, width } = this.canvas;
+
     if (this.images[0]?.width === width && this.images[0].height === height) {
       return;
     }
     this.images.forEach((image) => image.destroy());
     this.images = [0, 1].map(() =>
       this.device!.createTexture({
-        format: 'rgba32float',
+        format: 'rgba16float',
         size: [width, height],
         usage:
           GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,

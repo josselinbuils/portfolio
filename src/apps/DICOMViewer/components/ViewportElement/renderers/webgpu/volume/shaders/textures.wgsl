@@ -53,17 +53,14 @@ fn opacity(input: VertexOutput) -> @location(0) vec4f {
 
 @fragment
 fn present(input: VertexOutput) -> @location(0) vec4f {
-  // 32-bit float textures cannot be filtered everywhere
-  let last = floor(U.outputSize * U.scale) - 1.0;
-  let coordinates = input.position.xy * U.scale - 0.5;
-  let i = floor(coordinates);
-  let f = coordinates - i;
+  let limit = floor(U.outputSize * U.scale) - 0.5;
+  // The neighbours hide the noise of the first samples
+  let spread = 0.5 / (f32(input.index) + 1.0);
   var color = vec3f(0.0);
   for (var k = 0; k < 4; k++) {
-    let corner = vec2f(f32(k & 1), f32(k >> 1));
-    let w = mix(1.0 - f, f, corner);
-    let texel = vec2i(clamp(i + corner, vec2f(0.0), last));
-    color += textureLoad(previousTexture, texel, 0).rgb * w.x * w.y;
+    let offset = (vec2f(f32(k & 1), f32(k >> 1)) * 2.0 - 1.0) * spread;
+    let p = clamp(input.position.xy * U.scale + offset, vec2f(0.5), limit);
+    color += textureSampleLevel(previousTexture, linearSampler, p / U.outputSize, 0.0).rgb / 4.0;
   }
 
   if (U.exposure > 0.0) {

@@ -25,8 +25,9 @@ export class Viewport extends Renderable implements CoordinateSpace {
   declare camera: Camera;
   declare dataset: Dataset;
   depth = 0; // See DEPTHS
-  height = 0;
+  height = 0; // In CSS pixels, like the width
   lutComponents?: LUTComponent[] = undefined; // Value needed to be decorated by Renderable
+  pixelRatio = 1; // Pixels of the canvas per CSS pixel
   declare point?: number[]; // See getPoint()
   declare viewType: ViewType;
   width = 0;

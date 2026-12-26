@@ -35,6 +35,7 @@ export const GraphPreview: FunctionComponent<GraphPreviewProps> = ({
   const [hoveredLUTComponentID, setHoveredLUTComponentID] = useState<string>();
   const canvasElementRef = useRef<HTMLCanvasElement>(null);
   const [canvasWidth, canvasHeight] = useElementSize(canvasElementRef);
+  const pixelRatio = window.devicePixelRatio;
   const previewWidth =
     canvasWidth - LEFT_OFFSET - GRAPH_LINE_OFFSET - RIGHT_OFFSET;
   const previewHeight =
@@ -72,6 +73,7 @@ export const GraphPreview: FunctionComponent<GraphPreviewProps> = ({
     }
 
     if (context !== null) {
+      context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
       context.clearRect(0, 0, canvasWidth, canvasHeight);
 
       scaleLUTComponents(lutComponents, previewWidth).forEach(
@@ -140,6 +142,7 @@ export const GraphPreview: FunctionComponent<GraphPreviewProps> = ({
     canvasWidth,
     hoveredLUTComponentID,
     lutComponents,
+    pixelRatio,
     previewHeight,
     previewWidth,
   ]);
@@ -191,12 +194,12 @@ export const GraphPreview: FunctionComponent<GraphPreviewProps> = ({
         },
         className,
       )}
-      height={canvasHeight}
+      height={Math.round(canvasHeight * pixelRatio)}
       onMouseDown={handleMouseDown}
       onMouseLeave={() => setHoveredLUTComponentID(undefined)}
       onMouseMove={handleMouseMove}
       ref={canvasElementRef}
-      width={canvasWidth}
+      width={Math.round(canvasWidth * pixelRatio)}
     />
   );
 };

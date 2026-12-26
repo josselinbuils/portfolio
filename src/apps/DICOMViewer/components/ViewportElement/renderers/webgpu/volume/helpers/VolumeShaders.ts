@@ -38,7 +38,7 @@ export class VolumeShaders {
         texture3D,
         texture3D,
         texture3D,
-        { texture: { sampleType: 'unfilterable-float' as const } },
+        { texture: {} },
       ].map((entry, binding) => ({
         ...entry,
         binding,
@@ -62,7 +62,7 @@ export class VolumeShaders {
     });
     this.emptyImage = device
       .createTexture({
-        format: 'rgba32float',
+        format: 'rgba16float',
         size: [1, 1],
         usage: GPUTextureUsage.TEXTURE_BINDING,
       })
