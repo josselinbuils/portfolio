@@ -12,6 +12,7 @@
   display: flex;
   overflow-x: auto;
   overflow-y: hidden;
+  container-type: inline-size;
   align-items: center;
   flex-shrink: 0;
   min-height: 5rem;
@@ -159,6 +160,11 @@
   min-width: 3.8rem;
   white-space: nowrap;
   color: #555;
+
+  /* The slider and the ring around the pointer already tell it */
+  @container (max-width: 1160px) {
+    display: none;
+  }
 }
 
 .mouseIcon {
