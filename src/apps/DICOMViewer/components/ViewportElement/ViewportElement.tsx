@@ -32,6 +32,7 @@ export type ViewportElementProps = {
 type RendererClass = new (canvas: HTMLCanvasElement) => Renderer;
 
 export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
+  children,
   className,
   onError,
   onStatsUpdate,
@@ -254,18 +255,21 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
   };
 
   return (
-    <div className={cn(classes.viewport, className)}>
+    <div
+      className={cn(classes.viewport, className)}
+      onWheel={tools && wheelListener}
+    >
       <canvas
         height={Math.round(viewportHeight * pixelRatio)}
         onContextMenu={() => false}
         onPointerDown={pointerDownListener}
-        onWheel={tools && wheelListener}
         ref={canvasElementRef}
         width={Math.round(viewportWidth * pixelRatio)}
       />
       {tools && progress !== undefined && (
         <ProgressRing className={classes.progressRing} progress={progress} />
       )}
+      {children}
     </div>
   );
 };

@@ -6,6 +6,8 @@ const PAN_LIMIT = 0.02; // In heights of the viewport
 export type Slices = {
   count: number;
   index: number;
+  /** In mm. */
+  spacing: number;
 };
 
 /**
@@ -39,6 +41,7 @@ export function getSlices(viewport: Viewport): Slices {
   return {
     count,
     index: count > 1 ? Math.round((position / length) * (count - 1)) : 0,
+    spacing: count > 1 ? length / (count - 1) : Infinity,
   };
 }
 

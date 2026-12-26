@@ -2,6 +2,7 @@ import { type IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import { faAdjust } from '@fortawesome/free-solid-svg-icons/faAdjust';
 import { faArrowsAlt } from '@fortawesome/free-solid-svg-icons/faArrowsAlt';
 import { faArrowsUpDown } from '@fortawesome/free-solid-svg-icons/faArrowsUpDown';
+import { faRuler } from '@fortawesome/free-solid-svg-icons/faRuler';
 import { faSearch } from '@fortawesome/free-solid-svg-icons/faSearch';
 import { faSyncAlt } from '@fortawesome/free-solid-svg-icons/faSyncAlt';
 import { type FunctionComponent } from 'preact';
@@ -47,6 +48,13 @@ const TOOLS: {
     label: 'Contrast',
     shortcut: 'C',
     tool: 'windowing',
+  },
+  {
+    icon: faRuler,
+    isAvailable: (viewport) => !viewport.is3D(),
+    label: 'Measure',
+    shortcut: 'M',
+    tool: 'measure',
   },
   { icon: faArrowsAlt, label: 'Pan', shortcut: 'P', tool: 'pan' },
   { icon: faSearch, label: 'Zoom', shortcut: 'Z', tool: 'zoom' },

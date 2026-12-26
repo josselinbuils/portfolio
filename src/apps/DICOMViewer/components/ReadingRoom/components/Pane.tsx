@@ -14,10 +14,12 @@ import { ViewportElement } from '../../ViewportElement/ViewportElement';
 import { getTilt } from '../helpers/planes';
 import { createMoveTool, createTurnTool } from '../helpers/planeTools';
 import classes from '../ReadingRoom.module.css';
+import { Measures } from './Measures';
 import { PlaneLines } from './PlaneLines';
 import { SliceOverlay } from './SliceOverlay';
 
 export type PaneProps = {
+  active: boolean;
   onEnlarge: (() => void) | undefined;
   onError: (message: string) => void;
   onStatsUpdate: ((stats: ViewportStats) => void) | undefined;
@@ -28,6 +30,7 @@ export type PaneProps = {
 };
 
 export const Pane: FunctionComponent<PaneProps> = ({
+  active,
   onEnlarge,
   onError,
   onStatsUpdate,
@@ -57,7 +60,9 @@ export const Pane: FunctionComponent<PaneProps> = ({
         onStatsUpdate={onStatsUpdate}
         tools={isPlane ? tools.map((tool) => planeTools[tool] ?? tool) : tools}
         viewport={viewport}
-      />
+      >
+        {!viewport.is3D() && <Measures active={active} viewport={viewport} />}
+      </ViewportElement>
       {isPlane && <PlaneLines panes={panes} viewport={viewport} />}
       {isMain && !viewport.is3D() && (
         <SliceOverlay hasLetters={!isLinked} viewport={viewport} />

@@ -39,6 +39,7 @@ describe('slices', () => {
     expect(getSlices(createViewport('axial'))).toEqual({
       count: 41,
       index: 20,
+      spacing: 1,
     });
     expect(getSlices(createViewport('coronal')).count).toBe(4);
   });

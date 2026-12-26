@@ -1,5 +1,6 @@
 import { type MouseTool } from '../interfaces/MouseTool';
 import { type Viewport } from '../models/Viewport';
+import { startMeasure } from './tools/startMeasure';
 import { startPaging } from './tools/startPaging';
 import { startPan } from './tools/startPan';
 import { startRotate } from './tools/startRotate';
@@ -13,6 +14,7 @@ export type ToolStarter = (
 ) => (moveEvent: MouseEvent) => void;
 
 const starters: Record<MouseTool, ToolStarter> = {
+  measure: startMeasure,
   paging: startPaging,
   pan: startPan,
   rotate: startRotate,

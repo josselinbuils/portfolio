@@ -193,6 +193,59 @@
   }
 }
 
+.measure {
+  --plane-color: var(--dv-color);
+
+  &.selected {
+    --plane-color: var(--dv-accent);
+  }
+
+  > svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  line {
+    stroke: var(--plane-color);
+    stroke-width: 1.5;
+
+    /* Legible over the bones */
+    &:first-child {
+      pointer-events: stroke;
+      stroke: rgb(0 0 0 / 60%);
+      stroke-width: 5;
+    }
+  }
+
+  span {
+    border-width: 0.2rem;
+    background: none;
+    box-shadow:
+      0 0 0 0.1rem rgb(0 0 0 / 60%),
+      inset 0 0 0 0.1rem rgb(0 0 0 / 60%);
+  }
+
+  p {
+    position: absolute;
+    display: flex;
+    margin: 1.4rem 0 0;
+    pointer-events: auto;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    color: var(--plane-color);
+    border-radius: var(--radius-4);
+    background: var(--dv-surface);
+  }
+
+  button {
+    padding: 0.3rem 0.8rem;
+  }
+
+  button + button {
+    padding-left: 0;
+  }
+}
+
 .palette {
   position: absolute;
   bottom: 1rem;
@@ -200,6 +253,7 @@
 }
 
 .letter,
+.measure p,
 .pane header span,
 .scale,
 .sliceNumber,

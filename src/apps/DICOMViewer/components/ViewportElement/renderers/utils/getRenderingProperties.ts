@@ -83,7 +83,7 @@ export function getRenderingProperties(
 
   if (viewType === 'native') {
     const frame = dataset.findClosestFrame(camera.lookPoint);
-    const { columns, imageCenter, rows } = frame;
+    const { columns, imageCenter, pixelSpacing, rows } = frame;
     const lookPointViewport = changePointSpace(
       camera.lookPoint,
       dataset,
@@ -98,7 +98,8 @@ export function getRenderingProperties(
 
     imageWidth = columns;
     imageHeight = rows;
-    viewportSpaceImageWidth = columns * zoom;
+    viewportSpaceImageWidth =
+      (columns * zoom * pixelSpacing[0]) / pixelSpacing[1];
     viewportSpaceImageHeight = rows * zoom;
 
     viewportSpaceImageX0 =

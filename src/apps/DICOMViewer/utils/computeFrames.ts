@@ -74,7 +74,10 @@ function computeFrameGeometry(
   frame: DicomFrame,
   frameIndex: number,
 ): FrameGeometry {
-  let { imageOrientation, imagePosition, pixelSpacing, sliceLocation } = frame;
+  let { imageOrientation, imagePosition, sliceLocation } = frame;
+  // DICOM gives the spacing between the rows first
+  const [ySpacing, xSpacing] = frame.pixelSpacing ?? [1, 1];
+  const pixelSpacing = [xSpacing, ySpacing];
 
   if (imageOrientation === undefined) {
     imageOrientation = [
@@ -88,9 +91,6 @@ function computeFrameGeometry(
   }
   if (imagePosition === undefined) {
     imagePosition = [0.5, 0.5, sliceLocation];
-  }
-  if (pixelSpacing === undefined) {
-    pixelSpacing = [1, 1];
   }
 
   const { columns, rows } = frame;

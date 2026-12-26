@@ -1,6 +1,7 @@
 import { Subject } from '@josselinbuils/utils/Subject';
 
 import { type CoordinateSpace } from '../interfaces/CoordinateSpace';
+import { type Measure } from '../interfaces/Measure';
 import { computeFrames } from '../utils/computeFrames';
 import { computeSharedProperties } from '../utils/computeSharedProperties';
 import { computeVolume } from '../utils/computeVolume';
@@ -22,8 +23,11 @@ export class Dataset extends Model implements CoordinateSpace {
   declare last3DViewport?: Viewport;
   /** What the slices share, kept while a 3D view is open. */
   declare lastSliceProperties?: Partial<Viewport>;
+  measures: Measure[] = [];
   declare name: string;
   readonly onContrastUpdate = new Subject<void>();
+  readonly onMeasuresUpdate = new Subject<void>();
+  declare selectedMeasure?: Measure;
   declare volume?: Volume;
 
   // Shared properties (needed in both 2D/3D)
@@ -127,6 +131,22 @@ export class Dataset extends Model implements CoordinateSpace {
 
   getWorldOrigin(): number[] {
     return [0, 0, 0];
+  }
+
+  removeSelectedMeasure(): void {
+    this.measures = this.measures.filter(
+      (measure) => measure !== this.selectedMeasure,
+    );
+    this.selectMeasure(undefined);
+  }
+
+  /** Adds it when it is a new one. */
+  selectMeasure(measure: Measure | undefined): void {
+    if (measure !== undefined && !this.measures.includes(measure)) {
+      this.measures.push(measure);
+    }
+    this.selectedMeasure = measure;
+    this.onMeasuresUpdate.next();
   }
 
   setHasContrast(hasContrast: boolean): void {

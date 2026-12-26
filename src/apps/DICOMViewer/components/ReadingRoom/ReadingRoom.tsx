@@ -118,9 +118,17 @@ export const ReadingRoom: FunctionComponent<LayoutProps> = ({
           />
         )}
       </nav>
-      <main className={classes.view}>
+      <main
+        className={classes.view}
+        onPointerDown={({ target }) => {
+          if (target instanceof HTMLCanvasElement) {
+            dataset.selectMeasure(undefined);
+          }
+        }}
+      >
         {panes.map((pane) => (
           <Pane
+            active={active}
             key={pane === firstPane ? 'first' : pane.viewType}
             onEnlarge={
               pane === viewport ? undefined : () => onViewportChange(pane)

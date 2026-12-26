@@ -1,1 +1,2 @@
-export type MouseTool = 'paging' | 'pan' | 'rotate' | 'windowing' | 'zoom';
+export type MouseTool =
+  'measure' | 'paging' | 'pan' | 'rotate' | 'windowing' | 'zoom';
