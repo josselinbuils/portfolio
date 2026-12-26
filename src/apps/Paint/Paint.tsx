@@ -5,6 +5,7 @@ import { Window } from '@/platform/components/Window/Window';
 import { type WindowComponent } from '@/platform/components/Window/WindowComponent';
 import { useDynamicRef } from '@/platform/hooks/useDynamicRef';
 import { useElementSize } from '@/platform/hooks/useElementSize';
+import { useEventListener } from '@/platform/hooks/useEventListener';
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
 import { download } from '@/platform/utils/download';
 import { throttle } from '@/platform/utils/throttle';
@@ -22,7 +23,9 @@ import {
   ZOOM_TOLERANCE,
 } from './constants';
 import { getUndoMax } from './helpers/getUndoMax';
+import { isBlank } from './helpers/isBlank';
 import { isTyping } from './helpers/isTyping';
+import { loadImage } from './helpers/loadImage';
 import { boundView, type View, zoomView } from './helpers/view';
 import classes from './Paint.module.css';
 import { ObjectPanel } from './tools/object/components/ObjectPanel/ObjectPanel';
@@ -39,8 +42,10 @@ import { useObjectStore } from './tools/object/useObjectStore';
 import { Palette } from './tools/palette/components/Palette/Palette';
 import { useSelectionStore } from './tools/selection/useSelectionStore';
 import { clearSelection } from './tools/selection/utils/clearSelection';
+import { copyImage } from './tools/selection/utils/copyImage';
 import { cutSelectedArea } from './tools/selection/utils/cutSelectedArea';
 import { deleteSelection } from './tools/selection/utils/deleteSelection';
+import { pasteImage } from './tools/selection/utils/pasteImage';
 import { selectRect } from './tools/selection/utils/selectRect';
 import { type Tool, tools } from './tools/tools';
 import {
@@ -51,7 +56,10 @@ import {
 import { computeFitCanvasSize } from './utils/computeFitCanvasSize';
 import { computeFitZoom } from './utils/computeFitZoom';
 import { getCanvasContext } from './utils/getCanvasContext';
-import { getPositionInCanvas } from './utils/getPositionInCanvas';
+import {
+  getPositionInCanvas,
+  type Position,
+} from './utils/getPositionInCanvas';
 
 const INITIAL_VIEW: View = { x: 0, y: 0, zoom: 1 };
 
@@ -74,6 +82,7 @@ export const Paint: WindowComponent = ({
     width: CANVAS_WIDTH,
   });
   const [view, setView] = useState<View>(INITIAL_VIEW);
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
   const mainRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
@@ -243,30 +252,94 @@ export const Paint: WindowComponent = ({
     fileInputRef.current?.click();
   }
 
-  function handleImageFile(event: Event) {
+  async function handleImageFile(event: Event) {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
 
     // Lets the same file be opened again
     input.value = '';
 
-    if (!file) {
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    const img = new Image();
+    const image = file && (await readImage(file));
 
-    img.onload = () => {
-      replaceImage(img, img.naturalHeight, img.naturalWidth);
-      URL.revokeObjectURL(url);
-    };
-    img.onerror = () => {
+    if (image) {
+      replaceImage(image, image.naturalHeight, image.naturalWidth);
+    }
+  }
+
+  async function readImage(file: File): Promise<HTMLImageElement | undefined> {
+    try {
+      return await loadImage(file);
+    } catch {
       useObjectStore.setState({
         failure: { message: 'This file cannot be opened as an image.' },
       });
-      URL.revokeObjectURL(url);
-    };
-    img.src = url;
+    }
+  }
+
+  /** Adds an image around a point, or in place of a blank one that is smaller. */
+  async function insertImage(file: File, center: Position) {
+    const image = await readImage(file);
+
+    if (!image) {
+      return;
+    }
+    resetToolRef.current();
+
+    const data = createListenerData();
+    const { mainCanvas } = data;
+    const { naturalHeight, naturalWidth } = image;
+
+    if (
+      (naturalHeight > mainCanvas.height || naturalWidth > mainCanvas.width) &&
+      isBlank(mainCanvas)
+    ) {
+      replaceImage(image, naturalHeight, naturalWidth);
+      return;
+    }
+    if (!isSelecting) {
+      setCurrentTool('select');
+    }
+    pasteImage(image, center, data);
+  }
+
+  function acceptFiles(event: DragEvent) {
+    if (event.dataTransfer?.types.includes('Files')) {
+      event.preventDefault();
+      setIsDraggingFiles(true);
+    }
+  }
+
+  function handleDrop(event: DragEvent) {
+    const file = event.dataTransfer?.files[0];
+
+    setIsDraggingFiles(false);
+
+    if (file) {
+      event.preventDefault();
+      windowRef.current?.focus();
+      void insertImage(file, getPositionInCanvas(event, mainRef.current!));
+    }
+  }
+
+  function handlePaste(event: ClipboardEvent) {
+    if (isTyping(event)) {
+      return;
+    }
+    const file = event.clipboardData?.files[0];
+
+    event.preventDefault();
+
+    if (file) {
+      // In the middle of the window
+      void insertImage(file, {
+        x: canvasSize.width / 2 - view.x / view.zoom,
+        y: canvasSize.height / 2 - view.y / view.zoom,
+      });
+    } else {
+      useObjectStore.setState({
+        failure: { message: 'There is no image to paste.' },
+      });
+    }
   }
 
   /** Starts with a blank image when there is none. */
@@ -329,6 +402,10 @@ export const Paint: WindowComponent = ({
     if (image) {
       replaceImage(image, image.height, image.width);
     }
+  }
+
+  function deleteContent() {
+    (toolDescriptor.deleteContent ?? deleteSelection)(createListenerData());
   }
 
   function createListenerData(): ToolListenerData {
@@ -492,15 +569,25 @@ export const Paint: WindowComponent = ({
     };
   }, [moveViewRef]);
 
+  // Gives the image without the permission that the key would need
+  useEventListener('paste', handlePaste, active);
+
   useKeyMap(
     {
       // In a text field, these keys edit the text
-      'Backspace,Delete': (event) =>
-        !isTyping(event) &&
-        (toolDescriptor.deleteContent ?? deleteSelection)(createListenerData()),
+      'Backspace,Delete': (event) => !isTyping(event) && deleteContent(),
       'CtrlCmd+A': (event) =>
         !isTyping(event) && selectRect({ ...canvasSize, x: 0, y: 0 }),
+      'CtrlCmd+C': (event) =>
+        !isTyping(event) && copyImage(createListenerData()),
       'CtrlCmd+S': saveImage,
+      'CtrlCmd+X': (event) => {
+        if (isTyping(event)) {
+          return false;
+        }
+        void copyImage(createListenerData());
+        deleteContent();
+      },
       'CtrlCmd+Y,CtrlCmd+Shift+Z': (event) => !isTyping(event) && redo(),
       'CtrlCmd+Z': (event) => !isTyping(event) && undo(),
       Escape: resetTool,
@@ -536,7 +623,12 @@ export const Paint: WindowComponent = ({
       title="Paint"
       {...injectedWindowProps}
     >
-      <div className={classes.paint}>
+      <div
+        className={classes.paint}
+        onDragEnter={acceptFiles}
+        onDragOver={acceptFiles}
+        onDrop={handleDrop}
+      >
         <Toolbar
           canRedo={undoRedoState.redoStack.length > 0}
           canUndo={undoRedoState.undoStack.length > 0}
@@ -615,6 +707,14 @@ export const Paint: WindowComponent = ({
           style="position:absolute;width:0;height:0;opacity:0;pointer-events:none"
           type="file"
         />
+        {isDraggingFiles && (
+          <div
+            className={classes.dropZone}
+            onDragLeave={() => setIsDraggingFiles(false)}
+          >
+            Drop an image to add it
+          </div>
+        )}
       </div>
     </Window>
   );

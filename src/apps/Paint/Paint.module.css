@@ -1,9 +1,24 @@
 .paint {
+  position: relative;
   display: flex;
   overflow: hidden;
   flex-direction: column;
   height: 100%;
   user-select: none;
+}
+
+/* Covers the app, so that a drag only leaves it once out of the window */
+.dropZone {
+  font-family: var(--font-family), sans-serif;
+  font-size: 1.6rem;
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #1a1a1a;
+  border: 0.2rem dashed var(--primary-color);
+  background: rgb(255 255 255 / 75%);
 }
 
 /* ── Canvas viewport ───────────────────────────────────────────────────────── */

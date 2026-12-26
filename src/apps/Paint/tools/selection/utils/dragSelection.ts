@@ -4,9 +4,11 @@ import {
 } from '../../../types/ToolDescriptor';
 import { getCanvasContext } from '../../../utils/getCanvasContext';
 import { getPositionInCanvas } from '../../../utils/getPositionInCanvas';
-import { type Selection, useSelectionStore } from '../useSelectionStore';
+import { useSelectionStore } from '../useSelectionStore';
 import { clearSelection } from './clearSelection';
 import { deleteSelection } from './deleteSelection';
+import { dropPiece } from './dropPiece';
+import { getPiece } from './getPiece';
 import { toPath } from './toPath';
 
 const DRAG_THRESHOLD_PX = 4;
@@ -68,10 +70,7 @@ export function dragSelection(
     }
 
     drag ??= {
-      piece:
-        origin.dropped?.revision === getRevision()
-          ? origin.dropped.piece
-          : cutPiece(mainCanvas, origin),
+      piece: getPiece(data, origin),
       removal: removeContent().then((removed) =>
         removed ? getRevision() : undefined,
       ),
@@ -104,15 +103,7 @@ export function dragSelection(
 
     drawPiece();
 
-    if (revision === getRevision()) {
-      const { height, width, x, y } = moved;
-      const under = context.getImageData(x, y, width, height);
-
-      context.drawImage(piece, x, y);
-      moved = { ...moved, dropped: { piece, revision, under } };
-    } else {
-      moved = origin;
-    }
+    moved = revision === getRevision() ? dropPiece(data, piece, moved) : origin;
 
     // The user can have changed the selection while the hole was being made
     if (useSelectionStore.getState().selection?.outline === origin.outline) {
@@ -124,23 +115,4 @@ export function dragSelection(
   window.addEventListener('mouseup', onMouseUp);
 
   return true;
-}
-
-function cutPiece(
-  mainCanvas: HTMLCanvasElement,
-  selection: Selection,
-): HTMLCanvasElement {
-  const { height, outline, width, x, y } = selection;
-  const piece = document.createElement('canvas');
-
-  piece.height = height;
-  piece.width = width;
-
-  const context = getCanvasContext(piece);
-
-  context.fill(new Path2D(outline));
-  context.globalCompositeOperation = 'source-in';
-  context.drawImage(mainCanvas, -x, -y);
-
-  return piece;
 }

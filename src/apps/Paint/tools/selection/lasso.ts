@@ -10,6 +10,7 @@ import { getPositionInCanvas } from '../../utils/getPositionInCanvas';
 import { clearSelection } from './utils/clearSelection';
 import { dragSelection } from './utils/dragSelection';
 import { selectMask } from './utils/selectMask';
+import { toMask } from './utils/toMask';
 
 export const lassoDescriptor = {
   description: 'Lasso select',
@@ -93,14 +94,7 @@ function finalize(
     new Path2D(`M${points.map(({ x, y }) => `${x} ${y}`).join('L')}Z`),
   );
 
-  const { data } = offCtx.getImageData(0, 0, width, height);
-  const mask = new Uint8Array(width * height);
-
-  for (let i = 0; i < mask.length; i++) {
-    mask[i] = data[i * 4 + 3];
-  }
-
-  selectMask(mask, width);
+  selectMask(toMask(offscreen), width);
 }
 
 function handleLasso(event: MouseEvent, data: ToolListenerData): void {

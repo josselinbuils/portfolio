@@ -188,7 +188,7 @@ function getHint(isWand: boolean, hasSelection: boolean): string {
   }
   return hasSelection
     ? 'Drag it to move it.'
-    : 'Select a part of the image, then move it, cut it out or crop to it.';
+    : 'Select a part of the image, then move it, copy it, cut it out or crop to it.';
 }
 
 function toMB(bytes: number): number {
