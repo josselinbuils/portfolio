@@ -16,7 +16,13 @@
   border-right: 0.1rem solid var(--ce-border-tertiary);
   background: var(--ce-bg-tertiary);
 
-  & > * {
-    display: block;
-  }
+  overflow-wrap: break-word;
+}
+
+/* Same text as the code, so that a number is as high as its wrapped line */
+.text {
+  visibility: hidden;
+  min-height: var(--ce-line-height);
+  margin-top: calc(-1 * var(--ce-line-height));
+  text-align: left;
 }

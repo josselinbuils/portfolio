@@ -10,6 +10,7 @@ import {
 
 import { useTooltip } from '@/platform/components/Tooltip/useTooltip';
 import { useDynamicRef } from '@/platform/hooks/useDynamicRef';
+import { useElementSize } from '@/platform/hooks/useElementSize';
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
 import { cancelable } from '@/platform/utils/cancelable';
 
@@ -82,6 +83,8 @@ export const Editor: FunctionComponent<EditorProps> = ({
   const [textAreaElement, setTextAreaElement] =
     useState<HTMLTextAreaElement | null>(null);
   const cursorOffset = selection[0];
+  // Renders the line numbers again when the lines are wrapped elsewhere
+  useElementSize(codeElementRef);
   const {
     complete,
     hasCompletionItems,
