@@ -8,15 +8,19 @@ import classes from './ObjectPanel.module.css';
 
 export type ObjectPanelProps = {
   /** Otherwise, the panel only shows what the models do. */
+  isSelecting: boolean;
   isWand: boolean;
   onBlur: () => void;
+  onCrop: () => void;
   onCutOut: () => void;
   onErase: () => void;
 };
 
 export const ObjectPanel: FunctionComponent<ObjectPanelProps> = ({
+  isSelecting,
   isWand,
   onBlur,
+  onCrop,
   onCutOut,
   onErase,
 }) => {
@@ -26,11 +30,12 @@ export const ObjectPanel: FunctionComponent<ObjectPanelProps> = ({
   const ratio = useObjectStore((state) => state.ratio);
   const status = useObjectStore((state) => state.status);
   const hasSelection = useSelectionStore((state) => state.selection !== null);
+  const isDisabled = !hasSelection || status !== 'idle';
   const isDownloading = status === 'loading' && downloadedMB < downloadMB;
 
   return (
     <div
-      aria-label={isWand ? 'Magic wand' : 'Progress'}
+      aria-label={isSelecting ? 'Selection' : 'Progress'}
       className={classes.panel}
       role="group"
     >
@@ -100,18 +105,20 @@ export const ObjectPanel: FunctionComponent<ObjectPanelProps> = ({
       {!['consent', 'enlarging', 'loading'].includes(status) && (
         <>
           {isWand && (
+            <button
+              className={cn(classes.button, classes.primary)}
+              disabled={isDisabled}
+              onClick={onErase}
+              type="button"
+            >
+              Erase
+            </button>
+          )}
+          {isSelecting && (
             <>
               <button
-                className={cn(classes.button, classes.primary)}
-                disabled={!hasSelection || status !== 'idle'}
-                onClick={onErase}
-                type="button"
-              >
-                Erase
-              </button>
-              <button
                 className={classes.button}
-                disabled={!hasSelection || status !== 'idle'}
+                disabled={isDisabled}
                 onClick={onCutOut}
                 title="Make everything transparent except the selection"
                 type="button"
@@ -120,14 +127,25 @@ export const ObjectPanel: FunctionComponent<ObjectPanelProps> = ({
               </button>
               <button
                 className={classes.button}
-                disabled={!hasSelection || status !== 'idle'}
-                onClick={onBlur}
-                title="Blur the rest, more or less depending on its distance"
+                disabled={isDisabled}
+                onClick={onCrop}
+                title="Keep only the part of the image around the selection"
                 type="button"
               >
-                Blur background
+                Crop
               </button>
             </>
+          )}
+          {isWand && (
+            <button
+              className={classes.button}
+              disabled={isDisabled}
+              onClick={onBlur}
+              title="Blur the rest, more or less depending on its distance"
+              type="button"
+            >
+              Blur background
+            </button>
           )}
           {failure ? (
             <>
@@ -149,10 +167,7 @@ export const ObjectPanel: FunctionComponent<ObjectPanelProps> = ({
               {status === 'segmenting' && 'Looking for the object…'}
               {status === 'blurring' && 'Blurring the background…'}
               {status === 'filling' && 'Filling the hole…'}
-              {status === 'idle' &&
-                (hasSelection
-                  ? 'Drag it to move it. Shift+click adds a part, Alt+click removes one.'
-                  : 'Click an object to select it, then move it, erase it or cut it out.')}
+              {status === 'idle' && getHint(isWand, hasSelection)}
             </p>
           )}
         </>
@@ -163,6 +178,17 @@ export const ObjectPanel: FunctionComponent<ObjectPanelProps> = ({
 
 function focus(element: HTMLElement | null): void {
   element?.focus();
+}
+
+function getHint(isWand: boolean, hasSelection: boolean): string {
+  if (isWand) {
+    return hasSelection
+      ? 'Drag it to move it. Shift+click adds a part, Alt+click removes one.'
+      : 'Click an object to select it, then move it, erase it or cut it out.';
+  }
+  return hasSelection
+    ? 'Drag it to move it.'
+    : 'Select a part of the image, then move it, cut it out or crop to it.';
 }
 
 function toMB(bytes: number): number {

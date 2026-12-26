@@ -39,6 +39,7 @@ import { useObjectStore } from './tools/object/useObjectStore';
 import { Palette } from './tools/palette/components/Palette/Palette';
 import { useSelectionStore } from './tools/selection/useSelectionStore';
 import { clearSelection } from './tools/selection/utils/clearSelection';
+import { cutSelectedArea } from './tools/selection/utils/cutSelectedArea';
 import { deleteSelection } from './tools/selection/utils/deleteSelection';
 import { selectRect } from './tools/selection/utils/selectRect';
 import { type Tool, tools } from './tools/tools';
@@ -92,6 +93,7 @@ export const Paint: WindowComponent = ({
     ({ failure, status: modelStatus }) =>
       failure !== null || modelStatus !== 'idle',
   );
+  const isSelecting = toolDescriptor.dragsSelection ?? false;
   const isUntouched =
     undoRedoState.undoStack.length + undoRedoState.redoStack.length === 0;
   const isWand = currentTool === 'object';
@@ -319,6 +321,14 @@ export const Paint: WindowComponent = ({
     const { height, width } = computeFitCanvasSize(viewportRef.current!);
 
     replaceImage(null, height, width);
+  }
+
+  function crop() {
+    const image = cutSelectedArea(mainRef.current!);
+
+    if (image) {
+      replaceImage(image, image.height, image.width);
+    }
   }
 
   function createListenerData(): ToolListenerData {
@@ -587,10 +597,12 @@ export const Paint: WindowComponent = ({
           )}
         </div>
         <Palette status={status}>
-          {(isWand || isUsingModels) && (
+          {(isSelecting || isUsingModels) && (
             <ObjectPanel
+              isSelecting={isSelecting}
               isWand={isWand}
               onBlur={() => blurBackground(createListenerData())}
+              onCrop={crop}
               onCutOut={() => cutOut(createListenerData())}
               onErase={() => eraseSelection(createListenerData())}
             />

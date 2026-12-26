@@ -1,7 +1,6 @@
 import { type ToolListenerData } from '../../../types/ToolDescriptor';
 import { getCanvasContext } from '../../../utils/getCanvasContext';
 import { type Selection, useSelectionStore } from '../useSelectionStore';
-import { clearSelection } from './clearSelection';
 import { liftDropped } from './liftDropped';
 import { toPath } from './toPath';
 
@@ -11,7 +10,6 @@ export function cutOutSelection(data: ToolListenerData): void {
 
   if (selection) {
     erase(data, selection, 'destination-in');
-    clearSelection();
   }
 }
 
