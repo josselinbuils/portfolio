@@ -14,7 +14,7 @@ export type VolumeBindings = {
   volume: GPUTextureView;
 };
 
-const UNIFORMS_SIZE = 144;
+const UNIFORMS_SIZE = 160;
 
 /** The pipelines common to the 3D views of a device. */
 export class VolumeShaders {

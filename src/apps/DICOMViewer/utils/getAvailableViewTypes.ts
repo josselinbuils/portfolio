@@ -1,7 +1,6 @@
-import { VIEW_TYPES_3D } from '../constants';
 import { type ViewType } from '../interfaces/ViewType';
 import { type Dataset } from '../models/Dataset';
-import { has3DViews } from './has3DViews';
+import { get3DViewTypes } from './get3DViewTypes';
 
 export function getAvailableViewTypes({
   frames,
@@ -11,14 +10,14 @@ export function getAvailableViewTypes({
   if (!is3D) {
     return ['native'];
   }
-  const viewTypes3D = has3DViews(frames) ? VIEW_TYPES_3D : [];
-
   return [
     'native',
     'axial',
     'coronal',
     'sagittal',
     'oblique',
-    ...viewTypes3D.filter((viewType) => viewType !== 'vessels' || hasContrast),
+    ...get3DViewTypes(frames).filter(
+      (viewType) => viewType !== 'vessels' || hasContrast,
+    ),
   ];
 }

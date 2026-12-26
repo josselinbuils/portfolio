@@ -25,13 +25,15 @@ describe('getAvailableViewTypes', () => {
     expect(getAvailableViewTypes(createDataset(false))).toEqual(['native']);
   });
 
-  it('only cuts a volume without densities', () => {
+  it('leaves out what needs the densities of a CT scan', () => {
     expect(getAvailableViewTypes(createDataset(true, 'MR'))).toEqual([
       'native',
       'axial',
       'coronal',
       'sagittal',
       'oblique',
+      'skin',
+      'cut',
     ]);
   });
 

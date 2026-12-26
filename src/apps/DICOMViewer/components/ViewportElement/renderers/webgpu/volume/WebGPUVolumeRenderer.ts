@@ -1,5 +1,6 @@
 import { type Dataset } from '@/apps/DICOMViewer/models/Dataset';
 import { type Viewport } from '@/apps/DICOMViewer/models/Viewport';
+import { hasDensities } from '@/apps/DICOMViewer/utils/hasDensities';
 import { V } from '@/apps/DICOMViewer/utils/math/Vector';
 
 import { type Renderer } from '../../Renderer';
@@ -157,10 +158,8 @@ export class WebGPUVolumeRenderer implements Renderer {
   ): Float32Array<ArrayBuffer> {
     const { camera, dataset, depth } = viewport;
     const { height, width } = this.images[0];
-    const volume = dataset.volume!;
-    const { dimensionsVoxels, firstVoxelCenter, orientation } = volume;
-    const { scale: volumeScale, vessels } = this.volume!;
-    const spacing = V(volume.voxelSpacing).scale(volumeScale);
+    const { firstVoxelCenter, orientation } = dataset.volume!;
+    const { dimensions, scale: volumeScale, spacing, vessels } = this.volume!;
     const rotate = (vector: number[]) =>
       orientation.map((axis) => V(axis).dot(vector));
 
@@ -172,7 +171,7 @@ export class WebGPUVolumeRenderer implements Renderer {
 
     // Heights of the corners of the volume
     const up = rotate([0, 0, 1]);
-    const sides = up.map((c, i) => c * (dimensionsVoxels[i] - 1) * spacing[i]);
+    const sides = up.map((c, i) => c * (dimensions[i] - 1) * spacing[i]);
     const [top, bottom] = [Math.max, Math.min].map((getLimit) =>
       sides.reduce((sum, side) => sum + getLimit(side, 0), 0),
     );
@@ -186,7 +185,7 @@ export class WebGPUVolumeRenderer implements Renderer {
       view.mode,
       ...front,
       1 / volumeScale,
-      ...dimensionsVoxels,
+      ...dimensions,
       this.scale,
       ...spacing,
       view.exposure ?? 0,
@@ -198,6 +197,7 @@ export class WebGPUVolumeRenderer implements Renderer {
       height,
       vessels?.minHU ?? 0,
       vessels?.level ?? 0,
+      Number(hasDensities(dataset)),
     ]);
   }
 

@@ -2,6 +2,7 @@ import { type FunctionComponent } from 'preact';
 import { useMemo } from 'preact/hooks';
 
 import { Viewport } from '../../../models/Viewport';
+import { hasDensities } from '../../../utils/hasDensities';
 import { ViewportElement } from '../../ViewportElement/ViewportElement';
 import classes from '../ReadingRoom.module.css';
 
@@ -27,7 +28,7 @@ export const Contrast: FunctionComponent<ContrastProps> = ({
 
     return [
       { name: 'Default', windowCenter, windowWidth },
-      ...(dataset.frames[0].dicom.modality === 'CT' ? CT_PRESETS : []),
+      ...(hasDensities(dataset) ? CT_PRESETS : []),
     ].map((preset) => ({
       ...preset,
       thumbnail: viewport.clone({

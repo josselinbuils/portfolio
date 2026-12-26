@@ -132,7 +132,8 @@ fn findSurface(ray: Ray, dither: f32) -> Hit {
       return Hit(start, KIND_SLICE);
     }
   } else if (getField(start, startValue).value > 0.0) {
-    return Hit(start, KIND_SECTION);
+    // Without densities, the tissues have no colours
+    return Hit(start, select(KIND_SLICE, KIND_SECTION, U.hasDensities > 0.0));
   }
 
   let step = min(U.spacing.x, U.spacing.y);
@@ -182,7 +183,11 @@ fn getSurfaceNormal(hit: Hit) -> vec3f {
   let p = hit.p;
   var gradient: vec3f;
   switch (hit.kind) {
-    case KIND_SKIN: { gradient = getSmoothGradient(p, 2.0); }
+    case KIND_SKIN: {
+      // The same scale for all the MR scans, whatever their pixels
+      let level = select(round(log2(7.0 / U.spacing.x)), 2.0, U.hasDensities > 0.0);
+      gradient = getSmoothGradient(p, level);
+    }
     case KIND_BLOOD: { gradient = getSmoothGradient(p, min(U.bloodLevel, 1.0)); }
     case KIND_MUSCLE: {
       // Its border is sometimes a depth under the skin, not a density
@@ -208,8 +213,10 @@ fn getMaterial(p: vec3f, n: vec3f, kind: i32) -> Material {
 
   switch (kind) {
     case KIND_SKIN: {
-      // Redder where it lies on muscle, paler on fat
-      let muscle = smoothstep(-110.0, 70.0, getHU(p - n * 8.0, 2.5));
+      // Redder where it lies on muscle, paler on fat, if they are known
+      let muscle = select(
+        0.5, smoothstep(-110.0, 70.0, getHU(p - n * 8.0, 2.5)), U.hasDensities > 0.0,
+      );
       let albedo = mix(vec3f(0.79, 0.545, 0.43), vec3f(0.75, 0.46, 0.365), muscle);
       return Material(
         albedo * (0.94 + 0.07 * mottle + 0.05 * grain), 0.44 + 0.12 * grain, 1.0,

@@ -1,16 +1,13 @@
 import { AIR_HU } from '../constants';
-import {
-  analyzeVolume,
-  type VolumeAnalysis,
-  type VolumeDescription,
-} from './helpers/analyzeVolume';
+import { analyzeVolume, type VolumeAnalysis } from './helpers/analyzeVolume';
 import { encodeHalfFloat } from './helpers/encodeHalfFloat';
+import { type MRDescription, normalizeMR } from './helpers/normalizeMR';
 
 const SLICES_PER_MESSAGE = 16;
 
 /** The description first, then all the slices. */
 export type PrepareRequest =
-  | VolumeDescription
+  | VolumeRequest
   | {
       pixelData: Int16Array<ArrayBuffer>;
       rescaleIntercept: number;
@@ -22,7 +19,9 @@ export type PrepareResponse =
   | { firstSlice: number; slices: Uint16Array<ArrayBuffer> }
   | { progress: number };
 
-let description: VolumeDescription;
+type VolumeRequest = MRDescription & { hasDensities: boolean };
+
+let description: VolumeRequest;
 let offset = 0;
 let volume: Int16Array;
 
@@ -44,21 +43,32 @@ self.addEventListener('message', ({ data }: MessageEvent<PrepareRequest>) => {
   offset += pixelData.length;
 
   if (offset === volume.length) {
-    const analysis = analyzeVolume(volume, description, (progress) =>
-      respond({ progress }),
-    );
+    const analysis = analyze();
     sendSlices();
     respond(analysis, [analysis.depth.buffer, analysis.labels.buffer]);
   }
 });
+
+function analyze(): VolumeAnalysis {
+  const onProgress = (progress: number) => respond({ progress });
+
+  if (description.hasDensities) {
+    return analyzeVolume(volume, description, onProgress);
+  }
+  volume = normalizeMR(volume, description, onProgress);
+
+  // No tissue is known
+  return { depth: new Uint8Array(), labels: new Uint8Array() };
+}
 
 function respond(response: PrepareResponse, transfer: Transferable[] = []) {
   self.postMessage(response, { transfer });
 }
 
 function sendSlices(): void {
-  const [width, height, depth] = description.dimensions;
+  const [width, height] = description.dimensions;
   const sliceSize = width * height;
+  const depth = volume.length / sliceSize;
   const halfFloats = new Uint16Array(2 ** 16).map((_, i) =>
     encodeHalfFloat(i - 2 ** 15),
   );

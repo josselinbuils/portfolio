@@ -2,6 +2,7 @@ import { Deferred } from '@josselinbuils/utils/Deferred';
 import { Subject } from '@josselinbuils/utils/Subject';
 
 import { type Dataset } from '@/apps/DICOMViewer/models/Dataset';
+import { hasDensities } from '@/apps/DICOMViewer/utils/hasDensities';
 import { V } from '@/apps/DICOMViewer/utils/math/Vector';
 
 // Without inline types, which would keep the import and load the worker in the page
@@ -19,6 +20,8 @@ export type PreparedVolume = {
   activeRenderer?: object;
   bricks: GPUTexture;
   depth: GPUTexture;
+  /** In voxels. */
+  dimensions: number[];
   labels: GPUTexture;
   /** Depends on the view, `opacityKey` tells which one it was drawn for. */
   opacity: GPUTexture;
@@ -26,6 +29,8 @@ export type PreparedVolume = {
   /** From mm to the units of the shaders. */
   scale: number;
   shaders: VolumeShaders;
+  /** Between the voxels, in units of the shaders. */
+  spacing: number[];
   vessels?: VolumeAnalysis['vessels'];
   volume: GPUTexture;
 };
@@ -36,6 +41,7 @@ export class VolumePreparation {
   progress = 0;
 
   private deferred = new Deferred<PreparedVolume>();
+  private slicesPerFrame: number;
   private volume: PreparedVolume;
   private worker = new Worker(
     new URL('../worker/prepareWorker.ts', import.meta.url),
@@ -46,27 +52,39 @@ export class VolumePreparation {
     private device: GPUDevice,
     private dataset: Dataset,
   ) {
-    const { dimensionsMm, dimensionsVoxels } = dataset.volume!;
+    const { dimensionsMm, dimensionsVoxels, voxelSpacing } = dataset.volume!;
     const [, medianSize] = dimensionsMm.toSorted((a, b) => a - b);
-    const halfSize = dimensionsVoxels.map((length) => length >> 1);
     const mipLevelCount = MAX_MIPMAP_LEVEL + 1;
-    const [width, height] = dimensionsVoxels;
+    const scale = REFERENCE_SIZE_MM / medianSize;
+    const [width, height, frameCount] = dimensionsVoxels;
+    const [spacingX, spacingY, spacingZ] = V(voxelSpacing).scale(scale);
+
+    // The slices of an MR scan are often much thicker than its pixels
+    this.slicesPerFrame = hasDensities(dataset)
+      ? 1
+      : Math.max(Math.floor(spacingZ / spacingX), 1);
+
+    const depth = (frameCount - 1) * this.slicesPerFrame + 1;
+    const dimensions = [width, height, depth];
+    const halfSize = dimensions.map((length) => length >> 1);
 
     this.volume = {
       bricks: this.createTexture(
         'rgba16float',
-        dimensionsVoxels.map((length) => Math.ceil(length / 8)),
+        dimensions.map((length) => Math.ceil(length / 8)),
       ),
       depth: this.createTexture('r8unorm', [
         width >> 2,
         height >> 2,
         halfSize[2],
       ]),
+      dimensions,
       labels: this.createTexture('rg8unorm', halfSize),
       opacity: this.createTexture('r8unorm', halfSize, mipLevelCount),
-      scale: REFERENCE_SIZE_MM / medianSize,
+      scale,
       shaders: new VolumeShaders(device),
-      volume: this.createTexture('r16float', dimensionsVoxels, mipLevelCount),
+      spacing: [spacingX, spacingY, spacingZ / this.slicesPerFrame],
+      volume: this.createTexture('r16float', dimensions, mipLevelCount),
     };
     this.worker.addEventListener('message', this.handleResponse);
     this.worker.addEventListener('error', () => {
@@ -161,6 +179,8 @@ export class VolumePreparation {
 
     this.send({
       dimensions: dimensionsVoxels,
+      hasDensities: hasDensities(this.dataset),
+      slicesPerFrame: this.slicesPerFrame,
       voxelSpacing: V(voxelSpacing).scale(this.volume.scale),
     });
 

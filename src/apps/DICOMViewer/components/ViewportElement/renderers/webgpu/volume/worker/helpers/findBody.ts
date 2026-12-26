@@ -7,26 +7,8 @@ export const BODY_HU = -350;
 /** In voxels. The table touches the patient by a thinner seam. */
 const OPENING_RADII = [1, 1, 1];
 
-/**
- * Finds the body and what it holds, lungs included, from the mean density of the
- * voxels. The table of the scanner is left out.
- */
-export function findBody(
-  density: Int16Array,
-  dimensions: number[],
-): Uint8Array {
-  const dense = createMask(density.length, (i) => density[i] > BODY_HU);
-  const queue = new Int32Array(dense.length);
-  const patient = findLargestPart(dense, dimensions, queue);
-  const body = hasTable(dense, patient, dimensions) ? patient : dense;
-
-  fillHoles(body, dimensions, queue);
-
-  return body;
-}
-
 /** Fills what no path in a slice joins to the outside. */
-function fillHoles(
+export function fillHoles(
   body: Uint8Array,
   [width, height, depth]: number[],
   queue: Int32Array,
@@ -51,13 +33,32 @@ function fillHoles(
   }
 }
 
-function findLargestPart(
+/**
+ * Finds the body and what it holds, lungs included, from the mean density of the
+ * voxels. The table of the scanner is left out.
+ */
+export function findBody(
+  density: Int16Array,
+  dimensions: number[],
+): Uint8Array {
+  const dense = createMask(density.length, (i) => density[i] > BODY_HU);
+  const queue = new Int32Array(dense.length);
+  const patient = findLargestPart(dense, dimensions, queue);
+  const body = hasTable(dense, patient, dimensions) ? patient : dense;
+
+  fillHoles(body, dimensions, queue);
+
+  return body;
+}
+
+export function findLargestPart(
   dense: Uint8Array,
   dimensions: number[],
   queue: Int32Array,
+  openingRadii = OPENING_RADII,
 ): Uint8Array {
   const parts = dense.slice();
-  spread(parts, dimensions, 0, OPENING_RADII);
+  spread(parts, dimensions, 0, openingRadii);
 
   let first = 0;
   let size = 0;
@@ -79,7 +80,7 @@ function findLargestPart(
     fillComponent(parts, dimensions, first, 3, queue).forEach((i) => {
       largest[i] = 1;
     });
-    spread(largest, dimensions, 1, OPENING_RADII);
+    spread(largest, dimensions, 1, openingRadii);
   }
   return largest;
 }

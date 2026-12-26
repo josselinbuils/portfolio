@@ -13,7 +13,7 @@ import { type DatasetDescriptor } from './interfaces/DatasetDescriptor';
 import { layouts } from './layouts';
 import { type Dataset } from './models/Dataset';
 import { Viewport } from './models/Viewport';
-import { has3DViews } from './utils/has3DViews';
+import { get3DViewTypes } from './utils/get3DViewTypes';
 
 const DICOMViewer: WindowComponent = ({
   active,
@@ -33,7 +33,7 @@ const DICOMViewer: WindowComponent = ({
       changeViewport(
         Viewport.create(
           dataset,
-          has3DViews(dataset.frames) ? 'bones' : 'native',
+          get3DViewTypes(dataset.frames).at(0) ?? 'native',
         ),
       );
     } catch (error) {

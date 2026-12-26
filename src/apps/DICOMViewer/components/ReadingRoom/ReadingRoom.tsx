@@ -102,7 +102,7 @@ export const ReadingRoom: FunctionComponent<LayoutProps> = ({
                 aria-pressed={!isSlice}
                 onClick={() =>
                   isSlice &&
-                  selectView(dataset.last3DViewport?.viewType ?? 'bones')
+                  selectView(dataset.last3DViewport?.viewType ?? viewTypes3D[0])
                 }
                 type="button"
               >

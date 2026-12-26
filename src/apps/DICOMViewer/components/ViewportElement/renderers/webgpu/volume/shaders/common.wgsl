@@ -11,6 +11,7 @@ struct Uniforms {
   up: vec3f, top: f32, // Vertical axis of the body and height of its ends
   lightDirection: vec3f, bottom: f32,
   outputSize: vec2f, bloodHU: f32, bloodLevel: f32,
+  hasDensities: f32, // Otherwise only grey levels, between the ones of a slice
 }
 
 @group(0) @binding(0) var<uniform> U: Uniforms;
