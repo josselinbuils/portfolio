@@ -11,8 +11,10 @@ type DocumentProps = {
 const TITLE = 'Josselin BUILS · Full-stack JavaScript developer';
 const DESCRIPTION =
   "Hey, I'm Josselin, a full-stack JavaScript developer :) My portfolio is a desktop in the browser: a terminal, a " +
-  'collaborative code editor, a 3D medical image viewer, a music player, a paint app and my blog.';
-const IMAGE_URL = `${PROD_BASE_URL}/og-image.jpg`;
+  '3D CAD editor, a collaborative code editor, a 3D medical image viewer, a music player, a paint app, a Minitel, a ' +
+  'game and my blog.';
+// The sites that show the picture keep it by address: a new one needs a new version
+const IMAGE_URL = `${PROD_BASE_URL}/og-image.jpg?v=2`;
 const PERSON_ID = `${PROD_BASE_URL}/#person`;
 
 const STRUCTURED_DATA = {
@@ -84,7 +86,7 @@ const Document: FunctionComponent<DocumentProps> = ({
         <meta content="1200" property="og:image:width" />
         <meta content="630" property="og:image:height" />
         <meta
-          content="The portfolio desktop with the Terminal, CodeEditor, DICOMViewer and MP3Player apps open"
+          content="The portfolio desktop with the Terminal, CADEditor, DICOMViewer and Minitel apps open"
           property="og:image:alt"
         />
         <meta content="en_US" property="og:locale" />
