@@ -28,7 +28,7 @@ describe('formatPosts', () => {
         place: 'Hacker News',
         score: 42,
         since: '3 hours ago',
-        text: "It's",
+        text: ["It's"],
         title: 'Title',
         url: 'https://news.ycombinator.com/item?id=1',
       },

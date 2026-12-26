@@ -50,13 +50,33 @@
     color: var(--magenta);
   }
 
-  img {
+  > img {
     display: block;
     width: 100%;
     height: auto;
     max-height: 72cqh;
     margin-bottom: 0.75em;
     object-fit: contain;
+  }
+
+  p {
+    a {
+      padding: 0;
+      text-decoration: underline;
+      box-shadow: none;
+    }
+
+    img {
+      max-width: 100%;
+      max-height: 40cqh;
+      vertical-align: bottom;
+      object-fit: contain;
+      object-position: left;
+    }
+
+    img[width] {
+      height: auto;
+    }
   }
 
   .video {

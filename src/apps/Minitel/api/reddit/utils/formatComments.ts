@@ -1,9 +1,9 @@
 import { type MinitelComment } from '../../../interfaces/MinitelComment';
 import { formatSince } from '../../utils/formatSince';
+import { markdownToText } from './markdownToText';
 import { type RedditApiComment, type RedditListing } from './RedditListing';
-import { toPlainText } from './toPlainText';
 
-const REMOVED = ['', '[deleted]', '[removed]'];
+const REMOVED = ['[deleted]', '[removed]'];
 
 /**
  * Lists the comments, each followed by its replies. A removed or empty comment only stays
@@ -19,10 +19,11 @@ export function formatComments({
     if (body === undefined || comment.stickied) {
       return [];
     }
-    const text = toPlainText(body);
+    const text = markdownToText(body, comment.media_metadata);
+    const isRemoved = text.length === 0 || REMOVED.includes(body);
 
     return [
-      ...(REMOVED.includes(text) && !replies
+      ...(isRemoved && !replies
         ? []
         : [
             {

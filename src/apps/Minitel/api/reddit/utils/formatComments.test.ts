@@ -36,11 +36,11 @@ describe('formatComments', () => {
     });
 
     expect(comments.map(({ depth, text }) => [depth, text])).toEqual([
-      [0, 'First'],
-      [1, 'Reply'],
-      [0, '[deleted]'],
-      [1, 'Orphan'],
-      [0, 'Last'],
+      [0, ['First']],
+      [1, ['Reply']],
+      [0, ['[deleted]']],
+      [1, ['Orphan']],
+      [0, ['Last']],
     ]);
   });
 });

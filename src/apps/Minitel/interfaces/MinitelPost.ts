@@ -1,3 +1,5 @@
+import { type MinitelText } from './MinitelText';
+
 export type MinitelPost = {
   author: string;
   /** Where the server gives the comments. */
@@ -12,7 +14,7 @@ export type MinitelPost = {
   /** Not all the posts have one. */
   score?: number;
   since: string;
-  text: string;
+  text: MinitelText;
   title: string;
   /** Page of the post on its site. */
   url: string;

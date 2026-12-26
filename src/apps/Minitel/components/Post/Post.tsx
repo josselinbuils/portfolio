@@ -5,6 +5,7 @@ import { formatCount } from '../../helpers/formatCount';
 import { useMinitel } from '../../hooks/useMinitel';
 import { type MinitelComment } from '../../interfaces/MinitelComment';
 import { type MinitelPost } from '../../interfaces/MinitelPost';
+import { RichText } from './components/RichText';
 import { Video } from './components/Video';
 import classes from './Post.module.css';
 
@@ -71,7 +72,7 @@ export const Post: FunctionComponent<PostProps> = ({
             Read {link.site}
           </a>
         )}
-        {post.text && <p>{post.text}</p>}
+        {post.text.length > 0 && <RichText text={post.text} />}
         <h2>{formatCount(numComments, 'comment')}</h2>
         {error && <p>The comments do not answer.</p>}
         {comments?.map((comment) => (
@@ -89,7 +90,7 @@ export const Post: FunctionComponent<PostProps> = ({
                 .filter(Boolean)
                 .join(', ')}
             </p>
-            <p>{comment.text}</p>
+            <RichText text={comment.text} />
           </section>
         ))}
       </div>

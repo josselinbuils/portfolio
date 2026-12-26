@@ -19,7 +19,7 @@ describe('formatComments', () => {
   }
 
   function list(...args: Parameters<typeof formatComments>) {
-    return formatComments(...args).map(({ depth, text }) => [depth, text]);
+    return formatComments(...args).map(({ depth, text }) => [depth, ...text]);
   }
 
   it('lists the comments with their replies, without the removed ones left alone', () => {

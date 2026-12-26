@@ -4,6 +4,7 @@ export type RedditApiComment = {
   created_utc: number;
   depth: number;
   id: string;
+  media_metadata?: Record<string, RedditApiMedia> | null;
   replies?: '' | RedditListing<RedditApiComment>;
   score: number;
   stickied?: boolean;
@@ -14,6 +15,12 @@ export type RedditApiImage = {
   source: RedditApiImageResolution;
   /** Only the animated ones have a video. */
   variants?: { mp4?: RedditApiImage };
+};
+
+/** Picture of a gallery or of a text, "u" is missing from the animated ones. */
+export type RedditApiMedia = {
+  p?: RedditApiMediaResolution[];
+  s?: Partial<RedditApiMediaResolution> & { gif?: string };
 };
 
 export type RedditApiPost = {
@@ -47,12 +54,6 @@ type RedditApiImageResolution = {
   height: number;
   url: string;
   width: number;
-};
-
-/** Picture of a gallery, "u" is missing from the animated ones. */
-type RedditApiMedia = {
-  p?: RedditApiMediaResolution[];
-  s?: Partial<RedditApiMediaResolution>;
 };
 
 type RedditApiMediaResolution = {

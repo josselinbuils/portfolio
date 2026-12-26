@@ -1,3 +1,5 @@
+import { type MinitelText } from './MinitelText';
+
 export type MinitelComment = {
   author: string;
   depth: number;
@@ -5,5 +7,5 @@ export type MinitelComment = {
   /** Not all the sites give it. */
   score?: number;
   since: string;
-  text: string;
+  text: MinitelText;
 };

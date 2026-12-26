@@ -39,7 +39,7 @@ describe('formatPosts', () => {
         place: 'r/test',
         score: 42,
         since: '3 hours ago',
-        text: 'Hello',
+        text: ['Hello'],
         title: 'Title',
         url: 'https://www.reddit.com/r/test/comments/1',
       },
