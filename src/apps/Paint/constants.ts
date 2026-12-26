@@ -10,7 +10,10 @@ export const FONT_OPTIONS = [
   { label: 'Impact', value: 'Impact, Charcoal, sans-serif' },
 ];
 
-export const LINE_WIDTH_PRESETS = [1, 2, 3, 5, 8, 12, 18, 26];
+export const LINE_WIDTHS = [
+  1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 18, 22, 26, 32, 40, 50, 65, 80, 100, 130,
+  170, 220, 300,
+];
 export const MAIN_BUTTON = 0;
 export const MIDDLE_BUTTON = 1;
 export const PIXELS_PER_WHEEL_LINE = 20;

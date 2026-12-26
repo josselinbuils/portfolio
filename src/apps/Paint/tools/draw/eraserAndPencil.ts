@@ -12,6 +12,7 @@ import {
   type Position,
 } from '../../utils/getPositionInCanvas';
 import { usePaletteStore } from '../palette/usePaletteStore';
+import { lineWidthShortcuts } from './lineWidthShortcuts';
 import { useDrawStore } from './useDrawStore';
 
 export const eraserDescriptor = {
@@ -19,6 +20,7 @@ export const eraserDescriptor = {
   icon: faEraser,
   name: 'eraser' as const,
   onMouseDown: handleEraser,
+  shortcuts: lineWidthShortcuts,
 } satisfies ToolDescriptor;
 
 export const pencilDescriptor = {
@@ -26,6 +28,7 @@ export const pencilDescriptor = {
   icon: faPencil,
   name: 'pencil' as const,
   onMouseDown: handlePencil,
+  shortcuts: lineWidthShortcuts,
 } satisfies ToolDescriptor;
 
 /** Follows the pointer with curves that go through the middle of its positions. */

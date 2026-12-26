@@ -10,6 +10,7 @@ import {
 import { getCanvasContext } from '../../utils/getCanvasContext';
 import { getPositionInCanvas } from '../../utils/getPositionInCanvas';
 import { usePaletteStore } from '../palette/usePaletteStore';
+import { lineWidthShortcuts } from './lineWidthShortcuts';
 import { useDrawStore } from './useDrawStore';
 
 type PolygonStarState = {
@@ -25,6 +26,7 @@ export const polygonDescriptor = {
   icon: faPentagon,
   name: 'polygon' as const,
   onMouseDown: (event, data) => handleMouseDown(event, data, false),
+  shortcuts: lineWidthShortcuts,
 } satisfies ToolDescriptor;
 
 export const starDescriptor = {
@@ -32,6 +34,7 @@ export const starDescriptor = {
   icon: faStar,
   name: 'star' as const,
   onMouseDown: (event, data) => handleMouseDown(event, data, true),
+  shortcuts: lineWidthShortcuts,
 } satisfies ToolDescriptor;
 
 function drawPolygonStar(

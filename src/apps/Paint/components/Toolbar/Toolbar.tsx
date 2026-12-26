@@ -1,8 +1,6 @@
 import { faFile } from '@fortawesome/free-regular-svg-icons/faFile';
 import { faFloppyDisk } from '@fortawesome/free-regular-svg-icons/faFloppyDisk';
 import { faFolderOpen } from '@fortawesome/free-regular-svg-icons/faFolderOpen';
-import { faCaretDown } from '@fortawesome/free-solid-svg-icons/faCaretDown';
-import { faCheck } from '@fortawesome/free-solid-svg-icons/faCheck';
 import { faMagnifyingGlassMinus } from '@fortawesome/free-solid-svg-icons/faMagnifyingGlassMinus';
 import { faMagnifyingGlassPlus } from '@fortawesome/free-solid-svg-icons/faMagnifyingGlassPlus';
 import { faRotateLeft } from '@fortawesome/free-solid-svg-icons/faRotateLeft';
@@ -11,10 +9,8 @@ import { faUpRightAndDownLeftFromCenter } from '@fortawesome/free-solid-svg-icon
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
-import { createPortal } from 'preact/compat';
-import { useEffect, useRef, useState } from 'preact/hooks';
 
-import { FONT_OPTIONS, LINE_WIDTH_PRESETS, ZOOM_LEVELS } from '../../constants';
+import { FONT_OPTIONS, LINE_WIDTHS, ZOOM_LEVELS } from '../../constants';
 import { usePolygonStarStore } from '../../tools/draw/polygonStar';
 import { useRectStore } from '../../tools/draw/shapes';
 import { useDrawStore } from '../../tools/draw/useDrawStore';
@@ -55,58 +51,6 @@ export const Toolbar: FunctionComponent<ToolbarProps> = ({
   tool,
   zoom,
 }) => {
-  const [showLineWidthPopover, setShowLineWidthPopover] = useState(false);
-  const [widthPopoverPos, setWidthPopoverPos] = useState({ left: 0, top: 0 });
-  const widthBtnRef = useRef<HTMLButtonElement>(null);
-  const widthPopoverRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!showLineWidthPopover) {
-      return;
-    }
-
-    function onClickOutside(event: MouseEvent) {
-      if (widthBtnRef.current?.contains(event.target as Node)) {
-        return;
-      }
-      setShowLineWidthPopover(false);
-    }
-
-    function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        setShowLineWidthPopover(false);
-        widthBtnRef.current?.focus();
-      }
-    }
-    document.addEventListener('click', onClickOutside);
-    document.addEventListener('keydown', onKey);
-
-    return () => {
-      document.removeEventListener('click', onClickOutside);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [showLineWidthPopover]);
-
-  useEffect(() => {
-    if (!showLineWidthPopover || !widthPopoverRef.current) {
-      return;
-    }
-    const activeBtn = widthPopoverRef.current.querySelector<HTMLButtonElement>(
-      '[aria-pressed="true"]',
-    );
-    (activeBtn ?? widthPopoverRef.current.querySelector('button'))?.focus();
-  }, [showLineWidthPopover]);
-
-  function openWidthPopover() {
-    if (!widthBtnRef.current) {
-      return;
-    }
-    const rect = widthBtnRef.current.getBoundingClientRect();
-    setWidthPopoverPos({ left: rect.left, top: rect.bottom + 10 });
-    setShowLineWidthPopover(true);
-  }
-
   const showFillTip = ['circle', 'polygon', 'rect', 'star'].includes(tool);
   const showLineWidth = [
     'circle',
@@ -167,28 +111,26 @@ export const Toolbar: FunctionComponent<ToolbarProps> = ({
       {showToolOptions && (
         <div aria-label="Tool options" className={classes.group} role="group">
           {showLineWidth && (
-            <button
-              aria-expanded={showLineWidthPopover}
-              aria-haspopup="true"
-              aria-label={`Stroke width: ${lineWidth}px`}
-              className={classes.widthBtn}
-              onClick={
-                showLineWidthPopover
-                  ? () => setShowLineWidthPopover(false)
-                  : openWidthPopover
-              }
-              ref={widthBtnRef}
-              type="button"
-            >
-              <span
-                aria-hidden="true"
-                className={classes.widthPreview}
-                style={{
-                  height: `${Math.max(1, Math.min(lineWidth, 14))}px`,
-                }}
+            <>
+              <input
+                aria-label="Stroke width"
+                aria-valuetext={`${lineWidth}px`}
+                className={classes.slider}
+                max={LINE_WIDTHS.length - 1}
+                min={0}
+                onInput={(event) =>
+                  useDrawStore.setState({
+                    lineWidth: LINE_WIDTHS[event.currentTarget.valueAsNumber],
+                  })
+                }
+                title="Stroke width ([ and ])"
+                type="range"
+                value={LINE_WIDTHS.indexOf(lineWidth)}
               />
-              <FontAwesomeIcon icon={faCaretDown} />
-            </button>
+              <span aria-hidden="true" className={classes.sliderValue}>
+                {lineWidth} px
+              </span>
+            </>
           )}
           {showRectOptions && (
             <>
@@ -377,69 +319,6 @@ export const Toolbar: FunctionComponent<ToolbarProps> = ({
           <FontAwesomeIcon icon={faRotateRight} />
         </button>
       </div>
-
-      {showLineWidthPopover &&
-        createPortal(
-          <div
-            aria-label="Stroke width options"
-            className={classes.widthPopover}
-            onKeyDown={(event) => {
-              if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
-                return;
-              }
-              event.preventDefault();
-              if (!widthPopoverRef.current) {
-                return;
-              }
-              const buttons = Array.from(
-                widthPopoverRef.current.querySelectorAll<HTMLButtonElement>(
-                  'button',
-                ),
-              );
-              const index = buttons.indexOf(
-                document.activeElement as HTMLButtonElement,
-              );
-              const nextIndex =
-                event.key === 'ArrowDown'
-                  ? (index + 1) % buttons.length
-                  : (index - 1 + buttons.length) % buttons.length;
-              buttons[nextIndex]?.focus();
-            }}
-            ref={widthPopoverRef}
-            role="listbox"
-            style={{ left: widthPopoverPos.left, top: widthPopoverPos.top }}
-            tabIndex={-1}
-          >
-            {LINE_WIDTH_PRESETS.map((widthPreset) => (
-              <button
-                aria-label={`${widthPreset}px`}
-                aria-pressed={lineWidth === widthPreset}
-                className={cn(classes.wopt, {
-                  [classes.woptActive]: lineWidth === widthPreset,
-                })}
-                key={widthPreset}
-                onClick={() => {
-                  useDrawStore.setState({ lineWidth: widthPreset });
-                  setShowLineWidthPopover(false);
-                  widthBtnRef.current?.focus();
-                }}
-                type="button"
-              >
-                <span aria-hidden="true" className={classes.check}>
-                  <FontAwesomeIcon icon={faCheck} />
-                </span>
-                <span
-                  aria-hidden="true"
-                  className={classes.bar}
-                  style={{
-                    height: `${Math.max(1, Math.min(widthPreset, 14))}px`,
-                  }}
-                />
-              </button>
-            ))}
-          </div>,
-          document.body,
-        )}
     </div>
   );
 };

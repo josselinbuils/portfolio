@@ -10,6 +10,7 @@ import {
 import { getCanvasContext } from '../../utils/getCanvasContext';
 import { getPositionInCanvas } from '../../utils/getPositionInCanvas';
 import { usePaletteStore } from '../palette/usePaletteStore';
+import { lineWidthShortcuts } from './lineWidthShortcuts';
 import { useDrawStore } from './useDrawStore';
 
 type RectState = {
@@ -23,6 +24,7 @@ export const circleDescriptor = {
   icon: faCircle,
   name: 'circle' as const,
   onMouseDown: (event, data) => handleShapeMouseDown(event, data, 'circle'),
+  shortcuts: lineWidthShortcuts,
 } satisfies ToolDescriptor;
 
 export const rectDescriptor = {
@@ -30,6 +32,7 @@ export const rectDescriptor = {
   icon: faSquare,
   name: 'rect' as const,
   onMouseDown: (event, data) => handleShapeMouseDown(event, data, 'rect'),
+  shortcuts: lineWidthShortcuts,
 } satisfies ToolDescriptor;
 
 function drawShape(

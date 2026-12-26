@@ -9,6 +9,7 @@ import { useKeyMap } from '@/platform/hooks/useKeyMap';
 import { download } from '@/platform/utils/download';
 import { throttle } from '@/platform/utils/throttle';
 
+import { BrushCursor } from './components/BrushCursor/BrushCursor';
 import { SelectionOutline } from './components/SelectionOutline/SelectionOutline';
 import { Toolbar } from './components/Toolbar/Toolbar';
 import {
@@ -581,6 +582,9 @@ export const Paint: WindowComponent = ({
               />
             )}
           </div>
+          {['eraser', 'pencil'].includes(currentTool) && (
+            <BrushCursor zoom={view.zoom} />
+          )}
         </div>
         <Palette status={status}>
           {(isWand || isUsingModels) && (

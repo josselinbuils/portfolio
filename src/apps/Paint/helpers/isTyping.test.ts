@@ -4,12 +4,16 @@ import { isTyping } from './isTyping';
 
 describe('isTyping', () => {
   it.each([
-    ['INPUT', true],
-    ['TEXTAREA', true],
-    ['DIALOG', false],
-  ])('returns whether a %s receives the key: %s', (tagName, expected) => {
-    const event = { target: { tagName } } as unknown as KeyboardEvent;
+    ['INPUT', 'number', true],
+    ['INPUT', 'range', false],
+    ['TEXTAREA', 'textarea', true],
+    ['DIALOG', undefined, false],
+  ])(
+    'returns whether a %s (%s) receives the key',
+    (tagName, type, expected) => {
+      const event = { target: { tagName, type } } as unknown as KeyboardEvent;
 
-    expect(isTyping(event)).toBe(expected);
-  });
+      expect(isTyping(event)).toBe(expected);
+    },
+  );
 });
