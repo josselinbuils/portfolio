@@ -331,10 +331,9 @@ export async function exportDocument(
         ),
       ),
     );
-    const name = bodyId
-      ? getBodyName(features, bodyId).replace(FILE_EXTENSION, '')
-      : 'part';
-    download(`${name}.${format}`, url);
+    const name =
+      bodies.length === 1 ? getBodyName(features, bodies[0].id) : 'part';
+    download(`${name.replace(FILE_EXTENSION, '')}.${format}`, url);
     URL.revokeObjectURL(url);
   } catch (error) {
     showError(error);
