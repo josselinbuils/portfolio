@@ -15,9 +15,9 @@
 
 .menu {
   position: absolute;
+  box-sizing: border-box;
   overflow-y: auto;
-  width: 42rem;
-  max-width: 100%;
+  width: 44.8rem;
   max-height: 60vh;
   margin: 1rem 0;
   padding: 1.4rem;
@@ -31,4 +31,14 @@
     flip-inline,
     flip-block,
     flip-block flip-inline;
+}
+
+@container (max-width: 500px) {
+  .list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .menu {
+    max-width: calc(100% - 1.4rem);
+  }
 }
