@@ -654,6 +654,10 @@
   grid-area: 1 / 3 / 3 / 4;
 }
 
+.retry {
+  border-radius: 1.6rem;
+}
+
 .player .jamendoLink {
   font-size: 1.4rem;
   z-index: 1;

@@ -491,6 +491,15 @@
   }
 }
 
+.retry {
+  z-index: 0;
+  border-radius: 1.6rem;
+
+  &::before {
+    z-index: -1;
+  }
+}
+
 .player .jamendoLink {
   font-size: 0;
   line-height: 3rem;

@@ -1,12 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type Music } from '../../interfaces/Music';
-import { AudioController } from './AudioController';
+import { AudioController, type AudioState } from './AudioController';
 
 describe('AudioController', () => {
   class FakeAudio extends EventTarget {
     paused = true;
     src = '';
+    constructor() {
+      super();
+      audio = this;
+    }
     load(): void {
       this.paused = true;
     }
@@ -19,6 +23,7 @@ describe('AudioController', () => {
     }
   }
 
+  let audio: EventTarget;
   let controller: AudioController;
 
   function createPlaylist(): Music[] {
@@ -28,11 +33,16 @@ describe('AudioController', () => {
   function getState() {
     let state;
     controller.audioStateSubject.subscribe((value) => (state = value))();
-    return state as unknown as { currentMusic?: Music; paused: boolean };
+    return state as unknown as AudioState;
   }
 
   function getId(): string | undefined {
     return getState().currentMusic?.id;
+  }
+
+  function fail(): void {
+    audio.dispatchEvent(new Event('error'));
+    vi.runAllTimers();
   }
 
   /** Ids of the musics reached with a button. */
@@ -44,8 +54,10 @@ describe('AudioController', () => {
   }
 
   beforeEach(() => {
+    vi.useFakeTimers();
     vi.stubGlobal('Audio', FakeAudio);
     vi.stubGlobal('AudioContext', EventTarget);
+    vi.stubGlobal('window', globalThis);
     controller = new AudioController();
     controller.setPlaylist(createPlaylist());
   });
@@ -85,5 +97,48 @@ describe('AudioController', () => {
     controller.playMusic({ audio: '', id: chosen } as Music);
 
     expect(press('prev', 1)).toEqual([previous]);
+  });
+
+  it('counts the failures again from a chosen music', () => {
+    const [first, , third] = createPlaylist();
+
+    controller.playMusic(first);
+    fail();
+    fail();
+    controller.playMusic(first);
+    fail();
+    fail();
+
+    expect(getState()).toMatchObject({ currentMusic: third, paused: false });
+  });
+
+  it('skips the musics that cannot be loaded, until too many fail in a row', () => {
+    controller.togglePlay();
+    fail();
+    fail();
+    expect(getState()).toMatchObject({ message: undefined, paused: false });
+    expect(getId()).toBe('c');
+
+    audio.dispatchEvent(new Event('playing'));
+    fail();
+    fail();
+    expect(getId()).toBe('e');
+
+    fail();
+    expect(getState()).toMatchObject({
+      message: 'Unavailable, stopped',
+      paused: true,
+    });
+    expect(getId()).toBe('e');
+  });
+
+  it('does not skip once paused', () => {
+    controller.togglePlay();
+    audio.dispatchEvent(new Event('error'));
+    controller.togglePlay();
+    vi.runAllTimers();
+
+    expect(getState()).toMatchObject({ message: undefined, paused: true });
+    expect(getId()).toBe('a');
   });
 });

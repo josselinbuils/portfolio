@@ -20,9 +20,9 @@ export const Display: FunctionComponent<DisplayProps> = ({ classes }) => {
     return null;
   }
 
-  const { currentMusic, currentTime, paused, progress, sampleRateHz } =
+  const { currentMusic, currentTime, message, paused, progress, sampleRateHz } =
     audioState;
-  const artist = currentMusic?.artistName ?? 'Powered by Jamendo';
+  const artist = message ?? currentMusic?.artistName ?? 'Powered by Jamendo';
   const name = currentMusic?.name ?? 'Royalty-free radio';
 
   return (

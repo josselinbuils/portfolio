@@ -12,6 +12,10 @@ export async function loadMusics(
       jamendoTag ? `&tag=${jamendoTag}` : ''
     }`,
   );
+
+  if (!response.ok) {
+    throw new Error(`Unable to load the tracks: ${response.status}`);
+  }
   const musics = (await response.json()) as Music[];
   await Promise.all(
     musics.slice(0, 10).map(({ image }) => preloadImage(image)),

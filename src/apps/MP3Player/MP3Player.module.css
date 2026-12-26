@@ -63,6 +63,20 @@
   inset: 0;
 }
 
+.failure {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.8rem;
+  gap: 1.2rem;
+
+  button {
+    flex: 0 0 auto;
+    padding: 0.6rem 1.4rem;
+    color: var(--ink);
+  }
+}
+
 :where(.titleBar button) {
   padding: 0;
   border: none;

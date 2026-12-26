@@ -1,3 +1,4 @@
+import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 import { use } from 'preact/compat';
 import { useEffect, useState } from 'preact/hooks';
@@ -8,6 +9,7 @@ import { cancelable } from '@/platform/utils/cancelable';
 import { type Design } from '../interfaces/Design';
 import { type Music } from '../interfaces/Music';
 import { type MusicList } from '../interfaces/MusicList';
+import baseClasses from '../MP3Player.module.css';
 import { loadMusics } from '../utils/loadMusics';
 import { AudioContext } from './AudioProvider/AudioProvider';
 
@@ -26,22 +28,28 @@ export const Playlist: FunctionComponent<PlaylistProps> = ({
   musicList,
 }) => {
   const { audioController, audioState } = use(AudioContext);
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
   const [musics, setMusics] = useState<Music[]>([]);
   const [jamendoOrder, setJamendoOrder] = useState(ORDERS[0].value);
   const [loading, setLoading] = useState(false);
   const currentMusic = audioState?.currentMusic;
 
   useEffect(() => {
+    setFailed(false);
     setLoading(true);
     setMusics([]);
 
     const [tracksPromise, cancelTracksPromise] = cancelable(
       loadMusics(musicList.jamendoTag, jamendoOrder),
     );
-    void tracksPromise.then(setMusics).finally(() => setLoading(false));
+    void tracksPromise
+      .then(setMusics)
+      .catch(() => setFailed(true))
+      .finally(() => setLoading(false));
 
     return cancelTracksPromise;
-  }, [musicList.jamendoTag, jamendoOrder]);
+  }, [attempt, musicList.jamendoTag, jamendoOrder]);
 
   // Lets the play button start the displayed list
   useEffect(() => {
@@ -81,6 +89,18 @@ export const Playlist: FunctionComponent<PlaylistProps> = ({
         ))}
       </div>
       <ol className={classes.musics}>
+        {failed && (
+          <li className={baseClasses.failure}>
+            <span role="alert">This list cannot be loaded.</span>
+            <button
+              className={cn(classes.button, classes.retry)}
+              onClick={() => setAttempt(attempt + 1)}
+              type="button"
+            >
+              Retry
+            </button>
+          </li>
+        )}
         {musics.map((music) => (
           <li key={music.id}>
             <button

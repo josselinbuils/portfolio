@@ -6,9 +6,15 @@ import { type Music } from '../../interfaces/Music';
 import { formatDuration } from '../../utils/formatDuration';
 import { shuffle } from './helpers/shuffle';
 
+/** The player stops after as many failures in a row, from the music chosen. */
+const FAILURES_MAX = 3;
+const SKIP_DELAY_MS = 2000;
+
 export type AudioState = {
   currentMusic?: Music;
   currentTime: string;
+  /** What happens to the current music, unless it just plays. */
+  message?: string;
   paused: boolean;
   playlist: Music[];
   progress: number;
@@ -24,28 +30,38 @@ export class AudioController {
   private readonly audioElement = new Audio();
   private currentMusic?: Music;
   private currentTime = '00:00';
+  private failureCount = 0;
+  private readonly listenersController = new AbortController();
+  private message?: string;
   private playlist: Music[] = [];
   private progress = 0;
   /** The playlist in the order it is played. */
   private queue: Music[] = [];
   private random = false;
   private repeat = false;
+  private skipTimeoutId?: number;
   private get paused(): boolean {
     return this.audioElement.paused;
   }
 
   constructor() {
-    this.audioElement.addEventListener('ended', this.musicEndListener);
-    this.audioElement.addEventListener('timeupdate', this.timeUpdateListener);
+    const { signal } = this.listenersController;
+
+    Object.entries({
+      ended: this.musicEndListener,
+      error: this.errorListener,
+      playing: this.playingListener,
+      timeupdate: this.timeUpdateListener,
+      waiting: this.waitingListener,
+    }).forEach(([type, listener]) =>
+      this.audioElement.addEventListener(type, listener, { signal }),
+    );
     this.audioStateSubject = new Subject(this.getState());
   }
 
   clear(): void {
-    this.audioElement.removeEventListener('ended', this.musicEndListener);
-    this.audioElement.removeEventListener(
-      'timeupdate',
-      this.timeUpdateListener,
-    );
+    this.listenersController.abort();
+    window.clearTimeout(this.skipTimeoutId);
     this.audioElement.pause();
     void this.audioContext.close();
   }
@@ -58,13 +74,19 @@ export class AudioController {
 
   /** Keeps playing the current music when it is given again. */
   playMusic = (music: Music): void => {
-    if (music.id !== this.currentMusic?.id) {
+    const isOther = music.id !== this.currentMusic?.id;
+
+    if (isOther) {
+      this.failureCount = 0;
+
       if (this.random) {
         this.queueNext(music);
       }
+    }
+    if (isOther || this.audioElement.error) {
       this.loadMusic(music);
     }
-    // Loading another music interrupts it
+    // The failures have their own event, and loading another music is not one
     this.audioElement.play().catch(noop);
     this.publishState();
   };
@@ -99,7 +121,7 @@ export class AudioController {
 
     if (!this.paused) {
       this.audioElement.pause();
-      this.publishState();
+      this.setMessage();
     } else if (music) {
       this.playMusic(music);
     }
@@ -113,6 +135,19 @@ export class AudioController {
   toggleRepeat = (): void => {
     this.repeat = !this.repeat;
     this.publishState();
+  };
+
+  private readonly errorListener = (): void => {
+    this.failureCount++;
+
+    if (this.paused || this.failureCount === FAILURES_MAX) {
+      this.failureCount = 0;
+      this.audioElement.pause();
+      this.setMessage('Unavailable, stopped');
+    } else {
+      this.setMessage('Unavailable, skipping…');
+      this.skipTimeoutId = window.setTimeout(this.next, SKIP_DELAY_MS);
+    }
   };
 
   private fillQueue(): void {
@@ -129,6 +164,7 @@ export class AudioController {
     return {
       currentMusic: this.currentMusic,
       currentTime: this.currentTime,
+      message: this.message,
       paused: this.paused,
       playlist: this.playlist,
       progress: this.progress,
@@ -144,7 +180,7 @@ export class AudioController {
     this.audioElement.load();
     this.currentTime = formatDuration(0);
     this.progress = 0;
-    this.publishState();
+    this.setMessage();
   }
 
   private readonly musicEndListener = (): void => {
@@ -152,6 +188,11 @@ export class AudioController {
       this.next();
     }
     this.togglePlay();
+  };
+
+  private readonly playingListener = (): void => {
+    this.failureCount = 0;
+    this.setMessage();
   };
 
   private publishState(): void {
@@ -163,6 +204,13 @@ export class AudioController {
     const queue = this.queue.filter(({ id }) => id !== music.id);
     queue.splice(this.findCurrentIndex(queue) + 1, 0, music);
     this.queue = queue;
+  }
+
+  /** Also gives up skipping the current music. */
+  private setMessage(message?: string): void {
+    window.clearTimeout(this.skipTimeoutId);
+    this.message = message;
+    this.publishState();
   }
 
   private skip(step: -1 | 1): void {
@@ -187,5 +235,11 @@ export class AudioController {
     );
     this.progress = Math.round(this.getProgress() * 10000) / 100;
     this.publishState();
+  };
+
+  private readonly waitingListener = (): void => {
+    if (!this.paused && !this.audioElement.error) {
+      this.setMessage('Loading…');
+    }
   };
 }
