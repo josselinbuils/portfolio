@@ -358,8 +358,8 @@
 
 .presets {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.8rem;
+  grid-template-columns: repeat(4, minmax(4.7rem, 1fr));
+  gap: 0.6rem;
 
   button {
     font-size: 1.3rem;

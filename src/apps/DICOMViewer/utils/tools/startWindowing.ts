@@ -1,29 +1,27 @@
 import { type Viewport } from '../../models/Viewport';
 
-const WINDOW_LEVEL_SENSIBILITY = 3;
-const WINDOW_WIDTH_SENSIBILITY = 5;
-const WINDOW_WIDTH_MIN = 1;
+const WINDOWING_SENSIBILITY = 0.005; // Per pixel, relative to the width
+const WINDOW_WIDTH_MAX = 2 ** 16; // All the values of 16 bits
+const WINDOW_WIDTH_MIN = 2; // Black and white
 
 export function startWindowing(
-  viewport: Viewport,
+  viewport: Pick<Viewport, 'windowCenter' | 'windowWidth'>,
   downEvent: MouseEvent,
 ): (moveEvent: MouseEvent) => void {
-  const startX = downEvent.clientX;
-  const startY = downEvent.clientY;
-
-  const startWindowWidth = viewport.windowWidth;
-  const startWindowCenter = viewport.windowCenter;
+  const { windowCenter, windowWidth } = viewport;
 
   return (moveEvent: MouseEvent) => {
-    const deltaWindowWidth =
-      (moveEvent.clientX - startX) * WINDOW_WIDTH_SENSIBILITY;
+    const deltaX =
+      (moveEvent.clientX - downEvent.clientX) * WINDOWING_SENSIBILITY;
+    const deltaY =
+      (moveEvent.clientY - downEvent.clientY) * WINDOWING_SENSIBILITY;
 
-    viewport.windowWidth = Math.max(
-      startWindowWidth + deltaWindowWidth,
-      WINDOW_WIDTH_MIN,
+    viewport.windowWidth = Math.round(
+      Math.min(
+        Math.max(windowWidth * Math.exp(deltaX), WINDOW_WIDTH_MIN),
+        WINDOW_WIDTH_MAX,
+      ),
     );
-    viewport.windowCenter =
-      startWindowCenter -
-      (moveEvent.clientY - startY) * WINDOW_LEVEL_SENSIBILITY;
+    viewport.windowCenter = windowCenter - deltaY * windowWidth;
   };
 }

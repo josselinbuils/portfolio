@@ -25,11 +25,10 @@ export const Contrast: FunctionComponent<ContrastProps> = ({
     const { dataset } = viewport;
     const { windowCenter, windowWidth } = Viewport.create(dataset, 'native');
 
-    return (
-      dataset.frames[0].dicom.modality === 'CT'
-        ? CT_PRESETS
-        : [{ name: 'Default', windowCenter, windowWidth }]
-    ).map((preset) => ({
+    return [
+      { name: 'Default', windowCenter, windowWidth },
+      ...(dataset.frames[0].dicom.modality === 'CT' ? CT_PRESETS : []),
+    ].map((preset) => ({
       ...preset,
       thumbnail: viewport.clone({
         lutComponents: undefined,
