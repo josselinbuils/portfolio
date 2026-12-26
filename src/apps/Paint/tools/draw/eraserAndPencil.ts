@@ -7,7 +7,10 @@ import {
   type ToolListenerData,
 } from '../../types/ToolDescriptor';
 import { getCanvasContext } from '../../utils/getCanvasContext';
-import { getPositionInCanvas } from '../../utils/getPositionInCanvas';
+import {
+  getExactPositionInCanvas,
+  type Position,
+} from '../../utils/getPositionInCanvas';
 import { usePaletteStore } from '../palette/usePaletteStore';
 import { useDrawStore } from './useDrawStore';
 
@@ -25,96 +28,84 @@ export const pencilDescriptor = {
   onMouseDown: handlePencil,
 } satisfies ToolDescriptor;
 
-function endPath(canvas: HTMLCanvasElement): void {
-  getCanvasContext(canvas).globalCompositeOperation = 'source-over';
-}
-
-function extendPath(ctx: CanvasRenderingContext2D, x: number, y: number): void {
-  ctx.lineTo(x, y);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(x, y);
-}
-
-function handleEraser(
+/** Follows the pointer with curves that go through the middle of its positions. */
+function drawStroke(
   event: MouseEvent,
   { mainCanvas, snapshot }: ToolListenerData,
-) {
-  if (event.button !== MAIN_BUTTON) {
-    return;
-  }
-
+  color: string,
+  operation: GlobalCompositeOperation,
+): void {
   const context = getCanvasContext(mainCanvas);
-  const { x: x0, y: y0 } = getPositionInCanvas(event, mainCanvas);
   const { lineWidth } = useDrawStore.getState();
+  let position = getExactPositionInCanvas(event, mainCanvas);
+  let middle = position;
 
   snapshot();
-
-  context.lineWidth = lineWidth;
-  context.lineCap = 'round';
-  context.lineJoin = 'round';
-  context.globalCompositeOperation = 'destination-out';
-  context.beginPath();
-  context.arc(x0, y0, lineWidth / 2, 0, Math.PI * 2);
-  context.fillStyle = 'rgba(0,0,0,1)';
-  context.fill();
-  context.beginPath();
-  context.moveTo(x0, y0);
-
-  function onMouseMove(moveEvent: MouseEvent) {
-    const { x, y } = getPositionInCanvas(moveEvent, mainCanvas);
-    extendPath(context, x, y);
-  }
-
-  function onMouseUp() {
-    window.removeEventListener('mousemove', onMouseMove);
-    window.removeEventListener('mouseup', onMouseUp);
-    endPath(mainCanvas);
-  }
-
-  window.addEventListener('mousemove', onMouseMove);
-  window.addEventListener('mouseup', onMouseUp);
-}
-
-function handlePencil(
-  event: MouseEvent,
-  { mainCanvas, snapshot }: ToolListenerData,
-) {
-  if (![MAIN_BUTTON, SECONDARY_BUTTON].includes(event.button)) {
-    return;
-  }
-
-  snapshot();
-
-  const context = getCanvasContext(mainCanvas);
-  const { x: x0, y: y0 } = getPositionInCanvas(event, mainCanvas);
-  const { lineWidth } = useDrawStore.getState();
-  const { fillColor, strokeColor } = usePaletteStore.getState();
-  const color = event.button === MAIN_BUTTON ? strokeColor : fillColor;
 
   context.lineWidth = lineWidth;
   context.strokeStyle = color;
   context.fillStyle = color;
   context.lineCap = 'round';
   context.lineJoin = 'round';
-  context.globalCompositeOperation = 'source-over';
+  context.globalCompositeOperation = operation;
   context.beginPath();
-  context.arc(x0, y0, lineWidth / 2, 0, Math.PI * 2);
+  context.arc(position.x, position.y, lineWidth / 2, 0, Math.PI * 2);
   context.fill();
-  context.beginPath();
-  context.moveTo(x0, y0);
 
-  function onMouseMove(moveEvent: MouseEvent) {
-    const { x, y } = getPositionInCanvas(moveEvent, mainCanvas);
-    extendPath(context, x, y);
+  function draw(positions: Position[]) {
+    context.beginPath();
+    context.moveTo(middle.x, middle.y);
+
+    for (const { x, y } of positions) {
+      const { x: lastX, y: lastY } = position;
+
+      position = { x, y };
+      middle = { x: (lastX + x) / 2, y: (lastY + y) / 2 };
+      context.quadraticCurveTo(lastX, lastY, middle.x, middle.y);
+    }
+    context.stroke();
+  }
+
+  function onPointerMove(moveEvent: PointerEvent) {
+    // Not every browser gives the positions between two frames
+    const events =
+      (moveEvent as Partial<PointerEvent>).getCoalescedEvents?.() ?? [];
+
+    draw(
+      (events.length > 0 ? events : [moveEvent]).map((pointerEvent) =>
+        getExactPositionInCanvas(pointerEvent, mainCanvas),
+      ),
+    );
   }
 
   function onMouseUp() {
-    window.removeEventListener('mousemove', onMouseMove);
+    window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('mouseup', onMouseUp);
-    endPath(mainCanvas);
+    // Goes to the end, further than the last middle
+    draw([position]);
+    context.globalCompositeOperation = 'source-over';
   }
 
-  window.addEventListener('mousemove', onMouseMove);
+  window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('mouseup', onMouseUp);
+}
+
+function handleEraser(event: MouseEvent, data: ToolListenerData): void {
+  if (event.button === MAIN_BUTTON) {
+    drawStroke(event, data, '#000', 'destination-out');
+  }
+}
+
+function handlePencil(event: MouseEvent, data: ToolListenerData): void {
+  if (![MAIN_BUTTON, SECONDARY_BUTTON].includes(event.button)) {
+    return;
+  }
+  const { fillColor, strokeColor } = usePaletteStore.getState();
+
+  drawStroke(
+    event,
+    data,
+    event.button === MAIN_BUTTON ? strokeColor : fillColor,
+    'source-over',
+  );
 }
