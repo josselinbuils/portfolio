@@ -77,6 +77,9 @@ const FACETS_MIN = 300;
 const FIT_MARGIN = 1.6;
 const POINT_TOLERANCE_PX = 9;
 
+/** Where the camera looks from, at what, and how close. */
+export type CameraView = { angles: ViewAngles; target: Vector3; zoom: number };
+
 export type Highlight = {
   isHovered: boolean;
   item: BodySelection;
@@ -152,6 +155,8 @@ export class Scene3D {
     opacity: 0.15,
     transparent: true,
   });
+  /** View the camera is moving to. */
+  private goal?: CameraView;
   private readonly grid = createGrid();
   private readonly highlightMaterials = {
     face: new MeshBasicMaterial({
@@ -246,9 +251,10 @@ export class Scene3D {
     this.controls.minZoom = 0.05;
     this.controls.maxZoom = 500;
     this.controls.addEventListener('change', () => this.onCameraChange());
-    this.controls.addEventListener('start', () =>
-      cancelAnimationFrame(this.animationId),
-    );
+    this.controls.addEventListener('start', () => {
+      cancelAnimationFrame(this.animationId);
+      this.goal = undefined;
+    });
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
@@ -283,7 +289,7 @@ export class Scene3D {
     }
 
     const target = box.getCenter(new Vector3());
-    const angles = normal ? getViewAngles(normal) : this.getAngles();
+    const angles = normal ? getViewAngles(normal) : this.getView().angles;
     const view = new Matrix4().lookAt(
       new Vector3(...getViewDirection(angles)),
       new Vector3(),
@@ -292,11 +298,11 @@ export class Scene3D {
     const size = box.applyMatrix4(view.invert()).getSize(new Vector3());
     const { clientHeight, clientWidth } = this.container;
 
-    this.moveCamera(
+    this.setView({
       angles,
       target,
-      Math.min(clientWidth / size.x, clientHeight / size.y) / FIT_MARGIN,
-    );
+      zoom: Math.min(clientWidth / size.x, clientHeight / size.y) / FIT_MARGIN,
+    });
   }
 
   /** Transform of a cube that shows the orientation of the camera, for CSS. */
@@ -320,6 +326,17 @@ export class Scene3D {
       new Vector3(),
     );
     return point ? worldToPlane(plane, point.toArray()) : undefined;
+  }
+
+  /** The view once the camera has stopped moving. */
+  getView(): CameraView {
+    return (
+      this.goal ?? {
+        angles: this.getAngles(),
+        target: this.controls.target.clone(),
+        zoom: this.camera.zoom,
+      }
+    );
   }
 
   goHome(): void {
@@ -591,6 +608,44 @@ export class Scene3D {
     this.requestRender();
   }
 
+  /** Moves the camera there. */
+  setView(view: CameraView): void {
+    const { angles: to, target, zoom } = view;
+    const from = this.getAngles();
+    const fromTarget = this.controls.target.clone();
+    const fromZoom = this.camera.zoom;
+    const start = performance.now();
+    const duration = window.matchMedia('(prefers-reduced-motion: reduce)')
+      .matches
+      ? 1
+      : ANIMATION_MS;
+
+    const animate = () => {
+      const progress = Math.min((performance.now() - start) / duration, 1);
+      const ratio = 1 - (1 - progress) ** 3;
+      const direction = getViewDirection(interpolateAngles(from, to, ratio));
+
+      this.camera.zoom = fromZoom * (zoom / fromZoom) ** ratio;
+      this.controls.target.lerpVectors(fromTarget, target, ratio);
+      this.camera.position
+        .set(...direction)
+        .multiplyScalar(CAMERA_DISTANCE)
+        .add(this.controls.target);
+      this.camera.updateProjectionMatrix();
+      this.controls.update();
+      this.onCameraChange();
+
+      if (progress < 1) {
+        this.animationId = requestAnimationFrame(animate);
+      } else {
+        this.goal = undefined;
+      }
+    };
+    cancelAnimationFrame(this.animationId);
+    this.goal = view;
+    animate();
+  }
+
   /** Calls the listener each time the camera moves. Returns how to stop. */
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
@@ -620,39 +675,6 @@ export class Scene3D {
       .sub(this.controls.target)
       .normalize();
     return { azimuth: Math.atan2(x, -y), polar: Math.acos(z) };
-  }
-
-  private moveCamera(to: ViewAngles, target: Vector3, zoom: number): void {
-    const from = this.getAngles();
-    const fromTarget = this.controls.target.clone();
-    const fromZoom = this.camera.zoom;
-    const start = performance.now();
-    const duration = window.matchMedia('(prefers-reduced-motion: reduce)')
-      .matches
-      ? 1
-      : ANIMATION_MS;
-
-    const animate = () => {
-      const progress = Math.min((performance.now() - start) / duration, 1);
-      const ratio = 1 - (1 - progress) ** 3;
-      const direction = getViewDirection(interpolateAngles(from, to, ratio));
-
-      this.camera.zoom = fromZoom * (zoom / fromZoom) ** ratio;
-      this.controls.target.lerpVectors(fromTarget, target, ratio);
-      this.camera.position
-        .set(...direction)
-        .multiplyScalar(CAMERA_DISTANCE)
-        .add(this.controls.target);
-      this.camera.updateProjectionMatrix();
-      this.controls.update();
-      this.onCameraChange();
-
-      if (progress < 1) {
-        this.animationId = requestAnimationFrame(animate);
-      }
-    };
-    cancelAnimationFrame(this.animationId);
-    animate();
   }
 
   private onCameraChange(): void {

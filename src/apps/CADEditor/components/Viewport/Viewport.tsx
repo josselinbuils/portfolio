@@ -80,6 +80,8 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   const [scene, setScene] = useState<Scene3D>();
   const [hasFailed, setHasFailed] = useState(false);
   const [hovered, setHovered] = useState<PickResult>();
+  /** Features of the document when it was last framed. */
+  const knownIdsRef = useRef<string[]>(undefined);
   const pressRef = useRef({ x: 0, y: 0 });
 
   const feature = draft?.present;
@@ -88,8 +90,6 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     [feature, history],
   );
   const isLoaded = model !== undefined;
-  // Another one means that a document or a first body has just appeared
-  const firstBodyId = model?.bodies.at(0)?.id;
   const isPickingEdges = feature !== undefined && 'edges' in feature;
   // The other features show their result while something is picked
   const pickableBodies = isPickingEdges ? model?.pickableBodies : undefined;
@@ -222,16 +222,33 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   );
 
   useEffect(() => {
-    if (scene && isLoaded) {
-      scene.setSketchPlane(sketchPlane);
+    scene?.setSketchPlane(sketchPlane);
 
-      if (sketchPlane) {
-        scene.fit(sketchPlane.normal, sketchPlane);
-      } else {
-        scene.goHome();
-      }
+    if (scene && sketchPlane) {
+      const view = scene.getView();
+      scene.fit(sketchPlane.normal, sketchPlane);
+
+      return () => scene.setView(view);
     }
-  }, [firstBodyId, isLoaded, scene, sketchPlane]);
+  }, [scene, sketchPlane]);
+
+  // Frames a new document, what comes first in it, and what is imported
+  useEffect(() => {
+    // The model only matches the features once it is rebuilt
+    if (!scene || !isLoaded || isBusy || sketchId) {
+      return;
+    }
+    const knownIds = knownIdsRef.current;
+    const newFeatures = features.filter(({ id }) => !knownIds?.includes(id));
+    const wasEmpty = knownIds?.length === 0;
+    knownIdsRef.current = features.map(({ id }) => id);
+
+    if (newFeatures.length === features.length && !wasEmpty) {
+      scene.goHome();
+    } else if (newFeatures.some(({ type }) => type === 'import' || wasEmpty)) {
+      scene.fit();
+    }
+  }, [features, isBusy, isLoaded, scene, sketchId]);
 
   useEffect(() => {
     const bodies = pickableBodies ?? model?.bodies ?? [];
