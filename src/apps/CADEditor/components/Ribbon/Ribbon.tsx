@@ -26,7 +26,6 @@ import {
   startFeature,
   toggleConstruction,
   toggleMeasuring,
-  togglePainting,
   toggleSection,
   undoLast,
 } from '../../store/actions';
@@ -94,7 +93,6 @@ export const Ribbon: FunctionComponent = () => {
     history,
     isPickingPlane,
     measurement,
-    paintedBodyId,
     section,
     selectedEntities,
     sketchTool,
@@ -207,19 +205,7 @@ export const Ribbon: FunctionComponent = () => {
       ) : (
         <>
           <Group label="Create">{renderFeatureTools(CREATION_TOOLS)}</Group>
-          <Group label="Modify">
-            {renderFeatureTools(MODIFICATION_TOOLS)}
-            <button
-              aria-pressed={paintedBodyId !== undefined}
-              className={classes.tool}
-              onClick={() => togglePainting()}
-              title="Appearance: color and material of a body"
-              type="button"
-            >
-              <Icon name="appearance" />
-              Appearance
-            </button>
-          </Group>
+          <Group label="Modify">{renderFeatureTools(MODIFICATION_TOOLS)}</Group>
           <Group label="Inspect">
             <button
               aria-pressed={measurement !== undefined}

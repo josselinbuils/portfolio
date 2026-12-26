@@ -904,27 +904,16 @@ export function toggleMeasuring(): void {
   void measureItems(items.slice(0, 2));
 }
 
-/** Opens the look of a body, by default the selected one. */
-export function togglePainting(bodyId?: string): void {
-  const { model, paintedBodyId, selection } = getState();
-
-  if (
-    paintedBodyId !== undefined &&
-    (bodyId ?? paintedBodyId) === paintedBodyId
-  ) {
+/** Opens the look of a body, or closes it. */
+export function togglePainting(bodyId: string): void {
+  if (getState().paintedBodyId === bodyId) {
     cancelDraft();
     return;
   }
   confirmDraft();
-  const newBodyId =
-    bodyId ??
-    selection.find((item) => item.kind !== 'profile')?.bodyId ??
-    model?.bodies.at(0)?.id;
-
   setState({
     ...IDLE,
-    message: newBodyId === undefined ? 'There is no body yet.' : undefined,
-    paintedBodyId: newBodyId,
+    paintedBodyId: bodyId,
     selectedFeatureId: undefined,
     // It is highlighted, which would hide the color
     selection: [],

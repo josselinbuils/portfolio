@@ -229,7 +229,7 @@ describe('actions', () => {
     it('changes the look of the body that is clicked', () => {
       openDocument([file]);
       useCADStore.setState({ selection: [{ bodyId: 'file/2', kind: 'body' }] });
-      togglePainting();
+      togglePainting('file/2');
       expect(useCADStore.getState()).toMatchObject({
         paintedBodyId: 'file/2',
         selection: [],
