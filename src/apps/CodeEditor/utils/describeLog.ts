@@ -5,6 +5,14 @@
 export type LogValue =
   LogValue[] | string | { code: string } | { text: string };
 
+/** Error with the properties added by Safari. */
+type SafariError = Error & {
+  column?: number;
+  line?: number;
+  /** Missing when the code is run by an eval. */
+  sourceURL?: string;
+};
+
 /**
  * Also sent as text to the worker running the user's code, so it can only use
  * the globals of a worker.
@@ -25,11 +33,10 @@ export function createLogDescriber() {
             String(value);
       })
       .join(' ');
-    const position = values
-      .find((value) => value instanceof Error)
-      ?.stack?.match(/<anonymous>:(\d+:\d+)/);
+    const error = values.find((value) => value instanceof Error);
+    const position = error && findPosition(error);
 
-    return `${message}${position ? `\n    at ${position[1]}` : ''}`;
+    return `${message}${position ? `\n    at ${position}` : ''}`;
   }
 
   function describeValue(value: unknown, parents: unknown[] = []): LogValue {
@@ -52,6 +59,24 @@ export function createLogDescriber() {
       text:
         typeof value === 'function' ? String(value) : stringify(value, parents),
     };
+  }
+
+  /** @returns The position in the code of the user, which is run by an eval. */
+  function findPosition(error: Error): string | undefined {
+    const { column, line, sourceURL, stack = '' } = error as SafariError;
+    const match =
+      // Chrome
+      stack.match(/<anonymous>:(\d+:\d+)/) ??
+      // Firefox, a second ">" being an eval in the code of the user
+      stack.match(/^[^>]* > eval:(\d+:\d+)/m);
+
+    if (match) {
+      return match[1];
+    }
+    // The stack of Safari has no position for an eval, only the error has it
+    return column !== undefined && sourceURL === undefined
+      ? `${line}:${column}`
+      : undefined;
   }
 
   /** Looks like JSON, but accepts any value, and objects in themselves. */
