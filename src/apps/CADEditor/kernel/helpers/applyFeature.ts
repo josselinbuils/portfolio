@@ -1,68 +1,93 @@
+import type { TopoDS_Shape } from 'replicad-opencascadejs';
+
 import {
-  basicFaceExtrusion,
-  draw,
-  type Drawing,
-  drawRectangle,
-  drawSingleCircle,
   type Face,
-  getOC,
   Plane as KernelPlane,
   makeBaseBox,
   makeCylinder,
   makeSphere,
   measureVolume,
   type Shape3D,
-  Vector,
 } from 'replicad';
 
 import {
+  type BodyLook,
   type BooleanOperation,
   type FaceRef,
   type Feature,
   type FeatureOf,
   type Point3,
+  type RevolveAxis,
+  type SeatRef,
   type SketchContent,
   type SketchProfile,
   type SketchShape,
   type SolidResult,
 } from '../../types/Feature';
-import { type Plane } from '../../types/Model';
+import { type BodyLabels, type MeshEdge, type Plane } from '../../types/Model';
+import { getMissingPart } from '../../utils/extrusion';
+import { moveProfiles } from '../../utils/moveProfiles';
 import {
   add,
   createPlane,
   getPlaneAxes,
   planeToWorld,
 } from '../../utils/plane';
-import { projectEdge } from '../../utils/projectEdge';
-import { getAxisPoints } from '../../utils/sketchEntities';
+import { projectPoints } from '../../utils/projectEdge';
+import { getAxisPoints, isOwnAxis } from '../../utils/sketchEntities';
 import { doFilletsFit } from '../../utils/sketchFillets';
-import {
-  getClosedShapes,
-  getDefaultProfiles,
-  getNestingDepths,
-} from '../../utils/sketchProfile';
+import { getClosedShapes, getFilledOutlines } from '../../utils/sketchProfile';
 import { createEquation, solveSketch } from '../../utils/sketchSolver';
-import { resolveEdge, resolveFace } from '../../utils/topologyRefs';
+import {
+  resolveEdge,
+  resolveFace,
+  resolveSameFace,
+} from '../../utils/topologyRefs';
 import { assemble, getSeat, type MovableShape, type Move } from './assemble';
+import { deleteFaces } from './deleteFaces';
+import { drawOutlines } from './drawOutlines';
 import { FeatureError } from './FeatureError';
+import { getExactEdge } from './getExactEdge';
+import { type ImportedSolid } from './ImportedSolid';
 import { importFile } from './importFile';
 import { meshShape } from './meshShape';
+import { roundEdges } from './roundEdges';
 import { addRoundings, findEdges, getEdges, type Rounding } from './roundings';
+import { runBoolean } from './runBoolean';
+import {
+  extrudeProfile,
+  getBodyAxis,
+  type Profile,
+  revolveProfiles,
+} from './sweep';
 
 const MIN_VOLUME = 1e-6;
+/** Precise enough for the solids made from the edges of a body to match its faces. */
+const PROJECTION_PRECISION = 1e9;
 
 export type KernelState = {
   bodies: ReadonlyMap<string, Shape3D>;
-  sketches: ReadonlyMap<string, SketchContent & { plane: Plane }>;
+  importedLabels: ReadonlyMap<string, BodyLabels>;
+  /** What was drawn may have moved with a body. */
+  sketches: ReadonlyMap<
+    string,
+    SketchContent & { drawnShapes: SketchShape[]; plane: Plane }
+  >;
   /** What each feature does to the bodies, to repeat it. */
   tools: ReadonlyMap<string, Tool>;
 };
 
 /** Solids to add or remove, then the edges to round on the result. */
-export type Tool = SolidResult & { roundings: Rounding[]; solids: Shape3D[] };
+export type Tool = SolidResult & {
+  /** One of the bodies it changes has moved without the others. */
+  isScattered?: boolean;
+  roundings: Rounding[];
+  solids: Shape3D[];
+};
 
 export const INITIAL_STATE: KernelState = {
   bodies: new Map(),
+  importedLabels: new Map(),
   sketches: new Map(),
   tools: new Map(),
 };
@@ -110,7 +135,10 @@ export async function applyFeature(
 
       return {
         ...state,
-        bodies: roundings.reduce(roundEdges, state.bodies),
+        bodies: roundings.reduce(
+          (bodies, rounding) => roundBody({ ...state, bodies }, rounding),
+          state.bodies,
+        ),
         tools: new Map(
           [...state.tools].map(([toolId, tool]) => [
             toolId,
@@ -133,14 +161,12 @@ export async function applyFeature(
         throw new FeatureError('Select two different bodies.');
       }
       const bodies = new Map(state.bodies);
-      bodies.set(
-        feature.targetId,
-        combine(
-          getBody(state, feature.targetId),
-          getBody(state, feature.toolId),
-          feature.operation,
-        ),
+      const [body] = combine(
+        [getBody(state, feature.targetId)],
+        getBody(state, feature.toolId),
+        feature.operation,
       );
+      bodies.set(feature.targetId, body);
       bodies.delete(feature.toolId);
       return { ...state, bodies };
     }
@@ -156,45 +182,61 @@ export async function applyFeature(
         ]),
       );
 
+    case 'deleteFace': {
+      const bodies = new Map(state.bodies);
+
+      Map.groupBy(feature.faces, ({ bodyId }) => bodyId).forEach(
+        (refs, bodyId) => {
+          const body = getBody(state, bodyId);
+          bodies.set(bodyId, deleteFaces(body, getFaces(body, refs)));
+        },
+      );
+      return { ...state, bodies };
+    }
+
     case 'extrude': {
-      const { distance, face, sketchId, throughAll } = feature;
-      const getLength = (plane: Plane) =>
-        throughAll ? Math.sign(distance) * getReach(state, plane) : distance;
-
-      if (sketchId === '') {
-        if (!face) {
-          return state;
-        }
-        const plane = resolvePlane(state, { offset: 0, plane: face });
-
-        return addSolid(
-          state,
-          feature,
-          basicFaceExtrusion(
-            getFace(getBody(state, face.bodyId), face),
-            new Vector(plane.normal).multiply(getLength(plane)),
-          ),
-        );
+      if (getMissingPart(feature)) {
+        return state;
       }
-      const { plane, sketch } = getSketch(state, feature);
+      const profiles = getSweptProfiles(state, feature);
+      const [{ plane }] = profiles;
 
       return addSolid(
         state,
         feature,
-        sketch.extrude(getLength(plane)).asShape3D(),
+        joinSolids(
+          profiles.map((profile) =>
+            extrudeProfile(
+              profile,
+              plane.normal,
+              feature,
+              state.bodies,
+              getReach(state, profile.plane),
+            ),
+          ),
+        ),
       );
     }
 
     case 'import': {
-      const solids = await importFile(feature.format, feature.data);
+      const { data, format, id } = feature;
+      const items = await importFile(format, data);
 
-      if (solids.length === 0) {
+      if (items.length === 0) {
         throw new FeatureError('This file does not contain any solid.');
       }
-      return addSolids(state, feature.id, solids, {
-        operation: 'new',
-        targetId: '',
-      });
+      return {
+        ...addSolids(
+          state,
+          id,
+          items.map(({ solid }) => solid),
+          { operation: 'new', targetId: '' },
+        ),
+        importedLabels: new Map(state.importedLabels).set(
+          id,
+          getLabels(id, items),
+        ),
+      };
     }
 
     case 'mirror': {
@@ -220,7 +262,7 @@ export async function applyFeature(
 
     case 'pattern': {
       const tool = getPatternTool(state, feature);
-      const { operation, roundings, solids, targetId } = tool;
+      const { operation, otherTargetIds, roundings, solids, targetId } = tool;
       const placements = getPlacements(state, feature);
       const copy = <Type extends MovableShape>(shapes: Type[]) =>
         placements.flatMap((place) => shapes.map((shape) => place(shape)));
@@ -231,6 +273,7 @@ export async function applyFeature(
       }));
       const newState = addSolids(state, feature.id, copies, {
         operation,
+        otherTargetIds,
         targetId,
       });
       // An edge may come from the rounding before
@@ -240,7 +283,7 @@ export async function applyFeature(
 
         // Some of the copies may be out of the body
         return edges.length > 0
-          ? roundEdges(result, { ...rounding, edges })
+          ? roundBody({ ...state, bodies: result }, { ...rounding, edges })
           : result;
       }, newState.bodies);
 
@@ -263,28 +306,27 @@ export async function applyFeature(
     }
 
     case 'revolve': {
-      const { angle, axis, sketchId } = feature;
-      const { plane, sketch } = getSketch(state, feature);
+      const { axis, sketchId } = feature;
+
+      if (getMissingPart(feature) === 'profile') {
+        return state;
+      }
+      const profiles = getSweptProfiles(state, feature);
 
       if (!axis) {
         return state;
       }
-      const points = getAxisPoints(state.sketches.get(sketchId)!.shapes, axis);
-
-      if (!points) {
-        throw new FeatureError('The axis it uses no longer exists.');
-      }
-      const [origin, end] = points.map((point) => planeToWorld(plane, point));
-
       return addSolid(
         state,
         feature,
-        sketch
-          .revolve(end.map((value, index) => value - origin[index]) as Point3, {
-            angle,
-            origin,
-          })
-          .asShape3D(),
+        joinSolids(
+          revolveProfiles(
+            profiles,
+            feature,
+            getAxisLine(state, sketchId, axis),
+            isOwnAxis(axis),
+          ),
+        ),
       );
     }
 
@@ -296,6 +338,7 @@ export async function applyFeature(
         ...state,
         sketches: new Map(state.sketches).set(feature.id, {
           constraints: feature.constraints,
+          drawnShapes: feature.shapes,
           plane,
           shapes,
         }),
@@ -350,12 +393,17 @@ export function getPatternTool(
   if (!tool) {
     throw new FeatureError('The feature it repeats no longer exists.');
   }
+  if (tool.isScattered) {
+    throw new FeatureError(
+      'The feature it repeats changes several bodies, and one of them moved since.',
+    );
+  }
   return tool;
 }
 
 function addSolid(
   state: KernelState,
-  { id, operation, targetId }: Feature & SolidResult,
+  { id, operation, otherTargetIds = [], targetId }: Feature & SolidResult,
   solid: Shape3D,
 ): KernelState {
   if (getVolume(solid) < MIN_VOLUME) {
@@ -363,128 +411,94 @@ function addSolid(
       'The result is empty. Check the dimensions and the sketch.',
     );
   }
-  return {
-    ...state,
-    bodies:
-      operation === 'new'
-        ? new Map(state.bodies).set(id, solid)
-        : new Map(state.bodies).set(
-            targetId,
-            combine(getBody(state, targetId), solid, operation),
-          ),
-    tools: new Map(state.tools).set(id, {
-      operation,
-      roundings: [],
-      solids: [solid],
-      targetId,
-    }),
+  const otherIds = otherTargetIds.filter((otherId) => otherId !== targetId);
+  const tool: Tool = {
+    operation,
+    // A join leaves a single body
+    ...(['cut', 'intersect'].includes(operation) &&
+      otherIds.length > 0 && { otherTargetIds: otherIds }),
+    roundings: [],
+    solids: [solid],
+    targetId,
   };
+  const bodies = new Map(state.bodies);
+
+  if (operation === 'new') {
+    bodies.set(id, solid);
+  } else if (operation === 'join') {
+    bodies.set(
+      targetId,
+      joinSolids([
+        getBody(state, targetId),
+        solid,
+        ...otherIds.map((otherId) => getBody(state, otherId)),
+      ]),
+    );
+    otherIds.forEach((otherId) => bodies.delete(otherId));
+  } else {
+    const ids = [targetId, ...otherIds];
+    const targets = ids.map((bodyId) => getBody(state, bodyId));
+
+    combine(targets, solid, operation).forEach((body, index) =>
+      bodies.set(ids[index], body),
+    );
+  }
+  return { ...state, bodies, tools: new Map(state.tools).set(id, tool) };
 }
 
-/** Adds several bodies, or changes one several times. */
+/** Adds several bodies, or changes some of them several times. */
 function addSolids(
   state: KernelState,
   id: string,
   solids: Shape3D[],
-  { operation, targetId }: SolidResult,
+  { operation, otherTargetIds = [], targetId }: SolidResult,
 ): KernelState {
   const bodies = new Map(state.bodies);
 
   if (operation === 'new') {
-    solids.forEach((solid, index) =>
-      bodies.set(index > 0 ? `${id}/${index + 1}` : id, solid),
-    );
-  } else {
+    solids.forEach((solid, index) => bodies.set(getBodyId(id, index), solid));
+    return { ...state, bodies };
+  }
+  for (const bodyId of [targetId, ...otherTargetIds]) {
     // Some of the copies of a hole may be out of the body
     const body = solids.reduce(
       (result, solid) => runBoolean(result, solid, operation),
-      getBody(state, targetId),
+      getBody(state, bodyId),
     );
     if (getVolume(body) < MIN_VOLUME) {
       throw new FeatureError('Nothing would be left of the body.');
     }
-    bodies.set(targetId, body);
+    bodies.set(bodyId, body);
   }
   return { ...state, bodies };
 }
 
+/** A cut may leave some of the bodies as they are, but not all of them. */
 function combine(
-  target: Shape3D,
+  targets: Shape3D[],
   tool: Shape3D,
   operation: BooleanOperation,
-): Shape3D {
-  const result = runBoolean(target, tool, operation);
+): Shape3D[] {
+  const results = targets.map((target) => runBoolean(target, tool, operation));
+  const volumes = results.map(getVolume);
 
-  if (operation === 'join') {
-    return result;
-  }
-  const volume = getVolume(result);
-
-  if (operation === 'cut' && getVolume(target) - volume < MIN_VOLUME) {
+  if (
+    operation === 'cut' &&
+    targets.every(
+      (target, index) => getVolume(target) - volumes[index] < MIN_VOLUME,
+    )
+  ) {
     throw new FeatureError(
       'The cut does not touch the body. Check its direction.',
     );
   }
-  if (volume < MIN_VOLUME) {
+  if (volumes.some((volume) => volume < MIN_VOLUME)) {
     throw new FeatureError('Nothing would be left of the body.');
   }
-  return result;
+  return results;
 }
 
-/** Returns undefined when nothing is filled. */
-function drawProfile(
-  shapes: SketchShape[],
-  profiles: number[],
-): Drawing | undefined {
-  const depths = getNestingDepths(shapes);
-
-  // From the outside to the inside: a hole can itself contain another shape
-  return shapes
-    .map((shape, index) => ({
-      depth: depths[index],
-      isFilled: profiles.includes(index),
-      shape,
-    }))
-    .sort(
-      (a, b) => a.depth - b.depth || Number(a.isFilled) - Number(b.isFilled),
-    )
-    .reduce<Drawing | undefined>((profile, { isFilled, shape }) => {
-      if (!profile) {
-        return isFilled ? drawShape(shape) : undefined;
-      }
-      return isFilled
-        ? profile.fuse(drawShape(shape))
-        : profile.cut(drawShape(shape));
-    }, undefined);
-}
-
-function drawShape(shape: SketchShape): Drawing {
-  switch (shape.type) {
-    case 'circle':
-      return drawSingleCircle(shape.diameter / 2).translate(shape.x, shape.y);
-    case 'polyline': {
-      const { heights = [], points } = shape;
-      return points
-        .reduce((pen, _, index) => {
-          const end = points[(index + 1) % points.length];
-
-          return heights[index]
-            ? pen.sagittaArcTo(end, heights[index])
-            : pen.lineTo(end);
-        }, draw(points[0]))
-        .close();
-    }
-    case 'rectangle':
-      return drawRectangle(shape.width, shape.height).translate(
-        shape.x,
-        shape.y,
-      );
-    default:
-      throw new FeatureError('Only closed shapes can be used.');
-  }
-}
-
-/** Moves the shapes that are measured from an edge of a body with it. */
+/** Moves the shapes that follow an edge of a body, or that are measured from it, with it. */
 function followBodies(
   { bodies }: KernelState,
   { constraints = [], shapes }: FeatureOf<'sketch'>,
@@ -493,12 +507,20 @@ function followBodies(
   const movedShapes = shapes.map((shape) => {
     const { source } = shape;
     const body = source && bodies.get(source.bodyId);
-    const mesh = body && meshShape(body);
-    const edge = mesh && resolveEdge(source, mesh);
-    const projection = edge && projectEdge(mesh, edge, plane);
+    const edge = body && resolveEdge(source, meshShape(body));
+    const projection =
+      edge &&
+      projectPoints(
+        getExactEdge(getEdge(body, edge), edge.count / 2),
+        plane,
+        PROJECTION_PRECISION,
+        shape,
+      );
 
     // Stays where it was once its edge no longer exists
-    return projection?.type === shape.type ? { ...projection, source } : shape;
+    return projection?.type === shape.type
+      ? { ...shape, ...projection }
+      : shape;
   });
 
   if (JSON.stringify(movedShapes) === JSON.stringify(shapes)) {
@@ -517,6 +539,30 @@ function followBodies(
   return solution;
 }
 
+/** Two points of the axis of a revolution. */
+function getAxisLine(
+  { bodies, sketches }: KernelState,
+  ownSketchId: string,
+  axis: RevolveAxis,
+): [Point3, Point3] {
+  if (typeof axis === 'object' && 'bodyId' in axis) {
+    return getBodyAxis(axis, bodies);
+  }
+  const sketch = sketches.get(
+    typeof axis === 'object' && 'sketchId' in axis
+      ? axis.sketchId
+      : ownSketchId,
+  );
+  const points = sketch && getAxisPoints(sketch.shapes, axis);
+
+  if (!points) {
+    throw new FeatureError('The axis it uses no longer exists.');
+  }
+  const [start, end] = points.map((point) => planeToWorld(sketch.plane, point));
+
+  return [start, end];
+}
+
 function getBody({ bodies }: KernelState, id: string): Shape3D {
   const body = bodies.get(id);
 
@@ -526,13 +572,64 @@ function getBody({ bodies }: KernelState, id: string): Shape3D {
   return body;
 }
 
+/** The first body of a feature has its id, the next ones are numbered. */
+function getBodyId(featureId: string, index: number): string {
+  return index > 0 ? `${featureId}/${index + 1}` : featureId;
+}
+
+function getEdge(body: Shape3D, { hashCode }: MeshEdge): TopoDS_Shape {
+  return body.edges.find((edge) => edge.hashCode === hashCode)!.wrapped;
+}
+
 function getFace(body: Shape3D, ref: FaceRef): Face {
   const hashCode = resolveFace(ref, meshShape(body))?.hashCode;
 
   return body.faces.find((face) => face.hashCode === hashCode)!;
 }
 
+/** Hash codes of faces, flat or not. */
+function getFaces(body: Shape3D, refs: SeatRef[]): Set<number> {
+  const mesh = meshShape(body);
+
+  return new Set(
+    refs.map((ref) => {
+      const face = resolveSameFace(ref, mesh);
+
+      if (!face) {
+        throw new FeatureError(
+          'A face it uses no longer exists. Edit it to pick the faces again.',
+        );
+      }
+      return face.hashCode;
+    }),
+  );
+}
+
 /** How each copy of a pattern is moved from the original. */
+/** The solids that have the same name are numbered. */
+function getLabels(featureId: string, items: ImportedSolid[]): BodyLabels {
+  const looks: [string, BodyLook][] = [];
+  const names = new Map<string, string>();
+
+  items.forEach(({ look, name }, index) => {
+    const id = getBodyId(featureId, index);
+
+    if (look) {
+      looks.push([id, look]);
+    }
+    if (name) {
+      const count = items
+        .slice(0, index)
+        .filter((other) => other.name === name).length;
+      names.set(id, count > 0 ? `${name} (${count + 1})` : name);
+    }
+  });
+  return {
+    ...(looks.length > 0 && { bodyLooks: Object.fromEntries(looks) }),
+    ...(names.size > 0 && { bodyNames: Object.fromEntries(names) }),
+  };
+}
+
 function getPlacements(
   state: KernelState,
   feature: FeatureOf<'pattern'>,
@@ -577,43 +674,77 @@ function getSketch(
   if (sketch.shapes.length === 0) {
     throw new FeatureError('The sketch it uses is empty.');
   }
-  const { plane } = sketch;
-  const shapes = getClosedShapes(sketch);
+  const { constraints, drawnShapes, plane } = sketch;
 
-  if (shapes.length === 0) {
+  if (getClosedShapes(sketch).length === 0) {
     throw new FeatureError(
       'The lines of the sketch it uses do not form a closed shape.',
     );
   }
-  const drawing = drawProfile(shapes, profiles ?? getDefaultProfiles(shapes));
+  const outlines = getFilledOutlines(
+    sketch,
+    profiles &&
+      moveProfiles(profiles, { constraints, shapes: drawnShapes }, sketch),
+  );
 
-  if (!drawing) {
+  if (outlines.shapes.length === 0) {
     throw new FeatureError('Click the parts of the sketch to use.');
   }
   return {
     plane,
-    sketch: drawing.sketchOnPlane(
+    sketch: drawOutlines(
+      outlines,
       new KernelPlane(plane.origin, getPlaneAxes(plane).x, plane.normal),
     ),
   };
+}
+
+/** What is extruded or revolved, the first one tells the others which way to go. */
+function getSweptProfiles(
+  state: KernelState,
+  {
+    face,
+    otherProfiles = [],
+    profiles,
+    sketchId,
+  }: FeatureOf<'extrude' | 'revolve'>,
+): Profile[] {
+  const fromSketch = (profile: SketchProfile): Profile => {
+    const { plane, sketch } = getSketch(state, profile);
+    const { faces } = 'faces' in sketch ? sketch.faces() : sketch.face();
+
+    return { faces, plane };
+  };
+  const fromFace = (ref: FaceRef): Profile => {
+    const plane = resolvePlane(state, { offset: 0, plane: ref });
+
+    return { faces: [getFace(getBody(state, ref.bodyId), ref)], plane };
+  };
+
+  return [
+    sketchId === '' && face
+      ? fromFace(face)
+      : fromSketch({ profiles, sketchId }),
+    ...otherProfiles.map(fromSketch),
+  ];
 }
 
 function getVolume(shape: Shape3D): number {
   return Math.abs(measureVolume(shape));
 }
 
-function isValid({ wrapped }: Shape3D): boolean {
-  const analyzer = new (getOC().BRepCheck_Analyzer)(wrapped);
-  const result = analyzer.IsValid();
-  analyzer.delete();
-
-  return result;
+function joinSolids(solids: Shape3D[]): Shape3D {
+  return solids.reduce((result, solid) => runBoolean(result, solid, 'join'));
 }
 
 /** Moves a body, with what can still be repeated on it. */
 function moveBody(state: KernelState, bodyId: string, move: Move): KernelState {
   const moveTool = (tool: Tool): Tool => ({
     ...tool,
+    isScattered:
+      tool.isScattered ||
+      (tool.otherTargetIds &&
+        [tool.targetId, ...tool.otherTargetIds].includes(bodyId)),
     roundings: tool.roundings.map((rounding) =>
       rounding.bodyId === bodyId
         ? { ...rounding, edges: rounding.edges.map((edge) => move(edge)) }
@@ -648,40 +779,15 @@ function resolvePlane(
   return createPlane({ center, normal }, offset);
 }
 
-function roundEdges(
-  bodies: KernelState['bodies'],
-  { bodyId, edges, size, type }: Rounding,
+function roundBody(
+  { bodies, tools }: KernelState,
+  rounding: Rounding,
 ): KernelState['bodies'] {
-  const hashCodes = new Set(edges.map(({ hashCode }) => hashCode));
-  const result = bodies
-    .get(bodyId)!
-    [type](({ hashCode }) => (hashCodes.has(hashCode) ? size : null));
+  const { bodyId } = rounding;
+  const others = [...tools.values()].flatMap((tool) => tool.roundings);
 
-  if (!isValid(result)) {
-    result.delete();
-    // Explained like any other failure of the kernel
-    throw new Error('The result is not a valid solid.');
-  }
-  return new Map(bodies).set(bodyId, result);
-}
-
-function runBoolean(
-  target: Shape3D,
-  tool: Shape3D,
-  operation: BooleanOperation,
-): Shape3D {
-  const method = operation === 'join' ? 'fuse' : operation;
-
-  try {
-    const result = target[method](tool);
-
-    if (isValid(result)) {
-      return result;
-    }
-    result.delete();
-  } catch {
-    // Handled like an invalid result
-  }
-  // Merging the faces that are almost coplanar is what breaks some solids
-  return target[method](tool, { simplify: false });
+  return new Map(bodies).set(
+    bodyId,
+    roundEdges(bodies.get(bodyId)!, rounding, others),
+  );
 }

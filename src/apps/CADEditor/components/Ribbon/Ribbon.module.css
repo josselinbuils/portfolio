@@ -1,3 +1,11 @@
+.compact .tool {
+  /* Only the icons, so that all the tools fit on one line in the smallest window */
+  @container (max-width: 125rem) {
+    font-size: 0;
+    min-width: 2.8rem;
+  }
+}
+
 .constraint {
   font-size: 1.8rem;
   width: 2.8rem;

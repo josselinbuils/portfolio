@@ -1,6 +1,16 @@
 export type BasePlane = 'XY' | 'XZ' | 'YZ';
 
+/** What is not set is the look the body has by default. */
+export type BodyLook = { color?: string; material?: MaterialId };
+
 export type BooleanOperation = 'cut' | 'intersect' | 'join';
+
+/** One of the two ends of an edge. */
+export type CornerRef = EdgeRef & {
+  end: 'first' | 'last';
+  kind: 'corner';
+  point: Point3;
+};
 
 /** Edge picked on a body, with what is needed to find it again after a rebuild. */
 export type EdgeRef = {
@@ -8,6 +18,30 @@ export type EdgeRef = {
   center: Point3;
   count: number;
   index: number;
+};
+
+/** Where an extrusion stops. */
+export type ExtrusionEnd = {
+  /** How much further it goes. */
+  offset: number;
+  /** Undefined as long as the user has not picked it. */
+  ref?: CornerRef | (SeatRef & { kind: 'face' });
+};
+
+/** How far an extrusion goes on one side of its start. */
+export type ExtrusionExtent = {
+  distance: number;
+  /** Replaces the distance. */
+  end?: ExtrusionEnd;
+  throughAll: boolean;
+};
+
+/** Where an extrusion starts. The offset is along the normal of its profile. */
+export type ExtrusionStart = {
+  /** Undefined as long as the user has not picked it. */
+  face?: FaceRef;
+  from: 'face' | 'profile';
+  offset: number;
 };
 
 export type FaceRef = EdgeRef & { normal: Point3 };
@@ -33,14 +67,25 @@ export type Feature = (
         angle: number;
         /** Undefined as long as the user has not picked it. */
         axis?: RevolveAxis;
+        /** What is revolved when no sketch is set. */
+        face?: FaceRef;
+        /** Turns the other way. */
+        isFlipped?: boolean;
+        /** Half of the angle on each side. */
+        isSymmetric?: boolean;
         type: 'revolve';
       })
-  | (SketchProfile &
+  | (ExtrusionExtent &
+      SketchProfile &
       SolidResult & {
-        distance: number;
         /** What is extruded when no sketch is set. */
         face?: FaceRef;
-        throughAll: boolean;
+        /** Half of the distance on each side. */
+        isSymmetric?: boolean;
+        /** Its distance is positive the other way than the first side. */
+        otherSide?: ExtrusionExtent;
+        /** The profile itself by default. */
+        start?: ExtrusionStart;
         type: 'extrude';
       })
   | {
@@ -78,6 +123,7 @@ export type Feature = (
       type: 'mirror';
     }
   | { edges: EdgeRef[]; size: number; type: 'chamfer' | 'fillet' }
+  | { faces: SeatRef[]; type: 'deleteFace' }
   | (SketchContent & {
       offset: number;
       plane: BasePlane | FaceRef;
@@ -90,6 +136,8 @@ export type Feature = (
       type: 'combine';
     }
 ) & {
+  /** Given by the user or by an imported file, like the names. */
+  bodyLooks?: Record<string, BodyLook>;
   /** Given by the user, the others come from the name of the feature. */
   bodyNames?: Record<string, string>;
   id: string;
@@ -104,7 +152,17 @@ export type FeatureOf<Type extends FeatureType> = Extract<
 
 export type FeatureType = Feature['type'];
 
-export type FileFormat = 'step' | 'stl';
+export type FileFormat = '3mf' | 'step' | 'stl';
+
+export type MaterialId =
+  | 'aluminium'
+  | 'brass'
+  | 'copper'
+  | 'glass'
+  | 'matte'
+  | 'plastic'
+  | 'rubber'
+  | 'steel';
 
 /** Goes through the origin, or through what was picked on a body. */
 export type PatternAxis = 'X' | 'Y' | 'Z' | SeatRef;
@@ -117,10 +175,14 @@ export type Point3 = [number, number, number];
 
 export type Position = { x: number; y: number; z: number };
 
-/** One of the axes of the sketch, or one of its lines. */
-export type RevolveAxis = 'horizontal' | 'vertical' | SketchEntity;
+/**
+ * One of the axes of the sketch, one of its lines, the one of another sketch, or
+ * a straight edge or a round part of a body. It is projected on the profile.
+ */
+export type RevolveAxis =
+  'horizontal' | 'vertical' | SeatRef | SketchEntity | SketchLineRef;
 
-/** Where a body can be assembled: a face, or the edge of a circle. */
+/** Any face, or the edge of a circle: where a body can be assembled. */
 export type SeatRef = EdgeRef & {
   kind: 'edge' | 'face';
   /** Only for the planar faces. */
@@ -162,11 +224,16 @@ export type SketchEntity = {
   shape: number;
 };
 
+/** Line of a sketch that is not the one of the profile. */
+export type SketchLineRef = SketchEntity & { sketchId: string };
+
 /** What a solid is made from. */
 export type SketchProfile = {
+  /** Used with it. They all go the way of the first one. */
+  otherProfiles?: { profiles?: number[]; sketchId: string }[];
   /**
-   * Closed shapes of the sketch to fill, without the ones they contain. By
-   * default, all of them except the holes.
+   * Areas of the sketch to fill, without the ones they contain. By default, what
+   * its shapes cover except their holes.
    */
   profiles?: number[];
   sketchId: string;
@@ -175,7 +242,9 @@ export type SketchProfile = {
 export type SketchShape = {
   /** Only there to place the other shapes, or as an axis. */
   construction?: boolean;
-  /** Edge of a body it follows: it is only there to be measured from. */
+  /** Bounds what is filled although it follows a body. */
+  isDrawn?: boolean;
+  /** Edge of a body it follows: it is only there to be measured from by default. */
   source?: EdgeRef;
 } & (
   | { diameter: number; type: 'circle'; x: number; y: number }
@@ -183,11 +252,19 @@ export type SketchShape = {
   /** The height is the one above the line of its two ends, positive on its left. */
   | { height: number; points: Point2[]; type: 'arc' }
   | {
-      /** Heights of the sides that are arcs, only in the closed shapes of a sketch. */
+      /** Control points of the sides that are Bézier curves, only in the areas of a sketch. */
+      controls?: ([Point2, Point2] | undefined)[];
+      /** Heights of the sides that are arcs, only in the areas of a sketch. */
       heights?: number[];
       points: Point2[];
       /** Always closed. */
       type: 'polyline';
+    }
+  | {
+      isClosed?: boolean;
+      /** The smooth curve goes through all of them. */
+      points: Point2[];
+      type: 'spline';
     }
   | { points: Point2[]; type: 'line' }
 );
@@ -209,5 +286,7 @@ export type SketchSize = {
 /** What becomes of the solid a feature creates. */
 export type SolidResult = {
   operation: BooleanOperation | 'new';
+  /** Bodies that are changed too. A join makes a single body of all of them. */
+  otherTargetIds?: string[];
   targetId: string;
 };

@@ -55,11 +55,19 @@ describe('rebuildTimeline', () => {
     expect(newSteps.at(-1)?.state).toEqual([1, 5, 3]);
   });
 
-  it('does not apply again a renamed feature', async () => {
+  it('does not apply again a renamed or painted feature', async () => {
     const steps = await rebuild([a, b]);
 
     await rebuild(
-      [{ ...a, bodyNames: { a: 'Lid' }, name: 'Rounding' }, b],
+      [
+        {
+          ...a,
+          bodyLooks: { a: { material: 'steel' } },
+          bodyNames: { a: 'Lid' },
+          name: 'Rounding',
+        },
+        b,
+      ],
       steps,
     );
     expect(apply).not.toHaveBeenCalled();

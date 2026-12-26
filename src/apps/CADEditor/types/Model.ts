@@ -1,6 +1,9 @@
-import { type Point3, type SketchShape } from './Feature';
+import { type Feature, type Point3, type SketchShape } from './Feature';
 
 export type Body = BodyMesh & { id: string };
+
+/** How the bodies of a feature are called and look like, by body id. */
+export type BodyLabels = Pick<Feature, 'bodyLooks' | 'bodyNames'>;
 
 export type BodyMesh = {
   edges: MeshEdge[];
@@ -12,7 +15,11 @@ export type BodyMesh = {
   vertices: Float32Array;
 };
 
-export type MeshEdge = MeshGroup & { hashCode: number };
+export type MeshEdge = MeshGroup & {
+  hashCode: number;
+  /** Points where a smooth curve goes from a part to the next one. */
+  knots?: Point3[];
+};
 
 /** The normal is only set for the planar faces. */
 export type MeshFace = MeshGroup & {
@@ -32,6 +39,8 @@ export type Model = {
   bodies: Body[];
   /** Message by feature id. */
   errors: Record<string, string>;
+  /** What the imported files tell about their bodies, by feature id. */
+  importedLabels: Record<string, BodyLabels>;
   /** New shapes of the sketches that followed a body, by sketch id. */
   movedSketches: Record<string, SketchShape[]>;
   /** Bodies as they are before the feature that something is being picked for. */

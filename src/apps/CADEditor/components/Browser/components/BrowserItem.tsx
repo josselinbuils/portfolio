@@ -7,35 +7,37 @@ import { type FunctionComponent } from 'preact';
 import { useState } from 'preact/hooks';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
-import { useMenu } from '@/platform/components/Menu/useMenu';
 
-import { renameItem, toggleVisibility } from '../../../store/actions';
-import { type FileFormat } from '../../../types/Feature';
+import {
+  renameItem,
+  togglePainting,
+  toggleVisibility,
+} from '../../../store/actions';
+import { ExportButton } from '../../ExportButton/ExportButton';
 import classes from '../Browser.module.css';
 
 export type BrowserItemProps = {
   color: string;
   id: string;
+  isBody: boolean;
   isSelected: boolean;
   isVisible: boolean;
   name: string;
   onClick: () => void;
-  onExport?: (format: FileFormat) => void;
   title: string;
 };
 
 export const BrowserItem: FunctionComponent<BrowserItemProps> = ({
   color,
   id,
+  isBody,
   isSelected,
   isVisible,
   name,
   onClick,
-  onExport,
   title,
 }) => {
   const [isRenaming, setIsRenaming] = useState(false);
-  const { menuElement, showMenu } = useMenu();
   const swatch = (
     <span className={classes.swatch} style={{ background: color }} />
   );
@@ -80,13 +82,24 @@ export const BrowserItem: FunctionComponent<BrowserItemProps> = ({
         </label>
       ) : (
         <>
+          {isBody && (
+            <button
+              aria-label={`Color and material of ${name}`}
+              className={classes.paint}
+              onClick={() => togglePainting(id)}
+              title="Change the color and the material"
+              type="button"
+            >
+              {swatch}
+            </button>
+          )}
           <button
             className={classes.name}
             onClick={onClick}
             title={title}
             type="button"
           >
-            {swatch}
+            {!isBody && swatch}
             <span className={classes.text}>{name}</span>
           </button>
           <button
@@ -98,27 +111,15 @@ export const BrowserItem: FunctionComponent<BrowserItemProps> = ({
           >
             <FontAwesomeIcon icon={faPen} />
           </button>
-          {onExport && (
-            <button
-              aria-label={`Export ${name}`}
+          {isBody && (
+            <ExportButton
+              bodyId={id}
               className={cn(classes.action, classes.secondary)}
-              onClick={({ currentTarget }) => {
-                const { bottom, left } = currentTarget.getBoundingClientRect();
-
-                showMenu({
-                  className: classes.menu,
-                  items: (['step', 'stl'] as const).map((format) => ({
-                    onClick: () => onExport(format),
-                    title: `Export as ${format.toUpperCase()}`,
-                  })),
-                  position: { x: left, y: bottom },
-                });
-              }}
+              label={`Export ${name}`}
               title="Export"
-              type="button"
             >
               <FontAwesomeIcon icon={faDownload} />
-            </button>
+            </ExportButton>
           )}
           <button
             aria-label={`${isVisible ? 'Hide' : 'Show'} ${name}`}
@@ -129,7 +130,6 @@ export const BrowserItem: FunctionComponent<BrowserItemProps> = ({
           >
             <FontAwesomeIcon icon={isVisible ? faEye : faEyeSlash} />
           </button>
-          {menuElement}
         </>
       )}
     </li>

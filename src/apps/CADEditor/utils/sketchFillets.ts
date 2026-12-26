@@ -152,13 +152,19 @@ export function getShortenedEnds(
   );
 }
 
-/** Points of the sketch and its origin, without the corners that are rounded. */
+/**
+ * Points of the sketch and its origin, without the corners that are rounded, nor
+ * the points that an edge of a body does not have.
+ */
 export function getVisiblePoints(
   shapes: SketchShape[],
   fillets: Fillet[],
 ): SketchEntity[] {
   return [ORIGIN, ...shapes.flatMap(getEntities)].filter(
-    (entity) => entity.kind === 'point' && !isRounded(fillets, entity),
+    (entity) =>
+      entity.kind === 'point' &&
+      !isRounded(fillets, entity) &&
+      !isBetweenEnds(shapes, entity),
   );
 }
 
@@ -236,4 +242,20 @@ function getDistanceToPart(
         type: 'line',
       })
     : getDistanceTo(shapes, part, point);
+}
+
+/** Whether it is one of the points that make a spline follow the edge of a body. */
+function isBetweenEnds(
+  shapes: SketchShape[],
+  { index, shape: shapeIndex }: SketchEntity,
+): boolean {
+  const shape = shapes.at(shapeIndex);
+
+  return (
+    shapeIndex >= 0 &&
+    shape?.type === 'spline' &&
+    shape.source !== undefined &&
+    index > 0 &&
+    (shape.isClosed === true || index < shape.points.length - 1)
+  );
 }

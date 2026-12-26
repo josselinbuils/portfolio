@@ -9,8 +9,10 @@ import { createGUID } from '@/platform/utils/createGUID';
 import { download } from '@/platform/utils/download';
 
 import { kernelClient, stopKernel } from '../kernel/kernelClient';
+import { type Sample } from '../samples/samples';
 import {
   type BasePlane,
+  type BodyLook,
   type EdgeRef,
   type Feature,
   type FeatureOf,
@@ -23,9 +25,26 @@ import {
 } from '../types/Feature';
 import { type MeasuredItem } from '../types/Measure';
 import { type Selection } from '../types/Selection';
-import { applyDraft, getBodyName, isVisible } from '../utils/features';
+import { getMissingPart } from '../utils/extrusion';
+import {
+  applyDraft,
+  getBodyLook,
+  getBodyName,
+  haveSameShapes,
+  isVisible,
+  toggleProfile,
+  usesSketch,
+} from '../utils/features';
+import { replaceSketch } from '../utils/moveProfiles';
+import { getProjectionKey } from '../utils/projectEdge';
 import { roundCorner } from '../utils/roundCorner';
-import { saveDocument } from '../utils/savedDocument';
+import {
+  parseDocument,
+  PROJECT_EXTENSION,
+  type SavedDocument,
+  saveDocument,
+  serialiseDocument,
+} from '../utils/savedDocument';
 import {
   canConstrain,
   type ConstraintType,
@@ -33,9 +52,13 @@ import {
   removeShapes,
   removeUnusedSources,
 } from '../utils/sketchConstraints';
-import { getDrawnShapes, isSameEntity } from '../utils/sketchEntities';
+import {
+  getShapes,
+  isOwnAxis,
+  isSameEntity,
+  isUsed,
+} from '../utils/sketchEntities';
 import { doFilletsFit } from '../utils/sketchFillets';
-import { getClosedShapes, getDefaultProfiles } from '../utils/sketchProfile';
 import { isFillet } from '../utils/sketchSizes';
 import { isIndependent, solveSketch } from '../utils/sketchSolver';
 import {
@@ -53,6 +76,7 @@ import {
 } from './createFeature';
 import { inferConstraints } from './inferConstraints';
 import { isImporting } from './isImporting';
+import { pickPart } from './pickPart';
 import { type Section, type SketchTool, useCADStore } from './useCADStore';
 
 const NOTHING_SELECTED = {
@@ -61,7 +85,7 @@ const NOTHING_SELECTED = {
   selectedEntities: [],
 };
 
-const FILE_EXTENSION = /\.(stl|step|stp)$/i;
+const FILE_EXTENSION = /\.(3mf|stl|step|stp)$/i;
 const MAX_FILE_NAME_LENGTH = 100;
 
 /** State without any current operation. */
@@ -72,6 +96,7 @@ const IDLE = {
   isSectionOpen: false,
   measurement: undefined,
   message: undefined,
+  paintedBodyId: undefined,
 };
 
 const { getState, setState } = useCADStore;
@@ -82,7 +107,7 @@ let isRebuildNeeded = false;
 useCADStore.subscribe((state, previousState) => {
   if (
     state.draft !== previousState.draft ||
-    state.history !== previousState.history
+    !haveSameShapes(state.history.present, previousState.history.present)
   ) {
     void rebuild();
   }
@@ -167,6 +192,41 @@ export function addFillet(
   }
 }
 
+/**
+ * Draws edges of the bodies, which then bound what is filled. The ones that are
+ * already there, to be measured from, become drawn.
+ */
+export function addProjections(projections: SketchShape[]): void {
+  const sketch = getState().draft?.present;
+
+  if (sketch?.type !== 'sketch') {
+    return;
+  }
+  const keys = projections.map(getProjectionKey);
+  const isProjected = (shape: SketchShape) =>
+    shape.source !== undefined && keys.includes(getProjectionKey(shape));
+  const existingKeys = sketch.shapes.filter(isProjected).map(getProjectionKey);
+  const newShapes = projections.filter(
+    (_, index) =>
+      !existingKeys.includes(keys[index]) &&
+      keys.indexOf(keys[index]) === index,
+  );
+
+  if (
+    newShapes.length > 0 ||
+    sketch.shapes.some((shape) => isProjected(shape) && !shape.isDrawn)
+  ) {
+    updateSketch({
+      shapes: [
+        ...sketch.shapes.map((shape) =>
+          isProjected(shape) ? { ...shape, isDrawn: true } : shape,
+        ),
+        ...newShapes.map((shape) => ({ ...shape, isDrawn: true })),
+      ],
+    });
+  }
+}
+
 /** The points are the ones that were clicked to draw the shape. */
 export function addShape(shape: SketchShape, clicks: Point2[]): void {
   const sketch = getState().draft?.present;
@@ -210,6 +270,8 @@ export function confirmDraft(): void {
   const feature = getFinishedDraft();
 
   if (!draft) {
+    // A look is already changed: only its panel is left to close
+    setState({ paintedBodyId: undefined });
     return;
   }
   if (!feature) {
@@ -284,6 +346,7 @@ export function escape(): void {
     isPickingPlane,
     isSectionOpen,
     measurement,
+    paintedBodyId,
     selectedConstraintIndex,
     selectedEntities,
     sketchTool,
@@ -301,7 +364,13 @@ export function escape(): void {
     }
   } else if (measurement && measurement.items.length > 0) {
     void measureItems([]);
-  } else if (draft || isPickingPlane || isSectionOpen || measurement) {
+  } else if (
+    draft ||
+    isPickingPlane ||
+    isSectionOpen ||
+    measurement ||
+    paintedBodyId !== undefined
+  ) {
     cancelDraft();
   } else if (isImporting(getState())) {
     undoLast();
@@ -322,9 +391,15 @@ export async function exportDocument(
 ): Promise<void> {
   const { history, model, toggledIds } = getState();
   const features = history.present;
-  const bodies = (model?.bodies ?? []).filter(({ id }) =>
-    bodyId ? id === bodyId : isVisible(features, toggledIds, id),
-  );
+  const bodies = (model?.bodies ?? [])
+    .map(({ id }, index) => ({
+      ...getBodyLook(features, id, index),
+      id,
+      name: getBodyName(features, id),
+    }))
+    .filter(({ id }) =>
+      bodyId ? id === bodyId : isVisible(features, toggledIds, id),
+    );
 
   if (bodies.length === 0) {
     setState({ message: 'There is no visible body to export.' });
@@ -333,31 +408,43 @@ export async function exportDocument(
   setState({ isBusy: true });
 
   try {
-    const file = await kernelClient.exportFile(
-      format,
-      Object.fromEntries(
-        bodies.map(({ id }) => [id, getBodyName(features, id)]),
-      ),
-    );
-    const name = bodies
-      .map(({ id }) => getBodyName(features, id).replace(FILE_EXTENSION, ''))
-      .join(' + ')
-      .slice(0, MAX_FILE_NAME_LENGTH);
-    download(`${name}.${format}`, file);
+    const file = await kernelClient.exportFile(format, bodies);
+    download(`${getFileName(bodies)}.${format}`, file);
   } catch (error) {
     showError(error);
   }
   setState({ isBusy: isRebuilding });
 }
 
+/** Saves everything, unlike the other formats that only know the shapes. */
+export function exportProject(): void {
+  confirmDraft();
+  const { history, model, toggledIds } = getState();
+  const features = history.present;
+  const names = (model?.bodies ?? []).map(({ id }) => ({
+    name: getBodyName(features, id),
+  }));
+
+  download(
+    `${getFileName(names) || 'Project'}${PROJECT_EXTENSION}`,
+    new Blob([serialiseDocument({ features, toggledIds })]),
+  );
+}
+
 export function importDocument(file: File): void {
+  if (file.name.toLowerCase().endsWith(PROJECT_EXTENSION)) {
+    void openProject(file);
+    return;
+  }
   const [, extension] = FILE_EXTENSION.exec(file.name) ?? [];
 
   if (!extension) {
-    setState({ message: 'Only STEP and STL files can be imported.' });
+    setState({
+      message: 'Only CAD projects, STEP, STL and 3MF files can be opened.',
+    });
     return;
   }
-  const format = extension.toLowerCase() === 'stl' ? 'stl' : 'step';
+  const format = extension.toLowerCase().replace('stp', 'step') as FileFormat;
   const reader = new FileReader();
 
   reader.addEventListener('load', () => {
@@ -383,7 +470,10 @@ export function importDocument(file: File): void {
 }
 
 /** Undoing goes back to the previous document. */
-export function openDocument(features: Feature[]): void {
+export function openDocument(
+  features: Feature[],
+  toggledIds: string[] = [],
+): void {
   confirmDraft();
   setState({
     ...IDLE,
@@ -391,7 +481,17 @@ export function openDocument(features: Feature[]): void {
     section: undefined,
     selectedFeatureId: undefined,
     selection: [],
+    toggledIds,
   });
+}
+
+export async function openSample(sample: Sample): Promise<void> {
+  try {
+    const { features, toggledIds } = await sample.load();
+    openDocument(features, toggledIds);
+  } catch (error) {
+    showError(error);
+  }
 }
 
 export async function rebuild(): Promise<void> {
@@ -429,25 +529,11 @@ export function redoLast(): void {
 
 /** Renames a sketch or a body. */
 export function renameItem(id: string, name: string): void {
-  const { draft, history } = getState();
-  const [featureId] = id.split('/');
-  const rename = (feature: Feature): Feature =>
+  changeCreator(id, (feature) =>
     feature.type === 'sketch'
       ? { ...feature, name }
-      : { ...feature, bodyNames: { ...feature.bodyNames, [id]: name } };
-
-  if (draft?.present.id === featureId) {
-    updateDraft(rename(draft.present));
-  } else {
-    setState({
-      history: commit(
-        history,
-        history.present.map((feature) =>
-          feature.id === featureId ? rename(feature) : feature,
-        ),
-      ),
-    });
-  }
+      : { ...feature, bodyNames: { ...feature.bodyNames, [id]: name } },
+  );
 }
 
 /** Also opens its value when it is a size, unless told not to. */
@@ -488,9 +574,37 @@ export function selectItem(
   item: MeasuredItem | Selection | undefined,
   isAdding: boolean,
 ): void {
-  const { draft, history, isSectionOpen, measurement, model, selection } =
-    getState();
+  const {
+    draft,
+    history,
+    isSectionOpen,
+    measurement,
+    model,
+    paintedBodyId,
+    selection,
+  } = getState();
   const feature = draft?.present;
+
+  if (paintedBodyId !== undefined) {
+    if (item && 'bodyId' in item) {
+      setState({ paintedBodyId: item.bodyId });
+    }
+    return;
+  }
+
+  if (
+    item &&
+    item.kind !== 'profile' &&
+    (feature?.type === 'extrude' || feature?.type === 'revolve')
+  ) {
+    const bodies = model?.pickableBodies ?? [];
+    const change = pickPart(feature, item, bodies, isAdding);
+
+    if (change) {
+      updateDraft(change);
+    }
+    return;
+  }
 
   if (measurement || item?.kind === 'point') {
     if (item?.kind !== 'profile') {
@@ -500,25 +614,13 @@ export function selectItem(
   }
 
   if (item?.kind === 'profile' && feature && 'sketchId' in feature) {
-    const { index } = item;
+    const canAdd = isAdding && getMissingPart(feature) !== 'profile';
 
-    if (item.sketchId !== feature.sketchId) {
-      setSketch(item.sketchId, [index]);
-      return;
+    if (canAdd || usesSketch(feature, item.sketchId)) {
+      updateDraft(toggleProfile(feature, item, history.present));
+    } else {
+      setSketch(item.sketchId, [item.index]);
     }
-    const sketch = history.present.find(({ id }) => id === item.sketchId);
-    const {
-      profiles = sketch?.type === 'sketch'
-        ? getDefaultProfiles(getClosedShapes(sketch))
-        : [],
-    } = feature;
-
-    updateDraft({
-      ...feature,
-      profiles: profiles.includes(index)
-        ? profiles.filter((profile) => profile !== index)
-        : [...profiles, index],
-    });
     return;
   }
 
@@ -539,19 +641,20 @@ export function selectItem(
     return;
   }
 
-  if (item && feature?.type === 'extrude') {
-    const face = createFaceRef(item, model?.pickableBodies ?? []);
+  if (item && feature?.type === 'deleteFace') {
+    const { faces } = feature;
+    const ref =
+      item.kind === 'face'
+        ? createSeatRef(item, model?.pickableBodies ?? [])
+        : undefined;
 
-    if (face) {
+    if (ref) {
+      const others = faces.filter(
+        ({ bodyId, index }) => bodyId !== ref.bodyId || index !== ref.index,
+      );
       updateDraft({
         ...feature,
-        ...(feature.sketchId !== '' || !feature.face
-          ? { distance: Math.abs(feature.distance), operation: 'join' }
-          : {}),
-        face,
-        profiles: undefined,
-        sketchId: '',
-        targetId: face.bodyId,
+        faces: others.length < faces.length ? others : [...faces, ref],
       });
     }
     return;
@@ -639,6 +742,22 @@ export function selectSketchTool(sketchTool: SketchTool): void {
   });
 }
 
+/** The changes of a same movement are undone together. */
+export function setBodyLook(
+  bodyId: string,
+  look: BodyLook,
+  isMoving = false,
+): void {
+  changeCreator(
+    bodyId,
+    (feature) => ({
+      ...feature,
+      bodyLooks: { ...feature.bodyLooks, [bodyId]: look },
+    }),
+    isMoving,
+  );
+}
+
 /** Gives its value to the size being edited, which stays selected if it was. */
 export function setSizeValue(value: number): void {
   const { draft, editedSize, selectedConstraintIndex } = getState();
@@ -672,11 +791,21 @@ export function setSketch(sketchId: string, profiles?: number[]): void {
   const feature = getState().draft?.present;
 
   if (feature && 'sketchId' in feature) {
+    const { otherProfiles } = feature;
+
     updateDraft({
       ...feature,
       // The line belongs to the previous sketch
-      ...('axis' in feature &&
-        typeof feature.axis === 'object' && { axis: undefined }),
+      ...(feature.type === 'revolve' &&
+        feature.axis &&
+        isOwnAxis(feature.axis) &&
+        (typeof feature.axis === 'object' || sketchId === '') && {
+          axis: undefined,
+        }),
+      // A click starts over
+      otherProfiles: profiles
+        ? undefined
+        : otherProfiles?.filter((other) => other.sketchId !== sketchId),
       profiles,
       sketchId,
     });
@@ -731,7 +860,10 @@ export function startSketch(support: BasePlane | Selection): void {
   }
 }
 
-/** Makes construction shapes of the selected ones, or the opposite if they all are. */
+/**
+ * Makes construction shapes of the selected ones, or the opposite if they all
+ * are. What follows a body then only serves to be measured from.
+ */
 export function toggleConstruction(): void {
   const { draft, selectedEntities } = getState();
   const sketch = draft?.present;
@@ -739,17 +871,22 @@ export function toggleConstruction(): void {
   if (sketch?.type !== 'sketch') {
     return;
   }
-  const selected = getDrawnShapes(sketch.shapes, selectedEntities);
-  const construction = selected.some((shape) => !shape.construction);
+  const selected = getShapes(sketch.shapes, selectedEntities);
+  const construction = selected.some(isUsed);
 
   if (selected.length === 0) {
     setState({ message: 'Select a line or a shape of the sketch first.' });
     return;
   }
   updateSketch({
-    shapes: sketch.shapes.map((shape) =>
-      selected.includes(shape) ? { ...shape, construction } : shape,
-    ),
+    shapes: sketch.shapes.map((shape) => {
+      if (!selected.includes(shape)) {
+        return shape;
+      }
+      return shape.source
+        ? { ...shape, isDrawn: !construction }
+        : { ...shape, construction };
+    }),
   });
   setState({ selectedEntities });
 }
@@ -765,6 +902,33 @@ export function toggleMeasuring(): void {
 
   setState({ ...IDLE, selectedFeatureId: undefined, selection: [] });
   void measureItems(items.slice(0, 2));
+}
+
+/** Opens the look of a body, by default the selected one. */
+export function togglePainting(bodyId?: string): void {
+  const { model, paintedBodyId, selection } = getState();
+
+  if (
+    paintedBodyId !== undefined &&
+    (bodyId ?? paintedBodyId) === paintedBodyId
+  ) {
+    cancelDraft();
+    return;
+  }
+  confirmDraft();
+  const newBodyId =
+    bodyId ??
+    selection.find((item) => item.kind !== 'profile')?.bodyId ??
+    model?.bodies.at(0)?.id;
+
+  setState({
+    ...IDLE,
+    message: newBodyId === undefined ? 'There is no body yet.' : undefined,
+    paintedBodyId: newBodyId,
+    selectedFeatureId: undefined,
+    // It is highlighted, which would hide the color
+    selection: [],
+  });
 }
 
 /** The bodies stay cut once the panel is closed. */
@@ -821,8 +985,13 @@ export function toggleVisibility(id: string): void {
 export function trimEdge(edge: SketchEntity, point: Point2): void {
   const sketch = getState().draft?.present;
 
-  if (sketch?.type === 'sketch') {
+  if (sketch?.type !== 'sketch') {
+    return;
+  }
+  try {
     updateSketch(trimSketch(sketch, edge, point));
+  } catch (error) {
+    showError(error);
   }
 }
 
@@ -888,22 +1057,63 @@ function addToSketch(
   return { ...sketch, constraints: newConstraints, shapes };
 }
 
-/** Keeps the shapes that moved with a body, as a part of the change that moved it. */
+/** Changes the feature that makes a body or a sketch, without computing it again. */
+function changeCreator(
+  id: string,
+  change: (feature: Feature) => Feature,
+  isMoving = false,
+): void {
+  const { draft, history } = getState();
+  const [featureId] = id.split('/');
+
+  if (draft?.present.id === featureId) {
+    updateDraft(change(draft.present), isMoving);
+    return;
+  }
+  const features = history.present.map((feature) =>
+    feature.id === featureId ? change(feature) : feature,
+  );
+
+  setState({
+    history: isMoving
+      ? { ...history, present: features }
+      : commit(history, features),
+  });
+}
+
+/**
+ * Keeps the shapes that moved with a body, and how the bodies of a file are
+ * called and look like, as a part of the change that moved or imported it.
+ */
 function followBodies(): void {
   const { draft, history, model } = getState();
-  const { movedSketches = {} } = model ?? {};
+  const { importedLabels = {}, movedSketches = {} } = model ?? {};
 
-  if (!draft && !isRebuildNeeded && Object.keys(movedSketches).length > 0) {
-    setState({
-      history: {
-        ...history,
-        present: history.present.map((feature) =>
-          feature.type === 'sketch' && Object.hasOwn(movedSketches, feature.id)
-            ? { ...feature, shapes: movedSketches[feature.id] }
-            : feature,
-        ),
-      },
-    });
+  if (draft || isRebuildNeeded) {
+    return;
+  }
+  const labelledFeatures = history.present.map((feature) =>
+    // The user may have changed them since
+    feature.type === 'import' &&
+    Object.hasOwn(importedLabels, feature.id) &&
+    !feature.bodyLooks &&
+    !feature.bodyNames
+      ? { ...feature, ...importedLabels[feature.id] }
+      : feature,
+  );
+  const features = labelledFeatures.reduce(
+    (result, feature) =>
+      feature.type === 'sketch' && Object.hasOwn(movedSketches, feature.id)
+        ? replaceSketch(result, {
+            ...feature,
+            shapes: movedSketches[feature.id],
+          })
+        : result,
+    labelledFeatures,
+  );
+
+  if (features.some((feature, index) => feature !== history.present[index])) {
+    setState({ history: { ...history, present: features } });
   }
 }
 
@@ -911,6 +1121,13 @@ function getEditedSketch({
   draft,
 }: ReturnType<typeof getState>): FeatureOf<'sketch'> | undefined {
   return draft?.present.type === 'sketch' ? draft.present : undefined;
+}
+
+function getFileName(bodies: { name: string }[]): string {
+  return bodies
+    .map(({ name }) => name.replace(FILE_EXTENSION, ''))
+    .join(' + ')
+    .slice(0, MAX_FILE_NAME_LENGTH);
 }
 
 /** Undefined when there is nothing worth adding to the document. */
@@ -929,8 +1146,8 @@ function getFinishedDraft(): Feature | undefined {
     history.present.includes(draft.present) ||
     (feature.type === 'sketch' && feature.shapes.length === 0) ||
     ('edges' in feature && feature.edges.length === 0) ||
-    (feature.type === 'revolve' && feature.axis === undefined) ||
-    (feature.type === 'extrude' && feature.sketchId === '' && !feature.face) ||
+    (feature.type === 'deleteFace' && feature.faces.length === 0) ||
+    getMissingPart(feature) !== undefined ||
     (feature.type === 'combine' && !(feature.targetId && feature.toolId)) ||
     (feature.type === 'assemble' && !(feature.from && feature.to));
 
@@ -987,6 +1204,21 @@ function moveInHistory(move: <T>(history: History<T>) => History<T>): void {
       ? { ...NOTHING_SELECTED, draft: move(draft) }
       : { history: move(history), selection: [] },
   );
+}
+
+async function openProject(file: File): Promise<void> {
+  let project: SavedDocument | undefined;
+
+  try {
+    project = parseDocument(await file.text());
+  } catch {
+    // Handled like an unknown content
+  }
+  if (project) {
+    openDocument(project.features, project.toggledIds);
+  } else {
+    setState({ message: `${file.name} is not a project of this app.` });
+  }
 }
 
 async function save(): Promise<void> {

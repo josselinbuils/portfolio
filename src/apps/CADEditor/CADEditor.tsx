@@ -65,7 +65,9 @@ const CADEditor: WindowComponent = ({
             D: () => selectSketchTool('size'),
             F: () => selectSketchTool('fillet'),
             L: () => selectSketchTool('line'),
+            P: () => selectSketchTool('project'),
             R: () => selectSketchTool('rectangle'),
+            S: () => selectSketchTool('spline'),
             T: () => selectSketchTool('trim'),
             U: () => selectSketchTool('arc'),
             V: () => selectSketchTool('select'),
@@ -117,7 +119,7 @@ const CADEditor: WindowComponent = ({
         <Timeline />
         {isDraggingFiles && (
           <div className={classes.dropZone} {...coverProps}>
-            Drop STEP or STL files to import them
+            Drop STEP, STL or 3MF files to import them
           </div>
         )}
       </div>

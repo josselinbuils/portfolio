@@ -88,6 +88,41 @@ describe('trimSketch', () => {
     expect(shapes).toMatchObject([line([10, 0], [30, 0]), ...CROSSINGS]);
   });
 
+  it('stops where a spline crosses it, but does not trim a spline', () => {
+    const spline: SketchShape = {
+      points: [
+        [10, -5],
+        [12, 0],
+        [18, 4],
+      ],
+      type: 'spline',
+    };
+    const { constraints, shapes } = trim(
+      { shapes: [LINE, spline] },
+      edge(0),
+      [5, 0],
+    );
+    const [{ points: ends = [] }] = shapes as { points?: Point2[] }[];
+
+    expect(ends[0][0]).toBeCloseTo(12, 6);
+    expect(ends[1]).toEqual([30, 0]);
+    // It is cut at one of the points of the spline
+    expect(constraints).toEqual([
+      { entities: [point(0), point(1, 1)], type: 'coincident' },
+    ]);
+    const lower = trim(
+      { shapes: [line([0, -2], [30, -2]), spline] },
+      edge(0),
+      [5, -2],
+    );
+
+    expect(lower.constraints).toEqual([]);
+    expect(lower.shapes[0]).toMatchObject({ type: 'line' });
+    expect(() =>
+      trimSketch({ shapes: [LINE, spline] }, edge(1), [12, 0]),
+    ).toThrow('A spline cannot be trimmed.');
+  });
+
   it('removes a shape that nothing crosses', () => {
     expect(trim({ shapes: [LINE, CIRCLE] }, edge(1), [5, 0]).shapes).toEqual([
       LINE,

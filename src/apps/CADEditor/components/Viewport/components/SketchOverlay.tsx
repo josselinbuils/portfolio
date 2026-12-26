@@ -30,7 +30,14 @@ export type SketchOverlayProps = {
 /** Points, sizes and constraints of the edited sketch. */
 export const SketchOverlay: FunctionComponent<SketchOverlayProps> = ({
   constraints,
-  editor: { fillets, getLook, labelledShapes, pendingSize, shapes },
+  editor: {
+    fillets,
+    getLook,
+    labelledShapes,
+    pendingPoints,
+    pendingSize,
+    shapes,
+  },
   plane,
   scene,
 }) => {
@@ -101,6 +108,19 @@ export const SketchOverlay: FunctionComponent<SketchOverlayProps> = ({
               cy={y}
               key={`${entity.shape}-${entity.index}`}
               r={entity === ORIGIN ? 4.5 : 3}
+            />
+          );
+        })}
+        {pendingPoints.map((point) => {
+          const [x, y] = scene.project(plane, point);
+
+          return (
+            <circle
+              className={classes.selected}
+              cx={x}
+              cy={y}
+              key={point.join()}
+              r={3}
             />
           );
         })}

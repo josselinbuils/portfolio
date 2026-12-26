@@ -1,10 +1,14 @@
 import {
   type Point2,
   type RevolveAxis,
+  type SeatRef,
   type SketchEntity,
+  type SketchLineRef,
   type SketchShape,
 } from '../types/Feature';
 import { type Arc, getArc, getArcPoint, getArcRatio } from './arc';
+import { getClosestPoint, getPathPoints } from './paths';
+import { type Controls, getSplineControls } from './spline';
 
 const CIRCLE_SEGMENTS = 64;
 /** Two points closer than this are the same one. */
@@ -12,11 +16,10 @@ export const GAP_MAX = 1e-3;
 
 export const ORIGIN: SketchEntity = { index: 0, kind: 'point', shape: -1 };
 
-/** Closest point within the tolerance, otherwise closest edge. */
 /** Two points of an axis, unless its line no longer exists. */
 export function getAxisPoints(
   shapes: SketchShape[],
-  axis: RevolveAxis,
+  axis: Exclude<RevolveAxis, SeatRef>,
 ): [Point2, Point2] | undefined {
   if (axis === 'horizontal' || axis === 'vertical') {
     return [[0, 0], axis === 'horizontal' ? [1, 0] : [0, 1]];
@@ -81,18 +84,13 @@ export function getDistanceTo(
     }
     case 'point':
       return distance;
+    case 'spline':
+      return Math.min(
+        ...getSplinePaths(shapes[entity.shape]).map((path) =>
+          getDistance(getClosestPoint(path, point), point),
+        ),
+      );
   }
-}
-
-/** Shapes that some entities are parts of, without the ones that follow a body. */
-export function getDrawnShapes(
-  shapes: SketchShape[],
-  entities: SketchEntity[],
-): SketchShape[] {
-  return shapes.filter(
-    ({ source }, index) =>
-      !source && entities.some(({ shape }) => shape === index),
-  );
 }
 
 /** Ends of a line. */
@@ -117,6 +115,7 @@ export function getEntities(
     line: 1,
     polyline: points.length,
     rectangle: 4,
+    spline: 1,
   };
 
   return [
@@ -137,11 +136,16 @@ export function getEntities(
 export function getEntityType(
   shapes: SketchShape[],
   { kind, shape }: SketchEntity,
-): 'circle' | 'line' | 'point' {
+): 'circle' | 'line' | 'point' | 'spline' {
   if (kind === 'point') {
     return 'point';
   }
-  return ['arc', 'circle'].includes(shapes[shape].type) ? 'circle' : 'line';
+  const { type } = shapes[shape];
+
+  if (type === 'spline') {
+    return type;
+  }
+  return ['arc', 'circle'].includes(type) ? 'circle' : 'line';
 }
 
 export function getMiddle(a: Point2, b: Point2): Point2 {
@@ -158,12 +162,13 @@ export function getOutline(shape: SketchShape): Point2[] {
     case 'line':
       return shape.points;
     case 'polyline': {
-      const { heights = [], points } = shape;
+      const { controls = [], heights = [], points } = shape;
 
       return points.flatMap((point, index) =>
         getSidePoints(
           [point, points[(index + 1) % points.length]],
           heights[index] ?? 0,
+          controls[index],
         ),
       );
     }
@@ -177,6 +182,12 @@ export function getOutline(shape: SketchShape): Point2[] {
         [shape.x - dx, shape.y + dy],
       ];
     }
+    case 'spline': {
+      const points = getSplinePaths(shape).flatMap((path) =>
+        getPathPoints(path).slice(0, -1),
+      );
+      return shape.isClosed ? points : [...points, shape.points.at(-1)!];
+    }
   }
 }
 
@@ -189,13 +200,14 @@ export function getPoints(shape: SketchShape): Point2[] {
       return [[shape.x, shape.y]];
     case 'line':
     case 'polyline':
+    case 'spline':
       return shape.points;
     case 'rectangle':
       return [...getOutline(shape), [shape.x, shape.y]];
   }
 }
 
-/** The one of a point, the middle of a line, the center of a circle. */
+/** The one of a point, the middle of a line, the center of a circle, the first point of a spline. */
 export function getPosition(
   shapes: SketchShape[],
   entity: SketchEntity,
@@ -210,11 +222,44 @@ export function getPosition(
       return getMiddle(...getEnds(shapes, entity));
     case 'point':
       return getPoints(shapes[entity.shape])[entity.index];
+    case 'spline':
+      return getPoints(shapes[entity.shape])[0];
   }
 }
 
 export function getRadius(shapes: SketchShape[], entity: SketchEntity): number {
   return getCurve(shapes, entity).radius;
+}
+
+/** Shapes that some entities are parts of. */
+export function getShapes(
+  shapes: SketchShape[],
+  entities: SketchEntity[],
+): SketchShape[] {
+  return shapes.filter((_, index) =>
+    entities.some(({ shape }) => shape === index),
+  );
+}
+
+/** One Bézier curve between each point and the next one. */
+export function getSplinePaths(shape: SketchShape): Point2[][] {
+  if (shape.type !== 'spline') {
+    throw new Error('This shape is not a spline.');
+  }
+  const { isClosed, points } = shape;
+
+  return getSplineControls(points, isClosed).map((controls, index) => [
+    points[index],
+    ...controls,
+    points[(index + 1) % points.length],
+  ]);
+}
+
+/** Tells whether an axis belongs to the sketch of what turns around it. */
+export function isOwnAxis(
+  axis: RevolveAxis,
+): axis is Exclude<RevolveAxis, SeatRef | SketchLineRef> {
+  return typeof axis === 'string' || !('bodyId' in axis || 'sketchId' in axis);
 }
 
 export function isSameEntity(a: SketchEntity, b: SketchEntity): boolean {
@@ -223,6 +268,23 @@ export function isSameEntity(a: SketchEntity, b: SketchEntity): boolean {
 
 export function isSamePoint(a: Point2, b: Point2): boolean {
   return getDistance(a, b) < GAP_MAX;
+}
+
+/** Whether a shape bounds what is filled: the others only serve to place it. */
+export function isUsed({
+  construction,
+  isDrawn,
+  source,
+}: SketchShape): boolean {
+  return !construction && (!source || isDrawn === true);
+}
+
+export function toArc({
+  diameter,
+  x,
+  y,
+}: Extract<SketchShape, { type: 'circle' }>): Arc {
+  return { center: [x, y], radius: diameter / 2, start: 0, sweep: 2 * Math.PI };
 }
 
 /** Without the last one. */
@@ -236,14 +298,13 @@ function getArcPoints(arc: Arc): Point2[] {
 }
 
 /** Without the last one. A side without any height is straight. */
-function getSidePoints(points: Point2[], height: number): Point2[] {
-  return height === 0 ? [points[0]] : getArcPoints(getArc(points, height));
-}
-
-function toArc({
-  diameter,
-  x,
-  y,
-}: Extract<SketchShape, { type: 'circle' }>): Arc {
-  return { center: [x, y], radius: diameter / 2, start: 0, sweep: 2 * Math.PI };
+function getSidePoints(
+  [start, end]: Point2[],
+  height: number,
+  controls?: Controls,
+): Point2[] {
+  if (controls) {
+    return getPathPoints([start, ...controls, end]).slice(0, -1);
+  }
+  return height === 0 ? [start] : getArcPoints(getArc([start, end], height));
 }

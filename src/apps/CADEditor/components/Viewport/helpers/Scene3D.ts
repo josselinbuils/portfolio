@@ -8,7 +8,6 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
-  MeshStandardMaterial,
   MOUSE,
   OrthographicCamera,
   PlaneGeometry,
@@ -26,9 +25,9 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 
-import { BODY_COLORS } from '../../../constants';
 import {
   type BasePlane,
+  type BodyLook,
   type Point2,
   type Point3,
   type SketchContent,
@@ -46,19 +45,16 @@ import {
   type ProfileSelection,
 } from '../../../types/Selection';
 import { createPlane, planeToWorld, worldToPlane } from '../../../utils/plane';
-import { projectEdge } from '../../../utils/projectEdge';
+import { isProjectedToPoint, projectEdge } from '../../../utils/projectEdge';
+import { isUsed } from '../../../utils/sketchEntities';
 import { type SketchPart } from '../../../utils/sketchFillets';
 import { getClosedShapes } from '../../../utils/sketchProfile';
 import { createEdgeRefs, isClosedEdge } from '../../../utils/topologyRefs';
+import { BodyMaterials } from './BodyMaterials';
 import { BodyEdges, BodyFaces } from './createBodyObjects';
 import { createGrid, getGridStep } from './createGrid';
 import { createGuide } from './createGuide';
-import {
-  createCap,
-  createCapMaterial,
-  createStencilMaterials,
-  getOutline,
-} from './createSection';
+import { createCap, createStencilMaterials, getOutline } from './createSection';
 import { createSketchObject } from './createSketchObject';
 import { getPlaneMatrix } from './getPlaneMatrix';
 import { findShapeAt } from './sketchShapes';
@@ -93,13 +89,40 @@ export type Highlight = {
 
 /**
  * Everything can be measured, even the ends of the edges. A body is assembled by
- * its faces and its closed edges. Only the flat faces are picked as such.
+ * its faces and its closed edges. An extrusion stops at any face, or at the end
+ * of an edge. A profile turns around any edge or a round face. Only the flat
+ * faces are picked as such.
  */
+/** A face is a flat one, a surface is any of them. */
 export type PickFilter =
-  'all' | 'body' | 'edge' | 'face' | 'measure' | 'plane' | 'profile' | 'seat';
+  | 'all'
+  | 'axis'
+  | 'body'
+  | 'edge'
+  | 'end'
+  | 'face'
+  | 'measure'
+  | 'plane'
+  | 'profile'
+  | 'seat'
+  | 'surface';
 
 export type PickResult =
   MeasuredItem | ProfileSelection | { kind: 'plane'; plane: BasePlane };
+
+/** What the edges of a body give on the plane of a sketch. */
+export type Projections = {
+  /** False when one of them cannot be drawn there. */
+  areAllDrawn: boolean;
+  shapes: SketchShape[];
+};
+
+/** The index is the one among all the bodies, even the hidden ones. */
+export type ShownBody = {
+  body: Body;
+  index: number;
+  look: Required<BodyLook>;
+};
 
 /**
  * An entity is defined when its constraints leave it no way to move, projected
@@ -134,24 +157,10 @@ export class Scene3D {
   private readonly basePlaneObjects = BASE_PLANES.map(createBasePlaneObject);
   private readonly basePlanes = new Group();
   private readonly bodies = new Group();
-  private readonly bodyMaterials = BODY_COLORS.map(
-    (color) =>
-      new MeshStandardMaterial({
-        color,
-        metalness: 0.15,
-        polygonOffset: true,
-        polygonOffsetFactor: 1,
-        polygonOffsetUnits: 1,
-        roughness: 0.5,
-        side: DoubleSide,
-      }),
-  );
+  private readonly bodyMaterials = new BodyMaterials();
   private readonly camera = new OrthographicCamera();
-  private readonly capMaterials = BODY_COLORS.map((color, index) =>
-    createCapMaterial(color, index % 2 > 0),
-  );
   private readonly controls: OrbitControls;
-  /** Lines of the construction shapes. */
+  /** Lines of the shapes that do not bound what is filled. */
   private readonly dashedLineMaterials = createSketchLineMaterials(true);
   private readonly edgeMaterial = new LineMaterial({
     color: '#18202a',
@@ -207,6 +216,11 @@ export class Scene3D {
   private readonly listeners = new Set<() => void>();
   /** Bodies to pick on when they are not the displayed ones. */
   private readonly pickableBodies = new Group();
+  private readonly pickableMaterial = new MeshBasicMaterial({
+    side: DoubleSide,
+  });
+  /** The last ones, which take longer than the other picks. */
+  private projections?: Projections & { body: Body; key: string };
   private readonly raycaster = new Raycaster();
   private readonly renderer: WebGLRenderer;
   private readonly resizeObserver: ResizeObserver;
@@ -218,6 +232,7 @@ export class Scene3D {
     linewidth: 2,
   });
   private sectionPlane?: Plane;
+  private shownBodies: ShownBody[] = [];
   private readonly sketches = new Group();
   private readonly sketchFillMaterials = {
     default: createSketchFillMaterial('#4fb3ff', 0.16),
@@ -427,7 +442,7 @@ export class Scene3D {
     // What is on the surface is not always in front of it
     const margin = 2 * EDGE_TOLERANCE_PX * this.unitsPerPixel;
 
-    if (['all', 'edge', 'measure', 'seat'].includes(filter)) {
+    if (['all', 'axis', 'edge', 'end', 'measure', 'seat'].includes(filter)) {
       const edgeHit = raycaster
         .intersectObjects<BodyEdges>(
           children.filter((object) => object instanceof BodyEdges),
@@ -446,13 +461,16 @@ export class Scene3D {
       if (edgeHit && edgeHit.distance < faceDistance + margin) {
         const { body, index } = edgeHit;
         const point =
-          filter === 'measure'
+          filter === 'measure' || filter === 'end'
             ? this.pickEnd(event, body, body.edges[index])
             : undefined;
 
-        return point
-          ? { kind: 'point', point }
-          : { bodyId: body.id, index, kind: 'edge' };
+        if (point) {
+          return { kind: 'point', point };
+        }
+        if (filter !== 'end') {
+          return { bodyId: body.id, index, kind: 'edge' };
+        }
       }
     }
 
@@ -468,29 +486,57 @@ export class Scene3D {
       }
       const index = findGroup(body.faces, faceHit.faceIndex! * 3);
 
-      if (filter !== 'face' || body.faces[index].normal) {
+      const isFlat = body.faces[index].normal !== undefined;
+
+      if (filter === 'axis' ? !isFlat : filter !== 'face' || isFlat) {
         return { bodyId: body.id, index, kind: 'face' };
       }
     }
   }
 
-  /** Edge of a body under the pointer, once on the plane of a sketch. */
-  pickProjection(event: MouseEvent, plane: Plane): SketchShape | undefined {
-    const item = this.pick(event, 'edge');
+  /**
+   * Edge of a body under the pointer once on the plane of a sketch, or the edges
+   * around the face that is there. Undefined when there is none.
+   */
+  pickProjections(
+    event: MouseEvent,
+    plane: Plane,
+    filter: 'all' | 'edge',
+  ): Projections | undefined {
+    const item = this.pick(event, filter);
 
-    if (item?.kind !== 'edge') {
+    if (item?.kind !== 'edge' && item?.kind !== 'face') {
       return;
     }
     const body = this.bodies.children
       .filter((object) => object instanceof BodyEdges)
       .find(({ body: { id } }) => id === item.bodyId)?.body;
 
-    if (body) {
-      const projection = projectEdge(body, body.edges[item.index], plane);
-      const [source] = createEdgeRefs([item], [body]);
-
-      return projection && { ...projection, source };
+    if (!body) {
+      return;
     }
+    const key = JSON.stringify([item, plane]);
+
+    // The pointer often moves over the same item
+    if (this.projections?.body !== body || this.projections.key !== key) {
+      const sources = createEdgeRefs([item], [body]);
+      const shapes = sources.flatMap((source) => {
+        const shape = projectEdge(body, body.edges[source.index], plane);
+        return shape ? [{ ...shape, source }] : [];
+      });
+      const pointCount = sources.filter(({ index }) =>
+        isProjectedToPoint(body, body.edges[index], plane),
+      ).length;
+
+      this.projections = {
+        areAllDrawn:
+          shapes.length > 0 && shapes.length + pointCount === sources.length,
+        body,
+        key,
+        shapes,
+      };
+    }
+    return this.projections;
   }
 
   /** Position in the viewport of a point of a plane. */
@@ -510,23 +556,22 @@ export class Scene3D {
     this.requestRender();
   }
 
-  /** The body at a given index always has the same color. */
   setBodies(
-    bodies: { body: Body; index: number }[],
+    bodies: ShownBody[],
     pickableBodies: Body[],
     isWireframe: boolean,
   ): void {
     clear(this.bodies);
     clear(this.pickableBodies);
+    this.bodyMaterials.freeUnused();
+    this.shownBodies = bodies;
 
-    for (const { body, index } of bodies) {
+    for (const { body, look } of bodies) {
       if (!isWireframe) {
-        this.bodies.add(
-          new BodyFaces(
-            body,
-            this.bodyMaterials[index % this.bodyMaterials.length],
-          ),
-        );
+        const faces = new BodyFaces(body, this.bodyMaterials.get(look));
+        // The other transparent objects are drawn on the transparent bodies
+        faces.renderOrder = -1;
+        this.bodies.add(faces);
       }
       this.bodies.add(
         new BodyEdges(
@@ -539,7 +584,7 @@ export class Scene3D {
     }
     for (const body of pickableBodies) {
       this.pickableBodies.add(
-        new BodyFaces(body, this.bodyMaterials[0]),
+        new BodyFaces(body, this.pickableMaterial),
         new BodyEdges(body, this.edgeMaterial),
       );
     }
@@ -603,8 +648,8 @@ export class Scene3D {
     this.stencils.clear();
     clear(this.section);
 
+    this.bodyMaterials.setClippingPlanes(clippingPlanes);
     [
-      ...this.bodyMaterials,
       ...this.stencilMaterials,
       ...Object.values(this.highlightMaterials),
       this.edgeMaterial,
@@ -623,13 +668,14 @@ export class Scene3D {
 
       this.bodies.children
         .filter((object) => object instanceof BodyFaces)
-        .forEach(({ body, geometry, material }, index) => {
+        .forEach(({ body, geometry }, index) => {
+          const shownBody = this.shownBodies.find(
+            (other) => other.body === body,
+          )!;
           const cap = createCap(
             plane,
             size,
-            this.capMaterials[
-              this.bodyMaterials.findIndex((other) => other === material)
-            ],
+            this.bodyMaterials.getCap(shownBody.look, shownBody.index % 2 > 0),
           );
           const stencils = this.stencilMaterials.map(
             (stencilMaterial) => new Mesh(geometry, stencilMaterial),
@@ -673,10 +719,11 @@ export class Scene3D {
             { material: hovered, profiles: hoveredProfiles },
           ],
           (part) =>
-            (sketch.shapes[('size' in part ? part.lines[0] : part).shape]
-              .construction
-              ? this.dashedLineMaterials
-              : this.sketchLineMaterials)[getLook?.(part) ?? 'default'],
+            (isUsed(
+              sketch.shapes[('size' in part ? part.lines[0] : part).shape],
+            )
+              ? this.sketchLineMaterials
+              : this.dashedLineMaterials)[getLook?.(part) ?? 'default'],
         ),
       );
     }

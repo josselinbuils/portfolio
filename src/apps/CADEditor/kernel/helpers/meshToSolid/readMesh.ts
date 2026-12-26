@@ -34,8 +34,9 @@ export function getNextHalfEdge(halfEdge: number): number {
   return halfEdge % 3 === 2 ? halfEdge - 2 : halfEdge + 1;
 }
 
-export function readMesh(buffer: ArrayBuffer): Mesh {
-  const array = readCoordinates(buffer);
+/** Reads an STL file, or the coordinates of three points per triangle. */
+export function readMesh(data: ArrayBuffer | Float32Array): Mesh {
+  const array = data instanceof Float32Array ? data : readCoordinates(data);
   const rounding = getRounding(array);
   const indices = new Map<string, number>();
   const corners: number[] = [];

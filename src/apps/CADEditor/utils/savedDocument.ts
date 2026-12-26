@@ -1,9 +1,13 @@
 import { FEATURE_LABELS } from '../constants';
 import { type Feature } from '../types/Feature';
+import { migrateProfiles } from './migrateProfiles';
+
+/** The one of the files that keep the whole history. */
+export const PROJECT_EXTENSION = '.cad';
 
 const CACHE_URL = '/cad-editor-document.json';
 const STORAGE_KEY = 'cad-editor-document';
-const VERSION = 1;
+const VERSION = 2;
 
 let lastJSON: string;
 let lastWrite: Promise<unknown> = Promise.resolve();
@@ -28,21 +32,21 @@ export async function loadDocument(): Promise<SavedDocument | undefined> {
   }
 }
 
-/** Returns undefined when the content does not come from this version of the app. */
+/** Returns undefined when the content does not come from this version of the app or from the previous one. */
 export function parseDocument(json: string): SavedDocument | undefined {
   const { draft, features, toggledIds, version } = JSON.parse(json) as Partial<
     SavedDocument & { version: number }
   >;
 
   if (
-    version === VERSION &&
+    (version === 1 || version === VERSION) &&
     Array.isArray(features) &&
     Array.isArray(toggledIds) &&
     features.every(({ type }) => Object.hasOwn(FEATURE_LABELS, type))
   ) {
     return {
       draft: draft?.type === 'sketch' ? draft : undefined,
-      features,
+      features: version === 1 ? migrateProfiles(features) : features,
       toggledIds,
     };
   }

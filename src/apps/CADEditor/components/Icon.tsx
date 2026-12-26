@@ -4,15 +4,18 @@ import { type FeatureType } from '../types/Feature';
 import { type ConstraintType } from '../utils/sketchConstraints';
 
 export type IconName =
+  | 'appearance'
   | 'arc'
   | 'circle'
   | 'construction'
   | 'line'
   | 'measure'
+  | 'project'
   | 'rectangle'
   | 'section'
   | 'select'
   | 'size'
+  | 'spline'
   | 'trim'
   | ConstraintType
   | Exclude<FeatureType, 'import'>;
@@ -22,6 +25,13 @@ const ACCENT = { fill: 'var(--cad-accent)', fillOpacity: 0.28 };
 const ACCENT_LINE = { stroke: 'var(--cad-accent)' };
 
 const ICONS: Record<IconName, ComponentChildren> = {
+  appearance: (
+    <>
+      <path d="M12 3.5a8.5 8.5 0 010 17z" {...ACCENT} {...ACCENT_LINE} />
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M7 10.5A5.5 5.5 0 019.6 7" />
+    </>
+  ),
   arc: (
     <>
       <path d="M4 18A9.2 9.2 0 0120 14" {...ACCENT_LINE} />
@@ -93,6 +103,14 @@ const ICONS: Record<IconName, ComponentChildren> = {
     <>
       <path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6" />
       <ellipse cx="12" cy="6" rx="7" ry="3" {...ACCENT} />
+    </>
+  ),
+  deleteFace: (
+    <>
+      <path d="M4 20V9l6-5h10v11l-6 5z" />
+      <path d="M4 9h10v11M14 9l6-5" />
+      <path d="M4 9h10v11H4z" {...ACCENT} />
+      <path d="M6.5 12l5 5M11.5 12l-5 5" {...ACCENT_LINE} strokeWidth="2.2" />
     </>
   ),
   equal: <path d="M5 9h14M5 15h14" {...ACCENT_LINE} strokeWidth="2.4" />,
@@ -183,6 +201,13 @@ const ICONS: Record<IconName, ComponentChildren> = {
       <path d="M12 15h5v5" strokeOpacity="0.6" />
     </>
   ),
+  project: (
+    <>
+      <path d="M4 8l8-4.5L20 8l-8 4.5z" strokeOpacity="0.55" />
+      <path d="M4 10.5V14M12 15v2M20 10.5V14" strokeDasharray="2 2" />
+      <path d="M4 16.5l8 4.5 8-4.5" {...ACCENT_LINE} strokeWidth="2.2" />
+    </>
+  ),
   rectangle: (
     <>
       <rect height="12" width="17" x="3.5" y="6" {...ACCENT} />
@@ -232,6 +257,14 @@ const ICONS: Record<IconName, ComponentChildren> = {
         strokeDasharray="2 2"
         strokeOpacity="0.6"
       />
+    </>
+  ),
+  spline: (
+    <>
+      <path d="M4 18C5 7 10 5 12 12s7 5 8-6" {...ACCENT_LINE} />
+      <circle cx="4" cy="18" fill="currentColor" r="1.3" />
+      <circle cx="12" cy="12" fill="currentColor" r="1.3" />
+      <circle cx="20" cy="6" fill="currentColor" r="1.3" />
     </>
   ),
   tangent: (

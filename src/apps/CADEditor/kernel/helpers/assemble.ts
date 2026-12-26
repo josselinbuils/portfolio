@@ -9,7 +9,7 @@ import {
 
 import { type FeatureOf, type Point3, type SeatRef } from '../../types/Feature';
 import { type Plane } from '../../types/Model';
-import { add, dot, getPlaneAxes, subtract } from '../../utils/plane';
+import { add, cross, dot, getPlaneAxes, subtract } from '../../utils/plane';
 import { resolveSeat } from '../../utils/topologyRefs';
 import { FeatureError } from './FeatureError';
 import { getPart } from './measure';
@@ -92,14 +92,6 @@ export function getSeat(
     normal: add([0, 0, 0], direction, Math.sign(side ?? 1)),
     origin: center,
   };
-}
-
-function cross(a: Point3, b: Point3): Point3 {
-  return [
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0],
-  ];
 }
 
 /** The holes of the face do not move its center. */

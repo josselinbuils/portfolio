@@ -19,7 +19,6 @@ import {
   addConstraint,
   cancelDraft,
   confirmDraft,
-  exportDocument,
   importDocument,
   openDocument,
   redoLast,
@@ -27,19 +26,21 @@ import {
   startFeature,
   toggleConstruction,
   toggleMeasuring,
+  togglePainting,
   toggleSection,
   undoLast,
 } from '../../store/actions';
 import { type StartableType } from '../../store/createFeature';
-import { SAMPLE_FEATURES } from '../../store/sampleFeatures';
 import { type SketchTool, useCADStore } from '../../store/useCADStore';
 import {
   CONSTRAINT_RULES,
   type ConstraintType,
 } from '../../utils/sketchConstraints';
-import { getDrawnShapes } from '../../utils/sketchEntities';
+import { getShapes, isUsed } from '../../utils/sketchEntities';
+import { ExportButton } from '../ExportButton/ExportButton';
 import { Icon } from '../Icon';
 import { AboutDialog } from './components/AboutDialog';
+import { SamplesDialog } from './components/SamplesDialog';
 import classes from './Ribbon.module.css';
 
 type FeatureTool = {
@@ -55,6 +56,7 @@ const CREATION_TOOLS: FeatureTool[] = [
 const MODIFICATION_TOOLS: FeatureTool[] = [
   { key: 'F', type: 'fillet' },
   { type: 'chamfer' },
+  { type: 'deleteFace' },
   { type: 'combine' },
   { key: 'M', type: 'move' },
   { key: 'J', type: 'assemble' },
@@ -67,6 +69,8 @@ const SKETCH_TOOLS: { key: string; label: string; tool: SketchTool }[] = [
   { key: 'C', label: 'Circle', tool: 'circle' },
   { key: 'L', label: 'Line', tool: 'line' },
   { key: 'U', label: 'Curve', tool: 'arc' },
+  { key: 'S', label: 'Spline', tool: 'spline' },
+  { key: 'P', label: 'Project', tool: 'project' },
   { key: 'F', label: 'Fillet', tool: 'fillet' },
   { key: 'T', label: 'Trim', tool: 'trim' },
   { key: 'D', label: 'Dimension', tool: 'size' },
@@ -90,18 +94,20 @@ export const Ribbon: FunctionComponent = () => {
     history,
     isPickingPlane,
     measurement,
+    paintedBodyId,
     section,
     selectedEntities,
     sketchTool,
   } = useCADStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [areSamplesOpen, setAreSamplesOpen] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
 
   const activeType = isPickingPlane ? 'sketch' : draft?.present.type;
   const { future, past } = draft ?? history;
   const selectedShapes =
     draft?.present.type === 'sketch'
-      ? getDrawnShapes(draft.present.shapes, selectedEntities)
+      ? getShapes(draft.present.shapes, selectedEntities)
       : [];
 
   function handleFile(event: Event): void {
@@ -147,8 +153,7 @@ export const Ribbon: FunctionComponent = () => {
             ))}
             <button
               aria-pressed={
-                selectedShapes.length > 0 &&
-                selectedShapes.every(({ construction }) => construction)
+                selectedShapes.length > 0 && !selectedShapes.some(isUsed)
               }
               className={classes.tool}
               onClick={toggleConstruction}
@@ -202,7 +207,19 @@ export const Ribbon: FunctionComponent = () => {
       ) : (
         <>
           <Group label="Create">{renderFeatureTools(CREATION_TOOLS)}</Group>
-          <Group label="Modify">{renderFeatureTools(MODIFICATION_TOOLS)}</Group>
+          <Group label="Modify">
+            {renderFeatureTools(MODIFICATION_TOOLS)}
+            <button
+              aria-pressed={paintedBodyId !== undefined}
+              className={classes.tool}
+              onClick={() => togglePainting()}
+              title="Appearance: color and material of a body"
+              type="button"
+            >
+              <Icon name="appearance" />
+              Appearance
+            </button>
+          </Group>
           <Group label="Inspect">
             <button
               aria-pressed={measurement !== undefined}
@@ -227,7 +244,7 @@ export const Ribbon: FunctionComponent = () => {
           </Group>
         </>
       )}
-      <Group className={classes.end} label="History">
+      <Group className={cn(classes.compact, classes.end)} label="History">
         <button
           className={classes.tool}
           disabled={past.length === 0}
@@ -250,7 +267,9 @@ export const Ribbon: FunctionComponent = () => {
         </button>
       </Group>
       <Group
-        className={cn({ [classes.optional]: draft?.present.type === 'sketch' })}
+        className={cn(classes.compact, {
+          [classes.optional]: draft?.present.type === 'sketch',
+        })}
         label="File"
       >
         <button
@@ -264,40 +283,29 @@ export const Ribbon: FunctionComponent = () => {
         </button>
         <button
           className={classes.tool}
-          onClick={() => openDocument(SAMPLE_FEATURES)}
-          title="Open the sample part"
+          onClick={() => setAreSamplesOpen(true)}
+          title="Open a sample"
           type="button"
         >
           <FontAwesomeIcon icon={faShapes} />
-          Sample
+          Samples
         </button>
         <button
           className={classes.tool}
           onClick={() => fileInputRef.current?.click()}
-          title="Import STEP or STL files, or drop them in the window"
+          title="Open a project, or import STEP, STL or 3MF files. They can be dropped in the window too."
           type="button"
         >
           <FontAwesomeIcon icon={faFolderOpen} />
-          Import
+          Open
         </button>
-        <button
+        <ExportButton
           className={classes.tool}
-          onClick={() => exportDocument('step')}
-          title="Export the visible bodies as STEP (⌘S)"
-          type="button"
+          title="Save the project, or export the visible bodies as STEP (⌘S), STL or 3MF"
         >
           <FontAwesomeIcon icon={faDownload} />
-          STEP
-        </button>
-        <button
-          className={classes.tool}
-          onClick={() => exportDocument('stl')}
-          title="Export the visible bodies as STL"
-          type="button"
-        >
-          <FontAwesomeIcon icon={faDownload} />
-          STL
-        </button>
+          Export
+        </ExportButton>
         <button
           className={classes.tool}
           onClick={() => setIsAboutOpen(true)}
@@ -309,8 +317,8 @@ export const Ribbon: FunctionComponent = () => {
         </button>
       </Group>
       <input
-        accept=".step,.stl,.stp"
-        aria-label="STEP or STL files"
+        accept=".3mf,.cad,.step,.stl,.stp"
+        aria-label="Projects, STEP, STL or 3MF files"
         className={classes.fileInput}
         multiple
         onChange={handleFile}
@@ -319,6 +327,9 @@ export const Ribbon: FunctionComponent = () => {
         type="file"
       />
       {isAboutOpen && <AboutDialog onClose={() => setIsAboutOpen(false)} />}
+      {areSamplesOpen && (
+        <SamplesDialog onClose={() => setAreSamplesOpen(false)} />
+      )}
     </div>
   );
 };

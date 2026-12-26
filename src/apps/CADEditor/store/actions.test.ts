@@ -1,17 +1,37 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { type Feature, type SketchShape } from '../types/Feature';
+import { type Body, type Model } from '../types/Model';
+import { serialiseDocument } from '../utils/savedDocument';
 import {
+  addProjections,
   addShape,
   cancelDraft,
+  confirmDraft,
+  editFeature,
+  importDocument,
   openDocument,
+  redoLast,
+  renameItem,
+  selectEntity,
+  selectItem,
+  setBodyLook,
+  setSketch,
+  startFeature,
   startSketch,
+  toggleConstruction,
+  togglePainting,
+  trimEdge,
   undoLast,
+  updateDraft,
 } from './actions';
 import { useCADStore } from './useCADStore';
 
-vi.mock('../kernel/kernelClient', () => ({
-  kernelClient: { rebuild: () => Promise.resolve({ bodies: [] }) },
-}));
+const rebuild = vi.hoisted(() =>
+  vi.fn<() => Promise<Partial<Model>>>(() => Promise.resolve({ bodies: [] })),
+);
+
+vi.mock('../kernel/kernelClient', () => ({ kernelClient: { rebuild } }));
 
 describe('actions', () => {
   function drawSketch(): void {
@@ -27,6 +47,43 @@ describe('actions', () => {
         feature.type === 'sketch' ? feature.shapes : undefined,
       );
   }
+
+  it('opens a project file, and tells when it is not one', async () => {
+    const project = serialiseDocument({
+      features: [
+        {
+          depth: 10,
+          height: 10,
+          id: 'box',
+          name: 'Box',
+          operation: 'new',
+          targetId: '',
+          type: 'box',
+          width: 10,
+          x: 0,
+          y: 0,
+          z: 0,
+        },
+      ],
+      toggledIds: ['box'],
+    });
+
+    openDocument([]);
+    importDocument(new File([project], 'Part.cad'));
+    await vi.waitFor(() => {
+      const { history, toggledIds } = useCADStore.getState();
+      expect(history.present).toMatchObject([{ id: 'box', name: 'Box' }]);
+      expect(toggledIds).toEqual(['box']);
+    });
+
+    importDocument(new File(['{}'], 'Other.cad'));
+    await vi.waitFor(() =>
+      expect(useCADStore.getState().message).toBe(
+        'Other.cad is not a project of this app.',
+      ),
+    );
+    openDocument([]);
+  });
 
   it('brings a cancelled sketch back when undoing', () => {
     drawSketch();
@@ -56,5 +113,291 @@ describe('actions', () => {
     openDocument([]);
     undoLast();
     expect(getSketches()).toHaveLength(1);
+  });
+
+  describe('with several sketches', () => {
+    const sketches = ['first', 'second', 'third'].map((id): Feature => ({
+      id,
+      name: id,
+      offset: 0,
+      plane: 'XY',
+      shapes: [{ diameter: 10, type: 'circle', x: 0, y: 0 }],
+      type: 'sketch',
+    }));
+    const click = (sketchId: string, isAdding: boolean) =>
+      selectItem({ index: 0, kind: 'profile', sketchId }, isAdding);
+    const getDraft = () => useCADStore.getState().draft?.present;
+
+    it('extrudes the ones that are selected', () => {
+      openDocument(sketches);
+      click('second', false);
+      click('first', true);
+      startFeature('extrude');
+
+      expect(getDraft()).toMatchObject({
+        otherProfiles: [{ profiles: [0], sketchId: 'first' }],
+        profiles: [0],
+        sketchId: 'second',
+      });
+    });
+
+    it('adds one with the keys that select several items', () => {
+      openDocument(sketches);
+      click('first', false);
+      startFeature('extrude');
+      click('second', true);
+
+      expect(getDraft()).toMatchObject({
+        otherProfiles: [{ profiles: [0], sketchId: 'second' }],
+        sketchId: 'first',
+      });
+
+      setSketch('second');
+      expect(getDraft()).toMatchObject({
+        otherProfiles: [],
+        sketchId: 'second',
+      });
+
+      click('first', true);
+      click('third', false);
+      expect(getDraft()).toMatchObject({
+        otherProfiles: undefined,
+        sketchId: 'third',
+      });
+    });
+
+    it('leaves the document as it was as long as something is missing', () => {
+      openDocument(sketches);
+      startFeature('extrude');
+      confirmDraft();
+      const { history } = useCADStore.getState();
+
+      editFeature(history.present.at(-1)!.id);
+      updateDraft({ ...getDraft()!, end: { offset: 0 } } as Feature);
+      confirmDraft();
+
+      expect(useCADStore.getState().history).toBe(history);
+    });
+  });
+
+  describe('looks', () => {
+    const file: Feature = {
+      data: '',
+      format: 'step',
+      id: 'file',
+      name: 'Box.step',
+      type: 'import',
+    };
+    const getFile = () => useCADStore.getState().history.present[0];
+
+    const waitForModel = async () =>
+      vi.waitFor(() => expect(useCADStore.getState().isBusy).toBe(false));
+
+    it('undoes and redoes the look of a body, which computes nothing', async () => {
+      openDocument([file]);
+      await waitForModel();
+      rebuild.mockClear();
+
+      setBodyLook('file/2', { material: 'steel' });
+      renameItem('file', 'Lid');
+      expect(getFile()).toEqual({
+        ...file,
+        bodyLooks: { 'file/2': { material: 'steel' } },
+        bodyNames: { file: 'Lid' },
+      });
+
+      undoLast();
+      undoLast();
+      expect(getFile()).toEqual(file);
+
+      redoLast();
+      expect(getFile().bodyLooks).toEqual({ 'file/2': { material: 'steel' } });
+      expect(rebuild).not.toHaveBeenCalled();
+    });
+
+    it('undoes at once the colors that were tried in the picker', () => {
+      openDocument([file]);
+      setBodyLook('file', { color: '#111111' });
+      setBodyLook('file', { color: '#222222' }, true);
+      setBodyLook('file', { color: '#333333' }, true);
+      expect(getFile().bodyLooks).toEqual({ file: { color: '#333333' } });
+
+      undoLast();
+      expect(getFile()).toEqual(file);
+    });
+
+    it('changes the look of the body that is clicked', () => {
+      openDocument([file]);
+      useCADStore.setState({ selection: [{ bodyId: 'file/2', kind: 'body' }] });
+      togglePainting();
+      expect(useCADStore.getState()).toMatchObject({
+        paintedBodyId: 'file/2',
+        selection: [],
+      });
+
+      selectItem({ bodyId: 'file', kind: 'body' }, false);
+      selectItem(undefined, false);
+      expect(useCADStore.getState()).toMatchObject({
+        paintedBodyId: 'file',
+        selection: [],
+      });
+
+      togglePainting('file');
+      expect(useCADStore.getState().paintedBodyId).toBeUndefined();
+    });
+
+    it('takes the names and the looks of an imported file once', async () => {
+      const labels = {
+        bodyLooks: { file: { color: '#111111' } },
+        bodyNames: { file: 'Lid' },
+      };
+      openDocument([]);
+      await waitForModel();
+      rebuild.mockResolvedValue({
+        bodies: [],
+        importedLabels: { file: labels },
+      });
+
+      openDocument([file]);
+      await waitForModel();
+      expect(getFile()).toEqual({ ...file, ...labels });
+
+      // The names are part of the import
+      undoLast();
+      expect(useCADStore.getState().history.present).toEqual([]);
+      redoLast();
+      expect(getFile()).toEqual({ ...file, ...labels });
+
+      setBodyLook('file', {});
+      startSketch('XY');
+      cancelDraft();
+      await waitForModel();
+      expect(getFile().bodyLooks).toEqual({ file: {} });
+    });
+  });
+
+  it('picks the faces to delete, and keeps nothing without any', () => {
+    const body: Body = {
+      edges: [],
+      faces: [0, 5].map((center) => ({
+        center: [center, 0, 0],
+        count: 0,
+        edges: [],
+        hashCode: center,
+        start: 0,
+      })),
+      id: 'body',
+      lines: new Float32Array(),
+      normals: new Float32Array(),
+      triangles: new Uint32Array(),
+      vertices: new Float32Array(),
+    };
+    const getFaces = () => {
+      const feature = useCADStore.getState().draft?.present;
+      return feature?.type === 'deleteFace'
+        ? feature.faces.map(({ index }) => index)
+        : undefined;
+    };
+    const click = (index: number) =>
+      selectItem({ bodyId: 'body', index, kind: 'face' }, false);
+
+    openDocument([]);
+    useCADStore.setState({
+      model: {
+        bodies: [body],
+        errors: {},
+        importedLabels: {},
+        movedSketches: {},
+        pickableBodies: [body],
+        sketchPlanes: {},
+      },
+      selection: [{ bodyId: 'body', index: 1, kind: 'face' }],
+    });
+    startFeature('deleteFace');
+    expect(getFaces()).toEqual([1]);
+
+    click(0);
+    expect(getFaces()).toEqual([1, 0]);
+
+    click(1);
+    click(0);
+    expect(getFaces()).toEqual([]);
+
+    confirmDraft();
+    expect(useCADStore.getState().history.present).toEqual([]);
+
+    startFeature('deleteFace');
+    click(0);
+    confirmDraft();
+    expect(useCADStore.getState().history.present).toMatchObject([
+      { faces: [{ index: 0 }], name: 'Delete face 1', type: 'deleteFace' },
+    ]);
+  });
+
+  describe('with edges of a body', () => {
+    const createEdge = (y: number, isReversed = false): SketchShape => ({
+      points: isReversed
+        ? [
+            [10, y],
+            [0, y],
+          ]
+        : [
+            [0, y],
+            [10, y],
+          ],
+      source: { bodyId: 'body', center: [5, y, 0], count: 4, index: y },
+      type: 'line',
+    });
+    const getShapes = () => {
+      const feature = useCADStore.getState().draft?.present;
+      return feature?.type === 'sketch' ? feature.shapes : [];
+    };
+
+    it('draws each one once, even the ones already measured from', () => {
+      openDocument([]);
+      startSketch('XY');
+      addShape(createEdge(0), []);
+      addProjections([createEdge(0, true), createEdge(1), createEdge(1, true)]);
+
+      const shapes = getShapes();
+      expect(shapes).toEqual([
+        { ...createEdge(0), isDrawn: true },
+        { ...createEdge(1), isDrawn: true },
+      ]);
+
+      addProjections([createEdge(1)]);
+      expect(getShapes()).toBe(shapes);
+    });
+
+    it('only keeps the ones that bound the profile', () => {
+      openDocument([]);
+      startSketch('XY');
+      addProjections([createEdge(0), createEdge(1)]);
+      selectEntity({ index: 0, kind: 'edge', shape: 0 });
+      toggleConstruction();
+      expect(getShapes().map(({ isDrawn }) => isDrawn)).toEqual([false, true]);
+
+      confirmDraft();
+      expect(getSketches()).toEqual([[{ ...createEdge(1), isDrawn: true }]]);
+    });
+  });
+
+  it('explains why a spline cannot be trimmed', () => {
+    openDocument([]);
+    startSketch('XY');
+    addShape(
+      {
+        points: [
+          [0, 0],
+          [5, 5],
+          [10, 0],
+        ],
+        type: 'spline',
+      },
+      [],
+    );
+    trimEdge({ index: 0, kind: 'edge', shape: 0 }, [5, 5]);
+
+    expect(useCADStore.getState().message).toContain('cannot be trimmed');
   });
 });

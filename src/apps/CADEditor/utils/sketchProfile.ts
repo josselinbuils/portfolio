@@ -3,105 +3,68 @@ import {
   type SketchContent,
   type SketchShape,
 } from '../types/Feature';
+import { getClosestPoint, isWithin } from './paths';
 import {
-  GAP_MAX,
-  getEnds,
-  getEntities,
-  getOutline,
-  isSameEntity,
-  isSamePoint,
-} from './sketchEntities';
-import { type Fillet, getFillets, getShortenedEnds } from './sketchFillets';
+  createSketchAreas,
+  type Outlines,
+  type SketchAreas,
+} from './sketchAreas';
+import { GAP_MAX, getDistance, getMiddle, getOutline } from './sketchEntities';
+import {
+  containsPoint,
+  getArea,
+  getPaths,
+  getShapeBounds,
+} from './sketchSides';
+import { createFillTest } from './uncutShapes';
 
-type Side = {
-  /** An arc when it is not 0. */
-  height: number;
-  points: Point2[];
-  /** Position of its shape in the sketch. */
-  rank: number;
+type CachedAreas = SketchAreas & {
+  constraints: SketchContent['constraints'];
+  defaultProfiles?: number[];
 };
 
+const cache = new WeakMap<SketchShape[], CachedAreas>();
+
 /**
- * Closed shapes of a sketch: the lines and the arcs whose ends meet form
- * polylines, the others are left out, like the construction ones and what only
- * follows a body.
+ * Areas that the shapes of a sketch surround, each one being cut where another
+ * one crosses it. The construction shapes and what only follows a body are left
+ * out. Their order only depends on the shapes around them, not on the sizes.
  */
 export function getClosedShapes(sketch: SketchContent): SketchShape[] {
-  const { shapes } = sketch;
-  const isUsed = ({ construction, source }: SketchShape) =>
-    !construction && !source;
-  const fillets = getFillets(sketch).filter(({ lines }) =>
-    lines.every(({ shape }) => isUsed(shapes[shape])),
-  );
-  const closedShapes: { rank: number; shape: SketchShape }[] = [];
-  const openSides: Side[] = [];
-
-  shapes.forEach((shape, rank) => {
-    if (!isUsed(shape)) {
-      return;
-    }
-    if (shape.type === 'arc') {
-      openSides.push({ height: shape.height, points: shape.points, rank });
-      return;
-    }
-    if (shape.type === 'circle') {
-      closedShapes.push({ rank, shape });
-      return;
-    }
-    const sides = getRoundedSides(shapes, rank, fillets);
-
-    if (shape.type === 'line') {
-      openSides.push(...sides);
-    } else {
-      closedShapes.push({
-        rank,
-        shape: fillets.some(({ lines }) => lines[0].shape === rank)
-          ? createClosedShape(sides)
-          : shape,
-      });
-    }
-  });
-  let sides = removeOpenSides(openSides);
-
-  while (sides.length > 0) {
-    const path = [sides[0]];
-    let start = -1;
-
-    // There is always a next side, so it ends up on a point already seen
-    while (start < 0) {
-      const [, end] = path[path.length - 1].points;
-      const next = sides.find(
-        (side) =>
-          !path.some((other) => isSameSide(other, side)) &&
-          side.points.some((point) => isSamePoint(point, end)),
-      )!;
-      const side = isSamePoint(next.points[0], end) ? next : reverse(next);
-
-      path.push(side);
-      start = path.findIndex(({ points: [point] }) =>
-        isSamePoint(point, side.points[1]),
-      );
-    }
-    const loop = path.slice(start);
-
-    closedShapes.push({
-      rank: Math.min(...loop.map(({ rank }) => rank)),
-      shape: createClosedShape(loop),
-    });
-    sides = removeOpenSides(
-      sides.filter((side) => !loop.some((other) => isSameSide(other, side))),
-    );
-  }
-
-  // In the order they were drawn, so that a new shape does not renumber them
-  return closedShapes.sort((a, b) => a.rank - b.rank).map(({ shape }) => shape);
+  return getSketchAreas(sketch).areas.map(({ shape }) => shape);
 }
 
-/** Closed shapes to fill when none was picked. */
-export function getDefaultProfiles(closedShapes: SketchShape[]): number[] {
-  return getNestingDepths(closedShapes).flatMap((depth, index) =>
-    depth % 2 === 0 ? [index] : [],
-  );
+/** Areas to fill when none was picked: what the shapes cover, except their holes. */
+export function getDefaultProfiles(sketch: SketchContent): number[] {
+  const sketchAreas = getSketchAreas(sketch);
+
+  if (!sketchAreas.defaultProfiles) {
+    const { areas, uncutShapes } = sketchAreas;
+    const isFilled = createFillTest(uncutShapes);
+    const depths = getNestingDepths(areas.map(({ shape }) => shape));
+
+    sketchAreas.defaultProfiles = areas.flatMap(({ innerPoint }, index) =>
+      (
+        uncutShapes.length > 0
+          ? isFilled(innerPoint)
+          : // Only lines that cross each other
+            depths[index] % 2 === 0
+      )
+        ? [index]
+        : [],
+    );
+  }
+  return sketchAreas.defaultProfiles;
+}
+
+/** Outlines of what is filled as a whole, and of its holes. */
+export function getFilledOutlines(
+  sketch: SketchContent,
+  profiles = getDefaultProfiles(sketch),
+): Outlines {
+  const { areas, getOutlines } = getSketchAreas(sketch);
+
+  return getOutlines(areas.map((_, index) => profiles.includes(index)));
 }
 
 /**
@@ -109,90 +72,66 @@ export function getDefaultProfiles(closedShapes: SketchShape[]): number[] {
  * a rectangle cuts it.
  */
 export function getNestingDepths(shapes: SketchShape[]): number[] {
+  const areas = shapes.map(getArea);
   const outlines = shapes.map(getOutline);
 
-  return outlines.map(
-    (outline, index) =>
-      outlines.filter(
+  return shapes.map(
+    (shape, index) =>
+      shapes.filter(
         (other, otherIndex) =>
-          otherIndex !== index &&
-          outline.every((point) => isInside(point, other)),
+          areas[otherIndex] > areas[index] &&
+          isWithin(getShapeBounds(shape), getShapeBounds(other), GAP_MAX) &&
+          isInside(outlines[index], other),
       ).length,
   );
 }
 
-/** Even-odd rule. */
-export function isInside([x, y]: Point2, outline: Point2[]): boolean {
-  let inside = false;
+export function getSketchAreas(sketch: SketchContent): CachedAreas {
+  const { constraints, shapes } = sketch;
+  let areas = cache.get(shapes);
 
-  outline.forEach(([ax, ay], index) => {
-    const [bx, by] = outline.at(index - 1) as Point2;
-
-    if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) {
-      inside = !inside;
-    }
-  });
-  return inside;
+  if (!areas || areas.constraints !== constraints) {
+    areas = { ...createSketchAreas(sketch), constraints };
+    cache.set(shapes, areas);
+  }
+  return areas;
 }
 
-function createClosedShape(sides: Side[]): SketchShape {
-  const usedSides = sides.filter(
-    ({ points: [start, end] }) => !isSamePoint(start, end),
-  );
-  const points = usedSides.map(({ points: [start] }) => start);
+/** Each outline with its holes. */
+export function groupOutlines(
+  outlines: SketchShape[],
+): { holes: SketchShape[]; outline: SketchShape }[] {
+  const depths = getNestingDepths(outlines);
 
-  return usedSides.some(({ height }) => height !== 0)
-    ? {
-        heights: usedSides.map(({ height }) => height),
-        points,
-        type: 'polyline',
-      }
-    : { points, type: 'polyline' };
-}
-
-/** Lines of a shape, each one followed by the fillet of its end when it has one. */
-function getRoundedSides(
-  shapes: SketchShape[],
-  rank: number,
-  fillets: Fillet[],
-): Side[] {
-  return getEntities(shapes[rank], rank)
-    .filter(({ kind }) => kind === 'edge')
-    .flatMap((edge) => [
-      {
-        height: 0,
-        points: getShortenedEnds(getEnds(shapes, edge), edge, fillets),
-        rank,
-      },
-      ...fillets
-        .filter(({ lines }) => isSameEntity(lines[1], edge))
-        .map(({ ends, height }) => reverse({ height, points: ends, rank })),
-    ]);
-}
-
-/** Two arcs with the same ends can be on both sides of their line. */
-function isSameSide(side: Side, other: Side): boolean {
-  return [other, reverse(other)].some(
-    ({ height, points }) =>
-      Math.abs(height - side.height) < GAP_MAX &&
-      points.every((point, index) => isSamePoint(point, side.points[index])),
+  return outlines.flatMap((outline, index) =>
+    depths[index] % 2 === 0
+      ? [
+          {
+            holes: outlines.filter(
+              (hole, holeIndex) =>
+                depths[holeIndex] === depths[index] + 1 &&
+                isInside(getOutline(hole), outline),
+            ),
+            outline,
+          },
+        ]
+      : [],
   );
 }
 
-/** Leaves the sides that have another one at each end. */
-function removeOpenSides(sides: Side[]): Side[] {
-  const kept = sides.filter((side) =>
-    side.points.every((point) =>
-      sides.some(
-        (other) =>
-          !isSameSide(other, side) &&
-          other.points.some((end) => isSamePoint(end, point)),
-      ),
-    ),
-  );
-  return kept.length < sides.length ? removeOpenSides(kept) : kept;
-}
+function isInside(outline: Point2[], shape: SketchShape): boolean {
+  const points = outline.flatMap((point, index) => [
+    point,
+    getMiddle(point, outline.at(index - 1)!),
+  ]);
+  const isOnSide = (point: Point2) =>
+    getPaths(shape).some(
+      (path) => getDistance(getClosestPoint(path, point), point) < GAP_MAX,
+    );
 
-function reverse({ height, points: [start, end], rank }: Side): Side {
-  return { height: -height, points: [end, start], rank };
+  // They may have a corner or a part of a side in common
+  return (
+    points.every((point) => containsPoint(shape, point) || isOnSide(point)) &&
+    points.some((point) => containsPoint(shape, point) && !isOnSide(point))
+  );
 }

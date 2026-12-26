@@ -12,6 +12,7 @@ import {
 } from '../types/Feature';
 import { type Body } from '../types/Model';
 import { type Selection } from '../types/Selection';
+import { usesSketch } from '../utils/features';
 import {
   createEdgeRefs,
   createFaceRef,
@@ -53,7 +54,13 @@ export function createFeature(
   const profileItems = selection.filter((item) => item.kind === 'profile');
   const selectedBodyIds = [...new Set(bodyItems.map(({ bodyId }) => bodyId))];
   const bodyId = selectedBodyIds.at(0) ?? bodies.at(-1)?.id ?? '';
-  const newBody: SolidResult = { operation: 'new', targetId: bodyId };
+  const newBody: SolidResult = {
+    operation: 'new',
+    ...(selectedBodyIds.length > 1 && {
+      otherTargetIds: selectedBodyIds.slice(1),
+    }),
+    targetId: bodyId,
+  };
 
   switch (type) {
     case 'assemble':
@@ -88,64 +95,66 @@ export function createFeature(
       return { ...base, operation: 'join', targetId, toolId, type };
     }
 
+    case 'deleteFace':
+      requireBodies(bodies, 1);
+      return {
+        ...base,
+        faces: bodyItems
+          .filter(({ kind }) => kind === 'face')
+          .flatMap((item) => createSeatRef(item, bodies) ?? []),
+        type,
+      };
+
     case 'extrude':
     case 'revolve': {
       const face = findFace(selection, bodies);
+      const create = (result: SketchProfile & SolidResult): Feature =>
+        type === 'extrude'
+          ? { ...base, ...result, distance: 10, throughAll: false, type }
+          : { ...base, ...result, angle: 360, type };
 
-      if (face && type === 'extrude') {
+      if (face) {
         return {
-          ...base,
-          distance: 10,
+          ...create({
+            operation: 'join',
+            sketchId: '',
+            targetId: face.bodyId,
+          }),
           face,
-          operation: 'join',
-          sketchId: '',
-          targetId: face.bodyId,
-          throughAll: false,
-          type,
-        };
+        } as Feature;
       }
       const sketches = features.filter((feature) => feature.type === 'sketch');
       const isUsed = (id: string) =>
-        features.some(
-          (feature) => 'sketchId' in feature && feature.sketchId === id,
-        );
+        features.some((feature) => usesSketch(feature, id));
       const pickedId = profileItems.at(0)?.sketchId;
       const sketch =
         sketches.find(({ id }) => id === pickedId) ??
         sketches.findLast(({ id }) => !isUsed(id)) ??
         (type === 'revolve' ? sketches.at(-1) : undefined);
 
-      if (!sketch && type === 'extrude' && bodies.length > 0) {
-        return {
-          ...base,
-          ...newBody,
-          distance: 10,
-          sketchId: '',
-          throughAll: false,
-          type,
-        };
+      if (!sketch && bodies.length > 0) {
+        return create({ ...newBody, sketchId: '' });
       }
       if (!sketch) {
-        throw new Error(
-          type === 'extrude'
-            ? 'Draw a sketch or select a flat face first.'
-            : 'Draw a sketch first.',
-        );
+        throw new Error('Draw a sketch or select a flat face first.');
       }
-      const profiles = profileItems
-        .filter(({ sketchId }) => sketchId === sketch.id)
-        .map(({ index }) => index);
-      const result: SketchProfile & SolidResult = {
+      const { [sketch.id]: profiles = [], ...others } = Object.fromEntries(
+        [...Map.groupBy(profileItems, ({ sketchId }) => sketchId)].map(
+          ([sketchId, items]) => [sketchId, items.map(({ index }) => index)],
+        ),
+      );
+      const otherProfiles = Object.entries(others).map(
+        ([sketchId, indices]) => ({ profiles: indices, sketchId }),
+      );
+
+      return create({
         ...(typeof sketch.plane === 'string'
           ? newBody
           : { operation: 'join', targetId: sketch.plane.bodyId }),
+        ...(otherProfiles.length > 0 && { otherProfiles }),
         ...(profiles.length > 0 && { profiles }),
         sketchId: sketch.id,
-      };
-
-      return type === 'extrude'
-        ? { ...base, ...result, distance: 10, throughAll: false, type }
-        : { ...base, ...result, angle: 360, type };
+      });
     }
 
     case 'mirror': {

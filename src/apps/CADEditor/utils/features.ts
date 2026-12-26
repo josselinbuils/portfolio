@@ -1,4 +1,16 @@
-import { type Feature } from '../types/Feature';
+import { BODY_COLORS, MATERIALS } from '../constants';
+import {
+  type BodyLook,
+  type Feature,
+  type FeatureOf,
+  type MaterialId,
+  type SolidResult,
+} from '../types/Feature';
+import { type ProfileSelection } from '../types/Selection';
+import { replaceSketch } from './moveProfiles';
+import { getDefaultProfiles } from './sketchProfile';
+
+const LABELS = ['bodyLooks', 'bodyNames', 'name'];
 
 /** Timeline with the feature being created or edited, if any. */
 export function applyDraft(features: Feature[], draft?: Feature): Feature[] {
@@ -7,19 +19,68 @@ export function applyDraft(features: Feature[], draft?: Feature): Feature[] {
   }
   const index = features.findIndex(({ id }) => id === draft.id);
 
-  return index >= 0 ? features.with(index, draft) : [...features, draft];
+  if (index < 0) {
+    return [...features, draft];
+  }
+  return draft.type === 'sketch'
+    ? replaceSketch(features, draft)
+    : features.with(index, draft);
+}
+
+/** The index is the one among all the bodies, which gives the default color. */
+export function getBodyLook(
+  features: Feature[],
+  bodyId: string,
+  index: number,
+): Required<BodyLook> {
+  const { color, material = 'plastic' } = getChosenLook(features, bodyId);
+
+  return {
+    color:
+      color ??
+      MATERIALS[material].color ??
+      BODY_COLORS[index % BODY_COLORS.length],
+    material,
+  };
 }
 
 /** A feature that creates several bodies numbers them after its id. */
 export function getBodyName(features: Feature[], bodyId: string): string {
-  const [featureId, number] = bodyId.split('/');
-  const feature = features.find(({ id }) => id === featureId);
+  const [, number] = bodyId.split('/');
+  const feature = findCreator(features, bodyId);
   const name = feature?.name ?? 'Body';
 
   if (feature?.bodyNames?.[bodyId]) {
     return feature.bodyNames[bodyId];
   }
   return number ? `${name} (${number})` : name;
+}
+
+/** What the default look of a body was replaced with. */
+export function getChosenLook(features: Feature[], bodyId: string): BodyLook {
+  return findCreator(features, bodyId)?.bodyLooks?.[bodyId] ?? {};
+}
+
+/** Whether two timelines give the same bodies, whatever they are called or look like. */
+export function haveSameShapes(
+  features: Feature[],
+  otherFeatures: Feature[],
+): boolean {
+  return (
+    features.length === otherFeatures.length &&
+    features.every((feature, index) => {
+      const other = otherFeatures[index];
+
+      return (
+        feature === other ||
+        Object.keys({ ...feature, ...other }).every(
+          (key) =>
+            LABELS.includes(key) ||
+            feature[key as keyof Feature] === other[key as keyof Feature],
+        )
+      );
+    })
+  );
 }
 
 /** By default, a sketch is hidden once a feature uses it. */
@@ -29,8 +90,85 @@ export function isVisible(
   id: string,
 ): boolean {
   const isUsedSketch = features.some(
-    (feature) =>
-      'sketchId' in feature && feature.sketchId === id && !feature.suppressed,
+    (feature) => usesSketch(feature, id) && !feature.suppressed,
   );
   return toggledIds.includes(id) === isUsedSketch;
+}
+
+/** Uses one more part of a sketch, or one less. */
+export function toggleProfile<Type extends FeatureOf<'extrude' | 'revolve'>>(
+  feature: Type,
+  { index, sketchId }: ProfileSelection,
+  features: Feature[],
+): Type {
+  const { otherProfiles = [] } = feature;
+  const toggle = ({
+    profiles,
+  }: {
+    profiles?: number[];
+  }): { profiles: number[] } => {
+    const sketch = features.find(({ id }) => id === sketchId);
+    const indices =
+      profiles ?? (sketch?.type === 'sketch' ? getDefaultProfiles(sketch) : []);
+
+    return {
+      profiles: indices.includes(index)
+        ? indices.filter((other) => other !== index)
+        : [...indices, index],
+    };
+  };
+
+  if (sketchId === feature.sketchId) {
+    return { ...feature, ...toggle(feature) };
+  }
+  return {
+    ...feature,
+    otherProfiles: usesSketch(feature, sketchId)
+      ? otherProfiles
+          .map((profile) =>
+            profile.sketchId === sketchId
+              ? { ...profile, ...toggle(profile) }
+              : profile,
+          )
+          .filter(({ profiles }) => profiles?.length !== 0)
+      : [...otherProfiles, { profiles: [index], sketchId }],
+  };
+}
+
+/** Changes one more body, or one less as long as there is another one. */
+export function toggleTarget<Type extends SolidResult>(
+  feature: Type,
+  bodyId: string,
+): Type {
+  const { otherTargetIds = [], targetId } = feature;
+  const ids = [...new Set([targetId, ...otherTargetIds])];
+  const [newTargetId = targetId, ...otherIds] = ids.includes(bodyId)
+    ? ids.filter((id) => id !== bodyId)
+    : [...ids, bodyId];
+
+  return { ...feature, otherTargetIds: otherIds, targetId: newTargetId };
+}
+
+/** Tells whether a solid is made from a sketch. */
+export function usesSketch(feature: Feature, sketchId: string): boolean {
+  return (
+    'sketchId' in feature &&
+    [feature, ...(feature.otherProfiles ?? [])].some(
+      (profile) => profile.sketchId === sketchId,
+    )
+  );
+}
+
+/** A material comes with its own color, or leaves the one of the body. */
+export function withMaterial(look: BodyLook, material: MaterialId): BodyLook {
+  return {
+    color: MATERIALS[material].color ? undefined : look.color,
+    material,
+  };
+}
+
+function findCreator(features: Feature[], bodyId: string): Feature | undefined {
+  const [featureId] = bodyId.split('/');
+
+  return features.find(({ id }) => id === featureId);
 }

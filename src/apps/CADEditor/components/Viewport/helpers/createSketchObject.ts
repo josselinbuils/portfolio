@@ -31,17 +31,12 @@ import {
   getShortenedEnds,
   type SketchPart,
 } from '../../../utils/sketchFillets';
-import {
-  getClosedShapes,
-  getDefaultProfiles,
-  getNestingDepths,
-  isInside,
-} from '../../../utils/sketchProfile';
+import { getFilledOutlines, groupOutlines } from '../../../utils/sketchProfile';
 import { getPlaneMatrix } from './getPlaneMatrix';
 
 export type SketchFill = {
   material: Material;
-  /** Closed shapes to fill, all of them except the holes by default. */
+  /** Areas to fill, all of them except the holes by default. */
   profiles?: number[];
 };
 
@@ -94,29 +89,17 @@ function createFill(
   sketch: SketchContent,
   profiles?: number[],
 ): BufferGeometry {
-  const shapes = getClosedShapes(sketch);
-  const depths = getNestingDepths(shapes);
-  const outlines = shapes.map(getOutline);
-  const filled = profiles ?? getDefaultProfiles(shapes);
-
   return new ShapeGeometry(
-    outlines.flatMap((outline, index) => {
-      if (!filled.includes(index)) {
-        return [];
-      }
-      const shape = new Shape(toVectors(outline));
+    groupOutlines(getFilledOutlines(sketch, profiles).shapes).map(
+      ({ holes, outline }) => {
+        const shape = new Shape(toVectors(getOutline(outline)));
+        shape.holes.push(
+          ...holes.map((hole) => new Path(toVectors(getOutline(hole)))),
+        );
 
-      outlines.forEach((hole, holeIndex) => {
-        if (
-          depths[holeIndex] === depths[index] + 1 &&
-          isInside(hole[0], outline)
-        ) {
-          shape.holes.push(new Path(toVectors(hole)));
-        }
-      });
-
-      return [shape];
-    }),
+        return shape;
+      },
+    ),
   );
 }
 
@@ -140,7 +123,10 @@ function getEdgePoints(
   }
   const outline = getOutline(shape);
 
-  return shape.type === 'circle' ? [...outline, outline[0]] : outline;
+  const isClosed =
+    shape.type === 'circle' || (shape.type === 'spline' && shape.isClosed);
+
+  return isClosed ? [...outline, outline[0]] : outline;
 }
 
 function toVectors(points: Point2[]): Vector2[] {

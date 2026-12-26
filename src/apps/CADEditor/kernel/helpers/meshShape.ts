@@ -1,10 +1,14 @@
+import type { TopoDS_Shape } from 'replicad-opencascadejs';
+
 import { type AnyShape, getOC } from 'replicad';
 
 import { type Point3 } from '../../types/Feature';
 import { type BodyMesh } from '../../types/Model';
 import { dot } from '../../utils/plane';
 import { explore } from './explore';
+import { getKnots } from './getExactEdge';
 import { getHashCode } from './getHashCode';
+import { meshFaces } from './meshFaces';
 
 const ANGULAR_TOLERANCE = 0.12;
 
@@ -18,21 +22,27 @@ export function meshShape(shape: AnyShape): BodyMesh {
   }
 
   const { depth, height, width } = shape.boundingBox;
-  const options = {
+  const {
+    mesh: { faceGroups, normals, triangles, vertices },
+    options,
+  } = meshFaces(shape, {
     angularTolerance: ANGULAR_TOLERANCE,
     tolerance: Math.max(depth, height, width, 1) / 1000,
-  };
-  const { faceGroups, normals, triangles, vertices } = shape.mesh(options);
+  });
   const { edgeGroups, lines } = shape.meshEdges(options);
   const seams = getSeams(shape);
+  const exactEdges = getShapesByHashCode(shape, 'TopAbs_EDGE');
   const visibleLines: number[] = [];
   const edges = edgeGroups
     .filter(({ count, edgeId }) => count > 0 && !seams.has(edgeId))
     .map(({ count, edgeId, start }) => {
+      // A line has a single segment
+      const knots = count > 2 ? getKnots(exactEdges.get(edgeId)!) : undefined;
       const edge = {
         center: getLineCenter(lines, start, count),
         count,
         hashCode: edgeId,
+        ...(knots && { knots }),
         start: visibleLines.length / 3,
       };
       visibleLines.push(...lines.slice(start * 3, (start + count) * 3));
@@ -41,12 +51,7 @@ export function meshShape(shape: AnyShape): BodyMesh {
   const edgeIndices = new Map(
     edges.map(({ hashCode }, index) => [hashCode, index]),
   );
-  const faces = new Map(
-    [...explore(shape.wrapped, 'TopAbs_FACE')].map((face) => [
-      getHashCode(face),
-      face,
-    ]),
-  );
+  const faces = getShapesByHashCode(shape, 'TopAbs_FACE');
 
   const mesh: BodyMesh = {
     edges,
@@ -115,4 +120,13 @@ function getSeams(shape: AnyShape): Set<number> {
     }
   }
   return seams;
+}
+
+function getShapesByHashCode(
+  shape: AnyShape,
+  type: Parameters<typeof explore>[1],
+): Map<number, TopoDS_Shape> {
+  return new Map(
+    [...explore(shape.wrapped, type)].map((item) => [getHashCode(item), item]),
+  );
 }

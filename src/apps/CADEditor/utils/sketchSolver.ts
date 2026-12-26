@@ -14,6 +14,7 @@ import {
   getPoints,
   getPosition,
   getRadius,
+  isSamePoint,
 } from './sketchEntities';
 import { doFilletsFit } from './sketchFillets';
 import {
@@ -299,7 +300,31 @@ function createErrorGetter(
       ];
     }
     case 'tangent': {
-      if (getType(second) === 'line') {
+      const joint = findJoint(start, first, second);
+      const isLine = getType(second) === 'line';
+
+      if (joint) {
+        return (shapes) => {
+          const end = getPosition(shapes, joint);
+          const center = getPosition(shapes, first);
+
+          return isLine
+            ? [
+                getOffsetFromLine(shapes, end, second),
+                getGapAlong(getDirection(shapes, second), end, center),
+              ]
+            : [
+                getDistance(end, getPosition(shapes, second)) -
+                  getRadius(shapes, second),
+                getGapAlong(
+                  [center[1] - end[1], end[0] - center[0]],
+                  end,
+                  getPosition(shapes, second),
+                ),
+              ];
+        };
+      }
+      if (isLine) {
         const getOffset = (shapes: SketchShape[]) =>
           getOffsetFromLine(shapes, getPosition(shapes, first), second);
         const sign = getOffset(start) < 0 ? -1 : 1;
@@ -325,9 +350,11 @@ function createErrorGetter(
   }
 }
 
+/** The points of a spline only move when something holds them. */
 function createSizeEquation(start: SketchShape[], index: number): Equation {
   const edges = getEntities(start[index], index).filter(
-    ({ kind }) => kind === 'edge',
+    (entity) =>
+      entity.kind === 'edge' && getEntityType(start, entity) !== 'spline',
   );
   const getSizes = (shapes: SketchShape[]) =>
     edges.map((edge) => getSize(shapes, edge));
@@ -361,6 +388,30 @@ function createTurnErrorGetter(
   return (shapes) => [scale * getGap(getAngle(shapes), target)];
 }
 
+/**
+ * End that an arc shares with a line or another arc. Their directions are
+ * compared there, as the distance between them hardly changes when they turn
+ * around it: it is the largest one when they are tangent.
+ */
+function findJoint(
+  shapes: SketchShape[],
+  arc: SketchEntity,
+  other: SketchEntity,
+): SketchEntity | undefined {
+  const getArcEnds = (entity: SketchEntity): SketchEntity[] =>
+    shapes[entity.shape].type === 'arc'
+      ? [0, 1].map((index) => ({ index, kind: 'point', shape: entity.shape }))
+      : [];
+  const otherEnds =
+    getEntityType(shapes, other) === 'line'
+      ? getEnds(shapes, other)
+      : getArcEnds(other).map((end) => getPosition(shapes, end));
+
+  return getArcEnds(arc).find((end) =>
+    otherEnds.some((point) => isSamePoint(point, getPosition(shapes, end))),
+  );
+}
+
 function fromParameters(shape: SketchShape, parameters: number[]): SketchShape {
   if (shape.source) {
     return shape;
@@ -383,6 +434,7 @@ function fromParameters(shape: SketchShape, parameters: number[]): SketchShape {
     }
     case 'line':
     case 'polyline':
+    case 'spline':
       return {
         ...shape,
         points: shape.points.map((_, index): Point2 => [
@@ -401,6 +453,13 @@ function fromParameters(shape: SketchShape, parameters: number[]): SketchShape {
       };
     }
   }
+}
+
+/** Distance from a point to another one in a direction. */
+function getGapAlong([x, y]: Point2, from: Point2, to: Point2): number {
+  return (
+    (x * (to[0] - from[0]) + y * (to[1] - from[1])) / (Math.hypot(x, y) || 1)
+  );
 }
 
 /** Parameters of a shape that move one of its entities. */
@@ -444,6 +503,12 @@ function isValid(shape: SketchShape): boolean {
       return true;
     case 'rectangle':
       return shape.height > LENGTH_MIN && shape.width > LENGTH_MIN;
+    case 'spline':
+      return shape.points.every(
+        (point, index) =>
+          (index === 0 && !shape.isClosed) ||
+          getDistance(point, shape.points.at(index - 1)!) > LENGTH_MIN,
+      );
   }
 }
 
@@ -611,6 +676,7 @@ function toParameters(shape: SketchShape): number[] {
       return [shape.x, shape.y, shape.diameter / 2];
     case 'line':
     case 'polyline':
+    case 'spline':
       return shape.points.flat();
     case 'rectangle':
       return [

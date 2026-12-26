@@ -5,30 +5,33 @@ import {
   type SketchEntity,
   type SketchShape,
 } from '../types/Feature';
-import { type Arc, getArcPoint, getArcRatio } from './arc';
 import { explodeShape, keepConstraints } from './cutShapes';
+import { findCrossings } from './pathCrossings';
+import {
+  cutPath,
+  getPathLength,
+  getPathPoint,
+  getPathRatio,
+  type Path,
+} from './paths';
 import { removeShapes } from './sketchConstraints';
 import {
   GAP_MAX,
   getCurve,
-  getDistance,
   getEnds,
   getEntities,
   getEntityType,
   getPoints,
+  getSplinePaths,
   isSamePoint,
 } from './sketchEntities';
 import { doFilletsFit } from './sketchFillets';
-import { getIntersection, isFillet } from './sketchSizes';
+import { toSide } from './sketchSides';
+import { isFillet } from './sketchSizes';
 import { getIndependentConstraints } from './sketchSolver';
-
-/** Two crossings closer than twice this are the one of shapes that only touch each other. */
-const TOUCH_MAX = 1e-2;
 
 /** Where an edge crosses the trimmed one, whose ratio goes from 0 at its start to 1 at its end. */
 type Crossing = { edge: SketchEntity; point: Point2; ratio: number };
-
-type Path = Arc | [Point2, Point2];
 
 /** Part of an edge around a point, up to what crosses it on each side. */
 export function getTrimmedPart(
@@ -41,7 +44,7 @@ export function getTrimmedPart(
 
   return shape.type === 'circle' && !before
     ? shape
-    : cutPath(getPath(shapes, edge), before?.ratio ?? 0, after?.ratio ?? 1);
+    : createPart(getPath(shapes, edge), before?.ratio ?? 0, after?.ratio ?? 1);
 }
 
 /** Removes the part of an edge that is around a point, and holds what is left where it was cut. */
@@ -50,6 +53,10 @@ export function trimSketch(
   edge: SketchEntity,
   point: Point2,
 ): SketchContent {
+  if (getEntityType(sketch.shapes, edge) === 'spline') {
+    // What would be left of it would not go through the same points
+    throw new Error('A spline cannot be trimmed. Move its points instead.');
+  }
   const { after, before } = findLimits(sketch.shapes, edge, point);
   const { getEntity, sketch: exploded } = explodeShape(sketch, edge.shape);
   const { shapes } = exploded;
@@ -70,7 +77,7 @@ export function trimSketch(
   const path = getPath(shapes, cutEdge);
   const [firstShape, ...otherShapes] = parts.map(
     ({ end, start }): SketchShape => ({
-      ...cutPath(path, start?.ratio ?? 0, end?.ratio ?? 1),
+      ...createPart(path, start?.ratio ?? 0, end?.ratio ?? 1),
       construction: cutShape.construction,
     }),
   );
@@ -106,19 +113,20 @@ export function trimSketch(
         doFilletsFit({ constraints: [constraint], shapes: newShapes }),
     );
   const attachments = parts.flatMap(({ end, start }, part) =>
-    [start, end].flatMap((crossing, index): SketchConstraint[] =>
-      crossing
+    [start, end].flatMap((crossing, index): SketchConstraint[] => {
+      const target =
+        crossing &&
+        getTarget(shapes, getEntity(crossing.edge)!, crossing.point);
+
+      return target
         ? [
             {
-              entities: [
-                createPoint(part, index),
-                getTarget(shapes, getEntity(crossing.edge)!, crossing.point),
-              ],
+              entities: [createPoint(part, index), target],
               type: 'coincident',
             },
           ]
-        : [],
-    ),
+        : [];
+    }),
   );
 
   if (parts.length > 1) {
@@ -147,42 +155,12 @@ export function trimSketch(
   };
 }
 
-function cutPath(path: Path, from: number, to: number): SketchShape {
-  const points = [from, to].map((ratio) => getPathPoint(path, ratio));
+function createPart(path: Path, from: number, to: number): SketchShape {
+  const { height, points } = toSide(cutPath(path, from, to));
 
-  if (Array.isArray(path)) {
-    return { points, type: 'line' };
-  }
-  const sweep = (to - from) * path.sweep;
-
-  return {
-    height: -Math.sign(sweep) * path.radius * (1 - Math.cos(sweep / 2)),
-    points,
-    type: 'arc',
-  };
-}
-
-function findCrossings(shapes: SketchShape[], edge: SketchEntity): Crossing[] {
-  const path = getPath(shapes, edge);
-
-  return shapes
-    .flatMap(getEntities)
-    .filter(
-      ({ index, kind, shape }) =>
-        kind === 'edge' && (index !== edge.index || shape !== edge.shape),
-    )
-    .flatMap((other) => {
-      const otherPath = getPath(shapes, other);
-      const margin = GAP_MAX / getLength(otherPath);
-
-      return getCommonPoints(shapes, edge, other)
-        .filter((point) => {
-          const ratio = getRatio(otherPath, point);
-
-          return ratio > -margin && ratio < 1 + margin;
-        })
-        .map((point) => ({ edge: other, point, ratio: getRatio(path, point) }));
-    });
+  return height === 0
+    ? { points, type: 'line' }
+    : { height, points, type: 'arc' };
 }
 
 /** Closest crossings on each side of a point. A circle has either both or none. */
@@ -193,9 +171,26 @@ function findLimits(
 ): { after?: Crossing; before?: Crossing } {
   const path = getPath(shapes, edge);
   const isCircle = shapes[edge.shape].type === 'circle';
-  const margin = GAP_MAX / getLength(path);
-  const position = getRatio(path, point);
-  const crossings = findCrossings(shapes, edge)
+  const margin = GAP_MAX / getPathLength(path);
+  const position = getPathRatio(path, point);
+  const crossings = shapes
+    .flatMap(getEntities)
+    .filter(
+      ({ index, kind, shape }) =>
+        kind === 'edge' && (index !== edge.index || shape !== edge.shape),
+    )
+    .flatMap((other) =>
+      (getEntityType(shapes, other) === 'spline'
+        ? getSplinePaths(shapes[other.shape])
+        : [getPath(shapes, other)]
+      )
+        .flatMap((otherPath) => findCrossings(path, otherPath))
+        .map(([ratio]): Crossing => ({
+          edge: other,
+          point: getPathPoint(path, ratio),
+          ratio,
+        })),
+    )
     .flatMap((crossing) =>
       // The ones of the previous and of the next turns
       (isCircle ? [-1, 0, 1] : [0]).map((turn) => ({
@@ -213,117 +208,29 @@ function findLimits(
     : { after, before };
 }
 
-/** Points that two edges have in common, or would have if they were longer. */
-function getCommonPoints(
-  shapes: SketchShape[],
-  edge: SketchEntity,
-  other: SketchEntity,
-): Point2[] {
-  const [first, second] = [edge, other].sort(
-    (a, b) =>
-      Number(getEntityType(shapes, b) === 'circle') -
-      Number(getEntityType(shapes, a) === 'circle'),
-  );
-
-  if (getEntityType(shapes, first) === 'line') {
-    const point = getIntersection(shapes, first, second);
-    return point ? [point] : [];
-  }
-  const { center, radius } = getCurve(shapes, first);
-  /** Direction in which the common points are symmetrical. */
-  let axis: Point2;
-  /** Distance from the center to the line of the common points. */
-  let distance: number;
-
-  if (getEntityType(shapes, second) === 'line') {
-    const [start, end] = getEnds(shapes, second);
-    const length = getDistance(start, end) || 1;
-    axis = [(start[1] - end[1]) / length, (end[0] - start[0]) / length];
-    distance =
-      (start[0] - center[0]) * axis[0] + (start[1] - center[1]) * axis[1];
-  } else {
-    const { center: otherCenter, radius: otherRadius } = getCurve(
-      shapes,
-      second,
-    );
-    const gap = getDistance(center, otherCenter);
-
-    if (gap < GAP_MAX) {
-      return [];
-    }
-    axis = [
-      (otherCenter[0] - center[0]) / gap,
-      (otherCenter[1] - center[1]) / gap,
-    ];
-    distance = (gap ** 2 + radius ** 2 - otherRadius ** 2) / (2 * gap);
-  }
-  const half = Math.sqrt(Math.max(radius ** 2 - distance ** 2, 0));
-
-  if (Math.abs(distance) > radius + GAP_MAX) {
-    return [];
-  }
-  return (half < TOUCH_MAX ? [0] : [-half, half]).map((offset) => [
-    center[0] + distance * axis[0] - offset * axis[1],
-    center[1] + distance * axis[1] + offset * axis[0],
-  ]);
-}
-
-function getLength(path: Path): number {
-  return (
-    (Array.isArray(path)
-      ? getDistance(...path)
-      : path.radius * Math.abs(path.sweep)) || 1
-  );
-}
-
 function getPath(shapes: SketchShape[], edge: SketchEntity): Path {
   return getEntityType(shapes, edge) === 'line'
     ? getEnds(shapes, edge)
     : getCurve(shapes, edge);
 }
 
-function getPathPoint(path: Path, ratio: number): Point2 {
-  if (!Array.isArray(path)) {
-    return getArcPoint(path, ratio);
-  }
-  const [start, end] = path;
-
-  return [
-    start[0] + ratio * (end[0] - start[0]),
-    start[1] + ratio * (end[1] - start[1]),
-  ];
-}
-
-/** Negative before the start, above 1 after the end. */
-function getRatio(path: Path, point: Point2): number {
-  if (Array.isArray(path)) {
-    const [start, end] = path;
-    const [dx, dy] = [end[0] - start[0], end[1] - start[1]];
-
-    return (
-      ((point[0] - start[0]) * dx + (point[1] - start[1]) * dy) /
-      (dx * dx + dy * dy || 1)
-    );
-  }
-  const ratio = getArcRatio(path, point);
-  const turn = (2 * Math.PI) / Math.abs(path.sweep);
-
-  return ratio > (1 + turn) / 2 ? ratio - turn : ratio;
-}
-
-/** The end of the crossing edge when it is there, otherwise the edge itself. */
+/** The point of the crossing edge when it is there, otherwise the edge itself, unless nothing can be held on it. */
 function getTarget(
   shapes: SketchShape[],
   edge: SketchEntity,
   point: Point2,
-): SketchEntity {
+): SketchEntity | undefined {
   const shape = shapes[edge.shape];
+  const isSpline = shape.type === 'spline';
   const index =
     shape.type === 'circle'
       ? -1
       : getPoints(shape)
-          .slice(0, 2)
+          .slice(0, isSpline ? undefined : 2)
           .findIndex((end) => isSamePoint(end, point));
 
-  return index >= 0 ? { ...edge, index, kind: 'point' } : edge;
+  if (index >= 0) {
+    return { ...edge, index, kind: 'point' };
+  }
+  return isSpline ? undefined : edge;
 }

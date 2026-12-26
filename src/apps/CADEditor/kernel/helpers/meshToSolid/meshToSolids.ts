@@ -33,9 +33,12 @@ type Part = {
   shell: TopoDS_Shell;
 };
 
-/** Finds the flat and curved faces that an STL file approximates with triangles. */
-export function meshToSolids(buffer: ArrayBuffer): Shape3D[] {
-  const mesh = readMesh(buffer);
+/**
+ * Finds the flat and curved faces that an STL file, or a list of triangles,
+ * approximates.
+ */
+export function meshToSolids(data: ArrayBuffer | Float32Array): Shape3D[] {
+  const mesh = readMesh(data);
   const groups = splitMesh(mesh);
   const volumes = groups.filter(({ length }) => length >= MIN_TRIANGLES);
   const parts: Part[] = [];

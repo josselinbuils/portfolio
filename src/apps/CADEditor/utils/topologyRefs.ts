@@ -1,9 +1,12 @@
 import {
+  type CornerRef,
   type EdgeRef,
+  type ExtrusionEnd,
   type FaceRef,
   type Point3,
   type SeatRef,
 } from '../types/Feature';
+import { type MeasuredItem } from '../types/Measure';
 import {
   type Body,
   type BodyMesh,
@@ -14,6 +17,46 @@ import { type BodySelection, type Selection } from '../types/Selection';
 import { dot } from './plane';
 
 const TOLERANCE = 1e-3;
+
+/** Any edge, as the straight ones and the circles both have an axis, or a round face. */
+export function createAxisRef(
+  item: Selection,
+  bodies: Body[],
+): SeatRef | undefined {
+  if (item.kind !== 'edge' && item.kind !== 'face') {
+    return;
+  }
+  const { bodyId, index, kind } = item;
+  const { edges = [], faces = [] } =
+    bodies.find(({ id }) => id === bodyId) ?? {};
+  const items = kind === 'edge' ? edges : faces;
+
+  return items.length > index && (kind === 'edge' || !faces[index].normal)
+    ? { bodyId, center: items[index].center, count: items.length, index, kind }
+    : undefined;
+}
+
+/** Finds the end of an edge that is at a point. */
+export function createCornerRef(
+  point: Point3,
+  bodies: Body[],
+): CornerRef | undefined {
+  for (const { id: bodyId, ...mesh } of bodies) {
+    const { edges } = mesh;
+
+    for (const [index, edge] of edges.entries()) {
+      const end = (['first', 'last'] as const).find((name) =>
+        isClose(getEdgeEnd(mesh, edge, name), point),
+      );
+      if (end) {
+        const { center } = edge;
+        const count = edges.length;
+
+        return { bodyId, center, count, end, index, kind: 'corner', point };
+      }
+    }
+  }
+}
 
 /** A face stands for all the edges around it. */
 export function createEdgeRefs(
@@ -40,6 +83,19 @@ export function createEdgeRefs(
       }));
     },
   );
+}
+
+/** Where an extrusion can stop: any face, or the end of an edge. */
+export function createEndRef(
+  item: MeasuredItem,
+  bodies: Body[],
+): ExtrusionEnd['ref'] {
+  if (item.kind === 'point') {
+    return createCornerRef(item.point, bodies);
+  }
+  const ref = item.kind === 'face' ? createSeatRef(item, bodies) : undefined;
+
+  return ref && { ...ref, kind: 'face' };
 }
 
 /** Returns undefined when the item is not a planar face. */
@@ -96,6 +152,24 @@ export function isClosedEdge(
   );
 }
 
+/** Finds the end of an edge on a rebuilt body, if it still exists. */
+export function resolveCorner(
+  ref: CornerRef,
+  mesh: BodyMesh,
+): Point3 | undefined {
+  const edge = resolveEdge(ref, mesh);
+
+  if (!edge) {
+    return;
+  }
+  const point = getEdgeEnd(mesh, edge, ref.end);
+
+  // An edge that is recognised by its place may have been turned over
+  return mesh.edges.length === ref.count || isClose(point, ref.point)
+    ? point
+    : getEdgeEnd(mesh, edge, ref.end === 'first' ? 'last' : 'first');
+}
+
 /** Finds an edge on a rebuilt body, if it still exists. */
 export function resolveEdge(
   ref: EdgeRef,
@@ -109,13 +183,28 @@ export function resolveFace(
   ref: FaceRef,
   { faces }: BodyMesh,
 ): MeshFace | undefined {
+  const isParallel = ({ normal }: MeshFace) =>
+    normal !== undefined && isClose(normal, ref.normal);
+  const getHeight = ({ center }: Pick<MeshFace, 'center'>) =>
+    dot(center, ref.normal);
+  const isMatching = (face: MeshFace) =>
+    isParallel(face) && Math.abs(getHeight(face) - getHeight(ref)) < TOLERANCE;
+  const face = resolve(ref, faces, isMatching);
+
+  // The faces may be in another order, even when there are as many of them
+  return face && !isParallel(face) ? (faces.find(isMatching) ?? face) : face;
+}
+
+/** Finds a face, flat or not. Another one on the same plane is not enough. */
+export function resolveSameFace(
+  ref: SeatRef,
+  { faces }: BodyMesh,
+): MeshFace | undefined {
   return resolve(
     ref,
     faces,
     ({ center, normal }) =>
-      normal !== undefined &&
-      isClose(normal, ref.normal) &&
-      Math.abs(dot(center, normal) - dot(ref.center, normal)) < TOLERANCE,
+      isClose(center, ref.center) && Boolean(normal) === Boolean(ref.normal),
   );
 }
 
@@ -130,6 +219,16 @@ export function resolveSeat(ref: SeatRef, mesh: BodyMesh): number {
     : resolve(ref, mesh.faces, ({ center }) => isClose(center, ref.center));
 
   return mesh.faces.indexOf(face!);
+}
+
+function getEdgeEnd(
+  { lines }: BodyMesh,
+  { count, start }: MeshEdge,
+  end: CornerRef['end'],
+): Point3 {
+  const position = 3 * (end === 'first' ? start : start + count - 1);
+
+  return [...lines.subarray(position, position + 3)] as Point3;
 }
 
 function isClose(a: Point3, b: Point3): boolean {

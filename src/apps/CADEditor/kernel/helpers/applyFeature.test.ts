@@ -19,7 +19,11 @@ import {
 } from '../../types/Feature';
 import { type MeshEdge, type Plane } from '../../types/Model';
 import { projectEdge } from '../../utils/projectEdge';
-import { createEdgeRefs, createFaceRef } from '../../utils/topologyRefs';
+import {
+  createEdgeRefs,
+  createFaceRef,
+  createSeatRef,
+} from '../../utils/topologyRefs';
 import { applyFeature, INITIAL_STATE } from './applyFeature';
 import { meshShape } from './meshShape';
 import { rebuildTimeline } from './rebuildTimeline';
@@ -223,6 +227,71 @@ describe('applyFeature', () => {
     ).toBeCloseTo(3600, 3);
   });
 
+  it('deletes a hole again once the body has changed', async () => {
+    const plate: FeatureOf<'box'> = {
+      depth: 30,
+      height: 10,
+      id: 'plate',
+      name: 'Plate',
+      operation: 'new',
+      targetId: '',
+      type: 'box',
+      width: 40,
+      x: 0,
+      y: 0,
+      z: 0,
+    };
+    const createHole = (x: number): FeatureOf<'cylinder'> => ({
+      diameter: 6,
+      height: 10,
+      id: `hole ${x}`,
+      name: 'Hole',
+      operation: 'cut',
+      targetId: 'plate',
+      type: 'cylinder',
+      x,
+      y: 0,
+      z: 0,
+    });
+    const steps = await rebuild([plate, createHole(10)]);
+    const mesh = meshShape(steps[1].state.bodies.get('plate')!);
+    const deletion: Feature = {
+      faces: [
+        createSeatRef(
+          {
+            bodyId: 'plate',
+            index: mesh.faces.findIndex(({ normal }) => !normal),
+            kind: 'face',
+          },
+          [{ ...mesh, id: 'plate' }],
+        )!,
+      ],
+      id: 'deletion',
+      name: 'Deletion',
+      type: 'deleteFace',
+    };
+    const getVolume = async (features: Feature[]) => {
+      const { state } = (await rebuild(features)).at(-1)!;
+      return measureVolume(state.bodies.get('plate')!);
+    };
+
+    expect(await getVolume([plate, createHole(10), deletion])).toBeCloseTo(
+      12_000,
+      3,
+    );
+    // Another hole comes before
+    expect(
+      await getVolume([plate, createHole(-10), createHole(10), deletion]),
+    ).toBeCloseTo(12_000 - 90 * Math.PI, 3);
+    expect(
+      getErrors(
+        await rebuild([plate, createHole(-10), createHole(0), deletion]),
+      ),
+    ).toEqual([
+      'Deletion: A face it uses no longer exists. Edit it to pick the faces again.',
+    ]);
+  });
+
   it('revolves a sketch once its axis is picked', async () => {
     const sketch: Feature = {
       id: 'sketch',
@@ -256,6 +325,110 @@ describe('applyFeature', () => {
     ).toBeCloseTo(160 * Math.PI, 3);
     expect(await revolveAround({ index: 0, kind: 'edge', shape: 1 })).toEqual([
       'Revolve: The axis it uses no longer exists.',
+    ]);
+  });
+
+  it('revolves around a side that ends with round corners', async () => {
+    const revolveAround = async (bottom: number) => {
+      const corner = 10 * (1 - Math.SQRT1_2);
+      const steps = await rebuild([
+        {
+          id: 'sketch',
+          name: 'Sketch',
+          offset: 0,
+          plane: 'XY',
+          shapes: [
+            {
+              points: [
+                [10, 0],
+                [90, 0],
+              ],
+              type: 'line',
+            },
+            {
+              height: -corner,
+              points: [
+                [90, 0],
+                [100, 10],
+              ],
+              type: 'arc',
+            },
+            {
+              points: [
+                [100, 10],
+                [100, 70],
+              ],
+              type: 'line',
+            },
+            {
+              height: -corner,
+              points: [
+                [100, 70],
+                [90, 80],
+              ],
+              type: 'arc',
+            },
+            {
+              points: [
+                [90, 80],
+                [10, 80],
+              ],
+              type: 'line',
+            },
+            {
+              height: -corner,
+              points: [
+                [10, 80],
+                [0, 70],
+              ],
+              type: 'arc',
+            },
+            {
+              points: [
+                [0, 70],
+                [0, 10],
+              ],
+              type: 'line',
+            },
+            {
+              height: -corner,
+              points: [
+                [0, 10],
+                [10, 0],
+              ],
+              type: 'arc',
+            },
+            {
+              construction: true,
+              points: [
+                [0, bottom],
+                [100, bottom],
+              ],
+              type: 'line',
+            },
+          ],
+          type: 'sketch',
+        },
+        {
+          angle: 10,
+          axis: { index: 0, kind: 'edge', shape: 8 },
+          id: 'revolve',
+          name: 'Revolve',
+          operation: 'new',
+          sketchId: 'sketch',
+          targetId: '',
+          type: 'revolve',
+        },
+      ]);
+      const body = steps[1].state.bodies.get('revolve');
+
+      return body ? measureVolume(body) : getErrors(steps);
+    };
+    const area = 100 * 80 - (4 - Math.PI) * 10 ** 2;
+
+    expect(await revolveAround(0)).toBeCloseTo((area * 40 * Math.PI) / 18, 1);
+    expect(await revolveAround(5)).toEqual([
+      'Revolve: The profile cannot turn around this axis, which must not go through it.',
     ]);
   });
 
@@ -362,6 +535,38 @@ describe('applyFeature', () => {
     ]);
     // The triangles of a same plane are merged
     expect(bodies.map(({ faces }) => faces.length)).toEqual([6, 6]);
+  });
+
+  it('gives the names and the looks that a file has to its bodies', async () => {
+    const box = makeBaseBox(10, 10, 10);
+    const file = exportSTEP([
+      { color: '#ff0000', name: 'Box', shape: box },
+      { color: '#ffffff', name: 'Lid', shape: box.clone().translateX(20) },
+      { color: '#ff0000', name: 'Box', shape: box.clone().translateX(40) },
+    ]);
+    const [{ state }] = await rebuild([
+      {
+        data: await toDataUrl(file),
+        format: 'step',
+        id: 'step',
+        name: 'Boxes.step',
+        type: 'import',
+      },
+    ]);
+    const { bodyLooks = {}, bodyNames = {} } =
+      state.importedLabels.get('step')!;
+
+    expect(
+      [...state.bodies].map(([id, { boundingBox }]) => [
+        bodyNames[id],
+        bodyLooks[id],
+        Math.round(boundingBox.center[0]),
+      ]),
+    ).toEqual([
+      ['Box', { color: '#ff0000' }, 0],
+      ['Lid', { color: '#ffffff' }, 20],
+      ['Box (2)', { color: '#ff0000' }, 40],
+    ]);
   });
 
   describe('mirror and pattern', () => {

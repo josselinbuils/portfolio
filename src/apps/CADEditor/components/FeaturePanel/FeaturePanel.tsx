@@ -10,15 +10,22 @@ import {
 } from '../../store/actions';
 import { isRepeatable } from '../../store/createFeature';
 import { useCADStore } from '../../store/useCADStore';
-import { type Feature, type FeatureType } from '../../types/Feature';
-import { isOnFace, setDistance } from '../../utils/extrusion';
+import {
+  type Feature,
+  type FeatureType,
+  type RevolveAxis,
+} from '../../types/Feature';
+import { isOnFace } from '../../utils/extrusion';
 import { getBodyName } from '../../utils/features';
 import { CheckboxField } from '../CheckboxField';
 import fieldClasses from '../Field.module.css';
 import { Icon } from '../Icon';
 import { NumberField } from '../NumberField';
 import { SelectField } from '../SelectField';
+import { ExtentFields } from './components/ExtentFields';
+import { LookPanel } from './components/LookPanel';
 import { MeasurePanel } from './components/MeasurePanel';
+import { MoreFields } from './components/MoreFields';
 import { PlaneField } from './components/PlaneField';
 import { SectionPanel } from './components/SectionPanel';
 import { BASE_PLANES, MIN_LENGTH } from './constants';
@@ -56,7 +63,8 @@ const NUMBERS: Record<FeatureType, NumberConfig[]> = {
   chamfer: [{ key: 'size', label: 'Distance', min: MIN_LENGTH }],
   combine: [],
   cylinder: [DIAMETER, HEIGHT, ...POSITION],
-  extrude: [{ key: 'distance', label: 'Distance' }],
+  deleteFace: [],
+  extrude: [],
   fillet: [{ key: 'size', label: 'Radius', min: MIN_LENGTH }],
   import: [],
   mirror: [],
@@ -98,6 +106,7 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
     isSectionOpen,
     measurement,
     model,
+    paintedBodyId,
     section,
   } = useCADStore();
   const feature = draft?.present;
@@ -145,6 +154,9 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
   if (measurement) {
     return <MeasurePanel {...measurement} />;
   }
+  if (paintedBodyId !== undefined) {
+    return <LookPanel bodyId={paintedBodyId} />;
+  }
   if (!feature || feature.type === 'import' || feature.type === 'sketch') {
     return null;
   }
@@ -175,6 +187,8 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
     if (
       change.type === 'extrude' &&
       operation === 'cut' &&
+      !change.isSymmetric &&
+      !change.otherSide &&
       isOnFace(change, previousFeatures)
     ) {
       change.distance = -Math.abs(change.distance);
@@ -183,11 +197,7 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
   }
 
   function setValue(key: string, value: unknown): void {
-    updateDraft(
-      feature?.type === 'extrude' && key === 'distance'
-        ? setDistance(feature, value as number, previousFeatures)
-        : ({ ...feature, [key]: value } as Feature),
-    );
+    updateDraft({ ...feature, [key]: value } as Feature);
   }
 
   return (
@@ -242,6 +252,16 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
           <span>
             {feature.edges.length > 0
               ? `${feature.edges.length} selected`
+              : 'Click them on the body'}
+          </span>
+        </p>
+      )}
+      {'faces' in feature && (
+        <p className={fieldClasses.field}>
+          Faces
+          <span>
+            {feature.faces.length > 0
+              ? `${feature.faces.length} selected`
               : 'Click them on the body'}
           </span>
         </p>
@@ -308,22 +328,47 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
             {...config}
           />
         ))}
+      {feature.type === 'extrude' && (
+        <ExtentFields
+          extrusion={feature}
+          features={previousFeatures}
+          isFocused={active}
+        />
+      )}
       {feature.type === 'revolve' && (
         <SelectField
           label="Axis"
           onChange={(value) => setValue('axis', value || undefined)}
           options={[
             ['', 'Click it'],
-            ['vertical', 'Vertical'],
-            ['horizontal', 'Horizontal'],
+            ...(feature.sketchId === ''
+              ? []
+              : [
+                  ['vertical', 'Vertical'],
+                  ['horizontal', 'Horizontal'],
+                ]),
             ...(typeof feature.axis === 'object'
-              ? [['line', 'Line of the sketch']]
+              ? [['picked', getAxisName(feature.axis, features)]]
               : []),
           ]}
           value={
-            typeof feature.axis === 'object' ? 'line' : (feature.axis ?? '')
+            typeof feature.axis === 'object' ? 'picked' : (feature.axis ?? '')
           }
         />
+      )}
+      {feature.type === 'revolve' && Math.abs(feature.angle) < 360 && (
+        <>
+          <CheckboxField
+            label="Flip"
+            onChange={(value) => setValue('isFlipped', value)}
+            value={feature.isFlipped ?? false}
+          />
+          <CheckboxField
+            label="Symmetric"
+            onChange={(value) => setValue('isSymmetric', value)}
+            value={feature.isSymmetric ?? false}
+          />
+        </>
       )}
       {'operation' in feature &&
         !(feature.type === 'pattern' && feature.source.kind === 'feature') && (
@@ -357,11 +402,11 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
           value={feature.isFlipped}
         />
       )}
-      {feature.type === 'extrude' && feature.operation === 'cut' && (
-        <CheckboxField
-          label="Through all"
-          onChange={(value) => setValue('throughAll', value)}
-          value={feature.throughAll}
+      {(feature.type === 'extrude' || feature.type === 'revolve') && (
+        <MoreFields
+          bodies={getBodyOptions(feature.targetId)}
+          feature={feature}
+          features={previousFeatures}
         />
       )}
       {error && (
@@ -381,6 +426,20 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
   );
 };
 
+function getAxisName(
+  axis: Exclude<RevolveAxis, string>,
+  features: Feature[],
+): string {
+  if ('bodyId' in axis) {
+    const name = getBodyName(features, axis.bodyId);
+    return axis.kind === 'edge' ? `Edge of ${name}` : `Round face of ${name}`;
+  }
+  const sketch =
+    'sketchId' in axis && features.find(({ id }) => id === axis.sketchId);
+
+  return `Line of ${sketch ? sketch.name : 'the sketch'}`;
+}
+
 function getOperations({ type }: Feature): string[][] {
   if (type === 'combine') {
     return OPERATIONS;
@@ -395,8 +454,6 @@ function getOperations({ type }: Feature): string[][] {
 
 function isNumberUsed(feature: Feature, key: string): boolean {
   switch (feature.type) {
-    case 'extrude':
-      return !feature.throughAll;
     case 'pattern':
       return key !== (feature.layout === 'row' ? 'angle' : 'spacing');
     default:

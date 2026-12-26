@@ -298,6 +298,40 @@ describe('sketchSolver', () => {
     ]);
   });
 
+  it.each<[string, SketchShape, SketchEntity]>([
+    ['line', line([-10, 0], [0, 0]), edge(1)],
+    ['arc', arc(-3, [-10, -1], [0, 0]), edge(1)],
+  ])('makes an arc go on from a %s', (_, before, next) => {
+    // The height of the arc is far from the one that makes it tangent
+    const shapes = [before, arc(-1, [0, 0], [2, 2])];
+    const link: SketchConstraint = {
+      entities: [point(0, 1), point(1)],
+      type: 'coincident',
+    };
+    const tangent: SketchConstraint = {
+      entities: [next, edge(0)],
+      type: 'tangent',
+    };
+    const solution = solve(shapes, [link, tangent]);
+    const [[x, y], [centerX, centerY]] = [point(1), edge(1)].map((entity) =>
+      getPosition(solution, entity),
+    );
+    const [startX, startY] =
+      before.type === 'line'
+        ? getPosition(solution, point(0))
+        : [
+            x + getPosition(solution, edge(0))[1] - y,
+            y - getPosition(solution, edge(0))[0] + x,
+          ];
+
+    expect(
+      (centerX - x) * (startX - x) + (centerY - y) * (startY - y),
+    ).toBeCloseTo(0);
+    expect(analyseSketch(solution, [link, tangent]).freedom).toBe(
+      analyseSketch(solution, [link]).freedom - 1,
+    );
+  });
+
   it('refuses a size that contradicts the others', () => {
     const shapes = solve(FRAME, FRAME_CONSTRAINTS);
 
@@ -370,6 +404,61 @@ describe('sketchSolver', () => {
       -1000, -500, 1600, -500, 1600, -500,
     ]);
     expect(disc).toEqual([5000, 0, 800]);
+  });
+
+  it('only moves the points of a spline that are held or dragged', () => {
+    const spline: SketchShape = {
+      points: [
+        [0, 0],
+        [5, 5],
+        [10, 0],
+      ],
+      type: 'spline',
+    };
+    const shapes = [spline, line([20, 0], [20, 10])];
+    const [held] = solveSketch(shapes, [
+      { entities: [point(0, 2), point(1)], type: 'coincident' },
+      { entities: [edge(1)], type: 'vertical' },
+      { at: [20, 0, 20, 10], entities: [edge(1)], type: 'fix' },
+    ])!;
+    const drag = (entity: SketchEntity) =>
+      solveSketch(
+        [spline],
+        [],
+        [createDragEquation([spline], entity, [5, 5], [6, 8])],
+      )![0];
+
+    expect(held).toEqual({
+      ...spline,
+      points: [
+        [0, 0],
+        [5, 5],
+        [20, 0],
+      ],
+    });
+    expect(drag(point(0, 1))).toEqual({
+      ...spline,
+      points: [
+        [0, 0],
+        [6, 8],
+        [10, 0],
+      ],
+    });
+    expect(drag(edge(0))).toEqual({
+      ...spline,
+      points: [
+        [1, 3],
+        [6, 8],
+        [11, 3],
+      ],
+    });
+    expect(analyseSketch([spline], []).freedom).toBe(6);
+    expect(
+      solveSketch(
+        [spline],
+        [{ entities: [point(0), point(0, 1)], type: 'coincident' }],
+      ),
+    ).toBeUndefined();
   });
 
   it('solves shapes that are far from their constraints', () => {

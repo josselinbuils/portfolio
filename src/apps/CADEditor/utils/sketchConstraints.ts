@@ -7,6 +7,7 @@ import {
 import {
   getEnds,
   getEntityType,
+  getPoints,
   getPosition,
   getRadius,
 } from './sketchEntities';
@@ -23,7 +24,7 @@ type Rule = {
   needs: string;
 };
 
-const TYPES: EntityType[] = ['point', 'circle', 'line'];
+const TYPES: EntityType[] = ['point', 'circle', 'line', 'spline'];
 
 export const CONSTRAINT_RULES: Record<ConstraintType, Rule> = {
   coincident: {
@@ -141,7 +142,7 @@ export function getSizeEntities(
     : undefined;
 }
 
-/** Coordinates of the points of an entity, then its radius. */
+/** Coordinates of the points of an entity, then its radius if it has one. */
 export function getValues(
   shapes: SketchShape[],
   entity: SketchEntity,
@@ -153,6 +154,8 @@ export function getValues(
       return getEnds(shapes, entity).flat();
     case 'point':
       return getPosition(shapes, entity);
+    case 'spline':
+      return getPoints(shapes[entity.shape]).flat();
   }
 }
 
@@ -183,14 +186,15 @@ export function removeShapes(
   };
 }
 
-/** Forgets the edges of the bodies that nothing is measured from. */
+/** Forgets the edges of the bodies that are not drawn and that nothing is measured from. */
 export function removeUnusedSources(sketch: SketchContent): SketchContent {
   const { constraints = [], shapes } = sketch;
 
   return removeShapes(
     sketch,
-    shapes.flatMap(({ source }, index) =>
+    shapes.flatMap(({ isDrawn, source }, index) =>
       source &&
+      !isDrawn &&
       !constraints.some(({ entities }) =>
         entities.some(({ shape }) => shape === index),
       )
@@ -200,7 +204,7 @@ export function removeUnusedSources(sketch: SketchContent): SketchContent {
   );
 }
 
-/** A whole line, arc or circle is its only edge, but the other shapes have several ones. */
+/** A whole line, arc or circle is its only edge, but the other shapes have several ones or no size. */
 function getOrderedParts(
   shapes: SketchShape[],
   entities: SketchEntity[],

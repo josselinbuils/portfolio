@@ -25,14 +25,18 @@ export type Rounding = Pick<
 
 /** What a feature adds or removes is repeated with its rounded edges. */
 export function addRoundings(tool: Tool, roundings: Rounding[]): Tool {
-  const { operation, solids, targetId } = tool;
+  const { operation, otherTargetIds = [], solids, targetId } = tool;
 
   return {
     ...tool,
     roundings: [
       ...tool.roundings,
       ...roundings
-        .filter(({ bodyId }) => operation !== 'new' && bodyId === targetId)
+        .filter(
+          ({ bodyId }) =>
+            operation !== 'new' &&
+            [targetId, ...otherTargetIds].includes(bodyId),
+        )
         .map((rounding) => ({
           ...rounding,
           edges: rounding.edges.filter((edge) =>

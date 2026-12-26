@@ -21,56 +21,41 @@ const MARGIN_RATIO = 1.4;
 
 export type AxisPickerProps = {
   onPick: (axis: RevolveAxis) => void;
-  plane: Plane;
+  /** Of the sketch of the profile. */
+  ownSketchId: string;
   scene: Scene3D;
-  shapes: SketchShape[];
+  sketches: { id: string; plane: Plane; shapes: SketchShape[] }[];
 };
 
-/** The axes and the lines of a sketch, to click one of them. */
+/** The axes of a sketch, and the lines of all of them, to click one. */
 export const AxisPicker: FunctionComponent<AxisPickerProps> = ({
   onPick,
-  plane,
+  ownSketchId,
   scene,
-  shapes,
+  sketches,
 }) => {
   useCameraMoves(scene);
 
-  const reach =
-    MARGIN_RATIO *
-    Math.max(...shapes.flatMap(getPoints).flat().map(Math.abs), 10);
-  const axes: { axis: RevolveAxis; ends: [Point2, Point2]; label: string }[] = [
-    {
-      axis: 'horizontal',
-      ends: [
-        [-reach, 0],
-        [reach, 0],
-      ],
-      label: 'Horizontal axis',
-    },
-    {
-      axis: 'vertical',
-      ends: [
-        [0, -reach],
-        [0, reach],
-      ],
-      label: 'Vertical axis',
-    },
-    ...shapes
-      .flatMap(getEntities)
-      .filter(
-        (entity) =>
-          entity.kind === 'edge' && getEntityType(shapes, entity) === 'line',
-      )
-      .map((entity) => ({
-        axis: entity,
-        ends: getEnds(shapes, entity),
-        label: 'Line of the sketch',
-      })),
-  ];
+  const axes = sketches.flatMap(({ id, plane, shapes }) =>
+    [
+      ...(id === ownSketchId ? getSketchAxes(shapes) : []),
+      ...shapes
+        .flatMap(getEntities)
+        .filter(
+          (entity) =>
+            entity.kind === 'edge' && getEntityType(shapes, entity) === 'line',
+        )
+        .map((entity) => ({
+          axis: id === ownSketchId ? entity : { ...entity, sketchId: id },
+          ends: getEnds(shapes, entity),
+          label: 'Line of the sketch',
+        })),
+    ].map((axis) => ({ ...axis, plane })),
+  );
 
   return (
     <>
-      {axes.map(({ axis, ends, label }) => {
+      {axes.map(({ axis, ends, label, plane }) => {
         const [[startX, startY], [endX, endY]] = ends.map((point) =>
           scene.project(plane, point),
         );
@@ -94,3 +79,30 @@ export const AxisPicker: FunctionComponent<AxisPickerProps> = ({
     </>
   );
 };
+
+function getSketchAxes(
+  shapes: SketchShape[],
+): { axis: RevolveAxis; ends: [Point2, Point2]; label: string }[] {
+  const reach =
+    MARGIN_RATIO *
+    Math.max(...shapes.flatMap(getPoints).flat().map(Math.abs), 10);
+
+  return [
+    {
+      axis: 'horizontal',
+      ends: [
+        [-reach, 0],
+        [reach, 0],
+      ],
+      label: 'Horizontal axis',
+    },
+    {
+      axis: 'vertical',
+      ends: [
+        [0, -reach],
+        [0, reach],
+      ],
+      label: 'Vertical axis',
+    },
+  ];
+}

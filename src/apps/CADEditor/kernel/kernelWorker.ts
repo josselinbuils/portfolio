@@ -1,15 +1,7 @@
-import {
-  type AnyShape,
-  compoundShapes,
-  exportSTEP,
-  getOC,
-  setOC,
-  type Shape3D,
-} from 'replicad';
+import { type AnyShape, getOC, setOC, type Shape3D } from 'replicad';
 import initOpenCascade from 'replicad-opencascadejs';
 import wasmUrl from 'replicad-opencascadejs/wasm?url';
 
-import { BODY_COLORS } from '../constants';
 import {
   type Feature,
   type FeatureType,
@@ -26,6 +18,7 @@ import {
   type KernelState,
 } from './helpers/applyFeature';
 import { getSeat } from './helpers/assemble';
+import { exportBodies, type ExportedBody } from './helpers/exportBodies';
 import { FeatureError } from './helpers/FeatureError';
 import { findRounding } from './helpers/findRounding';
 import { measure } from './helpers/measure';
@@ -34,6 +27,7 @@ import { rebuildTimeline, type TimelineStep } from './helpers/rebuildTimeline';
 
 const HINTS: Partial<Record<FeatureType, string>> = {
   chamfer: 'The chamfer does not fit on these edges. Try a smaller distance.',
+  deleteFace: 'The faces around could not be extended. Try with other faces.',
   fillet: 'The fillet does not fit on these edges. Try a smaller radius.',
   import: 'This file could not be read.',
   revolve: 'The sketch must stay on one side of the axis.',
@@ -42,27 +36,18 @@ const HINTS: Partial<Record<FeatureType, string>> = {
 let steps: TimelineStep<KernelState>[] = [];
 
 const kernel = {
-  exportFile(
+  async exportFile(
     format: FileFormat,
-    bodyNames: Record<string, string>,
+    bodies: (ExportedBody & { id: string })[],
   ): Promise<Blob> {
-    const shapes = [...getState(steps).bodies]
-      .map(([id, shape], index) => ({
-        color: BODY_COLORS[index % BODY_COLORS.length],
-        id,
-        name: bodyNames[id],
-        shape,
-      }))
-      .filter(({ id }) => Object.hasOwn(bodyNames, id));
+    const shapes = getState(steps).bodies;
 
-    return Promise.resolve(
-      format === 'step'
-        ? exportSTEP(shapes)
-        : compoundShapes(shapes.map(({ shape }) => shape.clone())).blobSTL({
-            angularTolerance: 0.1,
-            binary: true,
-            tolerance: 0.01,
-          }),
+    return exportBodies(
+      format,
+      bodies.flatMap(({ id, ...body }) => {
+        const shape = shapes.get(id);
+        return shape ? [{ ...body, shape }] : [];
+      }),
     );
   },
 
@@ -91,7 +76,7 @@ const kernel = {
     );
     deleteUnusedShapes(previousSteps);
 
-    const { bodies, sketches } = getState(steps);
+    const { bodies, importedLabels, sketches } = getState(steps);
     const draft = features.find(({ id }) => id === draftId);
     const previousState = getState(
       steps.slice(0, draft ? features.indexOf(draft) : 0),
@@ -108,6 +93,7 @@ const kernel = {
           error === undefined ? [] : [[feature.id, error]],
         ),
       ),
+      importedLabels: Object.fromEntries(importedLabels),
       movedSketches: Object.fromEntries(
         steps.flatMap(({ feature, state }) => {
           const shapes = state.sketches.get(feature.id)?.shapes;
@@ -122,9 +108,15 @@ const kernel = {
       pickableBodies:
         draft &&
         ('edges' in draft ||
-          ['assemble', 'combine', 'extrude', 'mirror', 'pattern'].includes(
-            draft.type,
-          ))
+          [
+            'assemble',
+            'combine',
+            'deleteFace',
+            'extrude',
+            'mirror',
+            'pattern',
+            'revolve',
+          ].includes(draft.type))
           ? meshBodies(previousBodies)
           : undefined,
       pivot:

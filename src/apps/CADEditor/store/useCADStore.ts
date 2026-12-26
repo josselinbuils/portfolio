@@ -27,7 +27,13 @@ export type Section = {
 };
 
 export type SketchTool =
-  'fillet' | 'select' | 'size' | 'trim' | ConstraintType | DrawingTool;
+  | 'fillet'
+  | 'project'
+  | 'select'
+  | 'size'
+  | 'trim'
+  | ConstraintType
+  | DrawingTool;
 
 type CADState = {
   /** Feature being created or edited, with its own undo history. */
@@ -45,6 +51,8 @@ type CADState = {
   message?: string;
   /** Undefined until the kernel is loaded. */
   model?: Model;
+  /** Body whose look is being changed. */
+  paintedBodyId?: string;
   /** Hides a part of the bodies, which are not changed. */
   section?: Section;
   selectedConstraintIndex?: number;

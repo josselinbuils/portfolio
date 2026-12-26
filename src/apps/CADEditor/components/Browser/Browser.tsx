@@ -1,35 +1,41 @@
 import { type FunctionComponent } from 'preact';
 
-import { BODY_COLORS } from '../../constants';
-import { editFeature, exportDocument, selectItem } from '../../store/actions';
+import { editFeature, selectItem } from '../../store/actions';
 import { getShownBodies } from '../../store/getShownBodies';
 import { useCADStore } from '../../store/useCADStore';
-import { type FileFormat } from '../../types/Feature';
-import { applyDraft, getBodyName, isVisible } from '../../utils/features';
+import {
+  applyDraft,
+  getBodyLook,
+  getBodyName,
+  isVisible,
+} from '../../utils/features';
 import classes from './Browser.module.css';
 import { BrowserItem } from './components/BrowserItem';
 
 /** Lists the bodies and the sketches of the document. */
 export const Browser: FunctionComponent = () => {
-  const { draft, history, selection, toggledIds } = useCADStore();
+  const { draft, history, paintedBodyId, selection, toggledIds } =
+    useCADStore();
   const bodies = useCADStore(getShownBodies) ?? [];
   const features = applyDraft(history.present, draft?.present);
   const sketches = features.filter(({ type }) => type === 'sketch');
 
   const bodyItems = bodies.map(({ id }, index) => ({
-    color: BODY_COLORS[index % BODY_COLORS.length],
+    color: getBodyLook(features, id, index).color,
     id,
-    isSelected: selection.some(
-      (item) => item.kind === 'body' && item.bodyId === id,
-    ),
+    isBody: true,
+    // Also when a part of it is selected in the 3D view
+    isSelected:
+      paintedBodyId === id ||
+      selection.some((item) => item.kind !== 'profile' && item.bodyId === id),
     name: getBodyName(features, id),
     onClick: () => selectItem({ bodyId: id, kind: 'body' }, false),
-    onExport: (format: FileFormat) => void exportDocument(format, id),
     title: 'Select the body',
   }));
   const sketchItems = sketches.map(({ id, name }) => ({
     color: 'var(--cad-sketch)',
     id,
+    isBody: false,
     isSelected: false,
     name,
     onClick: () => editFeature(id),

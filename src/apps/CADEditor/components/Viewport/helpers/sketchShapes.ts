@@ -9,10 +9,14 @@ import {
   getDistance,
   getEntityType,
   getMiddle,
-  getOutline,
+  isSamePoint,
 } from '../../../utils/sketchEntities';
-import { getNestingDepths, isInside } from '../../../utils/sketchProfile';
+import { containsPoint, getArea } from '../../../utils/sketchSides';
 import { getTurn, isAngle, isFillet } from '../../../utils/sketchSizes';
+import { canClose } from '../../../utils/spline';
+
+/** Two points only make a line. */
+const SPLINE_COUNT_MIN = 3;
 
 export type SketchLabel = { offset: Point2; point: Point2; text: string };
 
@@ -55,21 +59,36 @@ export function createShape(
           }
         : undefined;
     }
+    case 'spline': {
+      // The pointer stays on the last point after a click
+      const splinePoints = points.filter(
+        (point, index) => index === 0 || !isSamePoint(point, points[index - 1]),
+      );
+
+      if (splinePoints.length < SPLINE_COUNT_MIN) {
+        return;
+      }
+      return canClose(splinePoints.slice(1)) &&
+        isSamePoint(splinePoints[0], splinePoints.at(-1)!)
+        ? { isClosed: true, points: splinePoints.slice(0, -1), type }
+        : { points: splinePoints, type };
+    }
   }
 }
 
+/** The smallest closed shape around a point, as the other ones are around it too. */
 export function findShapeAt(shapes: SketchShape[], point: Point2): number {
-  const depths = getNestingDepths(shapes);
-
-  return shapes.reduce(
-    (found, shape, index) =>
-      !shape.source &&
-      shape.type !== 'arc' &&
-      isInside(point, getOutline(shape)) &&
-      (found < 0 || depths[index] > depths[found])
-        ? index
-        : found,
-    -1,
+  return (
+    shapes
+      .map((shape, index) => ({ index, shape }))
+      .filter(
+        ({ shape }) =>
+          isClosed(shape) &&
+          (!shape.source || shape.isDrawn) &&
+          containsPoint(shape, point),
+      )
+      .sort((a, b) => getArea(a.shape) - getArea(b.shape))
+      .at(0)?.index ?? -1
   );
 }
 
@@ -151,6 +170,8 @@ export function getLabels(shape: SketchShape): SketchLabel[] {
           text: formatNumber(shape.height),
         },
       ];
+    case 'spline':
+      return [];
   }
 }
 
@@ -177,6 +198,12 @@ export function snap(
 
 export function snapToGrid(value: number, gridStep: number): number {
   return round(Math.round(value / gridStep) * gridStep);
+}
+
+function isClosed(shape: SketchShape): boolean {
+  return shape.type === 'spline'
+    ? shape.isClosed === true
+    : shape.type !== 'arc' && shape.type !== 'line';
 }
 
 /** Removes the floating-point noise. */

@@ -25,11 +25,19 @@ import {
 } from '../../store/actions';
 import { getShownBodies } from '../../store/getShownBodies';
 import { type SketchTool, useCADStore } from '../../store/useCADStore';
-import { type Feature } from '../../types/Feature';
 import { type Plane } from '../../types/Model';
 import { type BodySelection } from '../../types/Selection';
-import { setDistance } from '../../utils/extrusion';
-import { applyDraft, isVisible } from '../../utils/features';
+import {
+  getMissingPart,
+  getSideExtent,
+  type MissingPart,
+} from '../../utils/extrusion';
+import {
+  applyDraft,
+  getBodyLook,
+  isVisible,
+  usesSketch,
+} from '../../utils/features';
 import { ignoreTyping } from '../../utils/ignoreTyping';
 import { isDrawingTool } from '../../utils/isDrawingTool';
 import { createPlane } from '../../utils/plane';
@@ -39,15 +47,17 @@ import {
   isConstraintType,
 } from '../../utils/sketchConstraints';
 import { getClosedShapes } from '../../utils/sketchProfile';
-import { resolveEdge, resolveFace } from '../../utils/topologyRefs';
+import { resolveEdge, resolveSameFace } from '../../utils/topologyRefs';
 import { AxisPicker } from './components/AxisPicker';
 import { DistanceArrow } from './components/DistanceArrow';
+import { ExtrusionArrows } from './components/ExtrusionArrows';
 import { MeasureOverlay } from './components/MeasureOverlay';
 import { MoveHandles } from './components/MoveHandles';
 import { SectionArrow } from './components/SectionArrow';
 import { SketchOverlay } from './components/SketchOverlay';
 import { ViewCube } from './components/ViewCube';
 import { getExtrusionAxis } from './helpers/getExtrusionAxis';
+import { getPickedItems } from './helpers/getPickedItems';
 import { type Highlight, type PickResult, Scene3D } from './helpers/Scene3D';
 import { useSection } from './hooks/useSection';
 import { useSketchEditor } from './hooks/useSketchEditor';
@@ -55,14 +65,26 @@ import classes from './Viewport.module.css';
 
 const CLICK_TOLERANCE_PX = 4;
 
+const PART_HINTS: Record<MissingPart, string> = {
+  axis: 'Click the axis: a line of a sketch, an edge, or a round face',
+  end: 'Click the face or the corner where it stops',
+  otherEnd: 'Click the face or the corner where the second side stops',
+  profile: 'Click a flat face or a sketch',
+  start: 'Click the flat face where it starts',
+};
+
 const SKETCH_HINTS: Record<Exclude<SketchTool, ConstraintType>, string> = {
   arc: 'Click both ends, then a point the curve goes through',
   circle: 'Click the center, then the edge of the circle',
   fillet: 'Click a corner or two lines, then type the radius',
   line: 'Click the start, then the end of the line',
+  project:
+    'Click an edge of a body to draw it here, or a face for all its edges',
   rectangle: 'Click two opposite corners',
   select: 'Drag or select points and edges, or click inside a shape',
   size: 'Click a line, a circle or two items, then place the size',
+  spline:
+    'Click the points the curve goes through, then press Enter, or click the last point again or the first one to close it',
   trim: 'Click the part to remove: it stops where another shape crosses it',
 };
 
@@ -79,6 +101,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     isWireframe,
     measurement,
     model,
+    paintedBodyId,
     section,
     selection,
     sketchTool,
@@ -98,6 +121,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   );
   const isLoaded = model !== undefined;
   const isPickingEdges = feature !== undefined && 'edges' in feature;
+  const deletion = feature?.type === 'deleteFace' ? feature : undefined;
   const assembly = feature?.type === 'assemble' ? feature : undefined;
   const combination = feature?.type === 'combine' ? feature : undefined;
   const mirror = feature?.type === 'mirror' ? feature : undefined;
@@ -106,11 +130,20 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   const pickableBodies = assembly ? undefined : model?.pickableBodies;
   const sketch = feature?.type === 'sketch' ? feature : undefined;
   const sketchId = sketch?.id;
+  const missingPart = feature && getMissingPart(feature);
   const extrusion =
-    feature?.type === 'extrude' && !feature.throughAll ? feature : undefined;
+    feature?.type === 'extrude' && !missingPart ? feature : undefined;
   const extrusionAxis =
     extrusion &&
-    getExtrusionAxis(extrusion, features, model?.sketchPlanes ?? {});
+    getExtrusionAxis(
+      extrusion,
+      features,
+      model?.sketchPlanes ?? {},
+      pickableBodies ?? [],
+    );
+  const pickedPoints = getPickedItems(feature, pickableBodies ?? []).filter(
+    ({ kind }) => kind === 'point',
+  );
 
   const profileSketch =
     feature && 'sketchId' in feature
@@ -118,10 +151,6 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
           .filter((item) => item.type === 'sketch')
           .find(({ id }) => id === feature.sketchId)
       : undefined;
-  // The axis of a revolution comes before its preview
-  const axisSketch =
-    feature?.type === 'revolve' && !feature.axis ? profileSketch : undefined;
-  const axisPlane = axisSketch && model?.sketchPlanes[axisSketch.id];
 
   // Keeps the same object as long as the plane does not change
   const planeJson = sketchId && JSON.stringify(model?.sketchPlanes[sketchId]);
@@ -160,7 +189,8 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
         return item.type === 'sketch' &&
           plane &&
           item.id !== sketchId &&
-          (item === profileSketch || isVisible(features, toggledIds, item.id))
+          ((feature && usesSketch(feature, item.id)) ||
+            isVisible(features, toggledIds, item.id))
           ? [
               {
                 constraints: item.constraints,
@@ -193,12 +223,12 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
         : []),
     ],
     [
+      feature,
       features,
       getLook,
       hovered,
       model,
       pendingShapes,
-      profileSketch,
       selection,
       shapes,
       sketch?.constraints,
@@ -214,7 +244,11 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   useEffect(() => {
     scene?.setBodies(
       (shownBodies ?? [])
-        .map((body, index) => ({ body, index }))
+        .map((body, index) => ({
+          body,
+          index,
+          look: getBodyLook(features, body.id, index),
+        }))
         .filter(({ body }) => isVisible(features, toggledIds, body.id)),
       pickableBodies ?? [],
       isWireframe,
@@ -293,6 +327,17 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
         }
       });
     }
+    if (deletion) {
+      deletion.faces.forEach((ref) => {
+        const body = bodies.find(({ id }) => id === ref.bodyId);
+        const face = body && resolveSameFace(ref, body);
+
+        if (face) {
+          const index = body.faces.indexOf(face);
+          items.push({ bodyId: ref.bodyId, index, kind: 'face' });
+        }
+      });
+    }
     if (combination) {
       items.push(
         ...[combination.targetId, combination.toolId].map(
@@ -300,15 +345,8 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
         ),
       );
     }
-    if (feature?.type === 'extrude' && feature.sketchId === '') {
-      const body = bodies.find(({ id }) => id === feature.face?.bodyId);
-      const face = body && resolveFace(feature.face!, body);
+    items.push(...getPickedItems(feature, bodies).filter(isHighlighted));
 
-      if (face) {
-        const index = body.faces.indexOf(face);
-        items.push({ bodyId: body.id, index, kind: 'face' });
-      }
-    }
     if (assembly) {
       items.push(
         ...[assembly.from, assembly.to].filter((ref) => ref !== undefined),
@@ -329,6 +367,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   }, [
     assembly,
     combination,
+    deletion,
     feature,
     hovered,
     measurement,
@@ -363,8 +402,11 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     if (isPickingEdges) {
       return 'Click the edges to modify';
     }
-    if (axisSketch) {
-      return 'Click the axis: a line of the sketch, or one of its two axes';
+    if (deletion) {
+      return 'Click the faces to delete, the ones around are extended until they meet';
+    }
+    if (missingPart && missingPart !== 'profile') {
+      return PART_HINTS[missingPart];
     }
     if (assembly) {
       if (assembly.from && assembly.to) {
@@ -396,18 +438,27 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     if (profileSketch && getClosedShapes(profileSketch).length > 1) {
       return 'Click the parts of the sketch to use or leave out';
     }
-    if (feature?.type === 'extrude') {
-      return feature.face || profileSketch
+    if (missingPart === 'profile') {
+      return PART_HINTS.profile;
+    }
+    if (extrusion) {
+      const hasArrow = [extrusion, extrusion.otherSide].some(
+        (side) => side && getSideExtent(side) === 'distance',
+      );
+      return hasArrow
         ? 'Drag the arrow, or click another flat face or sketch'
-        : 'Click a flat face or a sketch';
+        : 'Click a flat face or a sketch to extrude it instead';
     }
     if (measurement) {
       return isSelectingBodies
         ? 'Click a body, then another one to measure between them'
         : 'Click a face, an edge or a corner, then another one to measure between them';
     }
+    if (paintedBodyId !== undefined) {
+      return 'Click a body to change its color and its material';
+    }
     if (features.length === 0) {
-      return 'Start with a sketch, or import a STEP or STL file';
+      return 'Start with a sketch, or import a STEP, STL or 3MF file';
     }
   }
 
@@ -445,7 +496,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
           startSketch(result);
         }
       } else if (result?.kind !== 'plane') {
-        selectItem(result, event.ctrlKey || event.metaKey || event.shiftKey);
+        selectItem(result, isAdding(event));
       }
       setHovered(undefined);
     }
@@ -458,30 +509,46 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     if (isPickingEdges) {
       return scene?.pick(event, 'edge');
     }
+    if (deletion) {
+      return scene?.pick(event, 'surface');
+    }
     if (assembly || pattern) {
       return scene?.pick(event, 'seat');
     }
     if (mirror || isSectionOpen) {
       return scene?.pick(event, 'face');
     }
+    if (missingPart === 'start') {
+      return scene?.pick(event, 'face');
+    }
+    if (missingPart === 'end' || missingPart === 'otherEnd') {
+      return scene?.pick(event, 'end');
+    }
     if (feature && 'sketchId' in feature) {
-      const others = sketches.filter(({ id }) => id !== profileSketch?.id);
+      const [others, used] = [false, true].map((isUsed) =>
+        sketches.filter(({ id }) => usesSketch(feature, id) === isUsed),
+      );
+
+      // The edges around the profile come before it
+      if (missingPart === 'axis') {
+        return (
+          scene?.pick(event, 'axis', sketches) ??
+          scene?.pick(event, 'profile', used)
+        );
+      }
+      const isTargeting =
+        isAdding(event) && feature.operation !== 'new' && !missingPart;
 
       return (
-        scene?.pick(
-          event,
-          'profile',
-          sketches.filter(({ id }) => id === profileSketch?.id),
-        ) ??
-        scene?.pick(
-          event,
-          feature.type === 'extrude' ? 'face' : 'profile',
-          others,
-        )
+        scene?.pick(event, 'profile', used) ??
+        scene?.pick(event, isTargeting ? 'body' : 'face', others)
       );
     }
     if (measurement) {
       return scene?.pick(event, isSelectingBodies ? 'body' : 'measure');
+    }
+    if (paintedBodyId !== undefined) {
+      return scene?.pick(event, 'body');
     }
     return scene?.pick(
       event,
@@ -527,23 +594,27 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
           scene={scene}
         />
       )}
-      {scene && axisSketch && axisPlane && (
+      {scene && feature?.type === 'revolve' && missingPart === 'axis' && (
         <AxisPicker
-          onPick={(axis) => updateDraft({ ...feature, axis } as Feature)}
-          plane={axisPlane}
+          onPick={(axis) => updateDraft({ ...feature, axis })}
+          ownSketchId={feature.sketchId}
           scene={scene}
-          shapes={axisSketch.shapes}
+          sketches={sketches}
         />
       )}
       {scene && extrusion && extrusionAxis && (
-        <DistanceArrow
+        <ExtrusionArrows
           axis={extrusionAxis}
-          distance={extrusion.distance}
-          isTurning
-          label="Distance"
-          onChange={(distance, isFirst) =>
-            updateDraft(setDistance(extrusion, distance, features), !isFirst)
-          }
+          extrusion={extrusion}
+          features={features}
+          scene={scene}
+        />
+      )}
+      {scene && feature?.type === 'extrude' && (
+        <MeasureOverlay
+          distances={[]}
+          hovered={hovered}
+          items={pickedPoints}
           scene={scene}
         />
       )}
@@ -663,6 +734,11 @@ function getProfiles(sketchId: string, items: PickResult[]): number[] {
   return items.flatMap((item) =>
     item.kind === 'profile' && item.sketchId === sketchId ? [item.index] : [],
   );
+}
+
+/** The keys that select several items. */
+function isAdding({ ctrlKey, metaKey, shiftKey }: PointerEvent): boolean {
+  return ctrlKey || metaKey || shiftKey;
 }
 
 function isHighlighted(item: PickResult): item is Highlight['item'] {

@@ -26,8 +26,25 @@ export function createPlane(
   return { normal, origin: scale(normal, dot(center, normal) + offset) };
 }
 
+export function cross(a: Point3, b: Point3): Point3 {
+  return [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ];
+}
+
 export function dot(a: Point3, b: Point3): number {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+/** From a point to a plane, along a direction that may not be its normal. */
+export function getDistanceAlong(
+  direction: Point3,
+  point: Point3,
+  { normal, origin }: Plane,
+): number {
+  return dot(subtract(origin, point), normal) / dot(direction, normal);
 }
 
 /** The horizontal axis is parallel to the ground, the vertical one points up. */
@@ -43,6 +60,10 @@ export function getPlaneAxes({ normal }: Pick<Plane, 'normal'>): {
     x,
     y: [-nz * x[1], nz * x[0], nx * x[1] - ny * x[0]],
   };
+}
+
+export function normalise(vector: Point3): Point3 {
+  return scale(vector, 1 / Math.hypot(...vector));
 }
 
 export function planeToWorld(plane: Plane, [px, py]: Point2): Point3 {

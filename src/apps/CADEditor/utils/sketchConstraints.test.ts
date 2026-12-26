@@ -6,6 +6,7 @@ import {
   createConstraints,
   getSizeEntities,
   removeShapes,
+  removeUnusedSources,
 } from './sketchConstraints';
 
 describe('sketchConstraints', () => {
@@ -37,6 +38,48 @@ describe('sketchConstraints', () => {
     createLine(8),
     { height: 5, type: 'rectangle', width: 5, x: 0, y: 0 },
   ];
+
+  it('forgets the edges of the bodies that are neither drawn nor measured from', () => {
+    const source = {
+      bodyId: 'body',
+      center: [0, 0, 0] as [number, number, number],
+      count: 1,
+      index: 0,
+    };
+    const drawn = { ...createLine(1), isDrawn: true, source };
+    const measured = { ...createLine(2), source };
+    const unused = { ...createLine(3), source };
+
+    expect(
+      removeUnusedSources({
+        constraints: [{ entities: [edge(1), edge(3)], type: 'parallel' }],
+        shapes: [unused, measured, drawn, createLine(4)],
+      }),
+    ).toEqual({
+      constraints: [{ entities: [edge(0), edge(2)], type: 'parallel' }],
+      shapes: [measured, drawn, createLine(4)],
+    });
+  });
+
+  it('only holds or sizes a spline by its points', () => {
+    const shapes: SketchShape[] = [
+      createLine(0),
+      {
+        points: [
+          [0, 0],
+          [5, 5],
+          [10, 0],
+        ],
+        type: 'spline',
+      },
+    ];
+    expect(canConstrain('tangent', [edge(1)], shapes)).toBe(false);
+    expect(canConstrain('coincident', [edge(1)], shapes)).toBe(false);
+    expect(getSizeEntities(shapes, [edge(1)])).toBeUndefined();
+    expect(
+      createConstraints('coincident', [edge(0), point(1)], shapes),
+    ).toEqual([{ entities: [point(1), edge(0)], type: 'coincident' }]);
+  });
 
   it('puts the entities in the order the constraint expects', () => {
     expect(createConstraints('tangent', [edge(0), edge(1)], SHAPES)).toEqual([

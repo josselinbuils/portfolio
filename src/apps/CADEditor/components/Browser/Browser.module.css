@@ -20,7 +20,7 @@
   scrollbar-width: thin;
 }
 
-.hidden .name {
+.hidden :is(.name, .paint) {
   opacity: 0.45;
 }
 
@@ -54,26 +54,6 @@
   list-style: none;
 }
 
-ul.menu {
-  font-family: var(--cad-font-ui), sans-serif;
-  font-size: 1.2rem;
-  margin-top: var(--spacing-4);
-  padding: var(--spacing-4);
-  color: var(--cad-text);
-  border: 0.1rem solid var(--cad-border-strong);
-  border-radius: var(--radius-8);
-  background: var(--cad-bg);
-
-  button {
-    padding: var(--spacing-8) var(--spacing-12);
-    border-radius: var(--radius-4);
-
-    &[aria-current='true'] {
-      background: rgb(255 255 255 / 9%);
-    }
-  }
-}
-
 .name {
   display: flex;
   align-items: center;
@@ -83,6 +63,17 @@ ul.menu {
   min-width: 0;
   height: 2.6rem;
   padding: 0 var(--spacing-8);
+}
+
+/* The name stays where it is without this button */
+.paint {
+  flex-shrink: 0;
+  width: 2.6rem;
+  height: 2.6rem;
+
+  & + .name {
+    padding-left: 0;
+  }
 }
 
 @media (hover: hover) {
