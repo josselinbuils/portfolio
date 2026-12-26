@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { noop } from '@/platform/utils/noop';
 
-import { describeError, describeValue } from '../describeLog';
+import { createLogDescriber } from '../describeLog';
 import { type SandboxRequest, type SandboxResponse } from './interfaces';
 import { runUserCode } from './runUserCode';
 
@@ -19,15 +19,26 @@ describe('runUserCode', () => {
     const channel = new MessageChannel();
     const responses: SandboxResponse[] = [];
     const workerGlobal = {
-      console: { error: noop, log: noop },
+      addEventListener: noop,
+      clearInterval,
+      clearTimeout,
+      console: {
+        debug: noop,
+        error: noop,
+        info: noop,
+        log: noop,
+        table: noop,
+        warn: noop,
+      },
       onmessage: noop as (event: { ports: MessagePort[] }) => void,
       performance,
+      setInterval,
       setTimeout,
     };
 
     vm.createContext(Object.assign(workerGlobal, { self: workerGlobal }));
     vm.runInContext(
-      `(${String(runUserCode)})(${String(describeError)}, ${String(describeValue)}, ${MAX_LOGS})`,
+      `(${String(runUserCode)})((${String(createLogDescriber)})(), ${MAX_LOGS})`,
       workerGlobal,
       'worker.js',
     );
@@ -48,16 +59,15 @@ describe('runUserCode', () => {
 
   it('sends the logs, the result and the errors', async () => {
     const { responses, send } = start();
-    const object = `{ b: '<i>', toJSON() { return { b: this.b }; } }`;
 
     send({
-      code: `console.log('a', 1, [${object}, null]); console.error('c'); 2`,
+      code: `console.log('a', 1, [{ b: '<i>' }, null]); console.error('c', 3); 2`,
       type: 'run',
     });
     send({ code: '\n  missing()', type: 'run' });
 
-    await vi.waitFor(() => expect(responses).toHaveLength(6));
-    expect(responses).toEqual([
+    await vi.waitFor(() => expect(responses).toHaveLength(5));
+    expect(responses.filter(({ type }) => type !== 'activity')).toEqual([
       {
         type: 'log',
         values: [
@@ -66,13 +76,41 @@ describe('runUserCode', () => {
           [{ text: '{"b":"<i>"}' }, { code: 'null' }],
         ],
       },
-      { message: 'c', type: 'error' },
+      { message: 'c 3', type: 'error' },
       { type: 'log', values: [{ code: '2' }] },
-      { type: 'evaluated' },
       { message: 'missing is not defined\n    at 2:3', type: 'error' },
-      { type: 'evaluated' },
     ]);
   });
+
+  it('is active until the end of the timers', async () => {
+    const { responses, send } = start();
+
+    send({
+      code: `
+        const id = setInterval(() => console.warn('tick'), 20);
+        setTimeout(() => setTimeout(() => clearInterval(id), 20), 10);
+        clearTimeout(setTimeout(() => console.log('never'), 5000));`,
+      type: 'run',
+    });
+
+    await vi.waitFor(() => expect(responses).toHaveLength(2));
+    expect(responses).toEqual([
+      { type: 'log', values: ['tick'] },
+      { isActive: false, type: 'activity' },
+    ]);
+  });
+
+  it.each([`'use strict'; const a = 1;`, 'Promise.resolve(1)'])(
+    'shows no result for %s',
+    async (code) => {
+      const { responses, send } = start();
+
+      send({ code, type: 'run' });
+
+      await vi.waitFor(() => expect(responses).toHaveLength(1));
+      expect(responses).toEqual([{ isActive: false, type: 'activity' }]);
+    },
+  );
 
   it('limits the logs of an endless loop', async () => {
     const { responses, send } = start();
@@ -83,7 +121,7 @@ describe('runUserCode', () => {
     });
 
     await vi.waitFor(() =>
-      expect(responses).toContainEqual({ type: 'evaluated' }),
+      expect(responses).toContainEqual({ isActive: false, type: 'activity' }),
     );
     expect(responses).toHaveLength(MAX_LOGS + 1);
   });
@@ -115,11 +153,10 @@ describe('runUserCode', () => {
     });
 
     await vi.waitFor(() => expect(responses).toHaveLength(4));
-    expect(responses[0]).toEqual({ type: 'start' });
-    expect(responses[2]).toEqual({ type: 'answer', values: [0, 0] });
-    expect(responses[3]).toEqual({
-      message: 'This is not your turn!\n    at 6:13',
-      type: 'failure',
-    });
+    expect(responses.filter(({ type }) => type !== 'activity')).toEqual([
+      { type: 'start' },
+      { type: 'answer', values: [0, 0] },
+      { message: 'This is not your turn!\n    at 6:13', type: 'failure' },
+    ]);
   });
 });

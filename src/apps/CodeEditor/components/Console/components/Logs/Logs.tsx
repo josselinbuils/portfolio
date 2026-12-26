@@ -51,7 +51,10 @@ export const Logs = ({
           log.message.map((line, index) => (
             // Lines of a log never change once logged
             // oxlint-disable-next-line react/no-array-index-key
-            <span key={index}>{line}</span>
+            <span key={index}>
+              {index > 0 && ' '}
+              {line}
+            </span>
           ))
         )}
       </div>

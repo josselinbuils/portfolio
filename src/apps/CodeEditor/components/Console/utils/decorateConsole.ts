@@ -6,13 +6,9 @@ export function decorateConsole(onLog: (log: SandboxLog) => void): () => void {
   const originalConsoleError = console.error.bind(console.error);
   const originalConsoleLog = console.log.bind(console.log);
 
-  console.error = (error?: unknown) => {
-    originalConsoleError(error);
-    const message = describeError(error);
-
-    if (message !== undefined) {
-      onLog({ message, type: 'error' });
-    }
+  console.error = (...values: unknown[]) => {
+    originalConsoleError(...values);
+    onLog({ message: describeError(...values), type: 'error' });
   };
 
   console.log = (...values: unknown[]) => {

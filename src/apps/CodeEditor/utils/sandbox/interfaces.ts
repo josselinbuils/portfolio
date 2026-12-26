@@ -33,7 +33,8 @@ export type SandboxRequest =
 
 export type SandboxResponse =
   | SandboxLog
+  /** Whether the code is being evaluated or has pending timers. */
+  | { isActive: boolean; type: 'activity' }
   | { message: string; type: 'failure' }
   | { type: 'answer'; values: unknown[] }
-  | { type: 'evaluated' }
   | { type: 'start' };

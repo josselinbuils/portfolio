@@ -1,4 +1,4 @@
-import type * as describeLog from '../describeLog';
+import type { createLogDescriber } from '../describeLog';
 
 import {
   type SandboxApi,
@@ -13,8 +13,7 @@ import {
  * can only use its parameters and the globals of a worker.
  */
 export function runUserCode(
-  describeError: typeof describeLog.describeError,
-  describeValue: typeof describeLog.describeValue,
+  { describeError, describeValue }: ReturnType<typeof createLogDescriber>,
   maxLogsPerTask: number,
 ): void {
   self.onmessage = ({ ports: [port] }: MessageEvent) => {
@@ -22,23 +21,23 @@ export function runUserCode(
     const send = port.postMessage.bind(port) as (
       response: SandboxResponse,
     ) => void;
+    const clearTimer = clearTimeout.bind(self);
+    const setRepeatedTimer = setInterval.bind(self);
     const setTimer = setTimeout.bind(self);
     const logError = console.error.bind(console);
-    const logInfo = console.log.bind(console);
 
     const callbacks: Record<
       string,
       ((data: unknown, context: unknown) => unknown) | undefined
     > = {};
+    const pendingTimers = new Set<unknown>();
+    let isActive = true;
     let logCount = 0;
     /** Name of the callback that has to answer. */
     let pendingCallbackName: string | undefined;
 
     function fail(error: unknown): void {
-      send({
-        message: describeError(error) ?? 'Unknown error',
-        type: 'failure',
-      });
+      send({ message: describeError(error), type: 'failure' });
     }
 
     /** An endless loop must not fill the memory of the page with logs. */
@@ -102,21 +101,100 @@ export function runUserCode(
       return functions;
     }
 
-    console.error = (error?: unknown) => {
-      logError(error);
+    function canBeParsed(code: string): boolean {
+      try {
+        // oxlint-disable-next-line typescript/no-implied-eval -- never called
+        return Boolean(new Function(code));
+      } catch {
+        return false;
+      }
+    }
+
+    function sendError(...values: unknown[]): void {
+      sendLog({ message: describeError(...values), type: 'error' });
+    }
+
+    /** Waits for the end of the task, which can start and end timers. */
+    function updateActivity(): void {
+      setTimer(() => {
+        if (isActive !== pendingTimers.size > 0) {
+          isActive = !isActive;
+          send({ isActive, type: 'activity' });
+        }
+      });
+    }
+
+    function addTimer<T>(id: T): T {
+      pendingTimers.add(id);
+      updateActivity();
+      return id;
+    }
+
+    function removeTimer(id: unknown): void {
+      pendingTimers.delete(id);
+      updateActivity();
+    }
+
+    function cancelTimer(id?: number): void {
+      clearTimer(id);
+      removeTimer(id);
+    }
+
+    function startTimer(
+      handler: TimerHandler,
+      delay?: number,
+      ...values: unknown[]
+    ): unknown {
+      const id = setTimer(handler, delay, ...values);
+      // Called just after the handler, as timers of a same delay are in order
+      setTimer(removeTimer, delay, id);
+      return addTimer(id);
+    }
+
+    console.error = (...values: unknown[]) => {
+      logError(...values);
+      sendError(...values);
+    };
+
+    for (const method of ['debug', 'info', 'log', 'table', 'warn'] as const) {
+      const print = console[method].bind(console);
+
+      console[method] = (...values: unknown[]) => {
+        print(...values);
+        sendLog({ type: 'log', values: values.map((v) => describeValue(v)) });
+      };
+    }
+
+    self.addEventListener('error', ({ colno, error, lineno }) => {
       const message = describeError(error);
 
-      if (message !== undefined) {
-        sendLog({ message, type: 'error' });
-      }
-    };
+      sendLog({
+        message:
+          error instanceof SyntaxError && !message.includes('\n    at ')
+            ? `${message}\n    at ${lineno}:${colno}`
+            : message,
+        type: 'error',
+      });
+    });
+    self.addEventListener('unhandledrejection', ({ reason }) =>
+      sendError(reason),
+    );
 
-    console.log = (...values: unknown[]) => {
-      logInfo(...values);
-      sendLog({ type: 'log', values: values.map((v) => describeValue(v)) });
-    };
-
-    Object.assign(self, { window: self });
+    Object.assign(self, {
+      cancelAnimationFrame: cancelTimer,
+      clearInterval: cancelTimer,
+      clearTimeout: cancelTimer,
+      // Nothing is drawn, so a timer is enough
+      requestAnimationFrame: (callback: FrameRequestCallback) =>
+        startTimer(() => callback(performance.now()), 16),
+      setInterval: (
+        handler: TimerHandler,
+        delay?: number,
+        ...values: unknown[]
+      ) => addTimer(setRepeatedTimer(handler, delay, ...values)),
+      setTimeout: startTimer,
+      window: self,
+    });
 
     port.onmessage = ({ data }: MessageEvent<SandboxRequest>) => {
       if (data.type === 'ask') {
@@ -130,13 +208,23 @@ export function runUserCode(
         // Evaluating the code of the user is the whole point of the console
         const result = self.eval(data.code) as unknown;
 
-        if (result !== undefined) {
+        // A code without any value gives its directive
+        if (
+          result !== undefined &&
+          result !== 'use strict' &&
+          !(result instanceof Promise)
+        ) {
           console.log(result);
         }
       } catch (error) {
-        console.error(error);
+        if (error instanceof SyntaxError && !canBeParsed(data.code)) {
+          // Fails the same way, but in an event that has the position
+          setTimer(data.code);
+        } else {
+          console.error(error);
+        }
       }
-      send({ type: 'evaluated' });
+      updateActivity();
     };
   };
 }

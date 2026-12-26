@@ -169,9 +169,10 @@ onmessage = ({
     case 'lint': {
       const [code] = args;
       const tsLanguageService = getTypeScriptLanguageService(code);
-      const diagnostics =
-        tsLanguageService.getSemanticDiagnostics(dummyFilename);
-      const lintIssues = convertDiagnosticsToLintIssues(diagnostics);
+      const lintIssues = convertDiagnosticsToLintIssues([
+        ...tsLanguageService.getSyntacticDiagnostics(dummyFilename),
+        ...tsLanguageService.getSemanticDiagnostics(dummyFilename),
+      ]);
 
       sendWorkerResponse<LintActionHandler>(uuid, lintIssues);
       break;

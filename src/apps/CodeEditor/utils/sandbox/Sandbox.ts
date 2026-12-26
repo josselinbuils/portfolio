@@ -1,7 +1,7 @@
 import { Deferred } from '@josselinbuils/utils/Deferred';
 import { Subject } from '@josselinbuils/utils/Subject';
 
-import { describeError, describeValue } from '../describeLog';
+import { createLogDescriber } from '../describeLog';
 import { locateError } from './helpers/locateError';
 import {
   type SandboxApi,
@@ -16,7 +16,7 @@ export const TURN_TIME_MS = 1000;
 
 const MAX_LOGS_PER_TASK = 1000;
 
-const WORKER_CODE = `(${String(runUserCode)})(${String(describeError)}, ${String(describeValue)}, ${MAX_LOGS_PER_TASK})`;
+const WORKER_CODE = `(${String(runUserCode)})((${String(createLogDescriber)})(), ${MAX_LOGS_PER_TASK})`;
 
 /**
  * Page without any origin, which gives no access to the storage of the site,
@@ -54,6 +54,7 @@ export class Sandbox {
   private answer?: Deferred<unknown[]>;
   private currentRun?: AbortController;
   private fileName?: string;
+  private isActive = false;
   private isPlaying = false;
   private port?: MessagePort;
 
@@ -111,7 +112,8 @@ export class Sandbox {
 
     this.currentRun = run;
     this.port = port1;
-    this.running.next(true);
+    this.isActive = true;
+    this.updateRunning();
     this.send({ api: game?.api, code, type: 'run' });
   }
 
@@ -119,8 +121,9 @@ export class Sandbox {
     this.currentRun?.abort();
     this.answer?.reject(this.currentRun?.signal.reason);
     this.answer = undefined;
+    this.isActive = false;
     this.isPlaying = false;
-    this.running.next(false);
+    this.updateRunning();
   }
 
   private handleResponse(
@@ -133,6 +136,11 @@ export class Sandbox {
     }
 
     switch (response.type) {
+      case 'activity':
+        this.isActive = response.isActive;
+        this.updateRunning();
+        break;
+
       case 'answer':
         this.answer?.resolve(response.values);
         this.answer = undefined;
@@ -140,10 +148,6 @@ export class Sandbox {
 
       case 'error':
         this.logError(response.message);
-        break;
-
-      case 'evaluated':
-        this.running.next(this.isPlaying);
         break;
 
       case 'failure':
@@ -179,12 +183,16 @@ export class Sandbox {
       return;
     }
     this.isPlaying = true;
-    this.running.next(true);
+    this.updateRunning();
     await game?.play(signal);
 
     if (!signal.aborted) {
       this.isPlaying = false;
-      this.running.next(false);
+      this.updateRunning();
     }
+  }
+
+  private updateRunning(): void {
+    this.running.next(this.isActive || this.isPlaying);
   }
 }
