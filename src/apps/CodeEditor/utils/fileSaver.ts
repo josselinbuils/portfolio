@@ -1,6 +1,17 @@
+import { computeHash } from '@/platform/utils/computeHash';
+
 import { type EditorFile } from '../interfaces/EditorFile';
 
 const STORAGE_KEY = 'codeEditor';
+
+/** Hashes of the default contents that the current ones have replaced. */
+const OUTDATED_CONTENT_HASHES = [
+  '-ur7ml7',
+  'nxzeko',
+  '-enxa4s',
+  'kb8bic',
+  'riq0fu',
+];
 
 const defaultFiles: EditorFile[] = [
   {
@@ -131,35 +142,35 @@ type SaveState = {
   files: Omit<EditorFile, 'loadGame'>[];
 };
 
-function loadFiles(): EditorFile[] {
-  const stored = localStorage.getItem(STORAGE_KEY);
-
-  if (stored !== null) {
-    const files = [];
-    const storedFiles =
-      (JSON.parse(stored) as Partial<SaveState> | null)?.files ?? [];
-
-    // Reorders the default files if it changed
-    for (const file of defaultFiles) {
-      const storedFileIndex = storedFiles.findIndex(
-        ({ name }) => name === file.name,
-      );
-
-      files.push(
-        storedFileIndex !== -1
-          ? { ...file, ...storedFiles.splice(storedFileIndex, 1)[0] }
-          : file,
-      );
-    }
-    files.push(...storedFiles);
-
-    return files;
-  }
-  return defaultFiles;
+function isUntouched({ content, name }: EditorFile): boolean {
+  return defaultFiles.some(
+    (file) => file.name === name && file.content === content,
+  );
 }
 
+function loadFiles(): EditorFile[] {
+  const stored = JSON.parse(
+    localStorage.getItem(STORAGE_KEY) ?? 'null',
+  ) as Partial<SaveState> | null;
+  const storedFiles = (stored?.files ?? []).filter(
+    ({ content }) => !OUTDATED_CONTENT_HASHES.includes(computeHash(content)),
+  );
+
+  return [
+    // Copies in the order of the default files, as their content is changed
+    ...defaultFiles.map((file) => ({
+      ...file,
+      ...storedFiles.find(({ name }) => name === file.name),
+    })),
+    ...storedFiles.filter(
+      ({ name }) => !defaultFiles.some((file) => file.name === name),
+    ),
+  ];
+}
+
+/** Untouched files are not stored, so that they follow the default ones. */
 function saveFiles(files: EditorFile[]): void {
-  files = files.filter(({ shared }) => !shared);
+  files = files.filter((file) => !file.shared && !isUntouched(file));
 
   const saveState: SaveState = {
     files: files.map(({ loadGame, ...file }) => file),
