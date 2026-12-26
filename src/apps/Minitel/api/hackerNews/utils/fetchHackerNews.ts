@@ -3,7 +3,7 @@ import { HttpError } from '@/platform/api/HttpError';
 
 /** Official API, which gives the lists and their order. */
 const API_URL = 'https://hacker-news.firebaseio.com/v0';
-/** Gives all the comments of a story at once. */
+/** Also gives all the comments of a story at once. */
 const SEARCH_API_URL = 'https://hn.algolia.com/api/v1';
 const TIMEOUT_MS = 10_000;
 
@@ -42,6 +42,23 @@ export function fetchItem(id: number): Promise<HackerNewsItem | null> {
 
 export function fetchItemIds(list: string): Promise<number[]> {
   return fetchJson(`${API_URL}/${list}.json`);
+}
+
+/** The best ones first. */
+export async function searchStoryIds(
+  words: string,
+  count: number,
+): Promise<number[]> {
+  const params = new URLSearchParams({
+    attributesToRetrieve: 'objectID',
+    hitsPerPage: String(count),
+    query: words,
+    tags: 'story',
+  });
+  const { hits } = await fetchJson<{ hits: { objectID: string }[] }>(
+    `${SEARCH_API_URL}/search?${params.toString()}`,
+  );
+  return hits.map(({ objectID }) => Number(objectID));
 }
 
 async function fetchJson<T>(url: string): Promise<T> {

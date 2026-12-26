@@ -5,6 +5,7 @@
     display: flex;
     align-items: center;
     gap: 1em;
+    margin-bottom: 0.75em;
 
     h2 {
       font-size: 2em;

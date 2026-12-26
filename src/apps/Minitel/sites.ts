@@ -5,7 +5,12 @@ export type PostListId = {
   filter?: ListFilter;
   section: string;
   site: SiteId;
+  /** What the posts of the section "search" match. */
+  words?: string;
 };
+
+/** Posts of all the sites that match some words. */
+export type SearchId = { words: string };
 
 export type SiteId = 'hackernews' | 'reddit';
 
@@ -14,6 +19,8 @@ type Site = {
   name: string;
   sections: string[];
 };
+
+export const SITE_IDS: SiteId[] = ['reddit', 'hackernews'];
 
 export const SITES: Record<SiteId, Site> = {
   hackernews: {
@@ -34,6 +41,8 @@ export const SITES: Record<SiteId, Site> = {
     ],
   },
 };
+
+export const WORDS_MAX_LENGTH = 100;
 
 /** By default, the first section of the site. */
 export function createListId(

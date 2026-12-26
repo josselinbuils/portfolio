@@ -1,10 +1,13 @@
-import { createListId, type PostListId } from '../sites';
+import { createListId, type PostListId, type SearchId } from '../sites';
 
-/** What a code opens: the contents, a site or, by default, a subreddit. */
-export function findList(code: string): PostListId | undefined {
-  const name = code.toLowerCase();
+const SUBREDDIT = /^\w{1,21}$/;
+
+/** What a code opens: the contents, a site, a subreddit or a search of its words. */
+export function findList(code: string): PostListId | SearchId | undefined {
+  const name = code.trim().toLowerCase();
 
   switch (name) {
+    case 'hacker news':
     case 'hackernews':
     case 'hn':
       return createListId('hackernews');
@@ -13,6 +16,8 @@ export function findList(code: string): PostListId | undefined {
     case 'reddit':
       return createListId('reddit');
     default:
-      return createListId('reddit', name);
+      return SUBREDDIT.test(name)
+        ? createListId('reddit', name)
+        : { words: name };
   }
 }

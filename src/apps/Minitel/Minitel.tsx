@@ -9,10 +9,11 @@ import { useStoredState } from '@/platform/hooks/useStoredState';
 import { Contents } from './components/Contents/Contents';
 import { Post } from './components/Post/Post';
 import { PostList } from './components/PostList/PostList';
+import { Search } from './components/Search';
 import { findList } from './helpers/findList';
 import { type MinitelPost } from './interfaces/MinitelPost';
 import classes from './Minitel.module.css';
-import { type PostListId, type SiteId, SITES } from './sites';
+import { type PostListId, type SearchId, type SiteId, SITES } from './sites';
 
 type Reading = { index: number; posts: MinitelPost[]; site: SiteId };
 
@@ -23,7 +24,7 @@ const Minitel: WindowComponent = ({
 }) => {
   const [isPostOpen, setIsPostOpen] = useState(false);
   /** The contents are shown without any. */
-  const [list, setList] = useState<PostListId>();
+  const [list, setList] = useState<PostListId | SearchId>();
   /** Last post opened, among the ones it was in. */
   const [reading, setReading] = useState<Reading>();
   const [storedScreen, setScreen] = useStoredState('minitel-screen');
@@ -31,6 +32,7 @@ const Minitel: WindowComponent = ({
 
   const { index = 0, posts = [] } = reading ?? {};
   const lastPost = posts.at(index);
+  const listKey = list && Object.values(list).join('/');
   const listProps = {
     lastPost,
     onDial: (code: string) => setList(findList(code)),
@@ -49,9 +51,13 @@ const Minitel: WindowComponent = ({
     active && isPostOpen,
   );
   useKeyMap(
-    { Escape: () => (isPostOpen ? setIsPostOpen(false) : setList(undefined)) },
+    { Escape: () => (isPostOpen ? setIsPostOpen(false) : closeList()) },
     active && (isPostOpen || list !== undefined),
   );
+
+  function closeList() {
+    setList(undefined);
+  }
 
   function turn(step: -1 | 1) {
     if (reading && posts[index + step]) {
@@ -99,15 +105,25 @@ const Minitel: WindowComponent = ({
                   {...listProps}
                   isBehind={isPostOpen || list !== undefined}
                 />
-                {list && (
-                  <PostList
-                    {...listProps}
-                    isBehind={isPostOpen}
-                    key={Object.values(list).join('/')}
-                    list={list}
-                    onClose={() => setList(undefined)}
-                  />
-                )}
+                {list &&
+                  ('site' in list ? (
+                    <PostList
+                      {...listProps}
+                      isBehind={isPostOpen}
+                      key={listKey}
+                      list={list}
+                      onClose={closeList}
+                      onMissing={() => setList({ words: list.section })}
+                    />
+                  ) : (
+                    <Search
+                      {...listProps}
+                      isBehind={isPostOpen}
+                      key={listKey}
+                      onClose={closeList}
+                      words={list.words}
+                    />
+                  ))}
                 {isPostOpen && reading && lastPost && (
                   <Post
                     key={lastPost.id}

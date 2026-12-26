@@ -1,10 +1,13 @@
 import { type FunctionComponent } from 'preact';
 
+import { WORDS_MAX_LENGTH } from '../../sites';
 import classes from './CodeBar.module.css';
+
+const HINT = 'Words, subreddit or site';
 
 type CodeBarProps = { code: string; onDial: (code: string) => void };
 
-/** Where a code is typed, as on the phone of a Minitel. */
+/** Where a code is typed, as on the phone of a Minitel, or words to search. */
 export const CodeBar: FunctionComponent<CodeBarProps> = ({
   children,
   code,
@@ -24,13 +27,14 @@ export const CodeBar: FunctionComponent<CodeBarProps> = ({
         autoComplete="off"
         defaultValue={code}
         enterKeyHint="go"
-        maxLength={21}
+        maxLength={WORDS_MAX_LENGTH}
         name="code"
         onFocus={(event) => event.currentTarget.select()}
-        pattern="\w+"
+        pattern=".*\S.*"
+        placeholder={HINT}
         required
         spellcheck={false}
-        title="Name of a site or of a subreddit"
+        title={HINT}
       />
     </label>
     <button type="submit">Go</button>

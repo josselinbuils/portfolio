@@ -13,6 +13,10 @@
   }
 }
 
+.all {
+  margin-top: 0.75em;
+}
+
 .lines,
 .tiles {
   margin: 0;

@@ -1,13 +1,11 @@
 import { type FunctionComponent } from 'preact';
 
 import { type MinitelPost } from '../../interfaces/MinitelPost';
-import { createListId, type PostListId, type SiteId, SITES } from '../../sites';
+import { createListId, type PostListId, SITE_IDS, SITES } from '../../sites';
 import { CodeBar } from '../CodeBar/CodeBar';
 import { Page } from '../Page/Page';
 import { type OpenPost, Posts } from '../Posts/Posts';
 import classes from './Contents.module.css';
-
-const SITE_IDS: SiteId[] = ['reddit', 'hackernews'];
 
 type ContentsProps = {
   isBehind: boolean;

@@ -1,6 +1,6 @@
 import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 
 import { useMinitel } from '../../hooks/useMinitel';
 import { type MinitelPost } from '../../interfaces/MinitelPost';
@@ -20,11 +20,12 @@ export type OpenPost = (
 
 type PostsProps = {
   isBehind: boolean;
-  /** Only shows the first ones. */
+  /** Only shows the first ones. A button shows the other ones of a search. */
   isPreview?: boolean;
   /** Last post opened. */
   lastPost?: MinitelPost;
   list: PostListId;
+  onMissing?: () => void;
   onOpenPost: OpenPost;
 };
 
@@ -33,16 +34,21 @@ export const Posts: FunctionComponent<PostsProps> = ({
   isBehind,
   isPreview = false,
   lastPost,
-  list: { filter, section, site },
+  list: { filter, section, site, words },
+  onMissing,
   onOpenPost,
 }) => {
   const [attempt, setAttempt] = useState(0);
+  const [isWhole, setIsWhole] = useState(!isPreview);
   const lastRef = useRef<HTMLButtonElement>(null);
+  const path = [site, section.toLowerCase(), filter].filter(Boolean).join('/');
   const { data: posts, error } = useMinitel<MinitelPost[]>(
-    [site, section.toLowerCase(), filter].filter(Boolean).join('/'),
+    words ? `${path}?words=${encodeURIComponent(words)}` : path,
     attempt,
   );
   const hasPictures = site === 'reddit';
+  /** The posts found are always shown with their title. */
+  const isBrief = isPreview && !words;
 
   useEffect(() => {
     if (!isBehind) {
@@ -50,51 +56,76 @@ export const Posts: FunctionComponent<PostsProps> = ({
     }
   }, [isBehind]);
 
+  // Before the error is seen
+  useLayoutEffect(() => {
+    if (error === 'missing') {
+      onMissing?.();
+    }
+  }, [error, onMissing]);
+
   if (error) {
-    const name = hasPictures ? section : SITES[site].name;
+    const name = hasPictures && !words ? section : SITES[site].name;
 
     return (
       <LineCut
         onRetry={() => setAttempt(attempt + 1)}
-        reason={
-          error === 'missing'
-            ? `${name} does not exist, or is private.`
-            : `${name} does not answer.`
-        }
+        reason={`${name} does not answer.`}
       />
     );
   }
   if (!posts) {
     return <p className={classes.dialling}>Dialling</p>;
   }
+  if (posts.length === 0) {
+    return <p>No posts found.</p>;
+  }
   const items = posts.map((post, index) => ({ index, post }));
-  const shownItems = isPreview
+  const shownItems = isWhole
     ? items
-        .filter(({ post }) => !hasPictures || post.images.length > 0)
-        .slice(0, PREVIEW_COUNTS[site])
-    : items;
+    : items
+        .filter(
+          ({ post }) => !isBrief || !hasPictures || post.images.length > 0,
+        )
+        .slice(0, PREVIEW_COUNTS[site]);
 
   return (
-    <ul
-      className={cn(hasPictures ? classes.tiles : classes.lines, {
-        [classes.preview]: isPreview,
-      })}
-    >
-      {shownItems.map(({ index, post }) => (
-        <li key={post.id}>
-          <button
-            onClick={() => onOpenPost(posts, index, site)}
-            ref={post === lastPost ? lastRef : undefined}
-            type="button"
-          >
-            {hasPictures ? (
-              <Tile isPreview={isPreview} post={post} />
-            ) : (
-              <Line isPreview={isPreview} post={post} />
-            )}
-          </button>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul
+        className={cn(hasPictures ? classes.tiles : classes.lines, {
+          [classes.preview]: isPreview,
+        })}
+      >
+        {shownItems.map(({ index, post }) => (
+          <li key={post.id}>
+            <button
+              onClick={() => onOpenPost(posts, index, site)}
+              ref={post === lastPost ? lastRef : undefined}
+              type="button"
+            >
+              {hasPictures ? (
+                <Tile isPreview={isBrief} post={post} />
+              ) : (
+                <Line isPreview={isBrief} post={post} />
+              )}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {words && shownItems.length < posts.length && (
+        <button
+          className={classes.all}
+          onClick={({ currentTarget }) => {
+            // The button goes away: the focus stays next to the new posts
+            currentTarget.previousElementSibling
+              ?.querySelector<HTMLElement>('li:last-child button')
+              ?.focus();
+            setIsWhole(true);
+          }}
+          type="button"
+        >
+          All {posts.length} posts
+        </button>
+      )}
+    </>
   );
 };

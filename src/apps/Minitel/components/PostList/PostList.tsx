@@ -15,6 +15,8 @@ type PostListProps = {
   list: PostListId;
   onClose: () => void;
   onDial: (code: string) => void;
+  /** The list does not exist, or is private. */
+  onMissing: () => void;
   onOpenList: (list: PostListId) => void;
   onOpenPost: OpenPost;
 };
@@ -26,6 +28,7 @@ export const PostList: FunctionComponent<PostListProps> = ({
   list,
   onClose,
   onDial,
+  onMissing,
   onOpenList,
   onOpenPost,
 }) => {
@@ -71,6 +74,7 @@ export const PostList: FunctionComponent<PostListProps> = ({
           isBehind={isBehind}
           lastPost={lastPost}
           list={list}
+          onMissing={onMissing}
           onOpenPost={onOpenPost}
         />
       </div>
