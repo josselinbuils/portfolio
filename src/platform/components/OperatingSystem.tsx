@@ -4,8 +4,9 @@ import { useEffect } from 'preact/hooks';
 import '../global.css';
 import { type AppDescriptor } from '../interfaces/AppDescriptor';
 import { windowManager } from '../services/windowManager/windowManager';
-import { getAppDescriptors } from '../utils/getAppDescriptors';
+import { getAppDescriptor } from '../utils/getAppDescriptors';
 import { Desktop } from './Desktop/Desktop';
+import { NotFound } from './NotFound/NotFound';
 import { type WindowComponent } from './Window/WindowComponent';
 
 export type DefaultApp = {
@@ -31,18 +32,13 @@ export const OperatingSystem: FunctionComponent<OperatingSystemProps> = ({
     initialised = true;
   }
 
+  const lazyAppDescriptor = lazyApp && getAppDescriptor(lazyApp);
+
   useEffect(() => {
-    if (lazyApp !== undefined) {
-      const appDescriptors = getAppDescriptors();
-      const appName = lazyApp.toLowerCase();
-
-      if (Object.hasOwn(appDescriptors, appName)) {
-        void windowManager.openApp(appDescriptors[appName], {
-          startMaximized: true,
-        });
-      }
+    if (lazyAppDescriptor) {
+      void windowManager.openApp(lazyAppDescriptor, { startMaximized: true });
     }
-  }, [lazyApp]);
+  }, [lazyAppDescriptor]);
 
-  return <Desktop />;
+  return lazyApp && !lazyAppDescriptor ? <NotFound /> : <Desktop />;
 };

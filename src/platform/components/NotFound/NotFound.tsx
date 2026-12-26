@@ -27,7 +27,7 @@ export const NotFound: FunctionComponent = () => {
       className={cn(classes.notFound, { [classes.complete]: progress >= 100 })}
     >
       <h1>:(</h1>
-      <h2>The website ran into and problem and needs to restart.</h2>
+      <h2>The website ran into a problem and needs to restart.</h2>
       <h2>{progress}% complete</h2>
       <p>Stop code: ERROR_404_NOT_FOUND</p>
     </main>

@@ -33,6 +33,7 @@ export const Task = ({
   ...forwardedProps
 }: TaskProps) => {
   const taskRef = ref as unknown as RefObject<HTMLButtonElement | null>;
+  const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const { hideMenu, isMenuDisplayed, menuElement, showMenu } = useMenu();
   const getTaskMenuDescriptor = () =>
@@ -82,15 +83,27 @@ export const Task = ({
       () => setLoading(true),
       LOADER_APPARITION_DELAY_MS,
     );
-    await run();
-    clearTimeout(displayLoaderTimeout);
-    setLoading(false);
+    setFailed(false);
+
+    try {
+      await run();
+    } catch (error) {
+      console.error(error);
+      setFailed(true);
+    } finally {
+      clearTimeout(displayLoaderTimeout);
+      setLoading(false);
+    }
   }
 
   const tooltip = (
     <>
       <header>{name}</header>
-      <p className={classes.tooltipBody}>{description}</p>
+      <p className={classes.tooltipBody}>
+        {failed
+          ? 'It did not work: try again, or reload the page.'
+          : description}
+      </p>
     </>
   );
 

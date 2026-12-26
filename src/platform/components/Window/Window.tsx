@@ -8,7 +8,7 @@ import { type Size } from '@/platform/interfaces/Size';
 import { TitleBar } from './TitleBar';
 import classes from './Window.module.css';
 
-const BUTTONS_WIDTH = 66;
+const BUTTONS_WIDTH = 86;
 const MIN_USABLE_SIZE = 20;
 const TOOLBAR_HEIGHT = 22;
 
@@ -105,6 +105,7 @@ export class Window extends Component<WindowProps, WindowState> {
       const contentSize = this.getContentSize();
       this.contentRatio = contentSize.width / contentSize.height;
     }
+    this.focus();
   }
 
   override componentDidUpdate(prevProps: WindowProps): void {
@@ -118,6 +119,12 @@ export class Window extends Component<WindowProps, WindowState> {
       if (props.visibleAreaSize !== prevProps.visibleAreaSize) {
         this.setMaxSize();
       }
+    } else if (
+      props.visibleAreaSize !== prevProps.visibleAreaSize &&
+      !state.minimized
+    ) {
+      const { height, width } = this.getSize();
+      this.keepInVisibleArea(width, height);
     }
     if (
       props.maxHeight !== prevProps.maxHeight ||
@@ -137,7 +144,11 @@ export class Window extends Component<WindowProps, WindowState> {
   }
 
   focus(): void {
-    this.windowRef.current?.focus();
+    const windowElement = this.windowRef.current;
+
+    if (!windowElement?.contains(document.activeElement)) {
+      windowElement?.focus();
+    }
   }
 
   hide(): void {
@@ -214,6 +225,7 @@ export class Window extends Component<WindowProps, WindowState> {
         onMouseDown={() => onSelect(id)}
         ref={windowRef}
         style={{ height, left, top, width, zIndex }}
+        tabIndex={-1}
       >
         <TitleBar
           className={titleClassName}
@@ -262,7 +274,15 @@ export class Window extends Component<WindowProps, WindowState> {
           }
         })
         .finished(() => {
+          const { left, top } = this.getPosition();
+
           this.visible = true;
+          // The visible area may have changed since the window was minimized
+          this.setPosition(left, top);
+
+          if (this.props.active) {
+            this.focus();
+          }
         })
         .start();
     }
@@ -508,8 +528,8 @@ export class Window extends Component<WindowProps, WindowState> {
     let height = 0;
 
     if (windowElement !== null) {
-      width = windowElement.clientWidth;
-      height = windowElement.clientHeight;
+      width = windowElement.offsetWidth;
+      height = windowElement.offsetHeight;
     }
     return { height, width };
   }
@@ -524,11 +544,12 @@ export class Window extends Component<WindowProps, WindowState> {
 
     if (visibleAreaSize !== undefined) {
       const { left, top } = this.getPosition();
+      const xMax = Math.max(visibleAreaSize.width - width, 0);
+      const yMax = Math.max(visibleAreaSize.height - height, 0);
 
-      this.setPosition(
-        Math.min(left, Math.max(visibleAreaSize.width - width, 0)),
-        Math.min(top, Math.max(visibleAreaSize.height - height, 0)),
-      );
+      if (left > xMax || top > yMax) {
+        this.setPosition(Math.min(left, xMax), Math.min(top, yMax));
+      }
     }
   }
 

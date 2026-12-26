@@ -35,14 +35,6 @@ export function useToolbar(
   // oxlint-disable-next-line react-hooks/immutability
   toolIds.length = 0;
 
-  useEffect(() => {
-    const toolId = toolIds.at(activeIndex);
-
-    if (toolId !== undefined && Object.hasOwn(toolRefs, toolId)) {
-      toolRefs[toolId].current?.focus();
-    }
-  }, [activeIndex, toolIds, toolRefs]);
-
   // oxlint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (activeIndex >= toolIds.length) {
@@ -53,9 +45,9 @@ export function useToolbar(
   useKeyMap(
     {
       [isHorizontal ? 'ArrowLeft' : 'ArrowUp']: () =>
-        setActiveIndex(activeIndex > 0 ? activeIndex - 1 : toolIds.length - 1),
+        focusTool(activeIndex > 0 ? activeIndex - 1 : toolIds.length - 1),
       [isHorizontal ? 'ArrowRight' : 'ArrowDown']: () =>
-        setActiveIndex(activeIndex < toolIds.length - 1 ? activeIndex + 1 : 0),
+        focusTool(activeIndex < toolIds.length - 1 ? activeIndex + 1 : 0),
     },
     focused,
   );
@@ -84,6 +76,11 @@ export function useToolbar(
     if (!toolIds.includes(toolId)) {
       toolIds.push(toolId);
     }
+  }
+
+  function focusTool(index: number): void {
+    setActiveIndex(index);
+    toolRefs[toolIds[index]].current?.focus();
   }
 
   return {

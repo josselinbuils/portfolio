@@ -5,7 +5,8 @@
   right: 0;
   bottom: 0;
   left: 0;
-  padding: 15rem;
+  overflow: auto;
+  padding: min(15rem, 10vw);
   color: white;
   background: #227fda;
 

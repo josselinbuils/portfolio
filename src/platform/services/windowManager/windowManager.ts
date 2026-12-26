@@ -19,8 +19,12 @@ export const windowManager = {
     if (index === -1) {
       throw new Error('Unable to close window: not found');
     }
-    windowInstances.splice(index, 1);
+    const [{ active }] = windowInstances.splice(index, 1);
     publishWindowInstances();
+
+    if (active) {
+      selectTopWindow();
+    }
   },
 
   getWindowInstances(): WindowInstance[] {
@@ -28,11 +32,15 @@ export const windowManager = {
   },
 
   hideWindow(id: number): void {
-    const componentInstance = getWindowInstance(id).windowRef.current;
+    const { active, windowRef } = getWindowInstance(id);
 
-    if (componentInstance !== null) {
-      componentInstance.hide();
+    if (windowRef.current !== null) {
+      windowRef.current.hide();
       this.unselectWindow(id);
+
+      if (active) {
+        selectTopWindow(id);
+      }
     }
   },
 
@@ -139,4 +147,16 @@ function getWindowInstance(id: number): WindowInstance {
 
 function publishWindowInstances(): void {
   windowManager.windowInstancesSubject.next([...windowInstances]);
+}
+
+/** A window stays visible while it is being hidden. */
+function selectTopWindow(hiddenId?: number): void {
+  const topWindow = windowInstances
+    .filter(({ id }) => id !== hiddenId && windowManager.isWindowVisible(id))
+    .sort((a, b) => b.zIndex - a.zIndex)
+    .at(0);
+
+  if (topWindow !== undefined) {
+    windowManager.selectWindow(topWindow.id);
+  }
 }
