@@ -3,6 +3,7 @@ import {
   type PostImage,
 } from '../../../interfaces/MinitelPost';
 import { formatSince } from '../../utils/formatSince';
+import { getLink } from '../../utils/getLink';
 import {
   type RedditApiImage,
   type RedditApiPost,
@@ -10,6 +11,8 @@ import {
 } from './RedditListing';
 import { toPlainText } from './toPlainText';
 
+/** Where the posts without any link lead: to themselves, or to their media. */
+const REDDIT_SITES = /(?:^|\.)(?:reddit\.com|redd\.it)$/;
 const THUMBNAIL_MIN_WIDTH = 320;
 
 /** Any subreddit can be asked for, so the adult posts are left out. */
@@ -23,6 +26,7 @@ export function formatPosts(
       commentsPath: `reddit/${post.subreddit}/comments/${post.id}`,
       id: post.id,
       images: getImages(post).map(formatImage),
+      link: getOutsideLink(post.url),
       numComments: post.num_comments,
       place: post.subreddit_name_prefixed,
       score: post.score,
@@ -63,4 +67,9 @@ function getImages(post: RedditApiPost): RedditApiImage[] {
 
     return source ? [{ resolutions, source }] : [];
   });
+}
+
+function getOutsideLink(url?: string): MinitelPost['link'] {
+  const link = getLink(url);
+  return link && !REDDIT_SITES.test(link.site) ? link : undefined;
 }

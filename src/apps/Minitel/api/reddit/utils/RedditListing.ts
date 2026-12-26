@@ -29,6 +29,7 @@ export type RedditApiPost = {
   subreddit: string;
   subreddit_name_prefixed: string;
   title: string;
+  url?: string;
 };
 
 export type RedditListing<T> = {

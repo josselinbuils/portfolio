@@ -1,5 +1,6 @@
 import { type MinitelPost } from '../../../interfaces/MinitelPost';
 import { formatSince } from '../../utils/formatSince';
+import { getLink } from '../../utils/getLink';
 import { type HackerNewsItem } from './fetchHackerNews';
 import { htmlToText } from './htmlToText';
 
@@ -22,10 +23,4 @@ export function formatPosts(items: (HackerNewsItem | null)[]): MinitelPost[] {
       title: item.title ?? '',
       url: `https://news.ycombinator.com/item?id=${item.id}`,
     }));
-}
-
-function getLink(url = ''): MinitelPost['link'] {
-  return /^https?:/.test(url) && URL.canParse(url)
-    ? { site: new URL(url).hostname.replace(/^www\./, ''), url }
-    : undefined;
 }

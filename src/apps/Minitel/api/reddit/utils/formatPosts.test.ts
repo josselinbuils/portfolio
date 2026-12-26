@@ -80,6 +80,19 @@ describe('formatPosts', () => {
     expect(post.images.map(({ photoUrl }) => photoUrl)).toEqual(['B', 'A']);
   });
 
+  it.each([
+    ['https://www.lemonde.fr/a?b=c', 'lemonde.fr'],
+    ['https://notreddit.com/a', 'notreddit.com'],
+    ['https://www.reddit.com/r/test/comments/1', undefined],
+    ['https://www.reddit.com/gallery/abc', undefined],
+    ['https://i.redd.it/a.jpg', undefined],
+    ['https://v.redd.it/a', undefined],
+    ['/r/other/comments/2', undefined],
+    ['javascript:alert(1)', undefined],
+  ])('links to the pages outside Reddit only: %s', (url, site) => {
+    expect(format({ url })[0].link?.site).toBe(site);
+  });
+
   it('leaves the adult posts out', () => {
     expect(format({ over_18: true })).toEqual([]);
   });
