@@ -1,34 +1,42 @@
 import cn from 'classnames';
 import { type TargetedEvent } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 
 import { useFrameFocus } from '@/apps/shared/hooks/useFrameFocus';
 import { Window } from '@/platform/components/Window/Window';
 import { type WindowComponent } from '@/platform/components/Window/WindowComponent';
 import { PROD_BASE_URL } from '@/platform/constants';
 import { useEventListener } from '@/platform/hooks/useEventListener';
+import { windowManager } from '@/platform/services/windowManager/windowManager';
 
 import classes from './Blog.module.css';
 
 const Blog: WindowComponent = ({
   active,
+  path,
   windowRef,
   ...injectedWindowProps
 }) => {
   const iframeRef = useFrameFocus(active);
-  const [firstArticle] = useState(
-    () =>
-      /^\/app\/blog#([\w-]+)$/i.exec(location.pathname + location.hash)?.[1],
-  );
+  const [firstArticle] = useState(() => /#([\w-]+)$/.exec(path)?.[1]);
   const [theme, setTheme] = useState(readTheme);
 
   useEventListener('storage', () => setTheme(readTheme()));
 
-  // Closing the window gives its previous address back to the page
-  useEffect(() => {
-    const { href } = location;
-    return () => history.replaceState(null, '', href);
-  }, []);
+  function showArticleInAddress({
+    currentTarget,
+  }: TargetedEvent<HTMLIFrameElement>): void {
+    // No document when the blog has another origin, in development
+    const framePath = currentTarget.contentDocument?.location.pathname;
+
+    if (framePath) {
+      const article = framePath.split('/')[2];
+      windowManager.setPath(
+        injectedWindowProps.id,
+        `/app/Blog${article ? `#${article}` : ''}`,
+      );
+    }
+  }
 
   return (
     <Window
@@ -66,17 +74,5 @@ function readTheme(): string | null {
     return localStorage.getItem('blog-theme');
   } catch {
     return null; // The storage is not available
-  }
-}
-
-function showArticleInAddress({
-  currentTarget,
-}: TargetedEvent<HTMLIFrameElement>): void {
-  // No document when the blog has another origin, in development
-  const path = currentTarget.contentDocument?.location.pathname;
-  const article = path?.split('/')[2];
-
-  if (path && (article || location.hash)) {
-    history.replaceState(null, '', `/app/Blog${article ? `#${article}` : ''}`);
   }
 }

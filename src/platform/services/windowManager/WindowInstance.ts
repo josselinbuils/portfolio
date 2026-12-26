@@ -12,6 +12,7 @@ export type WindowInstance = Partial<InjectedWindowProps> & {
   appDescriptor: AppDescriptor;
   id: number;
   minimizedTopPosition?: number;
+  path: string;
   windowComponent: WindowComponent;
   windowRef: RefObject<Window | null>;
   zIndex: number;

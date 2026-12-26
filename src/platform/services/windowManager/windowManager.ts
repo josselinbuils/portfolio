@@ -1,9 +1,12 @@
 import { Subject } from '@josselinbuils/utils/Subject';
 import { createRef } from 'preact';
 
-import { type WindowProps } from '@/platform/components/Window/Window';
-import { type WindowComponent } from '@/platform/components/Window/WindowComponent';
+import {
+  type InjectedWindowProps,
+  type WindowComponent,
+} from '@/platform/components/Window/WindowComponent';
 import { type AppDescriptor } from '@/platform/interfaces/AppDescriptor';
+import { getAppPath } from '@/platform/utils/getAppPath';
 
 import { type WindowInstance } from './WindowInstance';
 
@@ -53,7 +56,7 @@ export const windowManager = {
     return componentInstance !== null ? componentInstance.visible : false;
   },
 
-  async openApp<T extends Partial<WindowProps>>(
+  async openApp<T extends Partial<InjectedWindowProps>>(
     appDescriptor: AppDescriptor,
     windowProps: Partial<T> = {},
     windowComponent?: WindowComponent,
@@ -63,6 +66,7 @@ export const windowManager = {
     }
 
     const windowInstance: WindowInstance = {
+      path: getAppPath(appDescriptor),
       ...windowProps,
       active: false,
       appDescriptor,
@@ -101,6 +105,11 @@ export const windowManager = {
 
   setMinimizedTopPosition(id: number, topPosition: number): void {
     getWindowInstance(id).minimizedTopPosition = topPosition;
+    publishWindowInstances();
+  },
+
+  setPath(id: number, path: string): void {
+    getWindowInstance(id).path = path;
     publishWindowInstances();
   },
 

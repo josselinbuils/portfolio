@@ -5,6 +5,7 @@ import '../global.css';
 import { type AppDescriptor } from '../interfaces/AppDescriptor';
 import { windowManager } from '../services/windowManager/windowManager';
 import { getAppDescriptor } from '../utils/getAppDescriptors';
+import { getAppPath } from '../utils/getAppPath';
 import { Desktop } from './Desktop/Desktop';
 import { NotFound } from './NotFound/NotFound';
 import { type WindowComponent } from './Window/WindowComponent';
@@ -27,7 +28,7 @@ export const OperatingSystem: FunctionComponent<OperatingSystemProps> = ({
 }) => {
   if (defaultApp !== undefined && !initialised) {
     const { appDescriptor, windowComponent } = defaultApp;
-    void windowManager.openApp(appDescriptor, undefined, windowComponent);
+    void windowManager.openApp(appDescriptor, { path: '/' }, windowComponent);
     // oxlint-disable-next-line react-hooks/globals
     initialised = true;
   }
@@ -36,7 +37,10 @@ export const OperatingSystem: FunctionComponent<OperatingSystemProps> = ({
 
   useEffect(() => {
     if (lazyAppDescriptor) {
-      void windowManager.openApp(lazyAppDescriptor, { startMaximized: true });
+      void windowManager.openApp(lazyAppDescriptor, {
+        path: getAppPath(lazyAppDescriptor) + location.hash,
+        startMaximized: true,
+      });
     }
   }, [lazyAppDescriptor]);
 

@@ -11,6 +11,8 @@ export type InjectedWindowProps = Partial<WindowProps> & {
   onMinimise: (id: number) => void;
   onSelect: (id: number) => void;
   onUnselect: (id: number) => void;
+  /** Address of the page while the window is on top. */
+  path: string;
   visibleAreaSize: Size | undefined;
   windowRef: RefObject<Window | null>;
   zIndex: number;
