@@ -33,7 +33,7 @@
     box-sizing: border-box;
     padding: 0 13rem 0 10.4rem;
 
-    /* Vents of the case */
+    /* Vents of the case: every 8px, a whole number of pixels at all the scales of Windows */
     &::before,
     &::after {
       flex: 1;
@@ -43,7 +43,7 @@
         90deg,
         #8f8268 0 0.2rem,
         #efe6d2 0.2rem 0.3rem,
-        transparent 0.3rem 0.9rem
+        transparent 0.3rem 0.8rem
       );
     }
   }

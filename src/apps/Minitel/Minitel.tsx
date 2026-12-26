@@ -26,7 +26,8 @@ const Minitel: WindowComponent = ({
   const [list, setList] = useState<PostListId>();
   /** Last post opened, among the ones it was in. */
   const [reading, setReading] = useState<Reading>();
-  const [screen, setScreen] = useStoredState('minitel-screen');
+  const [storedScreen, setScreen] = useStoredState('minitel-screen');
+  const screen = storedScreen ?? 'grey';
 
   const { index = 0, posts = [] } = reading ?? {};
   const lastPost = posts.at(index);
@@ -70,7 +71,7 @@ const Minitel: WindowComponent = ({
         <div aria-label="Screen" className={classes.switch} role="group">
           {(['grey', 'color'] as const).map((name) => (
             <button
-              aria-pressed={name === (screen ?? 'color')}
+              aria-pressed={name === screen}
               key={name}
               onClick={() => setScreen(name)}
               // The page keeps the focus
