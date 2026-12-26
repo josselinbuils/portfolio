@@ -7,7 +7,6 @@ const COMMANDS = [
   'chmod',
   'chown',
   'cp',
-  'kill',
   'locate',
   'ls',
   'man',

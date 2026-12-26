@@ -1,4 +1,4 @@
-.command {
+.name {
   display: inline-block;
   width: 11ch;
   margin-top: 0;
@@ -8,7 +8,7 @@
   color: var(--term-secondary);
 }
 
-.help p {
+.definitions p {
   margin: 0 0 0 2ch;
 
   &:first-child {

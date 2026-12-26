@@ -1,5 +1,6 @@
 import { type FunctionComponent } from 'preact';
 
+import { getCode } from '../../helpers/getCode';
 import { type MinitelPost } from '../../interfaces/MinitelPost';
 import { createListId, type PostListId, SITES } from '../../sites';
 import { CodeBar } from '../CodeBar/CodeBar';
@@ -36,7 +37,7 @@ export const PostList: FunctionComponent<PostListProps> = ({
 
   return (
     <Page isBehind={isBehind}>
-      <CodeBar code={site === 'reddit' ? section : site} onDial={onDial}>
+      <CodeBar code={getCode(list)} onDial={onDial}>
         <button onClick={onClose} type="button">
           Back
         </button>

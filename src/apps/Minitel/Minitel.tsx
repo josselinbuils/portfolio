@@ -1,30 +1,39 @@
 import cn from 'classnames';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 
 import { Window } from '@/platform/components/Window/Window';
 import { type WindowComponent } from '@/platform/components/Window/WindowComponent';
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
 import { useStoredState } from '@/platform/hooks/useStoredState';
+import { windowManager } from '@/platform/services/windowManager/windowManager';
+import { getAppPath } from '@/platform/utils/getAppPath';
 
 import { Contents } from './components/Contents/Contents';
 import { Post } from './components/Post/Post';
 import { PostList } from './components/PostList/PostList';
 import { Search } from './components/Search';
 import { findList } from './helpers/findList';
+import { getCode } from './helpers/getCode';
+import { getPathTarget } from './helpers/getPathTarget';
 import { type MinitelPost } from './interfaces/MinitelPost';
 import classes from './Minitel.module.css';
-import { type PostListId, type SearchId, type SiteId, SITES } from './sites';
+import { MinitelDescriptor } from './MinitelDescriptor';
+import { type SiteId, SITES } from './sites';
 
 type Reading = { index: number; posts: MinitelPost[]; site: SiteId };
 
 const Minitel: WindowComponent = ({
   active,
+  path,
   windowRef,
   ...injectedWindowProps
 }) => {
+  const { id } = injectedWindowProps;
   const [isPostOpen, setIsPostOpen] = useState(false);
   /** The contents are shown without any. */
-  const [list, setList] = useState<PostListId | SearchId>();
+  const [list, setList] = useState(() =>
+    findList(getPathTarget(path) || 'minitel'),
+  );
   /** Last post opened, among the ones it was in. */
   const [reading, setReading] = useState<Reading>();
   const [storedScreen, setScreen] = useStoredState('minitel-screen');
@@ -42,6 +51,13 @@ const Minitel: WindowComponent = ({
       setIsPostOpen(true);
     },
   };
+
+  useEffect(() => {
+    windowManager.setPath(
+      id,
+      getAppPath(MinitelDescriptor, list && getCode(list)),
+    );
+  }, [id, list]);
 
   useKeyMap(
     {

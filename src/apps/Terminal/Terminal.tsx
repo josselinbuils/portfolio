@@ -19,8 +19,10 @@ const executors: Record<string, () => Promise<AsyncExecutor | Executor>> = {
   about: () => Promise.resolve(About),
   bm: async () =>
     (await import('./executors/BuildManager/BuildManager')).BuildManager,
-  help: async () => (await import('./executors/Help/Help')).Help,
+  help: async () => (await import('./executors/Help')).Help,
+  kill: async () => (await import('./executors/Kill')).Kill,
   open: async () => (await import('./executors/Open')).Open,
+  ps: async () => (await import('./executors/Ps')).Ps,
 };
 
 const initialExecutions: Execution[] = [

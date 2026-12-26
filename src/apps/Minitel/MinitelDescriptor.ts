@@ -16,6 +16,7 @@ const faMinitel = {
 } as unknown as IconDefinition;
 
 export const MinitelDescriptor: AppDescriptor = {
+  acceptsTarget: true,
   description: 'Reddit and Hacker News reader.',
   factory: () => import('./Minitel'),
   icon: faMinitel,
