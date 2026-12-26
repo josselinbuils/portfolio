@@ -1,3 +1,10 @@
+import {
+  commit,
+  createHistory,
+  type History,
+  redo,
+  undo,
+} from '@/apps/shared/utils/history';
 import { createGUID } from '@/platform/utils/createGUID';
 import { download } from '@/platform/utils/download';
 
@@ -17,13 +24,6 @@ import {
 import { type MeasuredItem } from '../types/Measure';
 import { type Selection } from '../types/Selection';
 import { applyDraft, getBodyName, isVisible } from '../utils/features';
-import {
-  commit,
-  createHistory,
-  type History,
-  redo,
-  undo,
-} from '../utils/history';
 import { roundCorner } from '../utils/roundCorner';
 import { saveDocument } from '../utils/savedDocument';
 import {
@@ -333,20 +333,17 @@ export async function exportDocument(
   setState({ isBusy: true });
 
   try {
-    const url = URL.createObjectURL(
-      await kernelClient.exportFile(
-        format,
-        Object.fromEntries(
-          bodies.map(({ id }) => [id, getBodyName(features, id)]),
-        ),
+    const file = await kernelClient.exportFile(
+      format,
+      Object.fromEntries(
+        bodies.map(({ id }) => [id, getBodyName(features, id)]),
       ),
     );
     const name = bodies
       .map(({ id }) => getBodyName(features, id).replace(FILE_EXTENSION, ''))
       .join(' + ')
       .slice(0, MAX_FILE_NAME_LENGTH);
-    download(`${name}.${format}`, url);
-    URL.revokeObjectURL(url);
+    download(`${name}.${format}`, file);
   } catch (error) {
     showError(error);
   }

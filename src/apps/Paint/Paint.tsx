@@ -9,6 +9,7 @@ import { useEventListener } from '@/platform/hooks/useEventListener';
 import { useFileDrop } from '@/platform/hooks/useFileDrop';
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
 import { download } from '@/platform/utils/download';
+import { isTyping } from '@/platform/utils/isTyping';
 import { throttle } from '@/platform/utils/throttle';
 
 import { BrushCursor } from './components/BrushCursor/BrushCursor';
@@ -25,7 +26,6 @@ import {
 } from './constants';
 import { getUndoMax } from './helpers/getUndoMax';
 import { isBlank } from './helpers/isBlank';
-import { isTyping } from './helpers/isTyping';
 import { loadImage } from './helpers/loadImage';
 import { boundView, type View, zoomView } from './helpers/view';
 import { useStoredImage } from './hooks/useStoredImage';
@@ -387,12 +387,9 @@ export const Paint: WindowComponent = ({
       return;
     }
     mainRef.current.toBlob((blob) => {
-      if (!blob) {
-        return;
+      if (blob) {
+        download('image.png', blob);
       }
-      const url = URL.createObjectURL(blob);
-      download('image.png', url);
-      URL.revokeObjectURL(url);
     });
   }
 

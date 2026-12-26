@@ -1,5 +1,7 @@
 import { create } from 'zustand/react';
 
+import { createHistory, type History } from '@/apps/shared/utils/history';
+
 import {
   type BasePlane,
   type FaceRef,
@@ -11,7 +13,6 @@ import {
 import { type Measure, type MeasuredItem } from '../types/Measure';
 import { type Model } from '../types/Model';
 import { type Selection } from '../types/Selection';
-import { createHistory, type History } from '../utils/history';
 import { loadDocument, type SavedDocument } from '../utils/savedDocument';
 import { type ConstraintType } from '../utils/sketchConstraints';
 import { SAMPLE_FEATURES } from './sampleFeatures';

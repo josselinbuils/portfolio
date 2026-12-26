@@ -6,6 +6,7 @@ describe('isTyping', () => {
   it.each([
     ['INPUT', 'number', true],
     ['INPUT', 'range', false],
+    ['SELECT', 'select-one', true],
     ['TEXTAREA', 'textarea', true],
     ['DIALOG', undefined, false],
   ])(
