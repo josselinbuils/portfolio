@@ -5,6 +5,8 @@ const STORAGE_KEY = 'cad-editor-document';
 const VERSION = 1;
 
 export type SavedDocument = {
+  /** Sketch being edited. */
+  draft?: Feature;
   features: Feature[];
   /** Bodies and sketches whose visibility is not the default one. */
   toggledIds: string[];
@@ -20,7 +22,7 @@ export function loadDocument(): SavedDocument | undefined {
 
 /** Returns undefined when the content does not come from this version of the app. */
 export function parseDocument(json: string): SavedDocument | undefined {
-  const { features, toggledIds, version } = JSON.parse(json) as Partial<
+  const { draft, features, toggledIds, version } = JSON.parse(json) as Partial<
     SavedDocument & { version: number }
   >;
 
@@ -30,7 +32,11 @@ export function parseDocument(json: string): SavedDocument | undefined {
     Array.isArray(toggledIds) &&
     features.every(({ type }) => Object.hasOwn(FEATURE_LABELS, type))
   ) {
-    return { features, toggledIds };
+    return {
+      draft: draft?.type === 'sketch' ? draft : undefined,
+      features,
+      toggledIds,
+    };
   }
 }
 

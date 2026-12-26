@@ -6,6 +6,7 @@ import { parseDocument, serialiseDocument } from './savedDocument';
 describe('savedDocument', () => {
   it('restores what was serialised', () => {
     const savedDocument = {
+      draft: SAMPLE_FEATURES[0],
       features: SAMPLE_FEATURES,
       toggledIds: [SAMPLE_FEATURES[0].id],
     };

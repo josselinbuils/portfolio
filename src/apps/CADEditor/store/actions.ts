@@ -82,16 +82,19 @@ useCADStore.subscribe((state, previousState) => {
   ) {
     void rebuild();
   }
-  if (
+  const hasDocumentChanged =
     state.history !== previousState.history ||
-    state.toggledIds !== previousState.toggledIds
+    state.toggledIds !== previousState.toggledIds;
+
+  if (
+    hasDocumentChanged ||
+    getEditedSketch(state) !== getEditedSketch(previousState)
   ) {
     save();
-
-    // What was measured may have changed
-    if (state.measurement) {
-      setState({ measurement: { items: [] } });
-    }
+  }
+  // What was measured may have changed
+  if (hasDocumentChanged && state.measurement) {
+    setState({ measurement: { items: [] } });
   }
 });
 
@@ -182,30 +185,31 @@ export function addShape(shape: SketchShape, clicks: Point2[]): void {
   });
 }
 
+/** Undoing brings a sketch back. */
 export function cancelDraft(): void {
-  setState(IDLE);
+  const { history } = getState();
+  const feature = getFinishedDraft();
+
+  setState({
+    ...IDLE,
+    ...(feature?.type === 'sketch' && {
+      history: commit(
+        commit(history, applyDraft(history.present, feature)),
+        history.present,
+      ),
+    }),
+  });
 }
 
 export function confirmDraft(): void {
   const { draft, history } = getState();
+  const feature = getFinishedDraft();
 
   if (!draft) {
     return;
   }
-  const feature =
-    draft.present.type === 'sketch'
-      ? { ...draft.present, ...removeUnusedSources(draft.present) }
-      : draft.present;
-  // Nothing to undo when nothing changed, and what was undone can be done again
-  const isUseless =
-    history.present.includes(draft.present) ||
-    (feature.type === 'sketch' && feature.shapes.length === 0) ||
-    ('edges' in feature && feature.edges.length === 0) ||
-    (feature.type === 'revolve' && feature.axis === undefined) ||
-    (feature.type === 'assemble' && !(feature.from && feature.to));
-
-  if (isUseless) {
-    cancelDraft();
+  if (!feature) {
+    setState(IDLE);
     return;
   }
   setState({
@@ -259,6 +263,7 @@ export function deleteSelected(): void {
 }
 
 export function editFeature(featureId: string): void {
+  confirmDraft();
   const feature = getState().history.present.find(({ id }) => id === featureId);
 
   // There is nothing to change in an imported file
@@ -370,6 +375,7 @@ export function importDocument(file: File): void {
 
 /** Undoing goes back to the previous document. */
 export function openDocument(features: Feature[]): void {
+  confirmDraft();
   setState({
     ...IDLE,
     history: commit(getState().history, features),
@@ -783,6 +789,34 @@ function followBodies(): void {
   }
 }
 
+function getEditedSketch({
+  draft,
+}: ReturnType<typeof getState>): FeatureOf<'sketch'> | undefined {
+  return draft?.present.type === 'sketch' ? draft.present : undefined;
+}
+
+/** Undefined when there is nothing worth adding to the document. */
+function getFinishedDraft(): Feature | undefined {
+  const { draft, history } = getState();
+
+  if (!draft) {
+    return;
+  }
+  const feature =
+    draft.present.type === 'sketch'
+      ? { ...draft.present, ...removeUnusedSources(draft.present) }
+      : draft.present;
+  // Nothing to undo when nothing changed, and what was undone can be done again
+  const isUseless =
+    history.present.includes(draft.present) ||
+    (feature.type === 'sketch' && feature.shapes.length === 0) ||
+    ('edges' in feature && feature.edges.length === 0) ||
+    (feature.type === 'revolve' && feature.axis === undefined) ||
+    (feature.type === 'assemble' && !(feature.from && feature.to));
+
+  return isUseless ? undefined : feature;
+}
+
 /** Later features are left out while a sketch is edited, as they may hide it. */
 function getTimeline(): Feature[] {
   const { draft, history } = getState();
@@ -836,10 +870,14 @@ function moveInHistory(move: <T>(history: History<T>) => History<T>): void {
 }
 
 function save(): void {
-  const { history, toggledIds } = getState();
+  const state = getState();
 
   try {
-    saveDocument({ features: history.present, toggledIds });
+    saveDocument({
+      draft: getEditedSketch(state),
+      features: state.history.present,
+      toggledIds: state.toggledIds,
+    });
   } catch {
     setState({
       message:

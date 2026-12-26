@@ -10,7 +10,7 @@ import { type Measure, type MeasuredItem } from '../types/Measure';
 import { type Model } from '../types/Model';
 import { type Selection } from '../types/Selection';
 import { createHistory, type History } from '../utils/history';
-import { loadDocument } from '../utils/savedDocument';
+import { loadDocument, type SavedDocument } from '../utils/savedDocument';
 import { type ConstraintType } from '../utils/sketchConstraints';
 import { SAMPLE_FEATURES } from './sampleFeatures';
 
@@ -44,12 +44,13 @@ type CADState = {
   toggledIds: string[];
 };
 
-const savedDocument = loadDocument() ?? {
+const savedDocument: SavedDocument = loadDocument() ?? {
   features: SAMPLE_FEATURES,
   toggledIds: [],
 };
 
 export const useCADStore = create<CADState>(() => ({
+  draft: savedDocument.draft && createHistory(savedDocument.draft),
   history: createHistory(savedDocument.features),
   isBusy: false,
   isPickingPlane: false,
