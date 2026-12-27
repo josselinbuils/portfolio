@@ -239,10 +239,11 @@ export const Viewer: FunctionComponent = () => {
       return;
     }
     const { clientHeight, clientWidth } = scroller;
+    /** Not 0 when some pages are wider than the window. */
+    const middleLeft = (layout.width - clientWidth) / 2;
 
     if (!shown) {
-      // Some pages can be wider than the first one
-      scroller.scrollLeft = (layout.width - clientWidth) / 2;
+      scroller.scrollLeft = middleLeft;
       applyScrollRequest();
     } else if (shown.layout !== layout) {
       const anchor = anchorRef.current ?? {
@@ -263,7 +264,9 @@ export const Viewer: FunctionComponent = () => {
       const y = shown.top + anchor.y - oldBox.y;
 
       scroller.scrollLeft =
-        box.x + (shown.left + anchor.x - oldBox.x) * zoom - anchor.x;
+        box.width <= clientWidth
+          ? middleLeft
+          : box.x + (shown.left + anchor.x - oldBox.x) * zoom - anchor.x;
       // The space above the page keeps its height
       scroller.scrollTop = box.y + (y < 0 ? y : y * zoom) - anchor.y;
     }
