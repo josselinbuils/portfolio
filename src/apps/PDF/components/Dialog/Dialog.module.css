@@ -18,6 +18,16 @@
   }
 }
 
+.sheet {
+  @media (max-width: 600px) {
+    width: 100%;
+    max-width: none;
+    margin-bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-radius: 1.4rem 1.4rem 0 0;
+  }
+}
+
 .content {
   display: flex;
   overflow-y: auto;

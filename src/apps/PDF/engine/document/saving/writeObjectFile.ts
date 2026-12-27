@@ -7,16 +7,27 @@ import { type PDFValue, writePDFValue } from './parsePDFValue';
 const GROUP_SIZE = 200;
 const ENTRY_SIZE = 7;
 
+export async function deflate(
+  data: Uint8Array,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const stream = new Blob([data as Uint8Array<ArrayBuffer>])
+    .stream()
+    .pipeThrough(new CompressionStream('deflate'));
+
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
 /**
  * Writes the objects that are still used. With `isCompact`, those that are not
  * streams are compressed together, which needs PDF 1.5 and cannot be done with
- * the texts of an encrypted file.
+ * the texts of an encrypted file. Another trailer writes only what it leads to.
  */
 export async function writeObjectFile(
   file: ObjectFile,
   isCompact: boolean,
+  trailer = file.trailer,
 ): Promise<Uint8Array<ArrayBuffer>> {
-  const { header, trailer } = file;
+  const { header } = file;
   const numbers = [...getUsedNumbers(file, [trailer])].sort((a, b) => a - b);
   const parts = [header];
   const offsets = new Map<number, number>();
@@ -112,16 +123,6 @@ export async function writeObjectFile(
   write(fromLatin1(`startxref\r\n${tablePosition}\r\n%%EOF\r\n`));
 
   return new Uint8Array(await new Blob(parts as BlobPart[]).arrayBuffer());
-}
-
-async function deflate(
-  data: Uint8Array<ArrayBuffer>,
-): Promise<Uint8Array<ArrayBuffer>> {
-  const stream = new Blob([data])
-    .stream()
-    .pipeThrough(new CompressionStream('deflate'));
-
-  return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
 /** Lines of kind, position and index, as differences with the line above. */

@@ -7,6 +7,7 @@ import { usePDFApp } from '../../../../../store/PDFApp';
 import { type Box } from '../../../../../types/Geometry';
 import { type PageInfo } from '../../../../../types/Page';
 import { keepLatest } from '../../../../../utils/keepLatest';
+import { showPicture } from '../../../../../utils/showPicture';
 import { getPixelScale } from '../helpers/getPixelScale';
 import classes from '../Page.module.css';
 
@@ -46,14 +47,7 @@ export const PageCanvas: FunctionComponent<PageCanvasProps> = ({
       ref: MutableRefObject<HTMLCanvasElement | null>,
       ...args: Parameters<typeof engine.drawPage>
     ): Promise<void> {
-      const { height, pixels, width } = await engine.drawPage(...args);
-      const canvas = ref.current;
-
-      if (canvas) {
-        canvas.height = height;
-        canvas.width = width;
-        canvas.getContext('bitmaprenderer')?.transferFromImageBitmap(pixels);
-      }
+      showPicture(ref.current, await engine.drawPage(...args));
     }
 
     drawRef.current = keepLatest(async (newPage, newScale, area) => {

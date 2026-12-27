@@ -11,6 +11,14 @@ const APPEARANCE_KEYS = ['AP', 'DR', 'MK'];
 /** What a copy has of its own. */
 const OWN_KEYS = ['Annots', 'B', 'Parent'];
 
+export function isSameData(a?: Uint8Array, b?: Uint8Array): boolean {
+  return (
+    a === b ||
+    (a?.length === b?.length &&
+      !!a?.every((byte, index) => byte === b?.[index]))
+  );
+}
+
 /**
  * PDFium copies the fonts and the pictures of a page with it, and what its
  * annotations look like: what is still the same becomes the one of the original.
@@ -119,12 +127,4 @@ function createComparison(
   };
 
   return isSame;
-}
-
-function isSameData(a?: Uint8Array, b?: Uint8Array): boolean {
-  return (
-    a === b ||
-    (a?.length === b?.length &&
-      !!a?.every((byte, index) => byte === b?.[index]))
-  );
 }

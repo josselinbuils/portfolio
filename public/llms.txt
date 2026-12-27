@@ -23,7 +23,8 @@ Each app opens on its own URL, `https://josselinbuils.dev/app/<name>`. They need
   notes, printing and several sheets, which keeps in the files what it cannot show
 - [PDF](https://josselinbuils.dev/app/PDF): a PDF editor that runs in the browser, without sending the
   files anywhere: it changes the text and the pictures of the pages, highlights, draws, signs, creates and fills in
-  forms, recognizes the text of the scans, redacts for good, and moves, turns, merges and extracts pages
+  forms, recognizes the text of the scans, redacts for good, moves, turns, merges and extracts pages, and makes
+  lighter copies
 - [Code](https://josselinbuils.dev/app/Code): a collaborative code editor with TypeScript type info,
   Prettier formatting, a console, and two games, Tic Tac Toe and Battleship, where the code of the visitor plays the
   computer on several levels, one move at a time or at full speed

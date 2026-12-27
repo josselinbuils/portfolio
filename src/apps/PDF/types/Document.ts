@@ -1,4 +1,30 @@
+import { type Box } from './Geometry';
 import { type PageId, type PageInfo } from './Page';
+
+/** A lighter copy of the document. */
+export type CompressedFile = Pick<SaveResult, 'differentPages' | 'file'> & {
+  /** Of the picture that has lost the most, if there is one. */
+  place?: { box: Box; pageId: PageId };
+};
+
+/** What the document has that can be made lighter, or taken out. */
+export type CompressionExtras = {
+  hasAttachments: boolean;
+  hasMetadata: boolean;
+  hasPictures: boolean;
+};
+
+export type CompressionSettings = {
+  areAttachmentsRemoved: boolean;
+  /** Of the pictures, at the largest size at which they are shown. */
+  dpi: number;
+  isMetadataRemoved: boolean;
+  /** Of the pictures, from 0 to 1. */
+  quality: number;
+};
+
+/** Part of the pictures that are done, once it is known, then the file. */
+export type CompressionStep = { progress?: number; result?: CompressedFile };
 
 export type DocumentInfo = {
   hasForm: boolean;

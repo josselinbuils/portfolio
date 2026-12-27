@@ -1,5 +1,6 @@
 import {
   exportPage,
+  openCompression,
   openPickedFile,
   openSample,
   print,
@@ -48,6 +49,7 @@ export function getMoreItems(
       label: 'Save as…',
       onClick: () => void saveAs(app),
     },
+    { label: 'Compress…', onClick: () => void openCompression(app) },
     {
       label: 'Export the page as PNG',
       onClick: () => void exportPage(app),

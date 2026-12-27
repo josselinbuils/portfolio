@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { attempt } from '../../../../store/messages';
 import { usePDFApp } from '../../../../store/PDFApp';
 import { type PageInfo } from '../../../../types/Page';
+import { showPicture } from '../../../../utils/showPicture';
 
 export type ThumbnailProps = {
   page: PageInfo;
@@ -30,15 +31,7 @@ export const Thumbnail: FunctionComponent<ThumbnailProps> = ({
           const picture = await app
             .withSignal(controller.signal)
             .drawThumbnail(id, width * devicePixelRatio);
-          const canvas = canvasRef.current;
-
-          if (canvas) {
-            canvas.height = picture.height;
-            canvas.width = picture.width;
-            canvas
-              .getContext('bitmaprenderer')
-              ?.transferFromImageBitmap(picture.pixels);
-          }
+          showPicture(canvasRef.current, picture);
         }),
       QUIET_MS,
     );

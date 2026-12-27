@@ -5,6 +5,9 @@ import {
   type NewAnnotation,
 } from '../../types/Annotation';
 import {
+  type CompressionExtras,
+  type CompressionSettings,
+  type CompressionStep,
   type OpenResult,
   type Permissions,
   type SaveResult,
@@ -20,13 +23,14 @@ import {
 } from '../../types/FormField';
 import { type Point } from '../../types/Geometry';
 import { type OutlineItem, type PageLink } from '../../types/Outline';
-import { type PageId } from '../../types/Page';
+import { type PageId, type PagePicture } from '../../types/Page';
 import { checkPermission } from '../core/checkPermission';
 import { type Engine } from '../core/Engine';
 import { addAnnotation } from './annotations/addAnnotation';
 import { changeAnnotation } from './annotations/changeAnnotation';
 import { deleteAnnotations } from './annotations/deleteAnnotations';
 import { readAnnotations } from './annotations/readAnnotations';
+import { getCompression } from './compression/getCompression';
 import { exportPage } from './exportPage';
 import { addField } from './forms/addField';
 import { changeField } from './forms/changeField';
@@ -69,9 +73,15 @@ export type DocumentMethods = {
     stepId?: StepId,
   ) => Promise<void>;
 
+  /** To call again with the same settings until it gives the lighter copy. The document stays as it is. */
+  compress: (settings: CompressionSettings) => Promise<CompressionStep>;
+
   deleteAnnotations: (pageId: PageId, annotationIds: AnnotationId[]) => void;
 
   deleteFields: (pageId: PageId, widgetIds: WidgetId[]) => void;
+
+  /** As it is in the last copy that `compress` gave. `scale` is in pixels per point. */
+  drawCompressedPage: (pageId: PageId, scale: number) => Promise<PagePicture>;
 
   /** Gives the copies, that are at this distance. */
   duplicateFields: (
@@ -92,8 +102,13 @@ export type DocumentMethods = {
   /** The ones of the page, or of the whole document, without the links and the form fields. */
   getAnnotations: (pageId?: PageId) => Annotation[];
 
+  getCompressionExtras: () => CompressionExtras;
+
   /** In the order of the tab key. */
   getFields: (pageId: PageId) => FormField[];
+
+  /** The document as it is on screen, with its password, to compress it in an engine of its own. */
+  getFileToCompress: () => Promise<SaveResult & { password?: string }>;
 
   /** The names of the groups of choice buttons. */
   getGroups: () => string[];
@@ -163,8 +178,11 @@ export function createDocumentMethods(engine: Engine): DocumentMethods {
     addField: withPermission('canEdit', addField),
     changeAnnotation: withPermission('canAnnotate', changeAnnotation),
     changeField: withPermission('canEdit', changeField),
+    compress: async (settings) => getCompression(engine).run(settings),
     deleteAnnotations: withPermission('canAnnotate', deleteAnnotations),
     deleteFields: withPermission('canEdit', deleteFields),
+    drawCompressedPage: async (pageId, scale) =>
+      getCompression(engine).drawPage(pageId, scale),
     duplicateFields: withPermission('canEdit', duplicateFields),
     duplicatePages: withPermission('canAssemble', duplicatePages),
     exportPage: withPermission('canCopy', exportPage),
@@ -173,7 +191,12 @@ export function createDocumentMethods(engine: Engine): DocumentMethods {
       (pageId === undefined ? engine.document.pageIds : [pageId]).flatMap(
         (id) => readAnnotations(engine, id),
       ),
+    getCompressionExtras: () => getCompression(engine).extras,
     getFields: (pageId) => readFields(engine, pageId),
+    getFileToCompress: withPermission('canEdit', async () => ({
+      ...(await saveFile(engine)),
+      password: engine.document.password,
+    })),
     getGroups: () =>
       readForm(engine)
         .filter(({ type, widgets }) => type === 'radio' && widgets.length > 0)

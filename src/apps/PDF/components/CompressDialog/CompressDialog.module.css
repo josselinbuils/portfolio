@@ -1,0 +1,87 @@
+.compress {
+  display: grid;
+  width: 52rem;
+  max-width: 100%;
+  gap: var(--spacing-12);
+  grid-template-columns: minmax(0, 1fr);
+
+  @media (max-width: 600px) {
+    width: 100%;
+  }
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  h2 {
+    font-size: 1.6rem;
+    margin: 0;
+  }
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-height: 3rem;
+  gap: var(--spacing-8) var(--spacing-12);
+
+  @media (pointer: coarse) {
+    --select-height: 4rem;
+  }
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+
+    @media (pointer: coarse) {
+      min-height: 4rem;
+    }
+  }
+
+  input[type='radio'] {
+    margin: 0;
+  }
+}
+
+.name {
+  width: 6rem;
+  color: var(--pdf-text-muted);
+}
+
+.quality {
+  input {
+    width: 11rem;
+    margin: 0 0.4rem;
+
+    accent-color: var(--pdf-accent);
+  }
+
+  output {
+    width: 3.2rem;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.sizes {
+  flex: 1;
+  font-variant-numeric: tabular-nums;
+
+  progress {
+    width: 12rem;
+    vertical-align: middle;
+
+    accent-color: var(--pdf-accent);
+  }
+}
+
+.note {
+  color: var(--pdf-text-muted);
+}
+
+.error {
+  color: var(--pdf-danger);
+}

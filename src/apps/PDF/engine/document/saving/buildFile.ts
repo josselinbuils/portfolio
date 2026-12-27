@@ -1,5 +1,7 @@
 import { type PageId } from '../../../types/Page';
 import { type Engine } from '../../core/Engine';
+import { type DocumentHandle } from '../../core/handles';
+import { type Pdfium } from '../../core/loadPdfium';
 import { getPendingChanges } from '../getPendingChanges';
 import { changeFile, removeUsageRights } from './changeFile';
 import { cleanTexts } from './cleanTexts';
@@ -13,9 +15,10 @@ import { writeObjectFile } from './writeObjectFile';
 
 /** What was deleted is not in the file any more. */
 const FLAG_FULL = 1 << 1;
-const FLAG_READABLE = 1 << 2;
+/** Without the password. */
+export const FLAG_READABLE = 1 << 2;
 const FLAG_SUBSET_NEW_FONTS = 1 << 3;
-const COMPACT_VERSION = 15;
+export const COMPACT_VERSION = 15;
 
 type BuiltFile = {
   bytes: Uint8Array<ArrayBuffer>;
@@ -92,7 +95,7 @@ export async function buildFile(
 }
 
 /** 14 for PDF 1.4. */
-function getVersion({ document, pdfium }: Engine): number {
+export function getVersion({ document, pdfium }: Engine): number {
   return pdfium.withMemory((allocator) => {
     const version = allocator.empty(4);
     pdfium.FPDF_GetFileVersion(document.handle, version);
@@ -100,24 +103,14 @@ function getVersion({ document, pdfium }: Engine): number {
   });
 }
 
-/** PDFium writes the objects one by one, without compressing them together. */
-function writeWhole(
-  { document, pdfium }: Engine,
-  extraFlag = 0,
+export function writeDocument(
+  pdfium: Pdfium,
+  handle: DocumentHandle,
+  flags = FLAG_FULL,
 ): Uint8Array<ArrayBuffer> {
-  // PDFium takes the fonts of the added pages for new ones, and loses letters of them
-  const flags =
-    getPendingChanges(document).addedPages.size > 0
-      ? FLAG_FULL
-      : FLAG_FULL | FLAG_SUBSET_NEW_FONTS;
-
   return pdfium.withMemory((allocator) => {
     const size = allocator.empty(4);
-    const buffer = pdfium.EPDF_SaveDocumentToOwnedBuffer(
-      document.handle,
-      flags | extraFlag,
-      size,
-    );
+    const buffer = pdfium.EPDF_SaveDocumentToOwnedBuffer(handle, flags, size);
 
     if (!buffer) {
       throw new Error('This file could not be written.');
@@ -128,4 +121,18 @@ function writeWhole(
       pdfium.EPDF_FreeBuffer(buffer);
     }
   });
+}
+
+/** PDFium writes the objects one by one, without compressing them together. */
+export function writeWhole(
+  { document, pdfium }: Engine,
+  extraFlag = 0,
+): Uint8Array<ArrayBuffer> {
+  // PDFium takes the fonts of the added pages for new ones, and loses letters of them
+  const flags =
+    getPendingChanges(document).addedPages.size > 0
+      ? FLAG_FULL
+      : FLAG_FULL | FLAG_SUBSET_NEW_FONTS;
+
+  return writeDocument(pdfium, document.handle, flags | extraFlag);
 }

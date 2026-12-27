@@ -80,10 +80,11 @@ export class ObjectFile {
     ).value as PDFDictionary;
   }
 
-  add(value: PDFValue): PDFReference {
+  /** With data, the value is the dictionary of a stream. */
+  add(value: PDFValue, data?: Uint8Array): PDFReference {
     const number = this.nextNumber++;
 
-    this.values.set(number, value);
+    this.set(number, value, data);
     return new PDFReference(number);
   }
 
@@ -139,6 +140,16 @@ export class ObjectFile {
       value instanceof PDFReference ? this.get(value.number) : value;
 
     return resolvedValue === 'null' ? undefined : resolvedValue;
+  }
+
+  /** With data, the value is the dictionary of a stream. */
+  set(number: number, value: PDFValue, data?: Uint8Array): void {
+    this.values.set(number, value);
+
+    if (data) {
+      (value as PDFDictionary).set('Length', String(data.length));
+      this.streams.set(number, data);
+    }
   }
 
   private isStream({ end }: Range): boolean {

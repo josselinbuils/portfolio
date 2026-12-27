@@ -3,6 +3,7 @@ import { type Engine } from '../../core/Engine';
 import { FileSource } from '../../core/FileSource';
 import { LoadedPage } from '../../core/LoadedPage';
 import { loadFile } from '../../core/loadFile';
+import { type PDFDocument } from '../../core/PDFDocument';
 import { getPendingChanges } from '../getPendingChanges';
 import { isPageDifferent } from '../isPageDifferent';
 
@@ -16,6 +17,8 @@ export function getDifferentPages(
   { document, pdfium }: Engine,
   bytes: Uint8Array,
   pageIds: PageId[],
+  changedPages = getChangedPages(document),
+  isDifferent = isPageDifferent,
 ): PageId[] {
   const file = loadFile(pdfium, new FileSource(bytes), document.password);
 
@@ -23,12 +26,6 @@ export function getDifferentPages(
     if (!file || pdfium.FPDF_GetPageCount(file.handle) !== pageIds.length) {
       throw new Error('This document could not be written in a file.');
     }
-    const { addedPages } = getPendingChanges(document);
-    const changedPages = new Set(
-      document.state.pages
-        .filter(({ id, version }) => version > 0 || addedPages.has(id))
-        .map(({ id }) => id),
-    );
     const endTime = performance.now() + MAX_DURATION_MS;
 
     return pageIds
@@ -43,7 +40,7 @@ export function getDifferentPages(
 
         try {
           return document.visitPage(id, (shownPage) =>
-            isPageDifferent(pdfium, shownPage, page),
+            isDifferent(pdfium, shownPage, page),
           );
         } finally {
           page.close();
@@ -52,4 +49,14 @@ export function getDifferentPages(
   } finally {
     file?.close();
   }
+}
+
+function getChangedPages(document: PDFDocument): Set<PageId> {
+  const { addedPages } = getPendingChanges(document);
+
+  return new Set(
+    document.state.pages
+      .filter(({ id, version }) => version > 0 || addedPages.has(id))
+      .map(({ id }) => id),
+  );
 }

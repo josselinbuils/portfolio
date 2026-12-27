@@ -123,7 +123,7 @@ export function createCoreMethods(engine: Engine) {
   };
 }
 
-async function toImageBitmap({
+export async function toImageBitmap({
   pixels,
   ...picture
 }: PagePicture<Uint8ClampedArray<ArrayBuffer>>): Promise<PagePicture> {

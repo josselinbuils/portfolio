@@ -33,6 +33,9 @@ import { turnRedactions } from './helpers/turnRedactions';
 import { type TypingHistory } from './helpers/TypingHistory';
 import { ask } from './messages';
 
+/** The file to compress, with the changes that are not saved. */
+export type CompressionSource = { file: Blob; password?: string };
+
 export type Confirmation = {
   /** The last one is the main one. */
   answers: string[];
@@ -98,6 +101,8 @@ export type PDFApp = Omit<EngineClient, 'stop'> &
 export type PDFState = DocumentState & {
   /** In pixels, what the sheet of a phone covers of the pages. */
   bottomInset: number;
+  /** Set while the dialog that compresses is open. */
+  compression?: CompressionSource;
   confirmation?: Confirmation;
   /** Of the pages that are on screen. */
   contents: Record<PageId, PageContent | undefined>;

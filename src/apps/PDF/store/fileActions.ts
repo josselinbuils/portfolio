@@ -85,6 +85,32 @@ export async function extractPages(
   });
 }
 
+export function getPageNumbers(
+  pages: PDFState['pages'],
+  pageIds: PageId[],
+): string {
+  const numbers = pages.flatMap(({ id }, index) =>
+    pageIds.includes(id) ? [index + 1] : [],
+  );
+  return `${numbers.length > 1 ? 'pages' : 'page'} ${numbers.join(', ')}`;
+}
+
+/** Opens the dialog that makes a lighter copy of what is on screen, saved or not. */
+export async function openCompression(app: PDFApp): Promise<void> {
+  await attempt(app, async () => {
+    checkPermission(app, 'canEdit');
+    await finishTyping(app);
+
+    if (await settleRedactions(app, 'compress')) {
+      const source = await app.engine.getFileToCompress();
+
+      if (await confirmFile(app, source, 'Compress anyway')) {
+        app.setState({ compression: source });
+      }
+    }
+  });
+}
+
 export async function openFile(
   app: PDFApp,
   content: File,
@@ -173,6 +199,14 @@ export async function saveAs(app: PDFApp): Promise<boolean> {
   });
 }
 
+export function saveCompressedFile(app: PDFApp, content: Blob): void {
+  const name = `${getBaseName(app.getState().file)} - compressed.pdf`;
+
+  download(name, content);
+  app.setState({ compression: undefined });
+  showMessage(app, `${name} is saved.`);
+}
+
 /** With the password of the author, everything is allowed. */
 export async function unlockPermissions(
   app: PDFApp,
@@ -219,12 +253,6 @@ function getBaseName({ name }: OpenedFile): string {
 }
 
 /** Such as `page 3` or `pages 1, 4`. */
-function getPageNumbers(pages: PDFState['pages'], pageIds: PageId[]): string {
-  const numbers = pages.flatMap(({ id }, index) =>
-    pageIds.includes(id) ? [index + 1] : [],
-  );
-  return `${numbers.length > 1 ? 'pages' : 'page'} ${numbers.join(', ')}`;
-}
 
 async function load(
   app: PDFApp,
@@ -304,7 +332,7 @@ async function saveIn(
 /** What is only marked would still be in what leaves the app. */
 async function settleRedactions(
   app: PDFApp,
-  action: 'export' | 'extract' | 'print' | 'save',
+  action: 'compress' | 'export' | 'extract' | 'print' | 'save',
   pageIds?: PageId[],
 ): Promise<boolean> {
   const findRedactions = () =>

@@ -571,6 +571,12 @@ export type DocumentFunctions = {
     key: Pointer,
     text: Pointer,
   ) => number;
+  FPDFAttachment_SetFile: (
+    attachment: Pointer,
+    document: DocumentHandle,
+    data: Pointer,
+    size: number,
+  ) => number;
   FPDFBookmark_GetAction: (bookmark: BookmarkHandle) => ActionHandle;
   FPDFBookmark_GetCount: (bookmark: BookmarkHandle) => number;
   FPDFBookmark_GetDest: (
@@ -608,6 +614,7 @@ export type DocumentFunctions = {
     count: Pointer,
     parameters: Pointer,
   ) => number;
+  FPDFDoc_AddAttachment: (document: DocumentHandle, name: Pointer) => Pointer;
   FPDFLink_GetAction: (link: LinkHandle) => ActionHandle;
   FPDFLink_GetDest: (
     document: DocumentHandle,
