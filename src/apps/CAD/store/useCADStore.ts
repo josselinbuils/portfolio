@@ -66,6 +66,8 @@ type CADState = {
   selectedFeatureId?: string;
   selection: Selection[];
   sketchTool: SketchTool;
+  /** Undefined while there is no 3D view. */
+  takePicture?: () => Promise<Blob | undefined>;
   toggledIds: string[];
 };
 

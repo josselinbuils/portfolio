@@ -1,0 +1,44 @@
+.switch {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: flex-start;
+  box-sizing: border-box;
+  width: 3rem;
+  height: 1.8rem;
+  padding: 0.2rem;
+  cursor: pointer;
+  border: none;
+  border-radius: 0.9rem;
+  outline: none;
+  background: #5d6a78;
+
+  &::before {
+    width: 1.4rem;
+    height: 1.4rem;
+    content: '';
+    transition: translate 0.12s ease;
+    border-radius: 50%;
+    background: white;
+  }
+
+  &:hover:not(:disabled) {
+    background: #6f7d8c;
+  }
+
+  &:focus-visible {
+    outline: 0.2rem solid var(--cad-accent);
+    outline-offset: 0.2rem;
+  }
+
+  &[aria-checked='true'] {
+    background: #b87400;
+
+    &::before {
+      translate: 1.2rem;
+    }
+
+    &:hover:not(:disabled) {
+      background: #cc8100;
+    }
+  }
+}

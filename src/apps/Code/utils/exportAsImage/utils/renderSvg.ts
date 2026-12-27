@@ -1,4 +1,5 @@
-import { blobToBase64 } from './blobToBase64';
+import { blobToBase64 } from '@/apps/shared/utils/blobToBase64';
+
 import { getTextWidth } from './getTextWidth';
 import { stringifyPrismTheme } from './stringifyPrismTheme';
 

@@ -1,4 +1,5 @@
 import { faXmark } from '@fortawesome/free-solid-svg-icons/faXmark';
+import cn from 'classnames';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
 import { Window } from '@/platform/components/Window/Window';
@@ -9,15 +10,17 @@ import { useKeyMap } from '@/platform/hooks/useKeyMap';
 import classes from './CAD.module.css';
 import { Browser } from './components/Browser/Browser';
 import { FeaturePanel } from './components/FeaturePanel/FeaturePanel';
+import { ProjectDialogs } from './components/ProjectDialogs/ProjectDialogs';
+import { ProjectTitle } from './components/ProjectTitle/ProjectTitle';
 import { Ribbon } from './components/Ribbon/Ribbon';
 import { Timeline } from './components/Timeline/Timeline';
 import { Viewport } from './components/Viewport/Viewport';
 import { useKernel } from './hooks/useKernel';
+import { useSession } from './hooks/useSession';
 import {
   confirmDraft,
   deleteSelected,
   escape,
-  exportDocument,
   importDocument,
   redoLast,
   selectSketchTool,
@@ -27,7 +30,9 @@ import {
   toggleSection,
   undoLast,
 } from './store/actions';
+import { saveProject } from './store/projectActions';
 import { useCADStore } from './store/useCADStore';
+import { useProjectStore } from './store/useProjectStore';
 import { ignoreTyping } from './utils/ignoreTyping';
 
 const CAD: WindowComponent = ({
@@ -39,16 +44,18 @@ const CAD: WindowComponent = ({
   const isSketching = useCADStore(
     ({ draft }) => draft?.present.type === 'sketch',
   );
+  const isSignedIn = useProjectStore((state) => state.isSignedIn);
   const { coverProps, dropProps, isDraggingFiles } = useFileDrop((files) =>
     files.forEach(importDocument),
   );
 
   useKernel();
+  useSession();
 
   useKeyMap(
     {
       'Backspace,Delete': ignoreTyping(deleteSelected),
-      'CtrlCmd+S': () => exportDocument('step'),
+      'CtrlCmd+S': () => void saveProject(),
       'CtrlCmd+Y,CtrlCmd+Shift+Z': redoLast,
       'CtrlCmd+Z': undoLast,
       Enter: ({ target }) =>
@@ -89,12 +96,15 @@ const CAD: WindowComponent = ({
   return (
     <Window
       active={active}
-      className={classes.cadEditorWindow}
+      className={classes.cadWindow}
       minHeight={720}
       minWidth={1120}
       ref={windowRef}
       title="CAD"
-      titleClassName={classes.cadEditorTitleBar}
+      titleBarContent={isSignedIn ? <ProjectTitle /> : undefined}
+      titleClassName={cn(classes.cadTitleBar, {
+        [classes.withProject]: isSignedIn,
+      })}
       {...injectedWindowProps}
     >
       <div className={classes.cad} {...dropProps}>
@@ -117,6 +127,7 @@ const CAD: WindowComponent = ({
           )}
         </div>
         <Timeline />
+        <ProjectDialogs />
         {isDraggingFiles && (
           <div className={classes.dropZone} {...coverProps}>
             Drop STEP, STL or 3MF files to import them

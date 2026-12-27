@@ -22,7 +22,6 @@
 .dialog {
   font-size: 1.3rem;
   line-height: 1.5;
-  width: 64rem;
   max-width: calc(100% - 4rem);
   padding: 0;
   user-select: text;
@@ -46,4 +45,71 @@
     width: 2.8rem;
     height: 2.8rem;
   }
+}
+
+/* Parts that the dialogs have in common */
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--spacing-8);
+  margin-top: var(--spacing-4);
+
+  button {
+    gap: var(--spacing-8);
+    height: 3rem;
+    padding: 0 var(--spacing-12);
+    border: 0.1rem solid var(--cad-border-strong);
+
+    &:disabled {
+      opacity: 0.5;
+    }
+  }
+
+  .confirm {
+    font-weight: 600;
+    padding: 0 1.6rem;
+    color: #1b2027;
+    border-color: transparent;
+    background: var(--cad-accent);
+
+    &:hover:not(:disabled) {
+      background: hsl(from var(--cad-accent) h s calc(l + 8));
+    }
+  }
+}
+
+.error {
+  color: var(--cad-danger);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+
+  input {
+    font: inherit;
+    box-sizing: border-box;
+    width: 100%;
+    height: 3.2rem;
+    padding: 0 1rem;
+    color: var(--cad-text);
+    border: 0.1rem solid var(--cad-border-strong);
+    border-radius: var(--radius-4);
+    outline: none;
+    background: rgb(0 0 0 / 25%);
+
+    &:focus {
+      border-color: var(--cad-accent);
+    }
+  }
+}
+
+.form {
+  display: contents;
+}
+
+.note {
+  color: var(--cad-text-muted);
 }

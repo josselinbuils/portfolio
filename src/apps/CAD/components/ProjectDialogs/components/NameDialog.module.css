@@ -1,0 +1,11 @@
+.picture {
+  align-self: center;
+  width: 20rem;
+  height: 15rem;
+}
+
+.sample {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}

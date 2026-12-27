@@ -1,0 +1,93 @@
+.button {
+  font-family: var(--cad-font-ui), sans-serif;
+  font-size: 1.3rem;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  min-width: 0;
+  max-width: max(100% - 20rem, 28rem);
+  height: 2.6rem;
+  margin: 0 auto;
+  padding: 0 1rem;
+  cursor: pointer;
+  color: inherit;
+  border: none;
+  border-radius: var(--radius-4);
+  outline: none;
+  background: none;
+
+  &:hover,
+  &:has(+ :popover-open) {
+    background: rgb(255 255 255 / 9%);
+  }
+
+  &:focus-visible {
+    outline: 0.2rem solid var(--cad-accent);
+    outline-offset: -0.2rem;
+  }
+
+  > svg {
+    font-size: 0.9rem;
+    color: var(--cad-text-muted);
+  }
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.6rem var(--spacing-12);
+
+  svg {
+    font-size: 1.3rem;
+    width: 1.6rem;
+  }
+}
+
+.dot {
+  flex-shrink: 0;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: var(--cad-text-muted);
+
+  &.offline {
+    background: var(--cad-danger);
+  }
+
+  &.saved {
+    background: #7fd1a5;
+  }
+
+  &.unsaved {
+    background: var(--cad-accent);
+  }
+}
+
+.menu {
+  width: 29rem;
+  position-area: bottom;
+}
+
+.name {
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.note {
+  flex-shrink: 0;
+  color: var(--cad-text-muted);
+}
+
+.sample {
+  margin: var(--spacing-4) 0;
+  padding: var(--spacing-4) 0;
+  border-top: 0.1rem solid var(--cad-border);
+  border-bottom: 0.1rem solid var(--cad-border);
+}
+
+.text {
+  flex: 1 1 auto;
+}

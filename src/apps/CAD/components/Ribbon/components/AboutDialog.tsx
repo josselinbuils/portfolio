@@ -1,7 +1,15 @@
+import { faLock } from '@fortawesome/free-solid-svg-icons/faLock';
+import { faRightFromBracket } from '@fortawesome/free-solid-svg-icons/faRightFromBracket';
 import { type FunctionComponent } from 'preact';
 import { useState } from 'preact/hooks';
 
+import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
+
+import { showError } from '../../../store/actions';
+import { signOut } from '../../../store/projectActions';
+import { useProjectStore } from '../../../store/useProjectStore';
 import { Modal } from '../../Modal/Modal';
+import modalClasses from '../../Modal/Modal.module.css';
 import classes from './AboutDialog.module.css';
 
 const LIBRARIES = [
@@ -17,6 +25,7 @@ export type AboutDialogProps = { onClose: () => void };
 export const AboutDialog: FunctionComponent<AboutDialogProps> = ({
   onClose,
 }) => {
+  const isSignedIn = useProjectStore((state) => state.isSignedIn);
   const [licenses, setLicenses] = useState('Loading…');
 
   async function loadLicenses(): Promise<void> {
@@ -27,11 +36,18 @@ export const AboutDialog: FunctionComponent<AboutDialogProps> = ({
     }
   }
 
+  function leave(isEverywhere: boolean): void {
+    onClose();
+    signOut(isEverywhere).catch(showError);
+  }
+
   return (
     <Modal onClose={onClose} title="CAD">
       <p>
         A parametric CAD editor. Everything runs in your browser: your files are
-        not sent anywhere.
+        {isSignedIn
+          ? ' only sent to the server when you save them.'
+          : ' not sent anywhere.'}
       </p>
       <h3 className={classes.title}>Geometry engine</h3>
       <p>
@@ -61,6 +77,34 @@ export const AboutDialog: FunctionComponent<AboutDialogProps> = ({
         <summary className={classes.summary}>Full text of the licenses</summary>
         <pre className={classes.licenses}>{licenses}</pre>
       </details>
+      <footer className={modalClasses.actions}>
+        {isSignedIn ? (
+          <>
+            <button
+              onClick={() => leave(true)}
+              title="On all your computers"
+              type="button"
+            >
+              Sign out everywhere
+            </button>
+            <button onClick={() => leave(false)} type="button">
+              <FontAwesomeIcon icon={faRightFromBracket} />
+              Sign out
+            </button>
+          </>
+        ) : (
+          <button
+            onClick={() => {
+              onClose();
+              useProjectStore.setState({ dialog: { kind: 'signIn' } });
+            }}
+            type="button"
+          >
+            <FontAwesomeIcon icon={faLock} />
+            Sign in
+          </button>
+        )}
+      </footer>
     </Modal>
   );
 };

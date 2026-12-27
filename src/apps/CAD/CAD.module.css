@@ -90,6 +90,15 @@
   }
 }
 
+/* The name of the project takes the place of the one of the app, which still moves the window */
+.withProject {
+  --title-bar-content-left: 0;
+
+  h2 {
+    color: transparent;
+  }
+}
+
 .workspace {
   position: relative;
   display: flex;

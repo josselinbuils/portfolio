@@ -1,6 +1,6 @@
 .compact .tool {
   /* Only the icons, so that all the tools fit on one line in the smallest window */
-  @container (max-width: 125rem) {
+  @container (max-width: 130rem) {
     font-size: 0;
     min-width: 2.8rem;
   }
@@ -49,8 +49,15 @@
 
 .optional {
   /* The tools of a sketch need its room in a narrow window */
-  @container (max-width: 135rem) {
+  @container (max-width: 125rem) {
     display: none;
+  }
+
+  .tool {
+    @container (max-width: 145rem) {
+      font-size: 0;
+      min-width: 2.8rem;
+    }
   }
 }
 

@@ -6,12 +6,18 @@ import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAweso
 
 import classes from './Modal.module.css';
 
-export type ModalProps = { onClose: () => void; title: string };
+export type ModalProps = {
+  onClose: () => void;
+  title: string;
+  /** In rem. */
+  width?: number;
+};
 
 export const Modal: FunctionComponent<ModalProps> = ({
   children,
   onClose,
   title,
+  width = 64,
 }) => {
   const titleId = useId();
 
@@ -24,6 +30,7 @@ export const Modal: FunctionComponent<ModalProps> = ({
       // The keys are not shortcuts here
       onKeyDown={(event) => event.stopPropagation()}
       ref={showModal}
+      style={{ width: `${width}rem` }}
     >
       <div className={classes.content}>
         <header className={classes.header}>
@@ -42,4 +49,6 @@ export const Modal: FunctionComponent<ModalProps> = ({
 
 function showModal(dialog: HTMLDialogElement | null): void {
   dialog?.showModal();
+  // Rather than the close button
+  dialog?.querySelector<HTMLElement>('input:not([hidden])')?.focus();
 }

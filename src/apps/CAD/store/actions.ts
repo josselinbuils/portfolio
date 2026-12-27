@@ -9,7 +9,6 @@ import { createGUID } from '@/platform/utils/createGUID';
 import { download } from '@/platform/utils/download';
 
 import { kernelClient, stopKernel } from '../kernel/kernelClient';
-import { type Sample } from '../samples/samples';
 import {
   type BasePlane,
   type BodyLook,
@@ -24,6 +23,7 @@ import {
   type SketchShape,
 } from '../types/Feature';
 import { type MeasuredItem } from '../types/Measure';
+import { type Sample } from '../types/Project';
 import { type Selection } from '../types/Selection';
 import { getMissingPart } from '../utils/extrusion';
 import {
@@ -36,6 +36,7 @@ import {
   usesSketch,
 } from '../utils/features';
 import { replaceSketch } from '../utils/moveProfiles';
+import { getSampleDocument } from '../utils/projectClient';
 import { getProjectionKey } from '../utils/projectEdge';
 import { roundCorner } from '../utils/roundCorner';
 import {
@@ -74,6 +75,7 @@ import {
   getFeatureName,
   type StartableType,
 } from './createFeature';
+import { followDocument, startDocument } from './documentLinks';
 import { inferConstraints } from './inferConstraints';
 import { isImporting } from './isImporting';
 import { pickPart } from './pickPart';
@@ -104,8 +106,16 @@ const { getState, setState } = useCADStore;
 
 let isRebuilding = false;
 let isRebuildNeeded = false;
+/** What was last serialised, and what it was made from. */
+let serialised: { json: string; sources: unknown[] } = {
+  json: '',
+  sources: [],
+};
 
 useCADStore.subscribe((state, previousState) => {
+  // First, as the title of the window depends on it
+  followDocument(state.history.present, previousState.history.present);
+
   if (
     state.draft !== previousState.draft ||
     // Even a new name would be lost
@@ -125,7 +135,7 @@ useCADStore.subscribe((state, previousState) => {
     hasDocumentChanged ||
     getEditedSketch(state) !== getEditedSketch(previousState)
   ) {
-    void save();
+    void saveInBrowser();
   }
   // What was measured may have changed
   if (hasDocumentChanged && state.measurement) {
@@ -470,17 +480,16 @@ export async function exportDocument(
 }
 
 /** Saves everything, unlike the other formats that only know the shapes. */
-export function exportProject(): void {
+export function exportProject(projectName?: string): void {
   confirmDraft();
-  const { history, model, toggledIds } = getState();
-  const features = history.present;
+  const { history, model } = getState();
   const names = (model?.bodies ?? []).map(({ id }) => ({
-    name: getBodyName(features, id),
+    name: getBodyName(history.present, id),
   }));
 
   download(
-    `${getFileName(names) || 'Project'}${PROJECT_EXTENSION}`,
-    new Blob([serialiseDocument({ features, toggledIds })]),
+    `${projectName ?? (getFileName(names) || 'Project')}${PROJECT_EXTENSION}`,
+    new Blob([serialiseCurrentDocument()]),
   );
 }
 
@@ -526,8 +535,10 @@ export function importDocument(file: File): void {
 export function openDocument(
   features: Feature[],
   toggledIds: string[] = [],
+  projectId?: string,
 ): void {
   confirmDraft();
+  startDocument(features, projectId);
   setState({
     ...IDLE,
     history: commit(getState().history, features),
@@ -538,10 +549,19 @@ export function openDocument(
   });
 }
 
+/** Opens what the server has kept. */
+export function openJSON(json: string, projectId?: string): void {
+  const document = parseDocument(json);
+
+  if (!document) {
+    throw new Error('This project cannot be read.');
+  }
+  openDocument(document.features, document.toggledIds, projectId);
+}
+
 export async function openSample(sample: Sample): Promise<void> {
   try {
-    const { features, toggledIds } = await sample.load();
-    openDocument(features, toggledIds);
+    openJSON(await getSampleDocument(sample));
   } catch (error) {
     showError(error);
   }
@@ -591,6 +611,24 @@ export function renameItem(id: string, name: string): void {
       ? { ...feature, name }
       : { ...feature, bodyNames: { ...feature.bodyNames, [id]: name } },
   );
+}
+
+/** The document comes back when the page is opened again. */
+export async function saveInBrowser(): Promise<void> {
+  const state = getState();
+
+  try {
+    await saveDocument({
+      draft: getEditedSketch(state),
+      features: state.history.present,
+      toggledIds: state.toggledIds,
+    });
+  } catch {
+    setState({
+      message:
+        'This document is too large to be saved in the browser. Export it to keep it.',
+    });
+  }
 }
 
 /** Also opens its value when it is a size, unless told not to. */
@@ -799,6 +837,24 @@ export function selectSketchTool(sketchTool: SketchTool): void {
   });
 }
 
+/** What is being drawn or changed is a part of it, without closing its panel. */
+export function serialiseCurrentDocument(): string {
+  const { draft, history, toggledIds } = getState();
+  const sources = [draft?.present, history.present, toggledIds];
+
+  // Asked several times for each change, and it can be large
+  if (sources.some((source, index) => source !== serialised.sources[index])) {
+    serialised = {
+      json: serialiseDocument({
+        features: applyDraft(history.present, getFinishedDraft()),
+        toggledIds,
+      }),
+      sources,
+    };
+  }
+  return serialised.json;
+}
+
 /** The changes of a same movement are undone together. */
 export function setBodyLook(
   bodyId: string,
@@ -867,6 +923,10 @@ export function setSketch(sketchId: string, profiles?: number[]): void {
       sketchId,
     });
   }
+}
+
+export function showError(error: unknown): void {
+  setState({ message: error instanceof Error ? error.message : String(error) });
 }
 
 export function startFeature(type: StartableType): void {
@@ -1267,23 +1327,6 @@ async function openProject(file: File): Promise<void> {
   }
 }
 
-async function save(): Promise<void> {
-  const state = getState();
-
-  try {
-    await saveDocument({
-      draft: getEditedSketch(state),
-      features: state.history.present,
-      toggledIds: state.toggledIds,
-    });
-  } catch {
-    setState({
-      message:
-        'This document is too large to be saved in the browser. Export it to keep it.',
-    });
-  }
-}
-
 /** Also selects the fillet or the chamfer of the selected face or edge, to change or delete it. */
 async function selectRounding(): Promise<void> {
   const { model, selection } = getState();
@@ -1316,10 +1359,6 @@ async function selectRounding(): Promise<void> {
   if (selection === getState().selection) {
     setState({ selectedFeatureId });
   }
-}
-
-function showError(error: unknown): void {
-  setState({ message: error instanceof Error ? error.message : String(error) });
 }
 
 function startDraft(feature: Feature): void {

@@ -5,6 +5,7 @@
 .github
 .husky
 .idea
+data
 dist
 out
 stats.html

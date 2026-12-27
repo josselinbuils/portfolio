@@ -3,7 +3,7 @@
 ARG NODE_VERSION=26.14
 
 FROM node:${NODE_VERSION}-slim AS base
-# The deployment (github.com/josselinbuils/docker) mounts config.json,
+# The deployment (github.com/josselinbuils/docker) mounts config.json, data,
 # persistentState.json and public/assets under /portfolio
 WORKDIR /portfolio
 # Node.js 26 no longer ships Corepack. The version comes from packageManager.

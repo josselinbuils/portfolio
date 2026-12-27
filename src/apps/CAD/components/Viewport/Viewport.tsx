@@ -239,6 +239,21 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     ],
   );
 
+  // For the projects saved online
+  useEffect(() => {
+    if (scene) {
+      const takePicture = async () => scene.takePicture();
+      useCADStore.setState({ takePicture });
+
+      return () => {
+        // Unless another window has its own
+        if (useCADStore.getState().takePicture === takePicture) {
+          useCADStore.setState({ takePicture: undefined });
+        }
+      };
+    }
+  }, [scene]);
+
   const shownBodies = useCADStore(getShownBodies);
 
   useEffect(() => {

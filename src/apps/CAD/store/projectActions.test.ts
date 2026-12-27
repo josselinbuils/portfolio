@@ -1,0 +1,261 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { type Project } from '../types/Project';
+import { serialiseDocument } from '../utils/savedDocument';
+import { openDocument, undoLast } from './actions';
+import {
+  createCurrentProject,
+  getCurrentProject,
+  isCurrentProjectSaved,
+  openProject,
+  saveAnyway,
+  saveProject,
+  signIn,
+  signOut,
+} from './projectActions';
+import { useCADStore } from './useCADStore';
+import { useProjectStore } from './useProjectStore';
+
+const storage = vi.hoisted(() => {
+  const items = new Map<string, string>();
+
+  // Read as soon as the modules are loaded
+  Object.assign(globalThis, {
+    localStorage: {
+      getItem: (key: string) => items.get(key) ?? null,
+      removeItem: (key: string) => items.delete(key),
+      setItem: (key: string, value: string) => items.set(key, value),
+    },
+    window: new EventTarget(),
+  });
+  return items;
+});
+
+const download = vi.hoisted(() => vi.fn<(name: string) => void>());
+
+vi.mock('@/platform/utils/download', () => ({ download }));
+vi.mock('../kernel/kernelClient', () => ({
+  kernelClient: { rebuild: () => Promise.resolve({ bodies: [] }) },
+}));
+
+/** Does what the server does, for a single project. */
+function startServer() {
+  const versions: string[] = [];
+  const server = {
+    isOffline: false,
+    isSignedIn: true,
+    /** Makes the page believe that the server is out of reach once it has answered. */
+    losesAnswer: false,
+    versions,
+  };
+  const getProject = (): Project => ({
+    id: 'project',
+    latestVersion: versions.length,
+    name: 'Box',
+    savedAt: '2026-12-27T12:00:00.000Z',
+  });
+  const answer = (status: number, body: unknown) =>
+    new Response(typeof body === 'string' ? body : JSON.stringify(body), {
+      status,
+    });
+
+  function handle(path: string, { body, method }: RequestInit): Response {
+    const content = JSON.parse((body ?? '{}') as string) as {
+      baseVersion: number;
+      document: string;
+    };
+    const version = /versions\/(\d+)\/document/.exec(path)?.[1];
+
+    if (path === '/session') {
+      server.isSignedIn = method !== 'DELETE';
+      return answer(200, { isSignedIn: server.isSignedIn });
+    }
+    if (!server.isSignedIn) {
+      return answer(401, { error: 'Not signed in' });
+    }
+    if (version !== undefined) {
+      return answer(200, versions[Number(version) - 1]);
+    }
+    if (method === 'POST') {
+      if (path !== '/projects' && content.baseVersion !== versions.length) {
+        return answer(409, { error: 'This project has changed' });
+      }
+      versions.push(content.document);
+      return answer(200, getProject());
+    }
+    return answer(200, versions.length > 0 ? [getProject()] : []);
+  }
+
+  vi.stubGlobal('fetch', async (url: string, options: RequestInit) => {
+    if (server.isOffline) {
+      throw new TypeError('Failed to fetch');
+    }
+    const response = handle(url.replace('/api/CAD', ''), options);
+
+    if (server.losesAnswer && options.method === 'POST') {
+      server.losesAnswer = false;
+      throw new TypeError('Failed to fetch');
+    }
+    return Promise.resolve(response);
+  });
+  return server;
+}
+
+function toggle(id: string): void {
+  useCADStore.setState({ toggledIds: [id] });
+}
+
+describe('projectActions', () => {
+  beforeEach(() => {
+    storage.clear();
+    openDocument([]);
+    useProjectStore.setState({
+      dialog: undefined,
+      isSignedIn: false,
+      openedVersions: {},
+      projects: [],
+      saving: undefined,
+    });
+  });
+
+  async function startProject() {
+    const server = startServer();
+    await signIn('password', true);
+    await createCurrentProject('Box', false);
+    return server;
+  }
+
+  it('downloads the project of the visitors, without asking the server', async () => {
+    const fetch = vi.fn<() => void>();
+    vi.stubGlobal('fetch', fetch);
+    await saveProject();
+
+    expect(download).toHaveBeenCalledWith('Project.cad', expect.any(Blob));
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('asks for a name the first time, then adds a version for each change', async () => {
+    const { versions } = startServer();
+    await signIn('password', true);
+    await saveProject();
+
+    expect(useProjectStore.getState().dialog).toEqual({ kind: 'create' });
+
+    await createCurrentProject('Box', false);
+
+    expect(useProjectStore.getState().dialog).toBeUndefined();
+    expect(getCurrentProject()?.name).toBe('Box');
+    expect(isCurrentProjectSaved('project')).toBe(true);
+
+    await saveProject();
+    expect(versions).toHaveLength(1);
+
+    toggle('a');
+    expect(isCurrentProjectSaved('project')).toBe(false);
+
+    await saveProject();
+    expect(versions).toHaveLength(2);
+    expect(isCurrentProjectSaved('project')).toBe(true);
+  });
+
+  it('keeps the project of each document when undoing', async () => {
+    await startProject();
+    openDocument([]);
+    expect(getCurrentProject()).toBeUndefined();
+
+    undoLast();
+    expect(getCurrentProject()?.id).toBe('project');
+  });
+
+  it('asks for the password again when the session is over, then saves', async () => {
+    const server = await startProject();
+    server.isSignedIn = false;
+    toggle('a');
+    await saveProject();
+
+    expect(server.versions).toHaveLength(1);
+    expect(useProjectStore.getState()).toMatchObject({
+      dialog: { kind: 'signIn' },
+      isSignedIn: false,
+    });
+
+    await signIn('password', true);
+
+    expect(server.versions).toHaveLength(2);
+    expect(isCurrentProjectSaved('project')).toBe(true);
+  });
+
+  it('sends the last version once the connection is back', async () => {
+    const server = await startProject();
+    server.isOffline = true;
+    toggle('a');
+    await saveProject();
+    expect(useProjectStore.getState().saving).toBe('offline');
+
+    toggle('b');
+    await saveProject();
+    server.isOffline = false;
+    window.dispatchEvent(new Event('online'));
+    await vi.waitUntil(() => useProjectStore.getState().saving === undefined);
+
+    expect(server.versions).toEqual([
+      serialiseDocument({ features: [], toggledIds: [] }),
+      serialiseDocument({ features: [], toggledIds: ['b'] }),
+    ]);
+  });
+
+  it('does not take its own version for the one of another computer', async () => {
+    const server = await startProject();
+    server.losesAnswer = true;
+    toggle('a');
+    await saveProject();
+    await saveProject();
+    await vi.waitUntil(() => isCurrentProjectSaved('project'));
+
+    expect(server.versions).toHaveLength(2);
+    expect(useProjectStore.getState().dialog).toBeUndefined();
+  });
+
+  it('never replaces the version of another computer without asking', async () => {
+    const server = await startProject();
+    const otherDocument = serialiseDocument({
+      features: [],
+      toggledIds: ['other'],
+    });
+    server.versions.push(otherDocument);
+    toggle('a');
+    await saveProject();
+    await vi.waitUntil(() => useProjectStore.getState().dialog);
+
+    const { dialog, projects } = useProjectStore.getState();
+
+    if (dialog?.kind !== 'conflict') {
+      throw new Error('The other version was not seen');
+    }
+    expect(server.versions).toHaveLength(2);
+
+    await saveAnyway(projects[0], dialog.version);
+    expect(server.versions).toHaveLength(3);
+
+    // An older version becomes the last one when it is saved, even without any change
+    await openProject(getCurrentProject()!, 2);
+    expect(useCADStore.getState().toggledIds).toEqual(['other']);
+
+    await saveProject();
+    expect(server.versions).toHaveLength(4);
+    expect(server.versions[3]).toBe(otherDocument);
+  });
+
+  it('forgets the projects when signing out, but not the document', async () => {
+    await startProject();
+    toggle('a');
+    await signOut();
+
+    expect(useProjectStore.getState()).toMatchObject({
+      isSignedIn: false,
+      projects: [],
+    });
+    expect(useCADStore.getState().toggledIds).toEqual(['a']);
+    expect(storage.has('cad-editor-signed-in')).toBe(false);
+  });
+});

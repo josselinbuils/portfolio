@@ -1,0 +1,40 @@
+.open {
+  height: 3rem;
+  padding: 0 var(--spacing-12);
+  border: 0.1rem solid var(--cad-border-strong);
+}
+
+.picture {
+  width: 7.2rem;
+  height: 5.4rem;
+}
+
+.sample {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--cad-accent);
+}
+
+.text {
+  flex: 1 1 auto;
+
+  strong {
+    font-weight: 600;
+  }
+}
+
+.version {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-12);
+  padding: var(--spacing-8) 0;
+  border-top: 0.1rem solid var(--cad-border);
+}
+
+.versions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-bottom: 0.1rem solid var(--cad-border);
+}

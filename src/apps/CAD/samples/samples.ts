@@ -1,28 +1,24 @@
-import { SAMPLE_FEATURES } from '../store/sampleFeatures';
-import { parseDocument, type SavedDocument } from '../utils/savedDocument';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 
-export type Sample = {
-  load: () => Promise<Omit<SavedDocument, 'draft'>>;
+import { SAMPLE_FEATURES } from '../store/sampleFeatures';
+import { serialiseDocument } from '../utils/savedDocument';
+
+/** Project that the server starts with. */
+export type StartingSample = {
+  getDocument: () => Promise<string>;
+  getPicture: () => Promise<Buffer>;
   name: string;
-  picture: string;
 };
 
-const documents = import.meta.glob<string>('./*.cad', {
-  import: 'default',
-  query: '?raw',
-});
-const pictures = import.meta.glob<string>('./*.webp', {
-  eager: true,
-  import: 'default',
-  query: '?url',
-});
-
 /** The files are projects saved by the app. */
-export const SAMPLES: Sample[] = [
+export const SAMPLES: StartingSample[] = [
   {
-    load: () => Promise.resolve({ features: SAMPLE_FEATURES, toggledIds: [] }),
-    name: 'Flange',
-    picture: pictures['./flange.webp'],
+    ...createSample('flange', 'Flange'),
+    getDocument: () =>
+      Promise.resolve(
+        serialiseDocument({ features: SAMPLE_FEATURES, toggledIds: [] }),
+      ),
   },
   createSample('headsetHook', 'Headset hook'),
   createSample('graphicsCardSupport', 'Graphics card support'),
@@ -33,17 +29,14 @@ export const SAMPLES: Sample[] = [
   createSample('screenCase', 'Screen case'),
 ];
 
-function createSample(file: string, name: string): Sample {
+function createSample(file: string, name: string): StartingSample {
   return {
-    load: async () => {
-      const sample = parseDocument(await documents[`./${file}.cad`]());
-
-      if (!sample) {
-        throw new Error(`The sample ${name} cannot be read.`);
-      }
-      return sample;
-    },
+    getDocument: async () => fs.readFile(getPath(`${file}.cad`), 'utf8'),
+    getPicture: async () => fs.readFile(getPath(`${file}.webp`)),
     name,
-    picture: pictures[`./${file}.webp`],
   };
+}
+
+function getPath(file: string): string {
+  return path.join(import.meta.dirname, file);
 }

@@ -1,7 +1,9 @@
 import { faFile } from '@fortawesome/free-regular-svg-icons/faFile';
+import { faFloppyDisk } from '@fortawesome/free-regular-svg-icons/faFloppyDisk';
 import { faFolderOpen } from '@fortawesome/free-regular-svg-icons/faFolderOpen';
 import { faCheck } from '@fortawesome/free-solid-svg-icons/faCheck';
 import { faCircleInfo } from '@fortawesome/free-solid-svg-icons/faCircleInfo';
+import { faCubes } from '@fortawesome/free-solid-svg-icons/faCubes';
 import { faDownload } from '@fortawesome/free-solid-svg-icons/faDownload';
 import { faRotateLeft } from '@fortawesome/free-solid-svg-icons/faRotateLeft';
 import { faRotateRight } from '@fortawesome/free-solid-svg-icons/faRotateRight';
@@ -30,7 +32,9 @@ import {
   undoLast,
 } from '../../store/actions';
 import { type StartableType } from '../../store/createFeature';
+import { saveProject } from '../../store/projectActions';
 import { type SketchTool, useCADStore } from '../../store/useCADStore';
+import { useProjectStore } from '../../store/useProjectStore';
 import {
   CONSTRAINT_RULES,
   type ConstraintType,
@@ -97,6 +101,7 @@ export const Ribbon: FunctionComponent = () => {
     selectedEntities,
     sketchTool,
   } = useCADStore();
+  const isSignedIn = useProjectStore((state) => state.isSignedIn);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [areSamplesOpen, setAreSamplesOpen] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
@@ -267,15 +272,29 @@ export const Ribbon: FunctionComponent = () => {
           <FontAwesomeIcon icon={faFile} />
           New
         </button>
-        <button
-          className={classes.tool}
-          onClick={() => setAreSamplesOpen(true)}
-          title="Open a sample"
-          type="button"
-        >
-          <FontAwesomeIcon icon={faShapes} />
-          Samples
-        </button>
+        {isSignedIn ? (
+          <button
+            className={classes.tool}
+            onClick={() =>
+              useProjectStore.setState({ dialog: { kind: 'projects' } })
+            }
+            title="Your projects saved online, and the samples"
+            type="button"
+          >
+            <FontAwesomeIcon icon={faCubes} />
+            Projects
+          </button>
+        ) : (
+          <button
+            className={classes.tool}
+            onClick={() => setAreSamplesOpen(true)}
+            title="Open a sample"
+            type="button"
+          >
+            <FontAwesomeIcon icon={faShapes} />
+            Samples
+          </button>
+        )}
         <button
           className={classes.tool}
           onClick={() => fileInputRef.current?.click()}
@@ -285,9 +304,18 @@ export const Ribbon: FunctionComponent = () => {
           <FontAwesomeIcon icon={faFolderOpen} />
           Open
         </button>
+        <button
+          className={classes.tool}
+          onClick={() => void saveProject()}
+          title={isSignedIn ? 'Save online (⌘S)' : 'Save the project (⌘S)'}
+          type="button"
+        >
+          <FontAwesomeIcon icon={faFloppyDisk} />
+          Save
+        </button>
         <ExportButton
           className={classes.tool}
-          title="Save the project, or export the visible bodies as STEP (⌘S), STL or 3MF"
+          title="Export the visible bodies as STEP, STL or 3MF, or the project"
         >
           <FontAwesomeIcon icon={faDownload} />
           Export

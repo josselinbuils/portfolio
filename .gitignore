@@ -1,6 +1,7 @@
 .idea
 dist
 config.json
+/data
 node_modules
 out
 persistentState.json

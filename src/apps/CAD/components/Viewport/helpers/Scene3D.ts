@@ -77,6 +77,9 @@ const EMPTY_VIEW_SIZE = 60;
 /** Number of small flat faces above which a body is seen as made of facets. */
 const FACETS_MIN = 300;
 const FIT_MARGIN = 1.6;
+const LIGHT = { bodies: 1.3, environment: 0.38 };
+const PICTURE_MARGIN = 1.1;
+const PICTURE_SIZE = { height: 240, width: 320 };
 const POINT_TOLERANCE_PX = 9;
 
 /** Where the camera looks from, at what, and how close. */
@@ -251,7 +254,7 @@ export class Scene3D {
       stencil: true,
     });
     this.renderer.localClippingEnabled = true;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(getPixelRatio());
     container.append(this.renderer.domElement);
 
     this.camera.up.set(0, 0, 1);
@@ -331,21 +334,16 @@ export class Scene3D {
       );
     }
 
-    const target = box.getCenter(new Vector3());
-    const angles = normal ? getViewAngles(normal) : this.getView().angles;
-    const view = new Matrix4().lookAt(
-      new Vector3(...getViewDirection(angles)),
-      new Vector3(),
-      this.camera.up,
-    );
-    const size = box.applyMatrix4(view.invert()).getSize(new Vector3());
     const { clientHeight, clientWidth } = this.container;
 
-    this.setView({
-      angles,
-      target,
-      zoom: Math.min(clientWidth / size.x, clientHeight / size.y) / FIT_MARGIN,
-    });
+    this.setView(
+      this.frame(
+        box,
+        normal ? getViewAngles(normal) : this.getView().angles,
+        { height: clientHeight, width: clientWidth },
+        FIT_MARGIN,
+      ),
+    );
   }
 
   getBodiesCenter(): Point3 {
@@ -751,8 +749,11 @@ export class Scene3D {
       TWO: TOUCH.DOLLY_PAN,
     };
     // Darker bodies let the grid and the sketch stand out
-    this.light.intensity = plane ? 0.3 : 1.3;
-    this.scene.environmentIntensity = plane ? 0.15 : 0.38;
+    if (plane) {
+      this.setLight(0.3, 0.15);
+    } else {
+      this.setLight(LIGHT.bodies, LIGHT.environment);
+    }
     this.requestRender();
   }
 
@@ -802,6 +803,72 @@ export class Scene3D {
     return () => this.listeners.delete(listener);
   }
 
+  /** The bodies alone, or the sketches when there is none, as they are seen from here. */
+  async takePicture(): Promise<Blob | undefined> {
+    const { height, width } = PICTURE_SIZE;
+    const subject =
+      this.bodies.children.length > 0 ? this.bodies : this.sketches;
+    const box = new Box3().setFromObject(subject);
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+
+    if (box.isEmpty() || !context) {
+      return;
+    }
+    const hiddenObjects = [
+      this.grid,
+      this.basePlanes,
+      this.guide,
+      this.highlights,
+      ...(subject === this.bodies ? [this.sketches] : []),
+    ].filter(({ visible }) => visible);
+    const { angles, target, zoom } = this.frame(
+      box,
+      this.getAngles(),
+      PICTURE_SIZE,
+      PICTURE_MARGIN,
+    );
+    const camera = new OrthographicCamera().copy(this.camera, false);
+    const environmentIntensity = this.scene.environmentIntensity;
+    const lightIntensity = this.light.intensity;
+
+    camera.left = -width / 2;
+    camera.right = width / 2;
+    camera.top = height / 2;
+    camera.bottom = -height / 2;
+    camera.zoom = zoom;
+    camera.position
+      .set(...getViewDirection(angles))
+      .multiplyScalar(CAMERA_DISTANCE)
+      .add(target);
+    camera.lookAt(target);
+    camera.updateProjectionMatrix();
+
+    // The view is back before the browser displays anything
+    hiddenObjects.forEach((object) => (object.visible = false));
+    this.setLight(LIGHT.bodies, LIGHT.environment);
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(width, height, false);
+    this.renderer.render(this.scene, camera);
+
+    canvas.height = height;
+    canvas.width = width;
+    context.drawImage(this.renderer.domElement, 0, 0);
+
+    hiddenObjects.forEach((object) => (object.visible = true));
+    this.setLight(lightIntensity, environmentIntensity);
+    this.renderer.setPixelRatio(getPixelRatio());
+    this.renderer.setSize(
+      this.container.clientWidth,
+      this.container.clientHeight,
+    );
+    this.renderer.render(this.scene, this.camera);
+
+    return new Promise((resolve) =>
+      canvas.toBlob((blob) => resolve(blob ?? undefined), 'image/webp'),
+    );
+  }
+
   private castRay({ clientX, clientY }: MouseEvent): Raycaster {
     const { height, left, top, width } = this.container.getBoundingClientRect();
 
@@ -815,6 +882,28 @@ export class Scene3D {
     this.raycaster.params.Line2 = { threshold: EDGE_TOLERANCE_PX };
 
     return this.raycaster;
+  }
+
+  /** View that shows a whole box. */
+  private frame(
+    box: Box3,
+    angles: ViewAngles,
+    { height, width }: { height: number; width: number },
+    margin: number,
+  ): CameraView {
+    const target = box.getCenter(new Vector3());
+    const view = new Matrix4().lookAt(
+      new Vector3(...getViewDirection(angles)),
+      new Vector3(),
+      this.camera.up,
+    );
+    const size = box.applyMatrix4(view.invert()).getSize(new Vector3());
+
+    return {
+      angles,
+      target,
+      zoom: Math.min(width / size.x, height / size.y) / margin,
+    };
   }
 
   private getAngles(): ViewAngles {
@@ -910,6 +999,11 @@ export class Scene3D {
     this.renderer.setSize(clientWidth, clientHeight);
     this.onCameraChange();
   }
+
+  private setLight(bodies: number, environment: number): void {
+    this.light.intensity = bodies;
+    this.scene.environmentIntensity = environment;
+  }
 }
 
 function clear(group: Group): void {
@@ -982,6 +1076,10 @@ function findGroup(groups: MeshGroup[], position: number): number {
   return groups.findIndex(
     ({ count, start }) => position >= start && position < start + count,
   );
+}
+
+function getPixelRatio(): number {
+  return Math.min(window.devicePixelRatio, 2);
 }
 
 function isFaceted({ faces }: Body): boolean {

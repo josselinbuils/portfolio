@@ -90,6 +90,16 @@ The Code app saves shared files to `/portfolio/persistentState.json`. To keep th
 create the file on the host (`echo '{}' > persistentState.json`) and bind-mount it too
 (`-v "$PWD/persistentState.json:/portfolio/persistentState.json"`).
 
+The CAD app saves the projects of its owner online, with their versions, in `/portfolio/data`. Bind-mount that
+folder too (`-v "$PWD/data:/portfolio/data"`), then choose the password that Sign in asks for, in About:
+
+```sh
+docker exec -it <container> node --import tsx src/apps/CAD/api/setPassword.ts
+```
+
+The server only keeps a hash of it, and running the command again signs out every computer. The visitors only see the
+projects used as samples, which are the ones of `src/apps/CAD/samples` the first time that the server starts.
+
 ## DICOM datasets
 
 The datasets are not in the repository: DICOMViewer lists the files of `public/assets/dicom/datasets`, with as

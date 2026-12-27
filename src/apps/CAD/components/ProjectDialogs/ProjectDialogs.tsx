@@ -1,0 +1,91 @@
+import { type FunctionComponent } from 'preact';
+
+import {
+  changeProject,
+  copyCurrentProject,
+  createCurrentProject,
+  getCurrentProject,
+} from '../../store/projectActions';
+import { useProjectStore } from '../../store/useProjectStore';
+import { ConflictDialog } from './components/ConflictDialog';
+import { NameDialog } from './components/NameDialog';
+import { ProjectsDialog } from './components/ProjectsDialog';
+import { SignInDialog } from './components/SignInDialog';
+import { VersionsDialog } from './components/VersionsDialog';
+
+/** Everything about the projects saved online. */
+export const ProjectDialogs: FunctionComponent = () => {
+  const { dialog, projects } = useProjectStore();
+  const findProject = (projectId: string) =>
+    projects.find(({ id }) => id === projectId);
+
+  switch (dialog?.kind) {
+    case 'conflict': {
+      const { version } = dialog;
+      const project = findProject(version.projectId);
+
+      return project ? (
+        <ConflictDialog
+          onClose={close}
+          project={project}
+          unsentVersion={version}
+        />
+      ) : null;
+    }
+    case 'copy':
+      return (
+        <NameDialog
+          action="Save"
+          name={`${getCurrentProject()?.name ?? 'Project'} copy`}
+          onClose={close}
+          onSubmit={copyCurrentProject}
+          title="Save a copy"
+        />
+      );
+    case 'create':
+      return (
+        <NameDialog
+          action="Save"
+          hasPicture
+          hasSampleSwitch
+          name=""
+          onClose={close}
+          onSubmit={createCurrentProject}
+          title="Save online"
+        />
+      );
+    case 'projects':
+      return <ProjectsDialog onClose={close} />;
+    case 'rename': {
+      const project = findProject(dialog.projectId);
+
+      return project ? (
+        <NameDialog
+          action="Rename"
+          name={project.name}
+          onClose={close}
+          onSubmit={async (name) => {
+            await changeProject(project.id, { name });
+            close();
+          }}
+          title="Rename"
+        />
+      ) : null;
+    }
+    case 'signIn':
+      return <SignInDialog onClose={close} />;
+    case undefined:
+      return null;
+    case 'versions': {
+      const project = findProject(dialog.projectId);
+
+      return project ? (
+        <VersionsDialog onClose={close} project={project} />
+      ) : null;
+    }
+  }
+};
+
+function close(): void {
+  useProjectStore.setState({ dialog: undefined });
+}
