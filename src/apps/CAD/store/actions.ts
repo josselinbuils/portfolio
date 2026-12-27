@@ -1512,7 +1512,7 @@ async function readImport(file: File): Promise<FeatureOf<'import'>> {
     data: await blobToBase64(file),
     format: extension.toLowerCase().replace('stp', 'step') as FileFormat,
     id: createGUID(),
-    name: file.name,
+    name: file.name.replace(FILE_EXTENSION, '') || file.name,
     type: 'import',
   };
 }

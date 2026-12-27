@@ -220,7 +220,7 @@ describe('actions', () => {
       const link = getDocumentLink(useCADStore.getState().history.present);
 
       await importFile(step);
-      expect(getNames()).toEqual(['Box', 'Motor.STP']);
+      expect(getNames()).toEqual(['Box', 'Motor']);
       expect(useCADStore.getState().history.present[1]).toMatchObject({
         format: 'step',
         type: 'import',
@@ -230,13 +230,13 @@ describe('actions', () => {
       );
 
       await openFile(step);
-      expect(getNames()).toEqual(['Motor.STP']);
+      expect(getNames()).toEqual(['Motor']);
       expect(getDocumentLink(useCADStore.getState().history.present)).not.toBe(
         link,
       );
 
       undoLast();
-      expect(getNames()).toEqual(['Box', 'Motor.STP']);
+      expect(getNames()).toEqual(['Box', 'Motor']);
 
       await openFile(new File([''], 'notes.txt'));
       expect(useCADStore.getState().message).toContain('can be opened');
