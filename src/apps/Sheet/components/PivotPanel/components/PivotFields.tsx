@@ -1,6 +1,7 @@
 import { type FunctionComponent } from 'preact';
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 
+import { followPointer } from '@/apps/shared/utils/followPointer';
 import { Select } from '@/platform/components/Select/Select';
 
 import { type KnownPivot } from '../../../pivots/areas';
@@ -26,7 +27,6 @@ import {
   type PivotCalculation,
   type PivotDefinition,
 } from '../../../types/PivotTable';
-import { followPointer } from '../../Grid/helpers/followPointer';
 import { findDropPlace } from '../helpers/findDropPlace';
 import { getNextPlace, ZONES } from '../helpers/getNextPlace';
 import classes from '../PivotPanel.module.css';

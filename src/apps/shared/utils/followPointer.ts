@@ -4,7 +4,7 @@
  */
 export function followPointer(
   downEvent: PointerEvent,
-  onMove: (event: PointerEvent) => boolean,
+  onMove: (event: PointerEvent) => boolean | void,
   onEnd?: () => void,
 ): void {
   const { pointerId } = downEvent;

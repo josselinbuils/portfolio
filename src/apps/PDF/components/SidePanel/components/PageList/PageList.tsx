@@ -1,7 +1,14 @@
 import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'preact/hooks';
 
+import { useDynamicRef } from '@/platform/hooks/useDynamicRef';
 import { useElementSize } from '@/platform/hooks/useElementSize';
 
 import { extractPages } from '../../../../store/fileActions';
@@ -16,8 +23,8 @@ import {
 import { usePDFApp, usePDFState } from '../../../../store/PDFApp';
 import { setGesture } from '../../../../store/toolActions';
 import { goToPage } from '../../../../store/viewActions';
-import { type PageId } from '../../../../types/Page';
-import { createStack, findItem } from '../../../../utils/stack';
+import { type PageId, type PageInfo } from '../../../../types/Page';
+import { createStack, findItem, type Stack } from '../../../../utils/stack';
 import { type AppMenuItem, useAppMenu } from '../../../AppMenu/useAppMenu';
 import { ToolButton } from '../../../ToolButton';
 import { type SidePanelProps } from '../../SidePanel';
@@ -33,13 +40,20 @@ const LABEL_HEIGHT = 28;
 const MENU_WIDTH = 200;
 const OVERSCAN = 2;
 const SCROLL_MARGIN = 30;
-const THUMBNAIL_WIDTH = 98;
+/** What the pictures leave of the width of the panel. */
+const SIDES_WIDTH = 52;
 
-export const PageList: FunctionComponent<SidePanelProps> = ({
+export type PageListProps = SidePanelProps & {
+  /** The one of the panel, in pixels. */
+  width: number;
+};
+
+export const PageList: FunctionComponent<PageListProps> = ({
   coverProps,
   dropIndex,
   isDraggingFiles,
   onDropIndexChange,
+  width,
 }) => {
   const app = usePDFApp();
   const currentIndex = usePDFState((state) => state.currentIndex);
@@ -60,18 +74,11 @@ export const PageList: FunctionComponent<SidePanelProps> = ({
   }>(undefined);
   const isEditing = usePDFState(({ tool }) => tool !== 'read');
   const { menuElement, showItems } = useAppMenu();
+  const thumbnailWidth = width - SIDES_WIDTH;
+  const shownWidthRef = useRef(thumbnailWidth);
   const stack = useMemo(
-    () =>
-      createStack(
-        pages.map(
-          ({ height, width }) =>
-            Math.round((height / width) * THUMBNAIL_WIDTH) +
-            ITEM_PADDING +
-            LABEL_HEIGHT,
-        ),
-        GAP,
-      ),
-    [pages],
+    () => getStack(pages, thumbnailWidth),
+    [pages, thumbnailWidth],
   );
   const currentId = pages.at(currentIndex)?.id;
   const keptIds = chosenIds.filter((pageId) =>
@@ -88,20 +95,56 @@ export const PageList: FunctionComponent<SidePanelProps> = ({
   const last = findItem(stack, scrollTop + listHeight) + OVERSCAN;
   const insertionIndex = isDraggingFiles ? dropIndex : moveIndex;
 
-  useEffect(() => {
+  const keepPlaceRef = useDynamicRef(keepPlace);
+  const revealCurrentRef = useDynamicRef(revealCurrent);
+
+  useLayoutEffect(() => keepPlaceRef.current(), [keepPlaceRef, thumbnailWidth]);
+
+  useEffect(
+    () => revealCurrentRef.current(),
+    [currentIndex, listHeight, pages, revealCurrentRef],
+  );
+
+  /** What is looked at stays on screen when the width changes, the current page first. */
+  function keepPlace(): void {
+    const list = listRef.current;
+    const shownStack = getStack(pages, shownWidthRef.current);
+    // The start of the list stays there
+    const anchor = Math.min(listHeight / 2, scrollTop);
+    const y = scrollTop + anchor;
+    const index = findItem(shownStack, y);
+    const ratio = stack.heights[index] / shownStack.heights[index];
+    const currentMiddle =
+      shownStack.tops[currentIndex] + shownStack.heights[currentIndex] / 2;
+
+    shownWidthRef.current = thumbnailWidth;
+
+    if (list) {
+      list.scrollTop =
+        stack.tops[index] + (y - shownStack.tops[index]) * ratio - anchor;
+
+      if (currentMiddle > scrollTop && currentMiddle < scrollTop + listHeight) {
+        revealCurrent();
+      }
+      setScrollTop(list.scrollTop);
+    }
+  }
+
+  /** Scrolls as little as possible, also when the page is taller than the list. */
+  function revealCurrent(): void {
     const list = listRef.current;
     const top = stack.tops.at(currentIndex);
 
     if (list && top !== undefined && !pressRef.current) {
-      const bottom = top + stack.heights[currentIndex];
+      const start = top - GAP;
+      const end = top + stack.heights[currentIndex] + GAP - list.clientHeight;
 
-      if (top < list.scrollTop) {
-        list.scrollTop = top - GAP;
-      } else if (bottom > list.scrollTop + list.clientHeight) {
-        list.scrollTop = bottom + GAP - list.clientHeight;
-      }
+      list.scrollTop = Math.min(
+        Math.max(list.scrollTop, Math.min(start, end)),
+        Math.max(start, end),
+      );
     }
-  }, [currentIndex, listHeight, stack]);
+  }
 
   function choose(index: number, event: KeyboardEvent | MouseEvent): void {
     const { id } = pages[index];
@@ -344,11 +387,11 @@ export const PageList: FunctionComponent<SidePanelProps> = ({
                 style={{
                   height: stack.heights[index],
                   top: stack.tops[index],
-                  width: THUMBNAIL_WIDTH + 2 * ITEM_PADDING,
+                  width: thumbnailWidth + 2 * ITEM_PADDING,
                 }}
                 tabIndex={-1}
               >
-                <Thumbnail page={page} width={THUMBNAIL_WIDTH} />
+                <Thumbnail page={page} width={thumbnailWidth} />
                 <span className={classes.number}>{index + 1}</span>
               </div>
             );
@@ -415,3 +458,15 @@ export const PageList: FunctionComponent<SidePanelProps> = ({
     </>
   );
 };
+
+function getStack(pages: PageInfo[], thumbnailWidth: number): Stack {
+  return createStack(
+    pages.map(
+      ({ height, width }) =>
+        Math.round((height / width) * thumbnailWidth) +
+        ITEM_PADDING +
+        LABEL_HEIGHT,
+    ),
+    GAP,
+  );
+}

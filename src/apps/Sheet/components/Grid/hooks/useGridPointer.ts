@@ -1,6 +1,7 @@
 import { type MutableRefObject } from 'preact/compat';
 import { useRef } from 'preact/hooks';
 
+import { followPointer } from '@/apps/shared/utils/followPointer';
 import { MouseButton } from '@/platform/constants';
 import { isMacOs } from '@/platform/utils/keys';
 
@@ -46,7 +47,6 @@ import {
 } from '../../../types/Workbook';
 import { getTypingCaret } from '../../../utils/getTypingCaret';
 import { type Drag } from '../helpers/drawGrid';
-import { followPointer } from '../helpers/followPointer';
 import { getHit } from '../helpers/getHit';
 import {
   getObjectHit,

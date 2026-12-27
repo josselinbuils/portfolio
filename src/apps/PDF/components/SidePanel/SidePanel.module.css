@@ -4,13 +4,8 @@
   flex: none;
   flex-direction: column;
   box-sizing: border-box;
-  width: 15rem;
   border-right: 0.1rem solid var(--pdf-border);
   background: var(--pdf-bg);
-
-  @media (pointer: coarse) {
-    width: 19rem;
-  }
 
   /* Over the pages, up to a click next to it */
   @container (max-width: 700px) {
@@ -21,8 +16,32 @@
   }
 }
 
-.large {
-  width: 24rem;
+/* Over the border */
+.handle {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: -0.5rem;
+  bottom: 0;
+  width: 0.8rem;
+  cursor: col-resize;
+  outline: none;
+  touch-action: none;
+
+  &::after {
+    position: absolute;
+    content: '';
+    inset: 0 calc(50% - 0.1rem);
+  }
+
+  &:is(:hover, :active, :focus-visible)::after {
+    background: var(--pdf-accent);
+  }
+
+  @media (pointer: coarse) {
+    right: -1.3rem;
+    width: 2.4rem;
+  }
 }
 
 .backdrop {

@@ -180,6 +180,7 @@ const PDF: WindowComponent = ({
         <div className={classes.pdf} ref={contentRef} {...dropProps}>
           {status === 'open' && panel && (
             <SidePanel
+              availableWidth={width}
               coverProps={coverProps}
               dropIndex={dropIndex}
               isDraggingFiles={isDraggingFiles}
