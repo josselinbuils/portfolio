@@ -1,5 +1,9 @@
+import { faChevronRight } from '@fortawesome/free-solid-svg-icons/faChevronRight';
 import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
+import { useState } from 'preact/hooks';
+
+import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
 
 import {
   deleteBodies,
@@ -23,6 +27,9 @@ import classes from './Browser.module.css';
 import { BrowserItem, type BrowserItemProps } from './components/BrowserItem';
 import { ImportItem } from './components/ImportItem';
 
+/** As in the styles, where the lists would cover the view. */
+const SMALL_SCREEN_QUERY = '(max-width: 599px), (max-height: 500px)';
+
 /** Lists the bodies and the sketches of the document. */
 export const Browser: FunctionComponent = () => {
   const {
@@ -35,6 +42,7 @@ export const Browser: FunctionComponent = () => {
     toggledIds,
   } = useCADStore();
   const bodies = useCADStore(getShownBodies) ?? [];
+  const [isOpen] = useState(() => !matchMedia(SMALL_SCREEN_QUERY).matches);
   const features = applyDraft(history.present, draft?.present);
   const isEditing = draft !== undefined || isPickingPlane || isSectionOpen;
   const sketches = features.filter(({ type }) => type === 'sketch');
@@ -77,11 +85,17 @@ export const Browser: FunctionComponent = () => {
         { items: bodyItems, title: 'Bodies' },
         { items: sketchItems, title: 'Sketches' },
       ].map(({ items, title: listTitle }) => (
-        <section key={listTitle}>
-          <h2 className={classes.title}>
-            {listTitle}
-            <span>{items.length}</span>
-          </h2>
+        <details key={listTitle} open={isOpen}>
+          <summary>
+            <h2 className={classes.title}>
+              <FontAwesomeIcon
+                className={classes.chevron}
+                icon={faChevronRight}
+              />
+              {listTitle}
+              <span className={classes.count}>{items.length}</span>
+            </h2>
+          </summary>
           <ul className={classes.list}>
             {groupImports(items, features).map(([id, group]) =>
               group.length > 1 ? (
@@ -97,7 +111,7 @@ export const Browser: FunctionComponent = () => {
               ),
             )}
           </ul>
-        </section>
+        </details>
       ))}
     </nav>
   );

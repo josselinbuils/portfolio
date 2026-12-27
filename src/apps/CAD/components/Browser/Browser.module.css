@@ -18,6 +18,42 @@
   background: var(--cad-surface);
 
   scrollbar-width: thin;
+
+  @media (max-width: 599px), (max-height: 500px) {
+    padding: var(--spacing-4);
+
+    /* Leaves the view free */
+    &:not(:has([open])) {
+      width: auto;
+    }
+
+    summary {
+      padding: var(--spacing-8) 0;
+    }
+  }
+
+  summary {
+    cursor: pointer;
+    list-style: none;
+    border-radius: var(--radius-4);
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &:hover {
+      background: rgb(255 255 255 / 9%);
+    }
+
+    &:focus-visible {
+      outline: 0.2rem solid var(--cad-accent);
+      outline-offset: -0.2rem;
+    }
+  }
+
+  [open] > summary .chevron {
+    rotate: 90deg;
+  }
 }
 
 /* As wide as the swatches */
@@ -124,7 +160,8 @@
 .title {
   font-size: 1.1rem;
   display: flex;
-  justify-content: space-between;
+  align-items: center;
+  gap: var(--spacing-8);
   margin: 0;
   padding: var(--spacing-4) var(--spacing-8);
   letter-spacing: 0.05em;
