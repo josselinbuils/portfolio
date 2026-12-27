@@ -13,6 +13,7 @@ import {
   getRadius,
 } from '../../../utils/sketchEntities';
 import { type Fillet, isRounded } from '../../../utils/sketchFillets';
+import { type SketchLabel } from './sketchShapes';
 
 const GAP_PX = 18;
 const MARGIN_PX = 14;
@@ -26,6 +27,15 @@ export type Glyph = {
   position: number;
   type: ConstraintType;
 };
+
+/** Moves a label that would be under the constraints shown at the same place. */
+export function avoidGlyphs(label: SketchLabel, glyphs: Glyph[]): SketchLabel {
+  const [x, y] = label.offset;
+
+  return y > 0 && glyphs.some((glyph) => isAt(glyph, label.point))
+    ? { ...label, offset: [x, y + GAP_PX] }
+    : label;
+}
 
 /**
  * A constraint is shown on its point if it has one, otherwise on each line or
@@ -50,9 +60,7 @@ export function getGlyphs(
 
     entities.slice(0, hasPoint ? 1 : undefined).forEach((entity, position) => {
       const point = getGlyphPoint(shapes, entity);
-      const neighbours = glyphs.filter(
-        (glyph) => getDistance(glyph.point, point) < 1e-3,
-      );
+      const neighbours = glyphs.filter((glyph) => isAt(glyph, point));
       glyphs.push({
         index,
         offset: [MARGIN_PX + neighbours.length * GAP_PX, MARGIN_PX],
@@ -79,4 +87,8 @@ function getGlyphPoint(shapes: SketchShape[], entity: SketchEntity): Point2 {
   const gap = getRadius(shapes, entity) * Math.SQRT1_2;
 
   return [x + gap, y - gap];
+}
+
+function isAt(glyph: Glyph, point: Point2): boolean {
+  return getDistance(glyph.point, point) < 1e-3;
 }

@@ -12,7 +12,7 @@ import { getPosition, ORIGIN } from '../../../utils/sketchEntities';
 import { getVisiblePoints } from '../../../utils/sketchFillets';
 import { Icon } from '../../Icon';
 import { drawSize } from '../helpers/drawSize';
-import { getGlyphs } from '../helpers/getGlyphs';
+import { avoidGlyphs, getGlyphs } from '../helpers/getGlyphs';
 import { type Scene3D } from '../helpers/Scene3D';
 import { formatSize, getLabels } from '../helpers/sketchShapes';
 import { useCameraMoves } from '../hooks/useCameraMoves';
@@ -46,6 +46,7 @@ export const SketchOverlay: FunctionComponent<SketchOverlayProps> = ({
   useCameraMoves(scene);
 
   const isPicking = !isDrawingTool(sketchTool);
+  const glyphs = getGlyphs(shapes, constraints, fillets);
   const typedSize = editedSize?.size ?? pendingSize;
   const sizes = [
     ...constraints.flatMap((constraint, index) =>
@@ -127,6 +128,7 @@ export const SketchOverlay: FunctionComponent<SketchOverlayProps> = ({
       </svg>
       {labelledShapes
         .flatMap(getLabels)
+        .map((label) => avoidGlyphs(label, glyphs))
         .map(({ offset, point, text }, index) => (
           <span
             className={classes.label}
@@ -137,22 +139,20 @@ export const SketchOverlay: FunctionComponent<SketchOverlayProps> = ({
             {text}
           </span>
         ))}
-      {getGlyphs(shapes, constraints, fillets).map(
-        ({ index, offset, point, position, type }) => (
-          <button
-            aria-label={CONSTRAINT_RULES[type].label}
-            aria-pressed={index === selectedConstraintIndex}
-            className={cn(classes.glyph, { [classes.passive]: !isPicking })}
-            key={`${index}-${position}`}
-            onClick={() => selectConstraint(index)}
-            style={getStyle(point, offset)}
-            title={`${CONSTRAINT_RULES[type].label} (Del to remove it)`}
-            type="button"
-          >
-            <Icon name={type} />
-          </button>
-        ),
-      )}
+      {glyphs.map(({ index, offset, point, position, type }) => (
+        <button
+          aria-label={CONSTRAINT_RULES[type].label}
+          aria-pressed={index === selectedConstraintIndex}
+          className={cn(classes.glyph, { [classes.passive]: !isPicking })}
+          key={`${index}-${position}`}
+          onClick={() => selectConstraint(index)}
+          style={getStyle(point, offset)}
+          title={`${CONSTRAINT_RULES[type].label} (Del to remove it)`}
+          type="button"
+        >
+          <Icon name={type} />
+        </button>
+      ))}
       {sizes.map(({ drawing: { label }, index, size }) =>
         size === editedSize?.size ? (
           <SizeField
