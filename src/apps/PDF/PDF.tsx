@@ -197,11 +197,16 @@ const PDF: WindowComponent = ({
                 </div>
               </>
             )}
-            {status === 'empty' && <EmptyState />}
+            {status === 'empty' && (
+              <EmptyState
+                coverProps={coverProps}
+                isDraggingFiles={isDraggingFiles}
+              />
+            )}
             {status === 'locked' && <PasswordForm />}
             {status === 'loading' && <CursorDelayedLoader />}
             <StatusNotice />
-            {isDraggingFiles && (
+            {isDraggingFiles && status !== 'empty' && (
               <div className={classes.dropZone} {...coverProps}>
                 Drop a PDF to open it, or a picture to add it
               </div>

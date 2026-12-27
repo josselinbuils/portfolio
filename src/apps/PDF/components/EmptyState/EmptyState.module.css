@@ -1,13 +1,62 @@
 .emptyState {
+  position: relative;
+  display: flex;
+  overflow: hidden;
+  align-items: center;
   flex: 1;
-  margin: 0;
-  padding: 20% 2rem 0;
-  text-align: center;
-  background: var(--pdf-canvas);
+  flex-direction: column;
+  justify-content: center;
+  container-type: size;
+}
 
-  button {
-    padding: 0;
-    cursor: pointer;
-    color: var(--pdf-accent);
+.text {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  padding: 0 1.6rem;
+  text-align: center;
+  gap: 1.4rem;
+
+  &:has(+ .dropZone) {
+    visibility: hidden;
   }
+
+  h3 {
+    font-size: 2rem;
+    font-weight: 600;
+    line-height: 1.25;
+    margin: 0;
+  }
+
+  p {
+    margin: 0;
+    color: var(--pdf-text-muted);
+  }
+
+  /* Nothing to drop with a finger */
+  @media (pointer: coarse) {
+    p {
+      display: none;
+    }
+  }
+}
+
+.open {
+  font-size: 1.4rem;
+  height: 3.8rem;
+  padding: 0 2rem;
+}
+
+/* Covers the pages and the text, so that a drag only leaves it once out of them */
+.dropZone {
+  font-size: 2rem;
+  font-weight: 600;
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  padding-bottom: 5rem;
+  color: var(--pdf-accent);
 }
