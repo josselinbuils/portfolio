@@ -22,6 +22,10 @@
   outline: none;
   background: none;
 
+  @media (pointer: coarse) {
+    height: 4rem;
+  }
+
   &.dangerous {
     color: var(--cad-danger);
   }

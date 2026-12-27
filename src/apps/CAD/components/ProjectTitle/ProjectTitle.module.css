@@ -16,6 +16,10 @@
   outline: none;
   background: none;
 
+  @media (pointer: coarse) {
+    height: 3.6rem;
+  }
+
   &:hover,
   &:has(+ :popover-open) {
     background: rgb(255 255 255 / 9%);

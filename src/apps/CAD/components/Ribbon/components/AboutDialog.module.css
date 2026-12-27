@@ -6,6 +6,7 @@ a.link {
 
 .libraries {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--spacing-12);
   margin: 0;
   padding: 0;

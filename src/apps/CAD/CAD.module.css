@@ -101,7 +101,13 @@
 .withProject {
   --title-bar-content-left: 0;
 
+  @media (pointer: coarse) {
+    --title-bar-height: 3.6rem;
+  }
+
   h2 {
+    /* Its padding would make the desktop wider than a phone */
+    box-sizing: border-box;
     color: transparent;
   }
 }

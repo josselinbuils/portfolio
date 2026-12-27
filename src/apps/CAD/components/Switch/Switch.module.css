@@ -21,6 +21,17 @@
     background: white;
   }
 
+  /* Easier to touch with a finger */
+  @media (pointer: coarse) {
+    position: relative;
+
+    &::after {
+      position: absolute;
+      inset: -1rem -0.8rem;
+      content: '';
+    }
+  }
+
   &:hover:not(:disabled) {
     background: #6f7d8c;
   }

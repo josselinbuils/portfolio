@@ -17,6 +17,14 @@
   h2 {
     font-size: 1.8rem;
   }
+
+  /* For a finger */
+  @media (pointer: coarse) {
+    button:not([role='switch']) {
+      min-width: 4rem;
+      min-height: 4rem;
+    }
+  }
 }
 
 .dialog {
