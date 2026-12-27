@@ -96,7 +96,8 @@
 }
 
 @media (hover: hover) {
-  .item:not(:hover) .secondary:not(:focus-visible) {
+  /* The menu of a button is placed next to it */
+  .item:not(:hover, :has(:popover-open)) .secondary:not(:focus-visible) {
     display: none;
   }
 }

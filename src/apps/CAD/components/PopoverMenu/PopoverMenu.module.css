@@ -66,6 +66,30 @@
     flip-block flip-inline;
 }
 
+.note {
+  font-weight: 400;
+  display: block;
+  color: var(--cad-text-muted);
+}
+
 .text {
   flex: 1 1 auto;
+}
+
+.withNote.withNote {
+  font-weight: 600;
+  gap: 1.2rem;
+  height: auto;
+  padding: 0.7rem 1rem;
+
+  svg {
+    font-size: 2.6rem;
+    flex-shrink: 0;
+    width: 1em;
+  }
+
+  .detail {
+    font-size: 1.1rem;
+    font-weight: 400;
+  }
 }

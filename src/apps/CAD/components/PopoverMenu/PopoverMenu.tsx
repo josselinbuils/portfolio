@@ -1,16 +1,23 @@
 import { type IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import cn from 'classnames';
-import { type ComponentChildren, type FunctionComponent } from 'preact';
-import { useId } from 'preact/hooks';
+import {
+  type ComponentChildren,
+  type FunctionComponent,
+  type JSX,
+} from 'preact';
+import { useId, useRef, useState } from 'preact/hooks';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
+import { useKeyMap } from '@/platform/hooks/useKeyMap';
 
 import classes from './PopoverMenu.module.css';
 
 export type PopoverItemProps = {
   detail?: ComponentChildren;
-  icon: IconDefinition;
+  icon: IconDefinition | JSX.Element;
   isDangerous?: boolean;
+  /** Under the text, next to a larger icon. */
+  note?: string;
   onClick: () => void;
 };
 
@@ -30,18 +37,25 @@ export const PopoverItem: FunctionComponent<PopoverItemProps> = ({
   detail,
   icon,
   isDangerous = false,
+  note,
   onClick,
 }) => (
   <button
-    className={cn(classes.item, { [classes.dangerous]: isDangerous })}
+    className={cn(classes.item, {
+      [classes.dangerous]: isDangerous,
+      [classes.withNote]: note !== undefined,
+    })}
     onClick={({ currentTarget }) => {
       currentTarget.closest<HTMLElement>('[popover]')?.hidePopover();
       onClick();
     }}
     type="button"
   >
-    <FontAwesomeIcon icon={icon} />
-    <span className={classes.text}>{children}</span>
+    {'iconName' in icon ? <FontAwesomeIcon icon={icon} /> : icon}
+    <span className={classes.text}>
+      {children}
+      {note !== undefined && <span className={classes.note}>{note}</span>}
+    </span>
     {detail !== undefined && <span className={classes.detail}>{detail}</span>}
   </button>
 );
@@ -56,6 +70,20 @@ export const PopoverMenu: FunctionComponent<PopoverMenuProps> = ({
   title,
 }) => {
   const id = useId();
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
+
+  // The keys are not shortcuts of the app while it is open
+  useKeyMap(
+    {
+      ArrowDown: () => moveFocus(menuRef.current!, 1),
+      ArrowUp: () => moveFocus(menuRef.current!, -1),
+      // The browser closes it
+      Escape: () => false,
+    },
+    isOpen,
+    2,
+  );
 
   return (
     <>
@@ -68,9 +96,25 @@ export const PopoverMenu: FunctionComponent<PopoverMenuProps> = ({
       >
         {button}
       </button>
-      <div className={cn(classes.menu, className)} id={id} popover="auto">
+      <div
+        className={cn(classes.menu, className)}
+        id={id}
+        onToggle={({ newState }) => setIsOpen(newState === 'open')}
+        popover="auto"
+        ref={menuRef}
+      >
         {children}
       </div>
     </>
   );
 };
+
+function moveFocus(menu: HTMLElement, step: -1 | 1): void {
+  const items = [...menu.querySelectorAll('button')];
+  const index = items.indexOf(document.activeElement as HTMLButtonElement);
+
+  // The last one comes before the first one
+  items
+    .at((index === -1 && step === -1 ? -1 : index + step) % items.length)
+    ?.focus();
+}

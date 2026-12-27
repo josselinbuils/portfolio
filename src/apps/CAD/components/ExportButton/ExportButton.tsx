@@ -1,10 +1,12 @@
+import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 
-import { useMenu } from '@/platform/components/Menu/useMenu';
-import { ROOT_FONT_SIZE_PX } from '@/platform/constants';
-
 import { exportDocument, exportProject } from '../../store/actions';
+import { getCurrentProject } from '../../store/projectActions';
 import { type FileFormat } from '../../types/Feature';
+import { PROJECT_EXTENSION } from '../../utils/savedDocument';
+import { Icon } from '../Icon';
+import { PopoverItem, PopoverMenu } from '../PopoverMenu/PopoverMenu';
 import classes from './ExportButton.module.css';
 
 export type ExportButtonProps = {
@@ -15,12 +17,22 @@ export type ExportButtonProps = {
   title: string;
 };
 
-const FORMATS: { format: FileFormat; title: string }[] = [
-  { format: 'step', title: 'STEP: exact shapes' },
-  { format: 'stl', title: 'STL: triangles' },
-  { format: '3mf', title: '3MF: triangles and colors' },
+const USES: {
+  formats: { format: FileFormat; note: string }[];
+  title: string;
+}[] = [
+  {
+    formats: [
+      { format: '3mf', note: 'With the colors, for a recent slicer' },
+      { format: 'stl', note: 'Shapes only, read by every slicer' },
+    ],
+    title: 'To print',
+  },
+  {
+    formats: [{ format: 'step', note: 'Exact shapes, with the colors' }],
+    title: 'To another CAD app',
+  },
 ];
-const MENU_WIDTH_PX = 190;
 
 /** Opens the list of the formats. */
 export const ExportButton: FunctionComponent<ExportButtonProps> = ({
@@ -29,49 +41,42 @@ export const ExportButton: FunctionComponent<ExportButtonProps> = ({
   className,
   label,
   title,
-}) => {
-  const { menuElement, showMenu } = useMenu();
-
-  return (
-    <>
-      <button
-        aria-haspopup="menu"
-        aria-label={label}
-        className={className}
-        onClick={({ currentTarget }) => {
-          const { bottom, left } = currentTarget.getBoundingClientRect();
-
-          showMenu({
-            className: classes.menu,
-            items: [
-              ...FORMATS.map((item) => ({
-                onClick: () => void exportDocument(item.format, bodyId),
-                title: item.title,
-              })),
-              // A single body does not have its own history
-              ...(bodyId
-                ? []
-                : [
-                    {
-                      onClick: exportProject,
-                      title: 'Project: to edit it again',
-                    },
-                  ]),
-            ],
-            position: {
-              // The button may be too close to the edge of the screen
-              x: Math.min(left, innerWidth - MENU_WIDTH_PX - 10),
-              y: bottom,
-            },
-            style: { width: `${MENU_WIDTH_PX / ROOT_FONT_SIZE_PX}rem` },
-          });
-        }}
-        title={title}
-        type="button"
-      >
-        {children}
-      </button>
-      {menuElement}
-    </>
-  );
-};
+}) => (
+  <PopoverMenu
+    button={children}
+    buttonClassName={cn(classes.button, className)}
+    className={classes.menu}
+    label={label}
+    title={title}
+  >
+    {USES.map(({ formats, title: use }) => (
+      <section key={use}>
+        <h2 className={classes.use}>{use}</h2>
+        {formats.map(({ format, note }) => (
+          <PopoverItem
+            detail={`.${format}`}
+            icon={<Icon name={format} />}
+            key={format}
+            note={note}
+            onClick={() => void exportDocument(format, bodyId)}
+          >
+            {format.toUpperCase()}
+          </PopoverItem>
+        ))}
+      </section>
+    ))}
+    {/* A single body does not have its own history */}
+    {bodyId === undefined && (
+      <div className={classes.project}>
+        <PopoverItem
+          detail={PROJECT_EXTENSION}
+          icon={<Icon name="projectFile" />}
+          note="Everything, to edit it here again"
+          onClick={() => exportProject(getCurrentProject()?.name)}
+        >
+          Project
+        </PopoverItem>
+      </div>
+    )}
+  </PopoverMenu>
+);

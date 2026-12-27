@@ -1,6 +1,6 @@
 import { type ComponentChildren, type FunctionComponent } from 'preact';
 
-import { type FeatureType } from '../types/Feature';
+import { type FeatureType, type FileFormat } from '../types/Feature';
 import { type ConstraintType } from '../utils/sketchConstraints';
 
 export type IconName =
@@ -12,6 +12,7 @@ export type IconName =
   | 'measure'
   | 'picture'
   | 'project'
+  | 'projectFile'
   | 'rectangle'
   | 'section'
   | 'select'
@@ -19,13 +20,26 @@ export type IconName =
   | 'spline'
   | 'trim'
   | ConstraintType
-  | Exclude<FeatureType, 'import'>;
+  | FeatureType
+  | FileFormat;
 
 // The accent color shows what each tool creates or changes
 const ACCENT = { fill: 'var(--cad-accent)', fillOpacity: 0.28 };
 const ACCENT_LINE = { stroke: 'var(--cad-accent)' };
 
+/** Box whose faces are cut into triangles. */
+const MESH =
+  'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 3v18M4 16.5l8-4.5 8 4.5';
+
 const ICONS: Record<IconName, ComponentChildren> = {
+  '3mf': (
+    <>
+      <path d="M12 3l8 4.5-8 4.5z" fill="#f0b060" stroke="none" />
+      <path d="M12 3L4 7.5l8 4.5z" fill="#5cc3a5" stroke="none" />
+      <path d="M4 7.5v9l8-4.5zM12 21v-9l8 4.5z" fill="#6fa4ee" stroke="none" />
+      <path d={MESH} strokeWidth="1.1" />
+    </>
+  ),
   appearance: (
     <>
       <path d="M12 3.5a8.5 8.5 0 010 17z" {...ACCENT} {...ACCENT_LINE} />
@@ -142,6 +156,12 @@ const ICONS: Record<IconName, ComponentChildren> = {
       <path d="M4 8v8M20 8v8" />
     </>
   ),
+  import: (
+    <>
+      <path d="M10.5 11l7-4-7-4-7 4zM17.5 7v4M3.5 7v8l7 4v-8" />
+      <path d="M18 14v7M14.5 17.5h7" {...ACCENT_LINE} strokeWidth="2.2" />
+    </>
+  ),
   line: (
     <>
       <path d="M5 19L19 5" {...ACCENT_LINE} />
@@ -226,6 +246,14 @@ const ICONS: Record<IconName, ComponentChildren> = {
       <path d="M4 16.5l8 4.5 8-4.5" {...ACCENT_LINE} strokeWidth="2.2" />
     </>
   ),
+  projectFile: (
+    <>
+      <path d="M4 5.5h16M4 18.5h16" strokeOpacity="0.45" />
+      <path d="M3 12h3M10 12h4M18 12h3" />
+      <circle cx="8" cy="12" r="2" />
+      <circle cx="16" cy="12" r="2" {...ACCENT} {...ACCENT_LINE} />
+    </>
+  ),
   rectangle: (
     <>
       <rect height="12" width="17" x="3.5" y="6" {...ACCENT} />
@@ -285,6 +313,13 @@ const ICONS: Record<IconName, ComponentChildren> = {
       <circle cx="20" cy="6" fill="currentColor" r="1.3" />
     </>
   ),
+  step: (
+    <>
+      <path d="M5 7v10c0 1.9 3.1 3.5 7 3.5s7-1.6 7-3.5V7" />
+      <ellipse cx="12" cy="7" rx="7" ry="3.5" {...ACCENT} {...ACCENT_LINE} />
+    </>
+  ),
+  stl: <path d={MESH} strokeWidth="1.1" />,
   tangent: (
     <>
       <circle cx="11" cy="14" r="6.5" {...ACCENT} />

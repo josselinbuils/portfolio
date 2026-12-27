@@ -1,19 +1,27 @@
-ul.menu {
-  font-family: var(--cad-font-ui), sans-serif;
-  font-size: 1.2rem;
-  margin-top: var(--spacing-4);
-  padding: var(--spacing-4);
-  color: var(--cad-text);
-  border: 0.1rem solid var(--cad-border-strong);
-  border-radius: var(--radius-8);
-  background: var(--cad-bg);
+.button:has(+ :popover-open) {
+  background: rgb(255 255 255 / 9%);
+}
 
-  button {
-    padding: var(--spacing-8) var(--spacing-12);
-    border-radius: var(--radius-4);
+.menu {
+  width: 32rem;
+  max-width: calc(100vw - 2rem);
+}
 
-    &[aria-current='true'] {
-      background: rgb(255 255 255 / 9%);
-    }
-  }
+.project {
+  margin-top: var(--spacing-8);
+  padding-top: var(--spacing-4);
+  border-top: 0.1rem solid var(--cad-border);
+}
+
+.use {
+  font-size: 1.1rem;
+  margin: 0;
+  padding: var(--spacing-8) 1rem var(--spacing-4);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--cad-text-muted);
+}
+
+section + section .use {
+  padding-top: var(--spacing-12);
 }
