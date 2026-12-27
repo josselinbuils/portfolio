@@ -90,7 +90,6 @@
   background: none;
 
   svg {
-    width: 1.4rem;
     height: 1.4rem;
   }
 
@@ -204,8 +203,6 @@
 
 /* Leaves room for the mark */
 .tool:has(.colorMark) svg {
-  width: 1.2rem;
-  height: 1.2rem;
   margin-top: -0.4rem;
 }
 
