@@ -26,6 +26,7 @@ import {
   type SketchShape,
 } from '../types/Feature';
 import { type MeasuredItem } from '../types/Measure';
+import { type Model } from '../types/Model';
 import { type Sample } from '../types/Project';
 import { type Selection } from '../types/Selection';
 import { getMissingPart } from '../utils/extrusion';
@@ -81,7 +82,11 @@ import {
   getFeatureName,
   type StartableType,
 } from './createFeature';
-import { followDocument, startDocument } from './documentLinks';
+import {
+  followDocument,
+  getDocumentLink,
+  startDocument,
+} from './documentLinks';
 import { inferConstraints } from './inferConstraints';
 import { isImporting } from './isImporting';
 import { pickPart } from './pickPart';
@@ -96,6 +101,15 @@ const NOTHING_SELECTED = {
 const FILE_EXTENSION = /\.(3mf|stl|step|stp)$/i;
 const IMPORT_EXTENSIONS = '.3mf,.step,.stl,.stp';
 const MAX_FILE_NAME_LENGTH = 100;
+
+/** Model of a document until it is built. */
+const EMPTY_MODEL: Model = {
+  bodies: [],
+  errors: {},
+  importedLabels: {},
+  movedSketches: {},
+  sketchPlanes: {},
+};
 
 /** State without any current operation. */
 const IDLE = {
@@ -124,7 +138,16 @@ useCADStore.subscribe((state, previousState) => {
   // First, as the title of the window depends on it
   followDocument(state.history.present, previousState.history.present);
 
+  const isOtherDocument =
+    getDocumentLink(state.history.present) !==
+    getDocumentLink(previousState.history.present);
+
+  // The features of a document say nothing about how the bodies of another one look
+  if (isOtherDocument && state.model) {
+    setState({ model: EMPTY_MODEL });
+  }
   if (
+    isOtherDocument ||
     state.draft !== previousState.draft ||
     // Even a new name would be lost
     (state.isCleaningUp && state.history !== previousState.history) ||

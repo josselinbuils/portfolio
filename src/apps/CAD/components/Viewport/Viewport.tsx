@@ -36,6 +36,7 @@ import {
 import {
   applyDraft,
   getBodyLook,
+  hasCreator,
   isVisible,
   usesSketch,
 } from '../../utils/features';
@@ -271,7 +272,11 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
           index,
           look: getBodyLook(features, body.id, index),
         }))
-        .filter(({ body }) => isVisible(features, toggledIds, body.id)),
+        .filter(
+          ({ body }) =>
+            hasCreator(features, body.id) &&
+            isVisible(features, toggledIds, body.id),
+        ),
       pickableBodies ?? [],
       isWireframe,
     );

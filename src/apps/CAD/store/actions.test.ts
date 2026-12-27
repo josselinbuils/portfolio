@@ -194,6 +194,45 @@ describe('actions', () => {
     });
   });
 
+  it('hides the bodies of a document as soon as another one is opened', async () => {
+    const body: Body = {
+      edges: [],
+      faces: [],
+      id: 'body',
+      lines: new Float32Array(),
+      normals: new Float32Array(),
+      triangles: new Uint32Array(),
+      vertices: new Float32Array(),
+    };
+    const model = {
+      bodies: [body],
+      errors: {},
+      importedLabels: {},
+      movedSketches: {},
+      sketchPlanes: {},
+    };
+    const getBodies = () => useCADStore.getState().model?.bodies;
+
+    drawSketch();
+    confirmDraft();
+    await vi.waitUntil(() => !useCADStore.getState().isBusy);
+    useCADStore.setState({ model });
+
+    // The same document
+    renameItem(useCADStore.getState().history.present[0].id, 'Outline');
+    expect(getBodies()).toEqual([body]);
+
+    rebuild.mockClear();
+    openDocument([...useCADStore.getState().history.present]);
+    expect(getBodies()).toEqual([]);
+    // Even though it has the same features
+    expect(rebuild).toHaveBeenCalled();
+
+    useCADStore.setState({ model });
+    undoLast();
+    expect(getBodies()).toEqual([]);
+  });
+
   it('brings a cancelled sketch back when undoing', () => {
     drawSketch();
     cancelDraft();

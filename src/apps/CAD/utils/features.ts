@@ -66,6 +66,11 @@ export function getCreatorId(bodyId: string): string {
   return bodyId.split('/')[0];
 }
 
+/** False for the body of a deleted feature, as long as the model is not rebuilt. */
+export function hasCreator(features: Feature[], bodyId: string): boolean {
+  return findCreator(features, bodyId) !== undefined;
+}
+
 /** Whether two bodies come from the same file. */
 export function haveSameImport(
   features: Feature[],

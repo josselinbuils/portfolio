@@ -10,6 +10,7 @@ import {
   getBodyLook,
   getBodyName,
   getCreatorId,
+  hasCreator,
   haveSameImport,
   isVisible,
 } from '../../utils/features';
@@ -32,19 +33,21 @@ export const Browser: FunctionComponent = () => {
   const features = applyDraft(history.present, draft?.present);
   const sketches = features.filter(({ type }) => type === 'sketch');
 
-  const bodyItems = bodies.map(({ id }, index) => ({
-    color: getBodyLook(features, id, index).color,
-    id,
-    isBody: true,
-    // Also when a part of it is selected in the 3D view
-    isSelected:
-      paintedBodyId === id ||
-      selection.some((item) => item.kind !== 'profile' && item.bodyId === id),
-    isVisible: isVisible(features, toggledIds, id),
-    name: getBodyName(features, id),
-    onClick: () => selectItem({ bodyId: id, kind: 'body' }, false),
-    title: 'Select the body',
-  }));
+  const bodyItems = bodies
+    .map(({ id }, index) => ({
+      color: getBodyLook(features, id, index).color,
+      id,
+      isBody: true,
+      // Also when a part of it is selected in the 3D view
+      isSelected:
+        paintedBodyId === id ||
+        selection.some((item) => item.kind !== 'profile' && item.bodyId === id),
+      isVisible: isVisible(features, toggledIds, id),
+      name: getBodyName(features, id),
+      onClick: () => selectItem({ bodyId: id, kind: 'body' }, false),
+      title: 'Select the body',
+    }))
+    .filter(({ id }) => hasCreator(features, id));
   const sketchItems = sketches.map(({ id, name }) => ({
     color: 'var(--cad-sketch)',
     id,
