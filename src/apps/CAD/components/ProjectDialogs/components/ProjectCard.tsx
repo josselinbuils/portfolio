@@ -1,5 +1,3 @@
-import { faArrowLeft } from '@fortawesome/free-solid-svg-icons/faArrowLeft';
-import { faArrowRight } from '@fortawesome/free-solid-svg-icons/faArrowRight';
 import { faClockRotateLeft } from '@fortawesome/free-solid-svg-icons/faClockRotateLeft';
 import { faCloudArrowUp } from '@fortawesome/free-solid-svg-icons/faCloudArrowUp';
 import { faCopy } from '@fortawesome/free-solid-svg-icons/faCopy';
@@ -34,12 +32,8 @@ export type ProjectCardProps = {
   dragOffset?: { x: number; y: number };
   isCurrent: boolean;
   /** Whether it is what the new visitors see. */
-  isDefault: boolean;
+  isDefault?: boolean;
   onClose: () => void;
-  /** Undefined for the first one. */
-  onMoveLeft?: () => void;
-  /** Undefined for the last one. */
-  onMoveRight?: () => void;
   project: Project;
   task: Task;
 };
@@ -47,10 +41,8 @@ export type ProjectCardProps = {
 export const ProjectCard: FunctionComponent<ProjectCardProps> = ({
   dragOffset,
   isCurrent,
-  isDefault,
+  isDefault = false,
   onClose,
-  onMoveLeft,
-  onMoveRight,
   project,
   task: { isRunning, run },
 }) => {
@@ -155,16 +147,6 @@ export const ProjectCard: FunctionComponent<ProjectCardProps> = ({
               onClick={() => change({ sampleVersion: latestVersion })}
             >
               Update the sample
-            </PopoverItem>
-          )}
-          {onMoveLeft && (
-            <PopoverItem icon={faArrowLeft} onClick={onMoveLeft}>
-              Move left
-            </PopoverItem>
-          )}
-          {onMoveRight && (
-            <PopoverItem icon={faArrowRight} onClick={onMoveRight}>
-              Move right
             </PopoverItem>
           )}
           <PopoverItem

@@ -353,13 +353,21 @@ function handleSendError(error: unknown, version: UnsentVersion): void {
   }
 }
 
-/** Adds a project at the end of the list, as the server does, or replaces it. */
+/** Replaces a project. The new ones come last, and the new samples too, as on the server. */
 function keepProject(project: Project): void {
-  setState(({ projects }) => ({
-    projects: projects.some(({ id }) => id === project.id)
-      ? projects.map((other) => (other.id === project.id ? project : other))
-      : [...projects, project],
-  }));
+  setState(({ projects }) => {
+    const previous = projects.find(({ id }) => id === project.id);
+    const isNewSample =
+      project.sampleVersion !== undefined &&
+      previous?.sampleVersion === undefined;
+
+    return {
+      projects:
+        previous && !isNewSample
+          ? projects.map((other) => (other === previous ? project : other))
+          : [...projects.filter((other) => other !== previous), project],
+    };
+  });
 }
 
 function keepVersion(projectId: string, openedVersion: OpenedVersion): void {

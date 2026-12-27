@@ -7,9 +7,9 @@ import { type Task } from '../useTask';
 import { ProjectCard } from './ProjectCard';
 import classes from './ProjectsDialog.module.css';
 
-export type ProjectListProps = {
+export type SampleListProps = {
   onClose: () => void;
-  projects: Project[];
+  samples: Project[];
   task: Task;
 };
 
@@ -36,10 +36,10 @@ type Press = {
 const DRAG_DISTANCE = 5;
 const SCROLL_MARGIN = 40;
 
-/** The cards can be dragged to change their order. */
-export const ProjectList: FunctionComponent<ProjectListProps> = ({
+/** The cards can be dragged to change their order, which is the one of the visitors. */
+export const SampleList: FunctionComponent<SampleListProps> = ({
   onClose,
-  projects,
+  samples,
   task,
 }) => {
   const listRef = useRef<HTMLUListElement>(null);
@@ -49,10 +49,7 @@ export const ProjectList: FunctionComponent<ProjectListProps> = ({
   const { isRunning, run } = task;
 
   const currentId = getCurrentProject()?.id;
-  const shownProjects = drag ? place(projects, drag.id, drag.index) : projects;
-  const defaultId = shownProjects.find(
-    ({ sampleVersion }) => sampleVersion !== undefined,
-  )?.id;
+  const shownSamples = drag ? place(samples, drag.id, drag.index) : samples;
 
   useEffect(() => {
     if (!isDragging) {
@@ -77,7 +74,7 @@ export const ProjectList: FunctionComponent<ProjectListProps> = ({
 
     pressRef.current = undefined;
 
-    // A finger scrolls the list, and moves the projects with their menu
+    // A finger scrolls the list
     if (
       card &&
       event.button === 0 &&
@@ -147,20 +144,17 @@ export const ProjectList: FunctionComponent<ProjectListProps> = ({
   }
 
   function handlePointerUp(): void {
-    if (drag && projects[drag.index].id !== drag.id) {
-      move(drag.id, drag.index);
+    if (drag && samples[drag.index].id !== drag.id) {
+      const nextSample = shownSamples.at(drag.index + 1);
+      void run(async () => moveProject(drag.id, nextSample?.id));
     }
     setDrag(undefined);
   }
 
-  function move(id: string, index: number): void {
-    const nextProject = place(projects, id, index).at(index + 1);
-    void run(async () => moveProject(id, nextProject?.id));
-  }
-
   return (
-    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- The menu of each project also moves it
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Their order is only for the owner
     <ul
+      aria-label="Samples"
       className={classes.projects}
       onClickCapture={(event) => {
         // The end of a drag is not a click, unlike the keys
@@ -177,19 +171,13 @@ export const ProjectList: FunctionComponent<ProjectListProps> = ({
       onPointerUp={handlePointerUp}
       ref={listRef}
     >
-      {shownProjects.map((project, index) => (
+      {shownSamples.map((project, index) => (
         <ProjectCard
           dragOffset={project.id === drag?.id ? drag.offset : undefined}
           isCurrent={project.id === currentId}
-          isDefault={project.id === defaultId}
+          isDefault={index === 0}
           key={project.id}
           onClose={onClose}
-          onMoveLeft={index > 0 ? () => move(project.id, index - 1) : undefined}
-          onMoveRight={
-            index < projects.length - 1
-              ? () => move(project.id, index + 1)
-              : undefined
-          }
           project={project}
           task={task}
         />
@@ -202,12 +190,12 @@ function clamp(value: number, max: number): number {
   return Math.min(Math.max(value, 0), max);
 }
 
-function place(projects: Project[], id: string, index: number): Project[] {
-  const project = projects.find((other) => other.id === id);
+function place(samples: Project[], id: string, index: number): Project[] {
+  const sample = samples.find((other) => other.id === id);
 
-  return project
-    ? projects.filter((other) => other !== project).toSpliced(index, 0, project)
-    : projects;
+  return sample
+    ? samples.filter((other) => other !== sample).toSpliced(index, 0, sample)
+    : samples;
 }
 
 /** When the pointer is near one of the ends. */

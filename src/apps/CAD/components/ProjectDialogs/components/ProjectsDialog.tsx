@@ -9,6 +9,7 @@ import { download } from '@/platform/utils/download';
 
 import {
   changeProject,
+  getCurrentProject,
   refreshProjects,
   signOut,
   zipProjects,
@@ -16,12 +17,21 @@ import {
 import { useProjectStore } from '../../../store/useProjectStore';
 import { formatDate } from '../../../utils/formatDate';
 import { getPictureUrl } from '../../../utils/projectClient';
+import {
+  loadProjectSort,
+  PROJECT_SORTS,
+  type ProjectSort,
+  saveProjectSort,
+  sortProjects,
+} from '../../../utils/projectSort';
 import { Modal } from '../../Modal/Modal';
 import modalClasses from '../../Modal/Modal.module.css';
+import { SelectField } from '../../SelectField';
 import { useTask } from '../useTask';
-import { ProjectList } from './ProjectList';
+import { ProjectCard } from './ProjectCard';
 import { ProjectPicture } from './ProjectPicture';
 import classes from './ProjectsDialog.module.css';
+import { SampleList } from './SampleList';
 
 export type ProjectsDialogProps = { onClose: () => void };
 
@@ -33,14 +43,22 @@ export const ProjectsDialog: FunctionComponent<ProjectsDialogProps> = ({
 }) => {
   const projects = useProjectStore((state) => state.projects);
   const [isTrashOpen, setIsTrashOpen] = useState(false);
+  const [sort, setSort] = useState(loadProjectSort);
   const task = useTask();
   const { error, isRunning, run } = task;
   useEffect(() => {
     refreshProjects().catch(console.error);
   }, []);
 
+  const currentId = getCurrentProject()?.id;
   const [shownProjects, trashedProjects] = [false, true].map((isTrashed) =>
     projects.filter(({ trashedAt }) => (trashedAt !== undefined) === isTrashed),
+  );
+
+  const [samples, otherProjects] = [true, false].map((isSample) =>
+    shownProjects.filter(
+      ({ sampleVersion }) => (sampleVersion !== undefined) === isSample,
+    ),
   );
 
   return (
@@ -88,12 +106,48 @@ export const ProjectsDialog: FunctionComponent<ProjectsDialogProps> = ({
         </>
       ) : (
         <>
-          <p className={modalClasses.note}>
-            {shownProjects.length > 0
-              ? 'Drag them to change their order. New visitors start with the first sample.'
-              : 'Save the open document to start a project.'}
-          </p>
-          <ProjectList onClose={onClose} projects={shownProjects} task={task} />
+          {shownProjects.length === 0 && (
+            <p className={modalClasses.note}>
+              Save the open document to start a project.
+            </p>
+          )}
+          {samples.length > 0 && (
+            <>
+              <h3 className={classes.title}>Samples</h3>
+              <p className={modalClasses.note}>
+                Drag them to change their order. New visitors start with the
+                first one.
+              </p>
+              <SampleList onClose={onClose} samples={samples} task={task} />
+            </>
+          )}
+          {otherProjects.length > 0 && (
+            <>
+              <div className={classes.heading}>
+                <h3 className={classes.title}>Other projects</h3>
+                <SelectField
+                  label="Sort by"
+                  onChange={(value) => {
+                    setSort(value as ProjectSort);
+                    saveProjectSort(value as ProjectSort);
+                  }}
+                  options={Object.entries(PROJECT_SORTS)}
+                  value={sort}
+                />
+              </div>
+              <ul aria-label="Other projects" className={classes.projects}>
+                {sortProjects(otherProjects, sort).map((project) => (
+                  <ProjectCard
+                    isCurrent={project.id === currentId}
+                    key={project.id}
+                    onClose={onClose}
+                    project={project}
+                    task={task}
+                  />
+                ))}
+              </ul>
+            </>
+          )}
         </>
       )}
       <footer className={classes.footer}>

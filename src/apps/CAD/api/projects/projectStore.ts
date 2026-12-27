@@ -150,11 +150,7 @@ export async function listSamples(): Promise<Sample[]> {
 export async function orderProjects(ids: string[]): Promise<void> {
   await enqueue(async () => {
     const knownIds = (await readProjects()).map(({ id }) => id);
-
-    await writeFile(
-      ORDER_PATH,
-      JSON.stringify([...new Set(ids)].filter((id) => knownIds.includes(id))),
-    );
+    await writeOrder([...new Set(ids)].filter((id) => knownIds.includes(id)));
   });
 }
 
@@ -180,6 +176,16 @@ export async function updateProject(
           : undefined,
       }),
     };
+    // Last, so that it does not take the place of the first sample
+    if (
+      project.sampleVersion === undefined &&
+      newProject.sampleVersion !== undefined
+    ) {
+      const ids = (await sortProjects(await readProjects())).map(
+        (other) => other.id,
+      );
+      await writeOrder([...ids.filter((other) => other !== id), id]);
+    }
     await writeProject(newProject);
     return toProject(newProject);
   });
@@ -289,6 +295,10 @@ function toProject(project: StoredProject): Project {
   const { number, savedAt } = getLatestVersion(project);
 
   return { id, latestVersion: number, name, sampleVersion, savedAt, trashedAt };
+}
+
+async function writeOrder(ids: string[]): Promise<void> {
+  await writeFile(ORDER_PATH, JSON.stringify(ids));
 }
 
 async function writeProject(project: StoredProject): Promise<void> {

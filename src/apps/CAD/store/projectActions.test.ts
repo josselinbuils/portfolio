@@ -4,6 +4,7 @@ import { type Project } from '../types/Project';
 import { serialiseDocument } from '../utils/savedDocument';
 import { openDocument, undoLast } from './actions';
 import {
+  changeProject,
   createCurrentProject,
   getCurrentProject,
   isCurrentProjectSaved,
@@ -289,6 +290,38 @@ describe('projectActions', () => {
       ['c', 'a', 'b'],
       ['c', 'b', 'a'],
       ['b', 'c', 'a'],
+    ]);
+  });
+
+  it('puts a new sample after the others, and keeps the place of an updated one', async () => {
+    const [a, b, c] = ['a', 'b', 'c'].map((id): Project => ({
+      id,
+      latestVersion: 2,
+      name: id,
+      sampleVersion: id === 'a' ? undefined : 1,
+      savedAt: '2026-12-27T12:00:00.000Z',
+    }));
+    const getVersions = () =>
+      useProjectStore
+        .getState()
+        .projects.map(({ id, sampleVersion }) => [id, sampleVersion]);
+
+    useProjectStore.setState({ projects: [a, b, c] });
+    vi.stubGlobal('fetch', async (url: string, { body }: RequestInit) =>
+      Promise.resolve(
+        Response.json({
+          ...(url.endsWith('/a') ? a : b),
+          ...(JSON.parse(body as string) as Partial<Project>),
+        }),
+      ),
+    );
+
+    await changeProject('a', { sampleVersion: 2 });
+    await changeProject('b', { sampleVersion: 2 });
+    expect(getVersions()).toEqual([
+      ['b', 2],
+      ['c', 1],
+      ['a', 2],
     ]);
   });
 

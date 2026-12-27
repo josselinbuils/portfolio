@@ -484,6 +484,24 @@ describe('CAD.api', () => {
       const { id: newId } = await createProject({ isSample: true });
       expect((await getIds('/samples')).at(-1)).toBe(newId);
 
+      // Neither does a project that becomes one
+      const change = async (sampleVersion: null | number) =>
+        request(`/projects/${c}`, {
+          body: { sampleVersion },
+          cookie,
+          method: 'PATCH',
+        });
+      await change(null);
+      expect((await getIds('/samples'))[0]).toBe(a);
+      expect((await getIds('/projects'))[0]).toBe(c);
+      await change(1);
+      expect((await getIds('/samples'))[0]).toBe(a);
+      expect((await getIds('/projects')).at(-1)).toBe(c);
+      // An update of the sample does not move it
+      await change(1);
+      await order([c, a, b]);
+      await change(1);
+
       expect((await order('a')).status).toBe(400);
       expect((await order([1])).status).toBe(400);
       expect((await getIds('/samples'))[0]).toBe(c);

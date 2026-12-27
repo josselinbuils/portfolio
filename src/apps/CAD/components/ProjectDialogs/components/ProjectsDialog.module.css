@@ -54,6 +54,19 @@
   }
 }
 
+/* Further from the samples */
+.heading {
+  font-size: 1.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--spacing-8);
+
+  > div {
+    gap: var(--spacing-8);
+  }
+}
+
 .menu {
   width: 19rem;
 }
@@ -117,4 +130,12 @@
 
 .signOut {
   margin-left: auto;
+}
+
+.title {
+  font-size: 1.1rem;
+  margin: 0;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--cad-text-muted);
 }
