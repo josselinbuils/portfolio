@@ -14,6 +14,7 @@ import { layouts } from './layouts';
 import { type Dataset } from './models/Dataset';
 import { Viewport } from './models/Viewport';
 import { get3DViewTypes } from './utils/get3DViewTypes';
+import { hasDensities } from './utils/hasDensities';
 
 const DICOMViewer: WindowComponent = ({
   active,
@@ -33,7 +34,8 @@ const DICOMViewer: WindowComponent = ({
       changeViewport(
         Viewport.create(
           dataset,
-          get3DViewTypes(dataset.frames).at(0) ?? 'native',
+          (hasDensities(dataset) && get3DViewTypes(dataset.frames).at(0)) ||
+            'native',
         ),
       );
     } catch (error) {
