@@ -57,7 +57,7 @@
   height: 100%;
   user-select: none;
   color: var(--dv-color);
-  container-type: inline-size;
+  container-type: size;
 
   > :first-child {
     min-height: 0;

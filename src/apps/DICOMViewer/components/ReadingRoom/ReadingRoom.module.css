@@ -477,7 +477,8 @@
   margin: 0 0 0 auto;
 }
 
-@container (max-width: 800px) {
+/* The tools stay beside the image when the height is short, as on a phone held sideways */
+@container (max-width: 600px) or ((max-width: 800px) and (min-height: 400px)) {
   .readingRoom {
     grid-template:
       'nav' auto
