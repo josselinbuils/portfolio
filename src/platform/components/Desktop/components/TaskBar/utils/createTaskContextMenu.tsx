@@ -16,13 +16,15 @@ const BORDER_RADIUS_MARGIN_PX = 6;
 export function createTaskContextMenu(
   taskDescriptor: TaskDescriptor,
   taskElement: HTMLElement,
+  orientation: 'horizontal' | 'vertical',
 ): MenuDescriptor | undefined {
   if (!isAppTaskDescriptor(taskDescriptor)) {
     return undefined;
   }
 
   const { icon, name, windowInstance } = taskDescriptor;
-  const { height, right: x, y } = taskElement.getBoundingClientRect();
+  const { height, left, right, top, width } =
+    taskElement.getBoundingClientRect();
   const items: MenuItemDescriptor[] = [
     {
       onClick: () => void windowManager.openApp(taskDescriptor),
@@ -51,10 +53,27 @@ export function createTaskContextMenu(
     });
   }
 
+  if (orientation === 'horizontal') {
+    const isOnRight = left + right > window.innerWidth;
+
+    return {
+      className: classes.contextMenu,
+      items,
+      position: { x: isOnRight ? 'auto' : Math.max(left, 0), y: 'auto' },
+      style: {
+        borderBottomLeftRadius: 0,
+        borderBottomRightRadius: 0,
+        bottom: window.innerHeight - top,
+        minWidth: width,
+        right: isOnRight ? Math.max(window.innerWidth - right, 0) : undefined,
+      },
+    };
+  }
+
   return {
     className: classes.contextMenu,
     items,
-    position: { x, y },
+    position: { x: right, y: top },
     style: {
       borderBottomLeftRadius: 0,
       borderTopLeftRadius: 0,

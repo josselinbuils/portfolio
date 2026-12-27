@@ -5,6 +5,7 @@ import { useEventListener } from '@/platform/hooks/useEventListener';
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
 
 export type ToolbarProps = {
+  'aria-orientation': 'horizontal' | 'vertical';
   className: string | undefined;
   onBlur: () => void;
   onFocus: () => void;
@@ -97,6 +98,7 @@ export function useToolbar(
       return focused && toolIds.indexOf(toolId) === activeIndex;
     },
     toolbarProps: {
+      'aria-orientation': orientation,
       className: focused ? 'keyboardFocused' : undefined,
       onBlur: () => {
         if (focused) {

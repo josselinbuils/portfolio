@@ -8,6 +8,11 @@
   }
 }
 
+.apps {
+  display: none;
+}
+
+.apps,
 .help {
   color: #c5c5c5;
 }
@@ -41,6 +46,16 @@
 @media only screen and (max-width: 1024px) {
   .about {
     flex-direction: column;
+
+    /* A phone held sideways */
+    @media (min-width: 600px) and (max-height: 500px) {
+      flex-direction: row;
+      gap: var(--spacing-20);
+    }
+  }
+
+  .apps {
+    display: block;
   }
 
   .help {

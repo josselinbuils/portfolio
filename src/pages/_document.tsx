@@ -77,7 +77,10 @@ const Document: FunctionComponent<DocumentProps> = ({
       <head>
         <meta charSet="UTF-8" />
         <title>{title}</title>
-        <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+        <meta
+          content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+          name="viewport"
+        />
         <link
           as="image"
           fetchPriority="high"

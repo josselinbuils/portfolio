@@ -6,6 +6,7 @@ import { APP_DESCRIPTORS } from '@/platform/appDescriptors';
 import { useToolbar } from '@/platform/hooks/useToolbar';
 
 import { useAppTaskDescriptors } from './hooks/useAppTaskDescriptors';
+import { useTaskBarOrientation } from './hooks/useTaskBarOrientation';
 import { Task } from './Task';
 import classes from './TaskBar.module.css';
 import { getTaskId } from './utils/getTaskId';
@@ -30,10 +31,18 @@ export type TaskBarProps = {
 };
 
 export const TaskBar: FunctionComponent<TaskBarProps> = ({ className }) => {
-  const { getToolProps, isToolActive, toolbarProps } = useToolbar('vertical');
+  const orientation = useTaskBarOrientation();
+  const { getToolProps, isToolActive, toolbarProps } = useToolbar(orientation);
   const taskDescriptors = useAppTaskDescriptors(APP_DESCRIPTORS);
   const { className: toolbarClassName, ...otherToolbarProps } = toolbarProps;
-  const tasks = [...taskDescriptors, ...PINNED_ACTION_TASK_DESCRIPTORS];
+  // The iPhone cannot show a page in fullscreen
+  const hasFullscreen =
+    typeof document === 'undefined' ||
+    'requestFullscreen' in document.documentElement;
+  const tasks = [
+    ...taskDescriptors,
+    ...(hasFullscreen ? PINNED_ACTION_TASK_DESCRIPTORS : []),
+  ];
 
   return (
     <div
@@ -47,6 +56,7 @@ export const TaskBar: FunctionComponent<TaskBarProps> = ({ className }) => {
           <Task
             id={id}
             key={id}
+            orientation={orientation}
             taskButtonActive={isToolActive(id)}
             taskDescriptor={taskDescriptor}
             tasksCount={tasks.length}

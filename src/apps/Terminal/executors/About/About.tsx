@@ -36,6 +36,7 @@ export const About: Executor = () => (
         </a>
       </p>
       <p className={classes.help}>Type help for more information</p>
+      <p className={classes.apps}>Pick an icon in the bar to open an app</p>
     </div>
   </div>
 );

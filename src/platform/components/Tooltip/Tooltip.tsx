@@ -10,7 +10,7 @@ export type TooltipProps = {
   className?: string;
   position: Position<number>;
   ref?: Ref<HTMLDivElement>;
-  relativePosition?: 'bottom-right' | 'right';
+  relativePosition?: 'bottom-right' | 'right' | 'top';
   style?: CSSProperties;
   title: JSX.Element | string;
 };

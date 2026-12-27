@@ -13,3 +13,24 @@
 .taskBar {
   margin: auto var(--spacing-4);
 }
+
+@media only screen and (max-width: 1024px) {
+  .desktop {
+    flex-direction: column-reverse;
+    box-sizing: border-box;
+    /* Without the parts under the bars of the browser, the notch and the home bar */
+    height: 100dvh;
+    border: 0 solid var(--background-color);
+    border-width: env(safe-area-inset-top) env(safe-area-inset-right)
+      env(safe-area-inset-bottom) env(safe-area-inset-left);
+
+    /* The height of a phone held sideways is for the apps */
+    @media (min-width: 600px) and (max-height: 500px) {
+      flex-direction: row;
+    }
+  }
+
+  .taskBar {
+    margin: 0;
+  }
+}

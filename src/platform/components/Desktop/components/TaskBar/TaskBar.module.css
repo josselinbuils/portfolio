@@ -1,5 +1,6 @@
 .taskBar {
   z-index: 999;
+  display: flex;
   overflow: hidden auto;
   flex-direction: column;
   flex-grow: 0;
@@ -13,12 +14,17 @@
 
 @media only screen and (max-width: 1024px) {
   .taskBar {
-    display: none;
-  }
-}
+    overflow: auto hidden;
+    flex-direction: row;
+    height: auto;
+    max-height: none;
+    user-select: none;
+    background: var(--background-color);
+    overscroll-behavior: contain;
 
-@media only screen and (min-width: 1024.1px) {
-  .taskBar {
-    display: flex;
+    @media (min-width: 600px) and (max-height: 500px) {
+      overflow: hidden auto;
+      flex-direction: column;
+    }
   }
 }

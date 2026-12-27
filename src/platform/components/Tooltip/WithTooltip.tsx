@@ -44,8 +44,13 @@ export const WithTooltip: FunctionComponent<WithTooltipProps> = ({
     ),
     onMouseEnter: (event: MouseEvent) => {
       const target = event.currentTarget as HTMLElement;
-      const { height, right: x, y } = target.getBoundingClientRect();
-      showTooltip({ position: { x, y: Math.round(y + height / 2) } });
+      const { height, left, right, top } = target.getBoundingClientRect();
+      showTooltip({
+        position:
+          tooltipProps.relativePosition === 'top'
+            ? { x: Math.max(left, 0), y: top }
+            : { x: right, y: Math.round(top + height / 2) },
+      });
       child.props.onMouseEnter?.(event);
     },
     onMouseLeave: (event: MouseEvent) => {

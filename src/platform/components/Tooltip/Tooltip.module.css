@@ -7,3 +7,7 @@
 .right {
   transform: translateY(-50%);
 }
+
+.top {
+  transform: translateY(-100%);
+}
