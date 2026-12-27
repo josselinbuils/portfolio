@@ -57,6 +57,8 @@ import {
 } from '../../../utils/sketchSolver';
 import { canClose } from '../../../utils/spline';
 import { getTrimmedPart } from '../../../utils/trimSketch';
+import { getTolerance } from '../helpers/getTolerance';
+import { isTouch } from '../helpers/isTouch';
 import { type Scene3D, type SketchLook } from '../helpers/Scene3D';
 import { createShape, findShapeAt, snap } from '../helpers/sketchShapes';
 
@@ -73,14 +75,17 @@ export type SketchEditor = {
   /** Shapes whose dimensions are shown: the drawn, the dragged and the selected ones. */
   labelledShapes: SketchShape[];
   movePointer: (event: PointerEvent) => void;
-  /** Points of the spline being drawn. */
+  /** Points of the spline being drawn, or of any shape that a finger draws. */
   pendingPoints: Point2[];
   /** Shapes being drawn, or what a click would trim or project. */
   pendingShapes: SketchShape[];
   /** Size being placed. */
   pendingSize: SketchSize | undefined;
   pressPointer: (event: PointerEvent) => void;
-  releasePointer: (event: PointerEvent) => void;
+  /** A tap only gives the point that was pressed. */
+  releasePointer: (event: PointerEvent, isTap: boolean) => void;
+  /** Returns how to go back to the shape being drawn now, without the drag that may follow. */
+  saveDrawing: () => () => void;
   /** Shapes of the sketch, as they are while one of them is dragged. */
   shapes: SketchShape[];
 };
@@ -110,6 +115,7 @@ export function useSketchEditor(
   const [clicks, setClicks] = useState<{ points: Point2[]; tool: string }>();
   const [lastDrag, setLastDrag] = useState<Drag>();
   const [hovered, setHovered] = useState<SketchPart>();
+  const [isFinger, setIsFinger] = useState(false);
   const [lastProjections, setLastProjections] = useState<{
     shapes: SketchShape[];
     tool: string;
@@ -140,7 +146,7 @@ export function useSketchEditor(
   const pendingShapes = cursor
     ? getPendingShapes([...points, cursor])
     : NO_SHAPES;
-  const pendingSize = getPendingSize();
+  const pendingSize = cursor && getPendingSize(cursor);
   // The sizes of a shape replace its labels
   const labelledShapes = shapes.filter(
     (_, index) =>
@@ -272,13 +278,13 @@ export function useSketchEditor(
     }
   }
 
-  function dragTo(point: Point2): void {
+  function dragTo(point: Point2, startDistance: number): void {
     if (
       !scene ||
       !drag?.entity ||
       drag.entity.shape === ORIGIN.shape ||
       (!drag.hasMoved &&
-        getDistance(point, drag.start) < DRAG_START_PX * scene.unitsPerPixel)
+        getDistance(point, drag.start) < startDistance * scene.unitsPerPixel)
     ) {
       return;
     }
@@ -309,7 +315,8 @@ export function useSketchEditor(
     event: PointerEvent,
     point: Point2,
   ): { part?: SketchPart; projection?: SketchShape } {
-    const part = findPart(sketchShapes, point);
+    const tolerance = getTolerance(event, SNAP_TOLERANCE_PX);
+    const part = findPart(sketchShapes, point, tolerance);
 
     if (part || sketchTool === 'fillet' || sketchTool === 'trim') {
       return { part };
@@ -321,7 +328,8 @@ export function useSketchEditor(
     }
     const edge =
       plane && scene?.pickProjections(event, plane, 'edge')?.shapes.at(0);
-    const edgePart = edge && findPart([...sketchShapes, edge], point);
+    const edgePart =
+      edge && findPart([...sketchShapes, edge], point, tolerance);
 
     return edgePart ? { part: edgePart, projection: edge } : {};
   }
@@ -329,6 +337,7 @@ export function useSketchEditor(
   function findPart(
     candidates: SketchShape[],
     point: Point2,
+    tolerance = SNAP_TOLERANCE_PX,
   ): SketchPart | undefined {
     return (
       scene &&
@@ -336,7 +345,7 @@ export function useSketchEditor(
         candidates,
         fillets,
         point,
-        SNAP_TOLERANCE_PX * scene.unitsPerPixel,
+        tolerance * scene.unitsPerPixel,
         (part) => canPick(part, candidates),
       )
     );
@@ -393,11 +402,11 @@ export function useSketchEditor(
     return shape ? [shape] : NO_SHAPES;
   }
 
-  function getPendingSize(): SketchSize | undefined {
+  function getPendingSize(label: Point2): SketchSize | undefined {
     const entities = getSizeEntities(shapes, selectedEntities);
 
-    return sketchTool === 'size' && entities && cursor
-      ? createSize(shapes, entities, cursor)
+    return sketchTool === 'size' && entities
+      ? createSize(shapes, entities, label)
       : undefined;
   }
 
@@ -417,21 +426,23 @@ export function useSketchEditor(
         ),
       ],
       scene.gridStep,
-      SNAP_TOLERANCE_PX * scene.unitsPerPixel,
+      getTolerance(event, SNAP_TOLERANCE_PX) * scene.unitsPerPixel,
       sketchTool === 'line' ? points.at(-1) : undefined,
     );
   }
 
   /** Another line, point or circle can still be measured with the first one. */
-  function measureAt(entity: SketchEntity | undefined): void {
-    const { entities = [] } = pendingSize ?? {};
+  function measureAt(entity: SketchEntity | undefined, point: Point2): void {
+    // A finger gets there without moving first
+    const newSize = getPendingSize(point);
+    const { entities = [] } = newSize ?? {};
 
     if (
-      pendingSize &&
+      newSize &&
       (!entity || entities.length > 1 || isSameEntity(entity, entities[0]))
     ) {
       useCADStore.setState({
-        editedSize: { index: constraints.length, size: pendingSize },
+        editedSize: { index: constraints.length, size: newSize },
         selectedEntities: [],
       });
     } else if (entity) {
@@ -506,9 +517,10 @@ export function useSketchEditor(
     movePointer: (event) => {
       const point = getPoint(event);
       setCursor(point);
+      setIsFinger(isTouch(event));
 
       if (point && drag) {
-        dragTo(point);
+        dragTo(point, getTolerance(event, DRAG_START_PX));
       } else if (isProjecting) {
         const found = plane && scene?.pickProjections(event, plane, 'all');
 
@@ -524,7 +536,7 @@ export function useSketchEditor(
         showProjections(found.projection && [found.projection]);
       }
     },
-    pendingPoints: sketchTool === 'spline' ? points : [],
+    pendingPoints: isFinger || sketchTool === 'spline' ? points : [],
     pendingShapes,
     pendingSize,
     pressPointer: (event) => {
@@ -535,6 +547,7 @@ export function useSketchEditor(
         return;
       }
       setCursor(point);
+      setIsFinger(isTouch(event));
 
       if (isDrawingTool(sketchTool)) {
         addPoint(point);
@@ -569,7 +582,7 @@ export function useSketchEditor(
           sketchTool === 'size',
         );
       } else if (sketchTool === 'size') {
-        measureAt(entity);
+        measureAt(entity, point);
       } else if (sketchTool === 'fillet') {
         roundAt(entity);
       } else if (sketchTool === 'trim') {
@@ -580,9 +593,18 @@ export function useSketchEditor(
         constrainAt(sketchTool, entity);
       }
     },
-    releasePointer: (event) => {
+    releasePointer: (event, isTap) => {
       const point = getPoint(event);
 
+      // Nothing is under a finger once it is lifted
+      if (isTouch(event)) {
+        setHovered(undefined);
+        setLastProjections(undefined);
+
+        if (sketchTool === 'trim') {
+          setCursor(undefined);
+        }
+      }
       if (drag) {
         setLastDrag(undefined);
 
@@ -598,12 +620,20 @@ export function useSketchEditor(
       } else if (
         // A shape can also be drawn by dragging
         point &&
+        !isTap &&
         sketchTool !== 'spline' &&
         points.length === 1 &&
         getDistance(points[0], point) > 0
       ) {
         addPoint(point);
       }
+    },
+    saveDrawing: () => () => {
+      setClicks(clicks);
+      setCursor(undefined);
+      setHovered(undefined);
+      setLastDrag(undefined);
+      setLastProjections(undefined);
     },
     shapes,
   };

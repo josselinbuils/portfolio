@@ -5,7 +5,6 @@
   width: 5.6rem;
   height: 2.8rem;
   cursor: grab;
-  touch-action: none;
   transform-origin: left center;
   transition: none;
   color: var(--cad-accent);
@@ -30,4 +29,11 @@
 
     filter: drop-shadow(0 0 0.2rem rgb(0 0 0 / 60%));
   }
+}
+
+/* Easier to grab with a finger */
+:not([data-precise]) > .arrow::before {
+  position: absolute;
+  inset: -1rem;
+  content: '';
 }

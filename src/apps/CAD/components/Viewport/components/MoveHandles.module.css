@@ -32,3 +32,8 @@
     }
   }
 }
+
+/* Easier to grab with a finger */
+:not([data-precise]) > .rings path:first-child {
+  stroke-width: 32;
+}

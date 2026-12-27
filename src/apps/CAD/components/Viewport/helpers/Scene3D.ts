@@ -57,6 +57,7 @@ import { createGuide } from './createGuide';
 import { createCap, createStencilMaterials, getOutline } from './createSection';
 import { createSketchObject } from './createSketchObject';
 import { getPlaneMatrix } from './getPlaneMatrix';
+import { getTolerance } from './getTolerance';
 import { findShapeAt } from './sketchShapes';
 import {
   getViewAngles,
@@ -438,7 +439,8 @@ export class Scene3D {
     }
 
     // What is on the surface is not always in front of it
-    const margin = 2 * EDGE_TOLERANCE_PX * this.unitsPerPixel;
+    const margin =
+      2 * getTolerance(event, EDGE_TOLERANCE_PX) * this.unitsPerPixel;
 
     if (['all', 'axis', 'edge', 'end', 'measure', 'seat'].includes(filter)) {
       const edgeHit = raycaster
@@ -869,17 +871,19 @@ export class Scene3D {
     );
   }
 
-  private castRay({ clientX, clientY }: MouseEvent): Raycaster {
+  private castRay(event: MouseEvent): Raycaster {
     const { height, left, top, width } = this.container.getBoundingClientRect();
 
     this.raycaster.setFromCamera(
       new Vector2(
-        ((clientX - left) / width) * 2 - 1,
-        1 - ((clientY - top) / height) * 2,
+        ((event.clientX - left) / width) * 2 - 1,
+        1 - ((event.clientY - top) / height) * 2,
       ),
       this.camera,
     );
-    this.raycaster.params.Line2 = { threshold: EDGE_TOLERANCE_PX };
+    this.raycaster.params.Line2 = {
+      threshold: getTolerance(event, EDGE_TOLERANCE_PX),
+    };
 
     return this.raycaster;
   }
@@ -937,7 +941,7 @@ export class Scene3D {
 
   /** End of an edge under the pointer. A closed edge has none. */
   private pickEnd(
-    { clientX, clientY }: MouseEvent,
+    event: MouseEvent,
     body: Body,
     edge: MeshEdge,
   ): Point3 | undefined {
@@ -954,7 +958,8 @@ export class Scene3D {
       const [x, y] = this.projectPoint(end);
 
       return (
-        Math.hypot(clientX - left - x, clientY - top - y) < POINT_TOLERANCE_PX
+        Math.hypot(event.clientX - left - x, event.clientY - top - y) <
+        getTolerance(event, POINT_TOLERANCE_PX)
       );
     });
   }

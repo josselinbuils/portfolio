@@ -127,3 +127,10 @@
   background: #28323d;
   border-color: rgb(207 233 255 / 45%);
 }
+
+/* Easier to touch with a finger */
+:not([data-precise]) > .value::after {
+  position: absolute;
+  inset: -0.8rem -0.6rem;
+  content: '';
+}

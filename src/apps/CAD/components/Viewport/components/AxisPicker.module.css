@@ -23,3 +23,10 @@
     background: var(--cad-accent);
   }
 }
+
+/* Easier to touch with a finger */
+:not([data-precise]) > .axis::after {
+  position: absolute;
+  inset: -0.8rem 0;
+  content: '';
+}

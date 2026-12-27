@@ -3,7 +3,7 @@ import { faCube } from '@fortawesome/free-solid-svg-icons/faCube';
 import { faExpand } from '@fortawesome/free-solid-svg-icons/faExpand';
 import { faHouse } from '@fortawesome/free-solid-svg-icons/faHouse';
 import cn from 'classnames';
-import { type FunctionComponent } from 'preact';
+import { type FunctionComponent, type TargetedWheelEvent } from 'preact';
 import {
   useCallback,
   useEffect,
@@ -59,7 +59,10 @@ import { SketchOverlay } from './components/SketchOverlay';
 import { ViewCube } from './components/ViewCube';
 import { getExtrusionAxis } from './helpers/getExtrusionAxis';
 import { getPickedItems } from './helpers/getPickedItems';
+import { getTolerance } from './helpers/getTolerance';
+import { isTouch } from './helpers/isTouch';
 import { type Highlight, type PickResult, Scene3D } from './helpers/Scene3D';
+import { useFingers } from './hooks/useFingers';
 import { useSection } from './hooks/useSection';
 import { useSketchEditor } from './hooks/useSketchEditor';
 import classes from './Viewport.module.css';
@@ -163,6 +166,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   const cutPlane = useSection(scene, sketchPlane !== undefined);
   const editor = useSketchEditor(scene, sketchPlane, sketch, active);
   const { cursor, getLook, pendingShapes, shapes } = editor;
+  const fingers = useFingers(editor);
 
   const attachScene = useCallback((container: HTMLDivElement | null) => {
     if (!container) {
@@ -489,6 +493,9 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   }
 
   function handlePointerMove(event: PointerEvent): void {
+    if (fingers.isPinching(event)) {
+      return;
+    }
     if (sketchPlane) {
       editor.movePointer(event);
     } else if (event.buttons === 0) {
@@ -501,16 +508,18 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   }
 
   function handlePointerUp(event: PointerEvent): void {
-    if (event.button !== MouseButton.Left) {
-      return;
-    }
-    if (sketchPlane) {
-      editor.releasePointer(event);
+    if (event.button !== MouseButton.Left || fingers.isPinching(event)) {
       return;
     }
     const { x, y } = pressRef.current;
     const isClick =
-      Math.hypot(event.clientX - x, event.clientY - y) < CLICK_TOLERANCE_PX;
+      Math.hypot(event.clientX - x, event.clientY - y) <
+      getTolerance(event, CLICK_TOLERANCE_PX);
+
+    if (sketchPlane) {
+      editor.releasePointer(event, isClick && isTouch(event));
+      return;
+    }
 
     if (isClick) {
       const result = pick(event);
@@ -588,7 +597,11 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   const hint = getHint();
 
   return (
-    <div className={classes.viewport}>
+    <div
+      className={classes.viewport}
+      onWheel={handleWheel}
+      {...fingers.handlers}
+    >
       <div
         className={cn(classes.canvas, {
           [classes.drawing]:
@@ -596,12 +609,17 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
         })}
         onContextMenu={(event) => event.preventDefault()}
         onPointerDown={(event) => {
+          if (fingers.isPinching(event)) {
+            return;
+          }
           pressRef.current = { x: event.clientX, y: event.clientY };
 
           // Leaves the field that is being typed in
           if (document.activeElement instanceof HTMLElement) {
             document.activeElement.blur();
           }
+          // What was typed stays
+          fingers.saveState();
 
           if (sketchPlane && event.button === MouseButton.Left) {
             editor.pressPointer(event);
@@ -761,6 +779,19 @@ function getProfiles(sketchId: string, items: PickResult[]): number[] {
   return items.flatMap((item) =>
     item.kind === 'profile' && item.sketchId === sketchId ? [item.index] : [],
   );
+}
+
+/** Pinching a touchpad over what is on the canvas would zoom the page. */
+function handleWheel(event: TargetedWheelEvent<HTMLDivElement>): void {
+  const canvas = event.currentTarget.querySelector('canvas');
+
+  if (event.ctrlKey) {
+    event.preventDefault();
+
+    if (event.target !== canvas) {
+      canvas?.dispatchEvent(new WheelEvent('wheel', event));
+    }
+  }
 }
 
 /** The keys that select several items. */
