@@ -94,7 +94,7 @@
     height: 1.4rem;
   }
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled, [aria-pressed='true']) {
     background: rgb(255 255 255 / 65%);
   }
 

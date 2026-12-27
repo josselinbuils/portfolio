@@ -68,7 +68,7 @@
     border-radius: 1.5rem;
     background: var(--sheet-surface);
 
-    &:hover:not(:disabled) {
+    &:hover:not(:disabled, [aria-pressed='true']) {
       background: var(--sheet-hover);
     }
 
