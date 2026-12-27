@@ -159,6 +159,31 @@ describe('annotations', () => {
     expect(draw()).toEqual(before);
   });
 
+  it.each(['ellipse', 'highlight', 'ink'])(
+    'makes a drawing of type %s see-through',
+    async (type) => {
+      const { draw, methods, saveAndReopen } = await openTestFile();
+      const newAnnotation = newAnnotations.find(
+        (item) => item.type === type,
+      ) as NewAnnotation;
+      const id = await methods.addAnnotation(0, newAnnotation);
+      const before = draw();
+
+      methods.changeAnnotation(0, id, { opacity: 0.5 });
+      expect(methods.getAnnotations(0)).toMatchObject([{ opacity: 0.5 }]);
+      const after = draw();
+      expect(after).not.toEqual(before);
+
+      methods.undo();
+      expect(methods.getAnnotations(0)).toMatchObject([{ opacity: 1 }]);
+      expect(draw()).toEqual(before);
+      methods.redo();
+      await expect(saveAndReopen()).resolves.toEqual([]);
+      expect(methods.getAnnotations(0)).toMatchObject([{ opacity: 0.5 }]);
+      expect(draw()).toEqual(after);
+    },
+  );
+
   it('keeps the size of a rectangle whose line is inside its frame', async () => {
     const { draw, methods } = await openTestFile(
       createTestFile([

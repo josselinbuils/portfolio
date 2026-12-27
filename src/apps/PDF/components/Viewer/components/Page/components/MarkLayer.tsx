@@ -14,6 +14,7 @@ export const MarkLayer: FunctionComponent<MarkLayerProps> = ({ pageId }) => {
   const app = usePDFApp();
   const activeIndex = usePDFState(({ search }) => search?.activeIndex);
   const allMatches = usePDFState(({ search }) => search?.matches);
+  const isEditing = usePDFState(({ tool }) => tool !== 'read');
   const redactions = usePDFState((state) => state.redactions);
   const matches = useMemo(
     () =>
@@ -42,6 +43,7 @@ export const MarkLayer: FunctionComponent<MarkLayerProps> = ({ pageId }) => {
           <button
             aria-label="Area to redact: keep it"
             className={classes.redaction}
+            disabled={!isEditing}
             key={id}
             onClick={() =>
               app.setState({

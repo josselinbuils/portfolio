@@ -1,10 +1,40 @@
 .window {
-  border-color: var(--pdf-border-strong);
-  background: var(--pdf-surface);
-}
+  --title-bar-content-left: 10.5rem;
+  --title-bar-height: 5rem;
 
-.titleBar {
-  color: var(--pdf-text);
+  border-color: var(--pdf-border);
+  background: var(--pdf-bg);
+
+  .titleBar {
+    position: relative;
+    z-index: 1;
+    color: var(--pdf-text);
+    box-shadow: 0 0.1rem 0 var(--pdf-border);
+
+    > div:first-child {
+      left: 0.9rem;
+    }
+
+    /* The bar shows it */
+    h2 span {
+      visibility: hidden;
+    }
+  }
+
+  /* Without the buttons of the window */
+  @media (max-width: 1024px) {
+    --title-bar-content-left: 0;
+  }
+
+  --select-accent: var(--pdf-accent);
+  --select-bg: var(--pdf-bg);
+  --select-height: 2.8rem;
+  --select-hover: var(--pdf-hover);
+  --select-list-color: var(--pdf-text);
+  --select-list-hover: var(--pdf-hover);
+  --select-list-shadow: var(--pdf-shadow);
+  --select-radius: 0.6rem;
+  --select-shadow: inset 0 0 0 0.1rem var(--pdf-border);
 }
 
 .pdf {
@@ -13,25 +43,14 @@
   position: relative;
   display: flex;
   container-type: inline-size;
-  flex-direction: column;
   height: 100%;
   user-select: none;
   color: var(--pdf-text);
-  background: var(--pdf-surface);
-
-  --select-accent: var(--pdf-accent);
-  --select-bg: var(--pdf-bg);
-  --select-hover: var(--pdf-hover);
-  --select-list-color: var(--pdf-text);
-  --select-list-hover: var(--pdf-hover);
-  --select-list-shadow:
-    0 0 0 0.1rem var(--pdf-border-strong), var(--pdf-shadow);
-  --select-radius: var(--radius-2);
-  --select-shadow: inset 0 0 0 0.1rem var(--pdf-border-strong);
+  background: var(--pdf-bg);
 }
 
 /* Low specificity, so that the components can override it */
-:where(.pdf) button {
+:where(.window) button {
   font: inherit;
   color: inherit;
   border: none;
@@ -43,19 +62,21 @@
   }
 }
 
-.workspace {
-  position: relative;
-  display: flex;
-  flex: 1;
-  min-height: 0;
-}
-
 .center {
   position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  background: var(--pdf-canvas);
+}
+
+/* Under the notices */
+.pages {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
 }
 
 /* Covers the app, so that a drag only leaves it once out of the window */
@@ -72,7 +93,7 @@
 
 /* Safari zooms on the fields that have a smaller text */
 @media (pointer: coarse) {
-  .pdf :is(input, select, textarea) {
+  .window :is(input, select, textarea) {
     font-size: 1.6rem;
   }
 }

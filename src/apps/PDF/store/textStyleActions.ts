@@ -10,9 +10,9 @@ export async function changeTextStyle(
   style: Partial<TextStyle>,
 ): Promise<void> {
   const { getState, setState, typingField } = app;
-  const { selection, typing } = getState();
+  const { selection, textLook, typing } = getState();
 
-  if (typing ? typing.isNew : !selection) {
+  if (typing ? typing.isNew : !textLook) {
     setState(({ styles }) => ({
       hasTextStyle: true,
       styles: { ...styles, text: { ...styles.text, ...style } },
@@ -26,7 +26,7 @@ export async function changeTextStyle(
       moveCaret(app, typing.end);
       showMessage(app, 'The style is the one of the whole text.');
     }
-  } else if (selection) {
+  } else if (selection && textLook) {
     if (await editSelectedText(app, { isAlone: true })) {
       await updateTyping(app, { style });
       await finishTyping(app);

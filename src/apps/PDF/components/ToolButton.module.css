@@ -1,18 +1,12 @@
 .toolButton {
-  position: relative;
   display: grid;
   flex: none;
   box-sizing: border-box;
-  width: 2.6rem;
-  height: 2.6rem;
+  width: 3.4rem;
+  height: 3.2rem;
   padding: 0;
   place-items: center;
-  border-radius: var(--radius-2);
-
-  svg {
-    width: 1.4rem;
-    height: 1.4rem;
-  }
+  border-radius: 0.7rem;
 
   &:hover:not(:disabled) {
     background: var(--pdf-hover);
@@ -28,7 +22,19 @@
   }
 
   @media (pointer: coarse) {
-    width: 3.6rem;
-    height: 3.6rem;
+    width: 4.4rem;
+    height: 4.4rem;
+  }
+}
+
+.wide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 4.6rem;
+  gap: 0.1rem;
+
+  @media (pointer: coarse) {
+    width: 5.4rem;
   }
 }

@@ -59,7 +59,7 @@ export async function addNote(
   });
 
   if (id !== undefined) {
-    app.setState({ tool: 'select' });
+    app.setState({ popover: 'more', tool: 'select' });
     select(app, { ids: [id], pageId, type: 'annotations' });
   }
 }
@@ -77,7 +77,7 @@ export async function applyRedactions(
         (redaction) => !redactions.includes(redaction),
       ),
       selection: undefined,
-      tool: 'select',
+      tool: state.tool === 'read' ? 'read' : 'select',
     }));
   });
 }

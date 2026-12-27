@@ -11,6 +11,8 @@ export type AnnotationProperties = {
   /** Without one, the inside is empty. */
   fillColor?: string;
   lineWidth: number;
+  /** From 0 to 1. */
+  opacity: number;
   /**
    * The strokes of the pen, the ends of a line, or the corners of each piece of
    * text, in the order of the file.
@@ -40,6 +42,11 @@ export function readAnnotationProperties(
       pdfium.EPDFAnnot_GetBorderStyle(annotation, width);
       return pdfium.readFloats(width, 1)[0];
     }),
+    opacity: pdfium.withMemory((allocator) => {
+      const opacity = allocator.empty(FLOAT_SIZE);
+      pdfium.EPDFAnnot_GetOpacity(annotation, opacity);
+      return pdfium.readFloats(opacity, 1)[0];
+    }),
     paths: readPaths(pdfium, annotation),
     rectangle: readRectangle(pdfium, annotation),
     richText: readAnnotationText(pdfium, annotation, 'RC'),
@@ -67,8 +74,16 @@ export function writeAnnotationProperties(
   properties: AnnotationProperties,
   previous?: AnnotationProperties,
 ): void {
-  const { color, fillColor, lineWidth, paths, rectangle, richText, text } =
-    properties;
+  const {
+    color,
+    fillColor,
+    lineWidth,
+    opacity,
+    paths,
+    rectangle,
+    richText,
+    text,
+  } = properties;
 
   if (color !== previous?.color) {
     writeColor(pdfium, annotation, COLOR_LINE, color);
@@ -78,6 +93,9 @@ export function writeAnnotationProperties(
   }
   if (lineWidth !== previous?.lineWidth) {
     pdfium.EPDFAnnot_SetBorderStyle(annotation, STYLE_SOLID, lineWidth);
+  }
+  if (opacity !== previous?.opacity) {
+    pdfium.EPDFAnnot_SetOpacity(annotation, opacity);
   }
   if (paths !== previous?.paths) {
     writePaths(pdfium, annotation, paths);

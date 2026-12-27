@@ -31,6 +31,7 @@ describe('findItem', () => {
     id: 7,
     isLocked: false,
     lineWidth: 1,
+    opacity: 1,
     pageId: 0,
     text: '',
     type: 'highlight',

@@ -44,7 +44,7 @@ export async function addField(
     if (newField?.type === 'radio') {
       setNewField(app, { group: newField.name });
     }
-    app.setState({ tool: 'select' });
+    app.setState({ popover: 'more', tool: 'select' });
     select(app, { ids: [id], pageId, type: 'fields' });
     showMessage(app, 'Click the field to fill it in, or drag it to move it.');
     return id;

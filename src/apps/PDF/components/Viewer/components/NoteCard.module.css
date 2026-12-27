@@ -1,0 +1,20 @@
+.noteCard {
+  line-height: 1.4;
+  position: absolute;
+  box-sizing: border-box;
+  width: max-content;
+  padding: 1rem 1.2rem;
+  cursor: text;
+  user-select: text;
+  white-space: pre-wrap;
+  border-radius: 1.1rem;
+  background: var(--pdf-bg);
+  box-shadow: var(--pdf-shadow);
+  overflow-wrap: anywhere;
+
+  span {
+    font-size: 1.2rem;
+    display: block;
+    color: var(--pdf-text-muted);
+  }
+}

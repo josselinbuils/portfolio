@@ -128,6 +128,7 @@ function getChange(
     box: newBox = box,
     color = previous.color,
     lineWidth = previous.lineWidth,
+    opacity = previous.opacity,
     text = previous.text,
   } = changes;
   const fillColor =
@@ -140,6 +141,7 @@ function getChange(
     color !== previous.color ||
     fillColor !== previous.fillColor ||
     lineWidth !== previous.lineWidth ||
+    opacity !== previous.opacity ||
     // What is in a stamp follows its size
     (isResized && subtype !== SUBTYPE_STAMP);
 
@@ -173,6 +175,7 @@ function getChange(
       color,
       fillColor,
       lineWidth,
+      opacity,
       paths:
         newBox === box
           ? previous.paths

@@ -1,7 +1,13 @@
 import { type LinkTarget } from '../types/Outline';
 import { type PDFApp } from './PDFApp';
 
+/** 150% of the real size. */
+const FIT_SCALE_MAX = 2;
 const ZOOM_FACTOR = 1.25;
+
+export function fitWidth({ setState }: PDFApp): void {
+  setState({ fitScaleMax: FIT_SCALE_MAX });
+}
 
 /** Goes to a place of the document, or opens an address in another tab. */
 export function followLink({ setState }: PDFApp, target: LinkTarget): void {

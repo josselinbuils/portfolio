@@ -19,6 +19,7 @@ import { setGesture } from '../../../../../store/toolActions';
 import { createText, moveCaret } from '../../../../../store/typingActions';
 import { type Box, type Point } from '../../../../../types/Geometry';
 import { type PageInfo } from '../../../../../types/Page';
+import { selectWordOnScreen } from '../../../../../utils/nativeSelection';
 import {
   findField,
   findItem,
@@ -94,9 +95,22 @@ export function usePagePointer(
     if (!content) {
       return undefined;
     }
-    return app.getState().tool === 'field'
-      ? findField(content, toPoint(event), getMargin(event))
-      : findItem(content, toPoint(event), getMargin(event), isTextFirst);
+    const { tool } = app.getState();
+
+    if (tool === 'field') {
+      return findField(content, toPoint(event), getMargin(event));
+    }
+    return findItem(
+      tool === 'read'
+        ? {
+            ...content,
+            annotations: content.annotations.filter(({ text }) => text),
+          }
+        : content,
+      toPoint(event),
+      getMargin(event),
+      isTextFirst,
+    );
   }
 
   function setDraft(
@@ -131,7 +145,7 @@ export function usePagePointer(
     const point = toPoint(event);
     const draftId = ++draftIdRef.current;
 
-    app.setState({ message: undefined });
+    app.setState({ message: undefined, openNote: undefined });
 
     if (document.activeElement !== app.typingField.current) {
       app.viewer.current?.focus();
@@ -166,7 +180,7 @@ export function usePagePointer(
 
     if (!press) {
       if (!isTouch(event) && event.buttons === 0) {
-        const item = ['field', 'select'].includes(app.getState().tool)
+        const item = ['field', 'read', 'select'].includes(app.getState().tool)
           ? getItem(event)
           : undefined;
 
@@ -239,6 +253,8 @@ export function usePagePointer(
       if (isDouble) {
         selectWord(point);
       }
+    } else if (tool === 'read') {
+      readAt(event, isDouble);
     } else if (tool === 'note') {
       void addNote(app, page.id, point);
     } else if (
@@ -249,6 +265,17 @@ export function usePagePointer(
       fillFieldAt(point);
     } else if (['field', 'select', 'text'].includes(tool)) {
       clickContent(event, point, isDouble);
+    }
+  }
+
+  /** Shows the text of a note, or selects a word. */
+  function readAt(event: MouseEvent, isDouble: boolean): void {
+    const item = getItem(event);
+
+    if (item?.type === 'annotations') {
+      app.setState({ openNote: { id: item.annotation.id, pageId: page.id } });
+    } else if (isDouble) {
+      selectWordOnScreen(app, { x: event.clientX, y: event.clientY });
     }
   }
 
@@ -283,6 +310,11 @@ export function usePagePointer(
       if (isText && (isDouble || tool === 'text')) {
         app.setState({ tool: 'select' });
         void editSelectedText(app, { point });
+      } else if (
+        isDouble ||
+        (item.type === 'annotations' && item.annotation.type === 'note')
+      ) {
+        app.setState({ popover: 'more' });
       }
     }
   }

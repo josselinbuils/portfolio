@@ -48,7 +48,7 @@ type GestureOptions = {
 /** A picture larger than this is rather the background of the page. */
 const PICTURE_PART_MAX = 0.5;
 /** The border of the new fields. */
-const FIELD_LOOK = { color: '#808080', lineWidth: 1 };
+const FIELD_LOOK = { color: '#808080', lineWidth: 1, opacity: 1 };
 /** In points. */
 const SHAPE_SIZE_MIN = 3;
 
@@ -73,6 +73,11 @@ export function createGesture(
   }
   if (tool === 'note' || tool === 'text') {
     return undefined;
+  }
+  if (tool === 'read') {
+    return event.pointerType === 'touch'
+      ? undefined
+      : createTextSelection(app, event);
   }
   if (isMarkTool(tool)) {
     return createTextSelection(app, event, () => void markText(app, tool));

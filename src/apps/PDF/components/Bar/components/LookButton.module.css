@@ -1,0 +1,7 @@
+.ring {
+  box-sizing: border-box;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 0.3rem solid;
+  border-radius: 50%;
+}

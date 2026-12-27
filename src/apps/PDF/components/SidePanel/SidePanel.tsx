@@ -1,9 +1,16 @@
+import cn from 'classnames';
 import { type FunctionComponent, type HTMLAttributes } from 'preact';
 
-import { type PanelTab, usePDFApp, usePDFState } from '../../store/PDFApp';
+import {
+  type PanelTab,
+  type PDFApp,
+  usePDFApp,
+  usePDFState,
+} from '../../store/PDFApp';
 import { AnnotationList } from './components/AnnotationList';
 import { Outline } from './components/Outline';
 import { PageList } from './components/PageList/PageList';
+import { useDocumentData } from './hooks/useDocumentData';
 import classes from './SidePanel.module.css';
 
 export type SidePanelProps = {
@@ -15,15 +22,25 @@ export type SidePanelProps = {
   onDropIndexChange: (index: number | undefined) => void;
 };
 
-const TABS: { label: string; tab: PanelTab }[] = [
-  { label: 'Pages', tab: 'pages' },
-  { label: 'Outline', tab: 'outline' },
-  { label: 'Notes', tab: 'notes' },
-];
+const readAnnotations = async (engine: PDFApp['engine']) =>
+  engine.getAnnotations();
+const readOutline = async (engine: PDFApp['engine']) => engine.getOutline();
 
 export const SidePanel: FunctionComponent<SidePanelProps> = (props) => {
   const { setState } = usePDFApp();
+  const annotations = useDocumentData(readAnnotations) ?? [];
+  const outline = useDocumentData(readOutline) ?? [];
   const panel = usePDFState((state) => state.panel);
+  const tabs: { label: string; tab: PanelTab }[] = [
+    { label: 'Pages', tab: 'pages' },
+    ...(outline.length > 0
+      ? [{ label: 'Outline', tab: 'outline' as const }]
+      : []),
+    ...(annotations.length > 0
+      ? [{ label: 'Notes', tab: 'notes' as const }]
+      : []),
+  ];
+  const shownTab = tabs.find(({ tab }) => tab === panel)?.tab ?? 'pages';
 
   return (
     <>
@@ -33,23 +50,32 @@ export const SidePanel: FunctionComponent<SidePanelProps> = (props) => {
         onClick={() => setState({ panel: undefined })}
         type="button"
       />
-      <aside aria-label="Side panel" className={classes.sidePanel}>
-        <div className={classes.tabs} role="tablist">
-          {TABS.map(({ label, tab }) => (
-            <button
-              aria-selected={panel === tab}
-              key={tab}
-              onClick={() => setState({ panel: tab })}
-              role="tab"
-              type="button"
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        {panel === 'pages' && <PageList {...props} />}
-        {panel === 'outline' && <Outline />}
-        {panel === 'notes' && <AnnotationList />}
+      <aside
+        aria-label="Side panel"
+        className={cn(classes.sidePanel, {
+          [classes.large]: shownTab !== 'pages',
+        })}
+      >
+        {tabs.length > 1 && (
+          <div className={classes.tabs} role="tablist">
+            {tabs.map(({ label, tab }) => (
+              <button
+                aria-selected={shownTab === tab}
+                key={tab}
+                onClick={() => setState({ panel: tab })}
+                role="tab"
+                type="button"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        {shownTab === 'pages' && <PageList {...props} />}
+        {shownTab === 'outline' && (
+          <Outline className={classes.list} items={outline} />
+        )}
+        {shownTab === 'notes' && <AnnotationList annotations={annotations} />}
       </aside>
     </>
   );

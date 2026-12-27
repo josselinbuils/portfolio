@@ -44,7 +44,7 @@
 }
 
 /* What the pointer does is then for the page */
-:global([data-tool]):not([data-tool='select']) .fieldLayer {
+:global([data-tool]):not([data-tool='read'], [data-tool='select']) .fieldLayer {
   pointer-events: none;
 
   .field {

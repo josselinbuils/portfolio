@@ -11,7 +11,7 @@ export type Layout = {
   width: number;
 };
 
-export const PAGE_GAP = 12;
+export const PAGE_GAP = 18;
 
 /** For the page width that is the most usual in the document. */
 export function getFitScale(pages: PageInfo[], availableWidth: number): number {

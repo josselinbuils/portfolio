@@ -1,27 +1,15 @@
 import { type FunctionComponent } from 'preact';
 
-import { type PDFApp, usePDFApp } from '../../../store/PDFApp';
+import { usePDFApp } from '../../../store/PDFApp';
 import { followLink } from '../../../store/viewActions';
 import { type OutlineItem } from '../../../types/Outline';
-import { useDocumentData } from '../hooks/useDocumentData';
-import classes from '../SidePanel.module.css';
 
-const readOutline = async (engine: PDFApp['engine']) => engine.getOutline();
+export type OutlineProps = { className?: string; items: OutlineItem[] };
 
-export const Outline: FunctionComponent = () => {
-  const items = useDocumentData(readOutline);
-
-  return items?.length === 0 ? (
-    <p className={classes.empty}>This file has no outline.</p>
-  ) : (
-    <Items className={classes.list} items={items ?? []} />
-  );
-};
-
-const Items: FunctionComponent<{
-  className?: string;
-  items: OutlineItem[];
-}> = ({ className, items }) => {
+export const Outline: FunctionComponent<OutlineProps> = ({
+  className,
+  items,
+}) => {
   const app = usePDFApp();
 
   return (
@@ -44,7 +32,7 @@ const Items: FunctionComponent<{
             {children.length > 0 ? (
               <details open={isOpen}>
                 <summary>{button}</summary>
-                <Items items={children} />
+                <Outline items={children} />
               </details>
             ) : (
               button

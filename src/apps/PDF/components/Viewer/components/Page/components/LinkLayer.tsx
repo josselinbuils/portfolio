@@ -21,20 +21,22 @@ export const LinkLayer: FunctionComponent<LinkLayerProps> = ({ links }) => {
   // The pointer does not leave the links that are no longer there
   useEffect(() => () => app.setState({ hint: undefined }), [app, links]);
 
-  /** The addresses are only opened with a key held, as the text under them can be changed. */
+  /** The addresses are only opened with a key held while editing, as the text under them can be changed. */
   function handleClick(event: MouseEvent, target: LinkTarget): void {
     const isFromKeyboard = event.detail === 0;
+    const { tool } = app.getState();
 
     event.preventDefault();
 
     if (
       !isFromKeyboard &&
-      (app.getState().tool !== 'select' || event.shiftKey)
+      (!['read', 'select'].includes(tool) || event.shiftKey)
     ) {
       return;
     }
     if (
       target.type === 'page' ||
+      tool === 'read' ||
       isFromKeyboard ||
       event.ctrlKey ||
       event.metaKey
@@ -53,12 +55,12 @@ export const LinkLayer: FunctionComponent<LinkLayerProps> = ({ links }) => {
       {links.map(({ box, target }, index) => {
         const label = getLabel(target);
         const showHint = () =>
-          app.setState({
+          app.setState(({ tool }) => ({
             hint:
-              target.type === 'page'
+              target.type === 'page' && tool !== 'read'
                 ? `${label}. Its text is changed with the text tool.`
                 : label,
-          });
+          }));
         const hideHint = () => app.setState({ hint: undefined });
 
         return (

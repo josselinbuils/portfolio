@@ -8,8 +8,8 @@
   padding: 0;
   user-select: text;
   color: var(--pdf-text);
-  border: 0.1rem solid var(--pdf-border-strong);
-  border-radius: var(--radius-4);
+  border: none;
+  border-radius: 1.1rem;
   background: var(--pdf-bg);
   box-shadow: var(--pdf-shadow);
 
@@ -24,7 +24,7 @@
   flex-direction: column;
   box-sizing: border-box;
   max-height: calc(100dvh - 4rem);
-  padding: 1.6rem;
+  padding: 2rem;
   gap: var(--spacing-12);
 
   p {

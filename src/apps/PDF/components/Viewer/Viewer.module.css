@@ -1,13 +1,9 @@
-/* The properties come under the pages when there is no room on their right */
 .area {
   display: flex;
   flex: 1;
+  min-width: 0;
   min-height: 0;
   background: var(--pdf-canvas);
-
-  @container (max-width: 800px) {
-    flex-direction: column;
-  }
 }
 
 .scroller {

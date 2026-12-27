@@ -101,7 +101,7 @@ export const Page: FunctionComponent<PageProps> = memo(
           <MarkLayer pageId={page.id} />
           {content && <LinkLayer links={content.links} />}
           {content && <FieldLayer fields={content.fields} />}
-          {hovered && !isHoveredSelected && (
+          {hovered && !isHoveredSelected && tool !== 'read' && (
             <div
               className={classes.outline}
               style={getFrameStyle(hovered.frame)}

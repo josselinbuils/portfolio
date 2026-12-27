@@ -1,0 +1,47 @@
+.statusNotice {
+  position: absolute;
+  z-index: 3;
+  right: 1.6rem;
+  bottom: 1.6rem;
+  left: 1.6rem;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.notice {
+  line-height: 1.4;
+  display: flex;
+  align-items: center;
+  max-width: 56rem;
+  padding: 0.8rem 1.4rem;
+  user-select: text;
+  pointer-events: auto;
+  border-radius: 1.1rem;
+  background: var(--pdf-bg);
+  box-shadow: var(--pdf-shadow);
+  gap: var(--spacing-12);
+  overflow-wrap: anywhere;
+}
+
+.error {
+  color: var(--pdf-danger);
+}
+
+.open {
+  font-weight: 600;
+  padding: 0;
+  cursor: pointer;
+  color: var(--pdf-accent);
+}
+
+.close {
+  width: 2.4rem;
+  height: 2.4rem;
+  margin: -0.4rem -0.8rem -0.4rem 0;
+
+  @media (pointer: coarse) {
+    width: 4rem;
+    height: 4rem;
+  }
+}

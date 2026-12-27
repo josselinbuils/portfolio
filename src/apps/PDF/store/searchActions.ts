@@ -14,6 +14,14 @@ export function moveInSearch(app: PDFApp, step: number): void {
   }
 }
 
+/** Shows the field of the search, where what was searched is selected. */
+export function openSearch({ searchField, setState }: PDFApp): void {
+  setState(({ search }) => ({
+    search: search ?? { activeIndex: -1, isOver: true, matches: [], query: '' },
+  }));
+  searchField.current?.select();
+}
+
 /** Searches the whole document, and goes to the first result from the current page on. */
 export async function searchText(app: PDFApp, query: string): Promise<void> {
   const { engine, getState, setState } = app;

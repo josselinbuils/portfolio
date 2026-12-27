@@ -21,7 +21,7 @@ import { PAGE_ATTRIBUTE } from '../../utils/nativeSelection';
 import { getSelectionFrame } from '../../utils/selection';
 import { findItem } from '../../utils/stack';
 import { getCaretFrame } from '../../utils/textPlaces';
-import { Properties } from '../Properties/Properties';
+import { NoteCard } from './components/NoteCard';
 import { getPixelScale } from './components/Page/helpers/getPixelScale';
 import { Page } from './components/Page/Page';
 import { TypingField } from './components/TypingField';
@@ -34,8 +34,6 @@ import {
 import { getVisiblePart } from './helpers/getVisiblePart';
 import classes from './Viewer.module.css';
 
-/** 150% of the real size. */
-const FIT_SCALE_MAX = 2;
 const QUIET_FOCUS_ATTRIBUTE = 'data-quiet-focus';
 const REVEAL_MARGIN = 24;
 const SCALE_MAX = 10;
@@ -46,7 +44,8 @@ const SETTLE_MS = 150;
 
 export const Viewer: FunctionComponent = () => {
   const app = usePDFApp();
-  const isFitWidth = usePDFState((state) => state.isFitWidth);
+  const bottomInset = usePDFState((state) => state.bottomInset);
+  const fitScaleMax = usePDFState((state) => state.fitScaleMax);
   const pages = usePDFState((state) => state.pages);
   const scale = usePDFState((state) => state.scale);
   const scrollRequest = usePDFState((state) => state.scrollRequest);
@@ -159,7 +158,8 @@ export const Viewer: FunctionComponent = () => {
     if (!scroller) {
       return;
     }
-    const { clientHeight, clientWidth, scrollLeft, scrollTop } = scroller;
+    const { clientWidth, scrollLeft, scrollTop } = scroller;
+    const clientHeight = scroller.clientHeight - bottomInset;
 
     if (
       y < scrollTop + PAGE_GAP ||
@@ -216,7 +216,7 @@ export const Viewer: FunctionComponent = () => {
     readView();
   }
 
-  /** What is selected can be hidden by the keyboard of a phone, or by the properties under the pages. */
+  /** What is selected can be hidden by the keyboard of a phone, or by a sheet. */
   function revealSelection(): void {
     const { selection, typing } = app.getState();
     const frame = typing
@@ -260,11 +260,12 @@ export const Viewer: FunctionComponent = () => {
           sameIndex === -1 ? Math.min(oldIndex, pages.length - 1) : sameIndex
         ];
       const zoom = scale / shown.layout.scale;
+      const y = shown.top + anchor.y - oldBox.y;
 
       scroller.scrollLeft =
         box.x + (shown.left + anchor.x - oldBox.x) * zoom - anchor.x;
-      scroller.scrollTop =
-        box.y + (shown.top + anchor.y - oldBox.y) * zoom - anchor.y;
+      // The space above the page keeps its height
+      scroller.scrollTop = box.y + (y < 0 ? y : y * zoom) - anchor.y;
     }
     anchorRef.current = undefined;
     readView();
@@ -280,8 +281,30 @@ export const Viewer: FunctionComponent = () => {
       app.viewer.current?.setScale(newScale, point),
   });
 
+  function setScale(newScale: number, point?: Point): void {
+    const { left = 0, top = 0 } =
+      scrollerRef.current?.getBoundingClientRect() ?? {};
+
+    anchorRef.current = point && { x: point.x - left, y: point.y - top };
+    app.setState({
+      fitScaleMax: undefined,
+      scale: Math.min(Math.max(newScale, SCALE_MIN), SCALE_MAX),
+    });
+  }
+
   useImperativeHandle(app.viewer, () => ({
     element: areaRef.current as HTMLElement,
+    fitPage: () => {
+      const page = pages[app.getState().currentIndex];
+
+      setScale(
+        Math.min(
+          getFitScale([page], viewWidth),
+          (viewHeight - 2 * PAGE_GAP) / page.height,
+        ),
+      );
+      app.setState({ scrollRequest: { pageId: page.id } });
+    },
     focus,
     getVisibleArea: () => {
       const { currentIndex } = app.getState();
@@ -300,16 +323,7 @@ export const Viewer: FunctionComponent = () => {
       const scroller = scrollerRef.current;
       scroller?.scrollBy(0, count * (scroller.clientHeight - REVEAL_MARGIN));
     },
-    setScale: (newScale, point) => {
-      const { left = 0, top = 0 } =
-        scrollerRef.current?.getBoundingClientRect() ?? {};
-
-      anchorRef.current = point && { x: point.x - left, y: point.y - top };
-      app.setState({
-        isFitWidth: false,
-        scale: Math.min(Math.max(newScale, SCALE_MIN), SCALE_MAX),
-      });
-    },
+    setScale,
   }));
 
   useEffect(() => {
@@ -318,12 +332,12 @@ export const Viewer: FunctionComponent = () => {
   }, [app]);
 
   useLayoutEffect(() => {
-    if (isFitWidth && viewWidth > 0) {
+    if (fitScaleMax !== undefined && viewWidth > 0) {
       app.setState({
-        scale: Math.min(getFitScale(pages, viewWidth), FIT_SCALE_MAX),
+        scale: Math.min(getFitScale(pages, viewWidth), fitScaleMax),
       });
     }
-  }, [app, isFitWidth, pages, viewWidth]);
+  }, [app, fitScaleMax, pages, viewWidth]);
 
   useLayoutEffect(() => keepPlaceRef.current(), [keepPlaceRef, layout]);
 
@@ -334,7 +348,7 @@ export const Viewer: FunctionComponent = () => {
 
   useLayoutEffect(
     () => revealSelectionRef.current(),
-    [revealSelectionRef, viewHeight, viewWidth],
+    [bottomInset, revealSelectionRef, viewHeight, viewWidth],
   );
 
   return (
@@ -374,7 +388,7 @@ export const Viewer: FunctionComponent = () => {
             className={classes.content}
             style={{
               '--scale': scale,
-              height: layout.stack.height,
+              height: layout.stack.height + bottomInset,
               width: layout.width,
             }}
           >
@@ -393,10 +407,10 @@ export const Viewer: FunctionComponent = () => {
               );
             })}
             <TypingField layout={layout} />
+            <NoteCard layout={layout} />
           </div>
         )}
       </section>
-      <Properties />
     </div>
   );
 };

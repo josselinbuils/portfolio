@@ -1,16 +1,7 @@
-import { faEllipsis } from '@fortawesome/free-solid-svg-icons/faEllipsis';
-import { faRotateLeft } from '@fortawesome/free-solid-svg-icons/faRotateLeft';
-import { faRotateRight } from '@fortawesome/free-solid-svg-icons/faRotateRight';
-import { faTrashCan } from '@fortawesome/free-solid-svg-icons/faTrashCan';
 import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 
-import { createMenu, separate } from '@/platform/components/Menu/createMenu';
-import {
-  type MenuItemDescriptor,
-  useMenu,
-} from '@/platform/components/Menu/useMenu';
 import { useElementSize } from '@/platform/hooks/useElementSize';
 
 import { extractPages } from '../../../../store/fileActions';
@@ -27,17 +18,22 @@ import { setGesture } from '../../../../store/toolActions';
 import { goToPage } from '../../../../store/viewActions';
 import { type PageId } from '../../../../types/Page';
 import { createStack, findItem } from '../../../../utils/stack';
+import { type AppMenuItem, useAppMenu } from '../../../AppMenu/useAppMenu';
 import { ToolButton } from '../../../ToolButton';
 import { type SidePanelProps } from '../../SidePanel';
 import classes from './PageList.module.css';
 import { Thumbnail } from './Thumbnail';
 
 const DRAG_DISTANCE = 5;
-const GAP = 10;
-const LABEL_HEIGHT = 18;
+const GAP = 4;
+/** Between the picture and the sides of its item. */
+const ITEM_PADDING = 9;
+/** With the space around it. */
+const LABEL_HEIGHT = 28;
+const MENU_WIDTH = 200;
 const OVERSCAN = 2;
 const SCROLL_MARGIN = 30;
-const THUMBNAIL_WIDTH = 110;
+const THUMBNAIL_WIDTH = 98;
 
 export const PageList: FunctionComponent<SidePanelProps> = ({
   coverProps,
@@ -62,13 +58,16 @@ export const PageList: FunctionComponent<SidePanelProps> = ({
     isDragging: boolean;
     y: number;
   }>(undefined);
-  const { menuElement, showMenu } = useMenu();
+  const isEditing = usePDFState(({ tool }) => tool !== 'read');
+  const { menuElement, showItems } = useAppMenu();
   const stack = useMemo(
     () =>
       createStack(
         pages.map(
           ({ height, width }) =>
-            Math.round((height / width) * THUMBNAIL_WIDTH) + LABEL_HEIGHT,
+            Math.round((height / width) * THUMBNAIL_WIDTH) +
+            ITEM_PADDING +
+            LABEL_HEIGHT,
         ),
         GAP,
       ),
@@ -149,29 +148,54 @@ export const PageList: FunctionComponent<SidePanelProps> = ({
     }
   }
 
-  function getMenuItems(): MenuItemDescriptor[] {
+  /** Those that also have a button. */
+  function getButtonItems(): AppMenuItem[] {
     return [
       {
+        label: 'Turn to the left',
+        onClick: () => void rotatePages(app, selectedIds, -1),
+      },
+      {
+        label: 'Turn to the right',
+        onClick: () => void rotatePages(app, selectedIds, 1),
+      },
+      ...(selectedIds.length < pages.length
+        ? [
+            {
+              label:
+                selectedIds.length > 1 ? 'Delete the pages' : 'Delete the page',
+              onClick: () => void deletePages(app, selectedIds),
+            },
+          ]
+        : []),
+    ];
+  }
+
+  function getOtherItems(): AppMenuItem[] {
+    return [
+      {
+        label: 'Duplicate',
         onClick: () => void duplicatePages(app, selectedIds),
-        title: 'Duplicate',
       },
       {
+        label: 'Extract to a new file',
         onClick: () => void extractPages(app, selectedIds),
-        title: 'Extract to a new file',
       },
-      { onClick: () => moveSelected(-1), title: 'Move up' },
-      { onClick: () => moveSelected(1), title: 'Move down' },
+      { label: 'Move up', onClick: () => moveSelected(-1) },
+      { label: 'Move down', onClick: () => moveSelected(1) },
       {
+        isApart: true,
+        label: 'Insert a blank page',
         onClick: () => void insertBlankPage(app, lastIndex + 1),
-        title: separate('Insert a blank page'),
       },
       {
+        label: 'Insert a PDF…',
         onClick: () => void insertPickedFile(app, lastIndex + 1),
-        title: 'Insert a PDF…',
       },
       {
+        isApart: true,
+        label: 'Select all the pages',
         onClick: () => setChosenIds(pages.map(({ id }) => id)),
-        title: separate('Select all the pages'),
       },
     ];
   }
@@ -186,14 +210,18 @@ export const PageList: FunctionComponent<SidePanelProps> = ({
     const step = steps[event.key];
 
     if (step !== undefined && event.altKey) {
-      moveSelected(step);
+      if (isEditing) {
+        moveSelected(step);
+      }
     } else if (step !== undefined) {
       choose(
         Math.min(Math.max(currentIndex + step, 0), pages.length - 1),
         event,
       );
     } else if (event.key === 'Delete' || event.key === 'Backspace') {
-      void deletePages(app, selectedIds);
+      if (isEditing) {
+        void deletePages(app, selectedIds);
+      }
     } else if (event.key === 'a' && (event.ctrlKey || event.metaKey)) {
       setChosenIds(pages.map(({ id }) => id));
     } else {
@@ -207,7 +235,7 @@ export const PageList: FunctionComponent<SidePanelProps> = ({
     const list = listRef.current;
     const press = pressRef.current;
 
-    if (!list || !press || event.pointerType === 'touch') {
+    if (!list || !press || !isEditing || event.pointerType === 'touch') {
       return;
     }
     if (event.buttons === 0) {
@@ -290,11 +318,15 @@ export const PageList: FunctionComponent<SidePanelProps> = ({
                   if (!selectedIds.includes(page.id)) {
                     choose(index, event);
                   }
-                  showMenu(
-                    createMenu(getMenuItems(), {
-                      x: event.clientX,
-                      y: event.clientY,
-                    }),
+                  const [duplicate, ...otherItems] = getOtherItems();
+
+                  showItems(
+                    [
+                      ...getButtonItems(),
+                      { ...duplicate, isApart: true },
+                      ...otherItems,
+                    ],
+                    { width: MENU_WIDTH, x: event.clientX, y: event.clientY },
                   );
                 }}
                 onPointerDown={({ button, clientY }) => {
@@ -312,7 +344,7 @@ export const PageList: FunctionComponent<SidePanelProps> = ({
                 style={{
                   height: stack.heights[index],
                   top: stack.tops[index],
-                  width: THUMBNAIL_WIDTH,
+                  width: THUMBNAIL_WIDTH + 2 * ITEM_PADDING,
                 }}
                 tabIndex={-1}
               >
@@ -342,35 +374,43 @@ export const PageList: FunctionComponent<SidePanelProps> = ({
           onDragOver={({ clientY }) => onDropIndexChange(getPlace(clientY))}
         />
       )}
-      <div aria-label="Pages" className={classes.actions} role="toolbar">
-        <ToolButton
-          icon={faRotateLeft}
-          label="Rotate to the left"
-          onClick={() => void rotatePages(app, selectedIds, -1)}
-        />
-        <ToolButton
-          icon={faRotateRight}
-          label="Rotate to the right"
-          onClick={() => void rotatePages(app, selectedIds, 1)}
-        />
-        <ToolButton
-          disabled={selectedIds.length === pages.length}
-          icon={faTrashCan}
-          label={
-            selectedIds.length > 1 ? 'Delete the pages' : 'Delete the page'
-          }
-          onClick={() => void deletePages(app, selectedIds)}
-        />
-        <ToolButton
-          aria-haspopup="menu"
-          icon={faEllipsis}
-          label="Duplicate, extract, insert"
-          onClick={({ currentTarget }) => {
-            const { left, top } = currentTarget.getBoundingClientRect();
-            showMenu(createMenu(getMenuItems(), { x: left, y: top }));
-          }}
-        />
-      </div>
+      {isEditing && (
+        <div aria-label="Pages" className={classes.actions} role="toolbar">
+          <ToolButton
+            icon="turnLeft"
+            label="Turn to the left"
+            onClick={() => void rotatePages(app, selectedIds, -1)}
+          />
+          <ToolButton
+            icon="turnRight"
+            label="Turn to the right"
+            onClick={() => void rotatePages(app, selectedIds, 1)}
+          />
+          <ToolButton
+            disabled={selectedIds.length === pages.length}
+            icon="trash"
+            label={
+              selectedIds.length > 1 ? 'Delete the pages' : 'Delete the page'
+            }
+            onClick={() => void deletePages(app, selectedIds)}
+          />
+          <ToolButton
+            aria-haspopup="menu"
+            icon="more"
+            label="Duplicate, extract, insert"
+            onClick={({ currentTarget, detail }) => {
+              const { left, top } = currentTarget.getBoundingClientRect();
+
+              showItems(getOtherItems(), {
+                isFromKeyboard: detail === 0,
+                width: MENU_WIDTH,
+                x: left,
+                y: top,
+              });
+            }}
+          />
+        </div>
+      )}
       {menuElement}
     </>
   );

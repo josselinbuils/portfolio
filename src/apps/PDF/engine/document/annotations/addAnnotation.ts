@@ -33,6 +33,7 @@ const NOTE_SIZE = 20;
 /** What an annotation has when nothing is written in it. */
 const EMPTY_PROPERTIES: AnnotationProperties = {
   lineWidth: 1,
+  opacity: 1,
   paths: [],
   rectangle: [0, 0, 0, 0],
   richText: '',
@@ -181,8 +182,8 @@ function getProperties(
   switch (annotation.type) {
     case 'arrow':
     case 'line': {
-      const { color, from, lineWidth, to } = annotation;
-      return { color, lineWidth, ...fromPaths([toPath([from, to])]) };
+      const { color, from, lineWidth, opacity = 1, to } = annotation;
+      return { color, lineWidth, opacity, ...fromPaths([toPath([from, to])]) };
     }
     case 'highlight':
     case 'strikeout':
@@ -199,8 +200,8 @@ function getProperties(
         ),
       };
     case 'ink': {
-      const { color, lineWidth, paths } = annotation;
-      return { color, lineWidth, ...fromPaths(paths.map(toPath)) };
+      const { color, lineWidth, opacity = 1, paths } = annotation;
+      return { color, lineWidth, opacity, ...fromPaths(paths.map(toPath)) };
     }
     case 'note': {
       const { color, point, text } = annotation;
@@ -210,11 +211,12 @@ function getProperties(
     case 'signature':
       return { rectangle: getRectangle(matrix, annotation.box) };
     default: {
-      const { box, color, fillColor, lineWidth } = annotation;
+      const { box, color, fillColor, lineWidth, opacity = 1 } = annotation;
       return {
         color,
         fillColor,
         lineWidth,
+        opacity,
         rectangle: getRectangle(matrix, box),
       };
     }

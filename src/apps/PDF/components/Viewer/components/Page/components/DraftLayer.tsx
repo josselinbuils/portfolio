@@ -21,9 +21,10 @@ const Shape: FunctionComponent<Pick<ShownDraft, 'shape'>> = ({ shape }) => {
   if (!('type' in shape)) {
     return <rect className={classes.area} {...shape} />;
   }
-  const { color, lineWidth } = shape;
+  const { color, lineWidth, opacity } = shape;
   const strokeProps = {
     fill: 'none',
+    opacity,
     stroke: color,
     'stroke-linecap': 'round' as const,
     'stroke-linejoin': 'round' as const,

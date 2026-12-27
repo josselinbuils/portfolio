@@ -38,8 +38,8 @@
   height: 16rem;
   cursor: crosshair;
   touch-action: none;
-  border: 0.1rem solid var(--pdf-border-strong);
-  border-radius: var(--radius-2);
+  border: 0.1rem solid var(--pdf-border);
+  border-radius: 0.8rem;
   background: var(--pdf-bg);
 }
 

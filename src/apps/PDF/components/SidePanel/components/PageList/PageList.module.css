@@ -12,38 +12,46 @@
 
 .content {
   position: relative;
+  margin: 0.6rem 0;
 }
 
 .item {
   position: absolute;
   left: 50%;
   display: flex;
+  align-items: center;
   flex-direction: column;
+  box-sizing: border-box;
+  padding: 0.9rem 0.9rem 0.6rem;
   transform: translateX(-50%);
+  border-radius: 0.9rem;
   outline: none;
+  gap: 0.5rem;
 
   canvas {
     flex: 1;
     width: 100%;
     min-height: 0;
     background: #ffffff;
-    box-shadow: 0 0 0 0.1rem var(--pdf-border-strong);
+    box-shadow: 0 0 0 0.1rem rgb(0 0 0 / 14%);
   }
 
-  &[aria-selected='true'] canvas {
-    box-shadow: 0 0 0 0.2rem var(--pdf-accent);
+  &[aria-selected='true'] {
+    background: rgb(20 24 40 / 13%);
   }
 }
 
 .number {
-  font-size: 1.1rem;
-  line-height: 1.8rem;
+  font-size: 1.2rem;
+  line-height: 1.7rem;
+  min-width: 1.2rem;
+  padding: 0 0.6rem;
   text-align: center;
-  color: var(--pdf-text-muted);
+  border-radius: 0.8rem;
 
   .current & {
-    font-weight: 600;
-    color: var(--pdf-text);
+    color: #ffffff;
+    background: var(--pdf-accent);
   }
 }
 
@@ -67,7 +75,7 @@
 .actions {
   display: flex;
   flex: none;
-  justify-content: space-around;
+  justify-content: center;
   padding: 0.3rem;
   border-top: 0.1rem solid var(--pdf-border);
 }

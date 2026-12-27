@@ -24,7 +24,7 @@ export async function ask(
   return promise;
 }
 
-/** Runs an action, and tells why in the status bar when it cannot be done. */
+/** Runs an action, and tells why when it cannot be done. */
 export async function attempt<Result>(
   app: PDFApp,
   action: () => Promise<Result>,

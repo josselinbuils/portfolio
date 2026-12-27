@@ -69,16 +69,14 @@
   --pdf-accent: #1a66cc;
   --pdf-active: #d3e1f5;
   --pdf-bg: #ffffff;
-  --pdf-border: #dfe1e4;
-  --pdf-border-strong: #bfc3c9;
-  --pdf-canvas: #c9ccd1;
+  --pdf-border: #dcdde2;
+  --pdf-canvas: #eceef2;
   --pdf-danger: #b3261e;
   --pdf-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --pdf-hover: #e6e8eb;
-  --pdf-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 16%);
-  --pdf-surface: #f4f5f6;
-  --pdf-text: #1b1e22;
-  --pdf-text-muted: #5b626b;
+  --pdf-hover: rgb(20 24 40 / 8%);
+  --pdf-shadow: 0 0 0 0.1rem rgb(0 0 0 / 10%), 0 1rem 3rem rgb(0 0 0 / 20%);
+  --pdf-text: #1d1e22;
+  --pdf-text-muted: #5c5f68;
 
   /* Sheet */
   --sheet-accent: #2b2740;

@@ -1,0 +1,22 @@
+.zoomField {
+  --select-bg: none;
+  --select-height: 3.2rem;
+  --select-shadow: none;
+
+  width: 4.2rem;
+  font-variant-numeric: tabular-nums;
+
+  &:is(span) select {
+    padding: 0;
+    text-align: center;
+  }
+
+  &:is(span)::after {
+    display: none;
+  }
+
+  /* Another level than the ones to choose, only shown when the list is closed */
+  option:checked:has(+ [value='width']) {
+    display: none;
+  }
+}

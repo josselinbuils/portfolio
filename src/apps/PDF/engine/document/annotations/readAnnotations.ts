@@ -72,10 +72,8 @@ export function readAnnotations(engine: Engine, pageId: PageId): Annotation[] {
     ) {
       return [];
     }
-    const { color, fillColor, lineWidth, text } = readAnnotationProperties(
-      pdfium,
-      annotation,
-    );
+    const { color, fillColor, lineWidth, opacity, text } =
+      readAnnotationProperties(pdfium, annotation);
 
     return [
       {
@@ -86,6 +84,7 @@ export function readAnnotations(engine: Engine, pageId: PageId): Annotation[] {
         id,
         isLocked: isLocked(pdfium, annotation),
         lineWidth,
+        opacity,
         pageId,
         text,
         type: getAnnotationType(pdfium, annotation),

@@ -17,5 +17,6 @@
   padding: var(--spacing-8);
   white-space: pre-wrap;
   border: 0.1rem solid var(--pdf-border);
-  background: var(--pdf-surface);
+  border-radius: 0.8rem;
+  background: var(--pdf-canvas);
 }

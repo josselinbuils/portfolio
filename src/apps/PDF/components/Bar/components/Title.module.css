@@ -1,0 +1,63 @@
+.title {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: flex-start;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0 0.9rem;
+  line-height: 1.7rem;
+  white-space: nowrap;
+}
+
+/* The window is moved from there too */
+.name {
+  font-size: 1.4rem;
+  font-weight: 600;
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+
+.page {
+  font-size: 1.2rem;
+  pointer-events: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--pdf-text-muted);
+
+  input {
+    --width: calc(var(--length) * 1ch);
+
+    font: inherit;
+    width: var(--width);
+    height: 1.7rem;
+    margin: 0;
+    padding: 0;
+    cursor: text;
+    user-select: text;
+    text-align: center;
+    color: inherit;
+    border: none;
+    border-radius: 0.2rem;
+    outline: none;
+    background: none;
+  }
+
+  &:hover input {
+    background: var(--pdf-hover);
+  }
+
+  input:focus {
+    background: var(--pdf-active);
+  }
+
+  /* Safari zooms on the fields that have a smaller text */
+  @media (pointer: coarse) {
+    input {
+      font-size: 1.6rem;
+      margin: 0 calc(var(--width) * -0.125);
+      transform: scale(0.75);
+      /* The line of the text around */
+      transform-origin: 50% 84%;
+    }
+  }
+}

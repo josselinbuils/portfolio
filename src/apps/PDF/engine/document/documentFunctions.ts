@@ -87,6 +87,10 @@ export type DocumentFunctions = {
     size: number,
   ) => number;
   EPDFAnnot_GetObjectNumber: (annotation: AnnotationHandle) => number;
+  EPDFAnnot_GetOpacity: (
+    annotation: AnnotationHandle,
+    opacity: Pointer,
+  ) => number;
   EPDFAnnot_GetRect: (
     annotation: AnnotationHandle,
     rectangle: Pointer,
@@ -166,6 +170,10 @@ export type DocumentFunctions = {
     text: Pointer,
   ) => number;
   EPDFAnnot_SetName: (annotation: AnnotationHandle, name: Pointer) => number;
+  EPDFAnnot_SetOpacity: (
+    annotation: AnnotationHandle,
+    opacity: number,
+  ) => number;
   EPDFAnnot_SetRect: (
     annotation: AnnotationHandle,
     rectangle: Pointer,

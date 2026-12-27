@@ -11,6 +11,8 @@ export type Annotation = {
   /** It can only be read. */
   isLocked: boolean;
   lineWidth: number;
+  /** From 0 to 1. */
+  opacity: number;
   pageId: PageId;
   /** Text of the note, that any kind of annotation can have. */
   text: string;
@@ -19,7 +21,10 @@ export type Annotation = {
 
 /** What is left out does not change. */
 export type AnnotationChanges = Partial<
-  Pick<Annotation, 'box' | 'color' | 'fillColor' | 'lineWidth' | 'text'>
+  Pick<
+    Annotation,
+    'box' | 'color' | 'fillColor' | 'lineWidth' | 'opacity' | 'text'
+  >
 >;
 
 export type AnnotationId = number;
@@ -33,6 +38,7 @@ export type NewAnnotation =
       color: string;
       fillColor?: string;
       lineWidth: number;
+      opacity?: number;
       type: 'ellipse' | 'rectangle';
     }
   | {
@@ -51,12 +57,14 @@ export type NewAnnotation =
       color: string;
       from: Point;
       lineWidth: number;
+      opacity?: number;
       to: Point;
       type: 'arrow' | 'line';
     }
   | {
       color: string;
       lineWidth: number;
+      opacity?: number;
       /** One for each stroke of the pen. */
       paths: Point[][];
       type: 'ink';

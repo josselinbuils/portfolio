@@ -8,7 +8,7 @@ export type Draft = Extract<NewAnnotation, { type: DrawingTool }>;
 /** What the points of the pointer draw. With `isStraight`, a square, a circle, or a line at an angle of 45° at most. */
 export function createDraft(
   tool: DrawingTool,
-  { color, fillColor, lineWidth }: PDFState['styles']['drawing'],
+  { color, fillColor, lineWidth, opacity }: PDFState['styles']['drawing'],
   points: Point[],
   isStraight: boolean,
 ): Draft {
@@ -16,11 +16,11 @@ export function createDraft(
   const last = points[points.length - 1];
 
   if (tool === 'ink') {
-    return { color, lineWidth, paths: [points], type: tool };
+    return { color, lineWidth, opacity, paths: [points], type: tool };
   }
   if (tool === 'arrow' || tool === 'line') {
     const to = isStraight ? straighten(from, last) : last;
-    return { color, from, lineWidth, to, type: tool };
+    return { color, from, lineWidth, opacity, to, type: tool };
   }
   const size = Math.max(Math.abs(last.x - from.x), Math.abs(last.y - from.y));
   const to = isStraight
@@ -30,7 +30,14 @@ export function createDraft(
       }
     : last;
 
-  return { box: toBox(from, to), color, fillColor, lineWidth, type: tool };
+  return {
+    box: toBox(from, to),
+    color,
+    fillColor,
+    lineWidth,
+    opacity,
+    type: tool,
+  };
 }
 
 function straighten(from: Point, to: Point): Point {

@@ -3,18 +3,26 @@
   display: flex;
   flex: none;
   flex-direction: column;
-  width: 17.6rem;
-  border-right: 0.1rem solid var(--pdf-border-strong);
-  background: var(--pdf-surface);
+  box-sizing: border-box;
+  width: 15rem;
+  border-right: 0.1rem solid var(--pdf-border);
+  background: var(--pdf-bg);
+
+  @media (pointer: coarse) {
+    width: 19rem;
+  }
 
   /* Over the pages, up to a click next to it */
   @container (max-width: 700px) {
     position: absolute;
     z-index: 4;
-    width: min(26rem, 80%);
     box-shadow: var(--pdf-shadow);
     inset: 0 auto 0 0;
   }
+}
+
+.large {
+  width: 24rem;
 }
 
 .backdrop {
@@ -32,22 +40,23 @@
 .tabs {
   display: flex;
   flex: none;
-  border-bottom: 0.1rem solid var(--pdf-border);
+  justify-content: center;
+  padding: 0.6rem 0.4rem 0;
 
   button {
-    flex: 1;
-    height: 3rem;
-    padding: 0;
+    font-size: 1.2rem;
+    height: 2.4rem;
+    padding: 0 0.6rem;
     color: var(--pdf-text-muted);
-    border-bottom: 0.2rem solid transparent;
+    border-radius: 0.6rem;
 
     &:hover {
       background: var(--pdf-hover);
     }
 
     &[aria-selected='true'] {
+      font-weight: 600;
       color: var(--pdf-text);
-      border-color: var(--pdf-accent);
     }
 
     @media (pointer: coarse) {
@@ -60,7 +69,7 @@
   overflow-y: auto;
   flex: 1;
   margin: 0;
-  padding: var(--spacing-4) 0;
+  padding: 0.6rem;
   list-style: none;
 
   ul {
@@ -75,6 +84,7 @@
     width: 100%;
     padding: 0.4rem var(--spacing-8);
     text-align: left;
+    border-radius: 0.6rem;
     overflow-wrap: anywhere;
 
     &:hover:not(:disabled) {
@@ -113,12 +123,6 @@
   }
 }
 
-.empty {
-  margin: 0;
-  padding: var(--spacing-12);
-  color: var(--pdf-text-muted);
-}
-
 .annotation {
   display: grid;
   align-items: center;
@@ -143,5 +147,6 @@
 .color {
   width: 0.9rem;
   height: 0.9rem;
-  border: 0.1rem solid rgb(0 0 0 / 25%);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 0.1rem rgb(0 0 0 / 22%);
 }

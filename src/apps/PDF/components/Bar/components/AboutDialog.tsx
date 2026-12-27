@@ -1,4 +1,3 @@
-import { faXmark } from '@fortawesome/free-solid-svg-icons/faXmark';
 import { type FunctionComponent } from 'preact';
 import { useState } from 'preact/hooks';
 
@@ -34,7 +33,7 @@ export const AboutDialog: FunctionComponent<AboutDialogProps> = ({
       <header className={classes.header}>
         <h2>PDF</h2>
         <form method="dialog">
-          <ToolButton icon={faXmark} label="Close" type="submit" />
+          <ToolButton icon="close" label="Close" type="submit" />
         </form>
       </header>
       <p>

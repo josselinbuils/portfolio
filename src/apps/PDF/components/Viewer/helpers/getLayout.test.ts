@@ -22,26 +22,26 @@ describe('getLayout', () => {
 
     expect(width).toBe(1000);
     expect(boxes.map(({ x, y }) => [x, y])).toEqual([
-      [400, 12],
-      [200, 424],
-      [400, 636],
+      [400, 18],
+      [200, 436],
+      [400, 654],
     ]);
-    expect(stack.height).toBe(1048);
+    expect(stack.height).toBe(1072);
   });
 
   it('is as large as the largest page', () => {
-    expect(getLayout(PAGES, 4, 1000).width).toBe(1224);
+    expect(getLayout(PAGES, 4, 1000).width).toBe(1236);
   });
 
   it('finds the page at a height', () => {
     const { stack } = getLayout(PAGES, 2, 1000);
 
-    expect([0, 12, 423, 424, 635, 5000].map((y) => findItem(stack, y))).toEqual(
+    expect([0, 18, 435, 436, 653, 5000].map((y) => findItem(stack, y))).toEqual(
       [0, 0, 0, 1, 1, 2],
     );
   });
 
   it('fits the usual width, not the one of a single large page', () => {
-    expect(getFitScale(PAGES, 224)).toBe(2);
+    expect(getFitScale(PAGES, 236)).toBe(2);
   });
 });

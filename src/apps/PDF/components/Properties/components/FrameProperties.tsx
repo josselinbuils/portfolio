@@ -1,8 +1,3 @@
-import { type IconDefinition } from '@fortawesome/fontawesome-svg-core';
-import { faArrowDown } from '@fortawesome/free-solid-svg-icons/faArrowDown';
-import { faArrowsDownToLine } from '@fortawesome/free-solid-svg-icons/faArrowsDownToLine';
-import { faArrowsUpToLine } from '@fortawesome/free-solid-svg-icons/faArrowsUpToLine';
-import { faArrowUp } from '@fortawesome/free-solid-svg-icons/faArrowUp';
 import { type FunctionComponent } from 'preact';
 
 import { orderSelected, placeSelected } from '../../../store/objectActions';
@@ -16,9 +11,11 @@ import {
   hasRatio,
   type Item,
 } from '../../../utils/selection';
+import { type IconName } from '../../Icon';
 import { ToolButton } from '../../ToolButton';
 import classes from '../Properties.module.css';
 import { NumberField } from './NumberField';
+import { Section } from './Section';
 
 export type FramePropertiesProps = { hasOrder?: boolean; items: Item[] };
 
@@ -29,11 +26,11 @@ const FIELDS: { key: keyof Box; label: string; name: string }[] = [
   { key: 'height', label: 'H', name: 'Height' },
 ];
 
-const ORDERS: { icon: IconDefinition; label: string; place: ObjectPlace }[] = [
-  { icon: faArrowsUpToLine, label: 'Bring to front', place: 'front' },
-  { icon: faArrowUp, label: 'Bring forward', place: 'forward' },
-  { icon: faArrowDown, label: 'Send backward', place: 'backward' },
-  { icon: faArrowsDownToLine, label: 'Send to back', place: 'back' },
+const ORDERS: { icon: IconName; label: string; place: ObjectPlace }[] = [
+  { icon: 'toFront', label: 'Bring to front', place: 'front' },
+  { icon: 'toForward', label: 'Bring forward', place: 'forward' },
+  { icon: 'toBackward', label: 'Send backward', place: 'backward' },
+  { icon: 'toBack', label: 'Send to back', place: 'back' },
 ];
 
 /** The place on the page, in points, and the order. */
@@ -82,16 +79,17 @@ export const FrameProperties: FunctionComponent<FramePropertiesProps> = ({
         )}
       </div>
       {hasOrder && (
-        <div aria-label="Order" className={classes.row} role="group">
+        <Section label="Order">
           {ORDERS.map(({ icon, label, place }) => (
             <ToolButton
+              className={classes.button}
               icon={icon}
               key={place}
               label={label}
               onClick={() => void orderSelected(app, place)}
             />
           ))}
-        </div>
+        </Section>
       )}
     </>
   );

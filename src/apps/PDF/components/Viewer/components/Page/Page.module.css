@@ -2,13 +2,19 @@
   position: absolute;
   overflow: hidden;
   background: #ffffff;
-  box-shadow: 0 0 0 0.1rem rgb(0 0 0 / 12%);
+  box-shadow:
+    0 0.1rem 0.3rem rgb(0 0 0 / 18%),
+    0 0.6rem 2rem rgb(0 0 0 / 8%);
+
+  &:is([data-tool='read'], [data-tool='select'])[data-hovered='text'] {
+    cursor: text;
+  }
+
+  &[data-tool='read'][data-hovered='annotations'] {
+    cursor: pointer;
+  }
 
   &[data-tool='select'] {
-    &[data-hovered='text'] {
-      cursor: text;
-    }
-
     &[data-hovered='annotations'],
     &[data-hovered='picture'] {
       cursor: move;
@@ -42,7 +48,12 @@
   }
 
   /* A finger draws, and two of them scroll and zoom */
-  &:not([data-tool='note'], [data-tool='select'], [data-tool='text']) {
+  &:not(
+    [data-tool='note'],
+    [data-tool='read'],
+    [data-tool='select'],
+    [data-tool='text']
+  ) {
     touch-action: none;
   }
 }
@@ -92,7 +103,7 @@
 .link {
   outline-offset: 0;
 
-  .page:not([data-tool='select']) & {
+  .page:not([data-tool='read'], [data-tool='select']) & {
     cursor: inherit;
   }
 
@@ -116,6 +127,10 @@
   cursor: pointer;
   border: calc(1px / var(--scale)) solid var(--pdf-danger);
   background: rgb(0 0 0 / 45%);
+
+  &:disabled {
+    cursor: inherit;
+  }
 }
 
 .outline {
@@ -138,8 +153,8 @@
 .handle {
   position: absolute;
   box-sizing: border-box;
-  width: calc(9px / var(--scale));
-  height: calc(9px / var(--scale));
+  width: calc(8px / var(--scale));
+  height: calc(8px / var(--scale));
   border: calc(1.5px / var(--scale)) solid var(--pdf-accent);
   background: #ffffff;
   touch-action: none;

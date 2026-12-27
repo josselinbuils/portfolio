@@ -12,7 +12,7 @@ import {
 } from '../store/formActions';
 import { deleteSelected, nudgeSelected } from '../store/objectActions';
 import { type PDFApp, type Tool } from '../store/PDFApp';
-import { moveInSearch } from '../store/searchActions';
+import { moveInSearch, openSearch } from '../store/searchActions';
 import {
   clearSelection,
   cycleSelection,
@@ -20,10 +20,10 @@ import {
   getSelection,
 } from '../store/selectionActions';
 import { escape, moveInHistory, selectTool } from '../store/toolActions';
-import { zoom } from '../store/viewActions';
+import { fitWidth, zoom } from '../store/viewActions';
 import { selectPageText } from '../utils/nativeSelection';
 
-export const TOOL_KEYS: Record<Tool, string> = {
+export const TOOL_KEYS: Record<Exclude<Tool, 'read'>, string> = {
   arrow: 'A',
   ellipse: 'E',
   field: 'F',
@@ -137,7 +137,7 @@ export function useShortcuts(app: PDFApp, active: boolean): void {
         ]),
       ),
       'Backspace,Delete': onSelection(() => void deleteSelected(app)),
-      'CtrlCmd+0': () => app.setState({ isFitWidth: true }),
+      'CtrlCmd+0': () => fitWidth(app),
       'CtrlCmd+-': () => zoom(app, 'out'),
       'CtrlCmd+=,CtrlCmd++,CtrlCmd+Shift++': () => zoom(app, 'in'),
       'CtrlCmd+A': (event) => {
@@ -160,12 +160,7 @@ export function useShortcuts(app: PDFApp, active: boolean): void {
         if (app.getState().status !== 'open') {
           return false;
         }
-        app.setState(({ search }) => ({
-          // Another object, so that its field takes the focus again
-          search: search
-            ? { ...search }
-            : { activeIndex: -1, isOver: true, matches: [], query: '' },
-        }));
+        openSearch(app);
       },
       'CtrlCmd+G': () => moveInSearch(app, 1),
       'CtrlCmd+O': () => void openPickedFile(app),

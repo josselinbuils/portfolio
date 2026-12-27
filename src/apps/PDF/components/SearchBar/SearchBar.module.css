@@ -2,20 +2,79 @@
   display: flex;
   align-items: center;
   flex: none;
-  justify-content: flex-end;
-  padding: 0.4rem var(--spacing-4);
-  border-bottom: 0.1rem solid var(--pdf-border);
-  background: var(--pdf-surface);
-  gap: 0.2rem;
+  margin-left: 0.9rem;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 15rem;
+  height: 3rem;
+  padding: 0 0.9rem;
+  transition: width 0.12s;
+  border-radius: 0.8rem;
+  background: rgb(20 24 40 / 7%);
+  gap: 0.6rem;
+
+  &:has(input:focus) {
+    outline: 0.2rem solid var(--pdf-accent);
+  }
+
+  .used & {
+    width: 21rem;
+  }
 
   input {
-    flex: 0 1 24rem;
+    font: inherit;
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    cursor: text;
+    user-select: text;
+    color: inherit;
+    border: none;
+    outline: none;
+    background: none;
+
+    &::placeholder {
+      opacity: 1;
+      color: var(--pdf-text-muted);
+    }
+  }
+
+  output {
+    font-size: 1.2rem;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    color: var(--pdf-text-muted);
   }
 }
 
-.count {
-  min-width: 7rem;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-  color: var(--pdf-text-muted);
+/* Over the pages, at the end of the bar */
+.floating {
+  position: absolute;
+  z-index: 2;
+  top: 0.8rem;
+  right: 2.2rem;
+  max-width: calc(100% - 1.6rem);
+  margin: 0;
+  padding: 0.6rem;
+  border-radius: 1.1rem;
+  background: var(--pdf-bg);
+  box-shadow: var(--pdf-shadow);
+
+  .field {
+    flex: 0 1 21rem;
+    min-width: 0;
+  }
+
+  @media (pointer: coarse) {
+    right: 0.8rem;
+
+    .field {
+      height: 4rem;
+    }
+  }
 }

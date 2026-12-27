@@ -123,6 +123,30 @@ export function selectText(
   }
 }
 
+/** Selects the word that is the nearest to a point of the screen. */
+export function selectWordOnScreen(app: PDFApp, point: Point): void {
+  const found = getPlaceOnScreen(app, point);
+  const line =
+    found &&
+    app.getState().contents[found.pageId]?.lines[found.place.lineIndex];
+
+  if (!line) {
+    return;
+  }
+  const { pageId, place } = found;
+  const isSpace = ({ text }: { text: string }) => text.trim() === '';
+  const { letterIndex, lineIndex } = place;
+  const start = line.letters.slice(0, letterIndex).findLastIndex(isSpace) + 1;
+  const size = line.letters.slice(letterIndex).findIndex(isSpace);
+  const end = size === -1 ? line.letters.length : letterIndex + size;
+
+  selectText(
+    app,
+    { pageId, place: { letterIndex: start, lineIndex } },
+    { pageId, place: { letterIndex: end, lineIndex } },
+  );
+}
+
 /** Of this window only. */
 function getPageElements({ viewer }: PDFApp): HTMLElement[] {
   return [

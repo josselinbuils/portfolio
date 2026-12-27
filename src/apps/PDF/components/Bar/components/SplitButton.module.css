@@ -1,0 +1,26 @@
+.splitButton {
+  display: flex;
+  flex: none;
+  border-radius: 0.7rem;
+
+  > button {
+    width: 3rem;
+
+    + button {
+      width: 1.6rem;
+    }
+
+    @media (pointer: coarse) {
+      width: 4.4rem;
+
+      + button {
+        width: 3.2rem;
+      }
+    }
+  }
+}
+
+.pressed {
+  color: var(--pdf-accent);
+  background: var(--pdf-active);
+}

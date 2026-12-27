@@ -44,9 +44,6 @@ export const RedactionProperties: FunctionComponent = () => {
     };
   }, [app, redactions]);
 
-  if (redactions.length === 0) {
-    return <p>Select the text or draw over the areas to remove for good.</p>;
-  }
   return (
     <>
       <p>

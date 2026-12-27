@@ -11,6 +11,7 @@ import { windowManager } from '@/platform/services/windowManager/windowManager';
 import { getDroppedHandle } from '@/platform/utils/getDroppedHandle';
 import { isTyping } from '@/platform/utils/isTyping';
 
+import { Bar } from './components/Bar/Bar';
 import { ConfirmDialog } from './components/ConfirmDialog/ConfirmDialog';
 import { EmptyState } from './components/EmptyState/EmptyState';
 import { Notices } from './components/Notices/Notices';
@@ -18,8 +19,7 @@ import { PasswordForm } from './components/PasswordForm/PasswordForm';
 import { SearchBar } from './components/SearchBar/SearchBar';
 import { SidePanel } from './components/SidePanel/SidePanel';
 import { SignatureDialog } from './components/SignatureDialog/SignatureDialog';
-import { StatusBar } from './components/StatusBar/StatusBar';
-import { Toolbar } from './components/Toolbar/Toolbar';
+import { StatusNotice } from './components/StatusNotice';
 import { Viewer } from './components/Viewer/Viewer';
 import { useShortcuts } from './hooks/useShortcuts';
 import classes from './PDF.module.css';
@@ -33,7 +33,9 @@ import { hasChanges } from './utils/hasChanges';
 import { getSelectedString } from './utils/nativeSelection';
 import { getLinesText } from './utils/textPlaces';
 
-/** In pixels, below which the panel would cover too much of the pages. */
+/** In pixels, below which the bar has no room for all that is used to read. */
+const MIN_WIDTH_WITH_ALL = 740;
+/** Below which the panel would cover too much of the pages. */
 const MIN_WIDTH_WITH_PANEL = 800;
 
 const PDF: WindowComponent = ({
@@ -48,6 +50,9 @@ const PDF: WindowComponent = ({
   const hiddenPanelRef = useRef<PanelTab>(undefined);
   /** Place in the list of pages where a file would be inserted. */
   const [dropIndex, setDropIndex] = useState<number>();
+  const [width] = useElementSize(contentRef);
+  const isCompact = width > 0 && width < MIN_WIDTH_WITH_ALL;
+  const isNarrow = width > 0 && width < MIN_WIDTH_WITH_PANEL;
   const confirmation = useStore(app.store, (state) => state.confirmation);
   const isChanged = useStore(app.store, hasChanges);
   const isSigning = useStore(app.store, (state) => state.isSigning);
@@ -55,8 +60,12 @@ const PDF: WindowComponent = ({
   const openId = useStore(app.store, (state) => state.openId);
   const panel = useStore(app.store, (state) => state.panel);
   const status = useStore(app.store, (state) => state.status);
-  const [width] = useElementSize(contentRef);
-  const isNarrow = width > 0 && width < MIN_WIDTH_WITH_PANEL;
+  /** The bar of the reading has its own field for it. */
+  const isSearching = useStore(
+    app.store,
+    ({ search, tool }) =>
+      search !== undefined && (isCompact || tool !== 'read'),
+  );
   const { coverProps, dropProps, isDraggingFiles } = useFileDrop(
     ([file], event) => {
       windowRef.current?.focus();
@@ -146,65 +155,65 @@ const PDF: WindowComponent = ({
   useShortcuts(app, active);
 
   return (
-    <Window
-      active={active}
-      className={classes.window}
-      minHeight={720}
-      minWidth={1120}
-      ref={windowRef}
-      title={name ? `${name}${isChanged ? ' •' : ''}` : 'PDF'}
-      titleClassName={classes.titleBar}
-      {...injectedWindowProps}
-      onClose={() => {
-        if (isChanged) {
-          windowManager.showWindow(windowId);
-        }
-        void confirmLeaving(app).then((canLeave) => {
-          if (canLeave) {
-            onClose(windowId);
-          } else {
-            windowRef.current?.focus();
+    <PDFAppContext value={app}>
+      <Window
+        active={active}
+        className={classes.window}
+        minHeight={720}
+        minWidth={1160}
+        ref={windowRef}
+        title={name ? `${name}${isChanged ? ' •' : ''}` : 'PDF'}
+        titleBarContent={<Bar isCompact={isCompact} />}
+        titleClassName={classes.titleBar}
+        {...injectedWindowProps}
+        onClose={() => {
+          if (isChanged) {
+            windowManager.showWindow(windowId);
           }
-        });
-      }}
-    >
-      <PDFAppContext value={app}>
+          void confirmLeaving(app).then((canLeave) => {
+            if (canLeave) {
+              onClose(windowId);
+            } else {
+              windowRef.current?.focus();
+            }
+          });
+        }}
+      >
         <div className={classes.pdf} ref={contentRef} {...dropProps}>
-          <Toolbar />
-          <div className={classes.workspace}>
-            {status === 'open' && panel && (
-              <SidePanel
-                coverProps={coverProps}
-                dropIndex={dropIndex}
-                isDraggingFiles={isDraggingFiles}
-                key={openId}
-                onDropIndexChange={setDropIndex}
-              />
-            )}
-            <div className={classes.center}>
-              {status === 'open' && (
-                <>
-                  <Notices key={openId} />
-                  <SearchBar />
+          {status === 'open' && panel && (
+            <SidePanel
+              coverProps={coverProps}
+              dropIndex={dropIndex}
+              isDraggingFiles={isDraggingFiles}
+              key={openId}
+              onDropIndexChange={setDropIndex}
+            />
+          )}
+          <div className={classes.center}>
+            {status === 'open' && (
+              <>
+                <Notices key={openId} />
+                <div className={classes.pages}>
                   <Viewer key={openId} />
-                </>
-              )}
-              {status === 'empty' && <EmptyState />}
-              {status === 'locked' && <PasswordForm />}
-              {status === 'loading' && <CursorDelayedLoader />}
-              {isDraggingFiles && (
-                <div className={classes.dropZone} {...coverProps}>
-                  Drop a PDF to open it, or a picture to add it
+                  {isSearching && <SearchBar isFloating />}
                 </div>
-              )}
-            </div>
+              </>
+            )}
+            {status === 'empty' && <EmptyState />}
+            {status === 'locked' && <PasswordForm />}
+            {status === 'loading' && <CursorDelayedLoader />}
+            <StatusNotice />
+            {isDraggingFiles && (
+              <div className={classes.dropZone} {...coverProps}>
+                Drop a PDF to open it, or a picture to add it
+              </div>
+            )}
           </div>
-          <StatusBar />
           {confirmation && <ConfirmDialog {...confirmation} />}
           {isSigning && <SignatureDialog />}
         </div>
-      </PDFAppContext>
-    </Window>
+      </Window>
+    </PDFAppContext>
   );
 };
 

@@ -42,7 +42,7 @@ export type Confirmation = {
   text: string;
 };
 
-export type DrawingTool = 'arrow' | 'ellipse' | 'ink' | 'line' | 'rectangle';
+export type DrawingTool = 'ink' | ShapeTool;
 
 export type MarkTool = 'highlight' | 'strikeout' | 'underline';
 
@@ -86,6 +86,7 @@ export type PDFApp = Omit<EngineClient, 'stop'> &
     gesture: { current: (() => void) | undefined };
     /** Start of the ids in the page. */
     htmlId: string;
+    searchField: { current: HTMLInputElement | null };
     store: StoreApi<PDFState>;
     /** Receives the keys of the text selected or being edited, so that input methods work. */
     typingField: { current: HTMLTextAreaElement | null };
@@ -95,28 +96,37 @@ export type PDFApp = Omit<EngineClient, 'stop'> &
   };
 
 export type PDFState = DocumentState & {
+  /** In pixels, what the sheet of a phone covers of the pages. */
+  bottomInset: number;
   confirmation?: Confirmation;
   /** Of the pages that are on screen. */
   contents: Record<PageId, PageContent | undefined>;
   /** In the list of pages, the one that fills most of the window. */
   currentIndex: number;
   file: OpenedFile;
+  /** The pages follow the width of the window up to this scale, unless the zoom was changed. */
+  fitScaleMax?: number;
+  /** The user was told how to change what is on the page. */
+  hasEdited: boolean;
   /** The user chose the one of the texts that are added, otherwise it is the one of the page. */
   hasTextStyle: boolean;
   /** About what is under the pointer, such as the address of a link. */
   hint?: string;
   info?: DocumentInfo;
-  isFitWidth: boolean;
   isSigning: boolean;
   /** Whether the paragraphs are cut in lines again while they are typed. */
   isWrapping: boolean;
   lockedFile?: OpenedFile & { content: File; isWrong: boolean };
-  /** The address can be opened from the status bar. */
+  /** The address can be opened from there. */
   message?: { isError: boolean; text: string; url?: string };
   move?: Move;
   /** Changes when another file is opened. */
   openId: number;
+  /** The annotation whose text is shown while reading. */
+  openNote?: { id: AnnotationId; pageId: PageId };
   panel?: PanelTab;
+  /** The one of the bar that is open. */
+  popover?: PopoverName;
   /** Set while the text of scanned pages is read. Taking it off stops it. */
   recognition?: Recognition;
   redactions: Redaction[];
@@ -130,17 +140,29 @@ export type PDFState = DocumentState & {
   /** The document is shown when it is `open`. */
   status: 'empty' | 'loading' | 'locked' | 'open';
   styles: {
-    drawing: { color: string; fillColor?: string; lineWidth: number };
+    drawing: {
+      color: string;
+      fillColor?: string;
+      lineWidth: number;
+      opacity: number;
+    };
     /** The last ones that were added. */
     field: Pick<NewField, 'group' | 'type'>;
+    /** The last one that was chosen. */
+    mark: MarkTool;
     marks: Record<MarkTool, string>;
     note: string;
+    /** The last one that was chosen. */
+    shape?: ShapeTool;
     text: TextStyle;
   };
   textLook?: TextLook;
   tool: Tool;
   typing?: TextTyping;
 };
+
+/** `look` is for the drawings and the marks, and `more` for all that is not a style. */
+export type PopoverName = 'highlight' | 'look' | 'more' | 'text';
 
 export type Recognition = {
   label: string;
@@ -164,6 +186,12 @@ export type Selection =
   | { ids: ObjectId[]; pageId: PageId; type: 'objects' }
   | { ids: WidgetId[]; pageId: PageId; type: 'fields' };
 
+export type ShapeTool = 'arrow' | 'ellipse' | 'line' | 'rectangle';
+
+/** What the text selected with one click looks like, or why it cannot be typed again. */
+export type TextLook =
+  Pick<TextEdit, 'canBreak' | 'fontName' | 'style'> | { error: string };
+
 export type TextTyping = {
   edit: TextEdit;
   /** Number of characters before the caret, `start` being the other end of what is selected. */
@@ -175,9 +203,20 @@ export type TextTyping = {
   start: number;
 };
 
-/** `field` adds and arranges the fields that `select` fills in, and `redact` marks what `applyRedactions` removes. */
+/**
+ * `read` leaves the page as it is, but for its form. `field` adds and arranges
+ * the fields that `select` fills in, and `redact` marks what `applyRedactions`
+ * removes.
+ */
 export type Tool =
-  'field' | 'note' | 'redact' | 'select' | 'text' | DrawingTool | MarkTool;
+  | 'field'
+  | 'note'
+  | 'read'
+  | 'redact'
+  | 'select'
+  | 'text'
+  | DrawingTool
+  | MarkTool;
 
 /** To go to a height of a page, or to show a part of it if it is not on screen. Each request is another object. */
 type ScrollRequest = {
@@ -195,12 +234,10 @@ type Search = {
   query: string;
 };
 
-/** What the text selected with one click looks like, or why it cannot be typed again. */
-type TextLook =
-  Pick<TextEdit, 'canBreak' | 'fontName' | 'style'> | { error: string };
-
 type ViewerHandle = {
   element: HTMLElement;
+  /** Shows the whole of the current page. */
+  fitPage: () => void;
   /** Takes the focus back from the fields, for the text being edited if there is one. */
   focus: () => void;
   /** The part of the current page that is on screen. */
@@ -211,8 +248,12 @@ type ViewerHandle = {
   setScale: (scale: number, point?: Point) => void;
 };
 
+/** Pixels per point, when a page has its real size on screen. */
+export const REAL_SCALE = 96 / 72;
+
 /** Of a file that was just opened. */
 export const NEW_DOCUMENT = {
+  bottomInset: 0,
   contents: {},
   currentIndex: 0,
   hasTextStyle: false,
@@ -220,13 +261,15 @@ export const NEW_DOCUMENT = {
   lockedFile: undefined,
   message: undefined,
   move: undefined,
+  openNote: undefined,
+  popover: undefined,
   recognition: undefined,
   redactions: [],
   scrollRequest: undefined,
   search: undefined,
   selection: undefined,
   textLook: undefined,
-  tool: 'select',
+  tool: 'read',
   typing: undefined,
 } satisfies Partial<PDFState>;
 
@@ -241,8 +284,9 @@ export function createPDFApp(): PDFApp {
     canRedo: false,
     canUndo: false,
     file: { name: '' },
+    fitScaleMax: REAL_SCALE,
+    hasEdited: false,
     isChanged: false,
-    isFitWidth: true,
     isSigning: false,
     isWrapping: true,
     openId: 0,
@@ -252,14 +296,15 @@ export function createPDFApp(): PDFApp {
     status: 'loading',
     stepCount: 0,
     styles: {
-      drawing: { color: '#d3302a', lineWidth: 2 },
+      drawing: { color: '#c8372d', lineWidth: 3, opacity: 1 },
       field: { type: 'text' },
+      mark: 'highlight',
       marks: {
-        highlight: '#ffe04a',
-        strikeout: '#d3302a',
+        highlight: '#ffe066',
+        strikeout: '#c8372d',
         underline: '#1a66cc',
       },
-      note: '#ffc93c',
+      note: '#ffe066',
       text: {
         color: '#000000',
         font: 'sans',
@@ -306,6 +351,7 @@ export function createPDFApp(): PDFApp {
     gesture: { current: undefined },
     getState,
     htmlId: `pdf-editor-${createStepId()}`,
+    searchField: { current: null },
     setState,
     store,
     subscribe,

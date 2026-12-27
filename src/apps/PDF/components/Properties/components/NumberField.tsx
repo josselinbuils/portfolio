@@ -8,7 +8,8 @@ import classes from '../Properties.module.css';
 
 export type NumberFieldProps = {
   className?: string;
-  label: string;
+  /** Shown before the field. */
+  label?: string;
   max?: number;
   min?: number;
   name?: string;
@@ -43,7 +44,7 @@ export const NumberField: FunctionComponent<NumberFieldProps> = ({
 
   return (
     <label className={classes.field}>
-      <span>{label}</span>
+      {label && <span>{label}</span>}
       <input
         aria-label={name}
         className={cn(fieldClasses.field, className)}

@@ -5,21 +5,21 @@
   flex-wrap: wrap;
   margin: 0;
   padding: 0.5rem var(--spacing-12);
-  border-bottom: 0.1rem solid var(--pdf-border-strong);
-  background: #fff7d9;
+  border-bottom: 0.1rem solid var(--pdf-border);
+  background: #fff9e5;
   gap: var(--spacing-4) var(--spacing-8);
 
   input {
     width: 18rem;
-    height: 2.4rem;
+    height: 2.8rem;
     margin-left: auto;
   }
 
   button {
-    height: 2.4rem;
+    height: 2.8rem;
 
     @media (pointer: coarse) {
-      height: 3.6rem;
+      height: 4rem;
     }
   }
 

@@ -1,4 +1,3 @@
-import { faXmark } from '@fortawesome/free-solid-svg-icons/faXmark';
 import { type FunctionComponent } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 
@@ -70,7 +69,7 @@ export const RecognitionNotice: FunctionComponent = () => {
       )}
       <ToolButton
         className={classes.close}
-        icon={faXmark}
+        icon="close"
         label="Close"
         onClick={() => setIsClosed(true)}
       />
