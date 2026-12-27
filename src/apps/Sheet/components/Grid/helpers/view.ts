@@ -1,3 +1,4 @@
+import { getObjectSpan } from '../../../file/helpers/changes';
 import { COLUMNS_MAX, ROWS_MAX } from '../../../formulas/addresses';
 import { getGeometry, roundUp } from '../../../store/geometry';
 import { type Axis } from '../../../store/utils/axis';
@@ -5,6 +6,7 @@ import {
   type Position,
   type Range,
   type Sheet,
+  type SheetObject,
   type Workbook,
 } from '../../../types/Workbook';
 
@@ -107,6 +109,32 @@ export function getCellAt(view: GridView, x: number, y: number): Position {
 /** To find a cell among others. */
 export function getCellKey({ column, row }: Position): number {
   return row * COLUMNS_MAX + column;
+}
+
+/** Where an object is, from the start of the sheet unless there is a shift. */
+export function getObjectRect(
+  { columns, rows, sheet }: Pick<GridView, 'columns' | 'rows' | 'sheet'>,
+  object: SheetObject,
+  shift: Pane['shift'] = { x: 0, y: 0 },
+): Rect {
+  const [column, row] = (
+    [
+      [columns, 'column'],
+      [rows, 'row'],
+    ] as const
+  ).map(([axis, name]) => {
+    const { end, start } = getObjectSpan(sheet, object, name);
+    const offset = axis.getOffset(start.index) + start.offset;
+
+    return { offset, size: axis.getOffset(end.index) + end.offset - offset };
+  });
+
+  return {
+    height: row.size,
+    width: column.size,
+    x: column.offset + shift.x,
+    y: row.offset + shift.y,
+  };
 }
 
 export function getPanes(view: GridView): Pane[] {

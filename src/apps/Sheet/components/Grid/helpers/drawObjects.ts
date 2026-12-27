@@ -1,14 +1,9 @@
-import { moveSpan } from '../../../file/helpers/changes';
-import { type Axis } from '../../../store/utils/axis';
+import { drawChart } from '../../../charts/drawChart';
+import { readChart } from '../../../charts/readChart';
 import { wrapText } from '../../../store/utils/text';
-import {
-  type ObjectEdge,
-  type Sheet,
-  type SheetObject,
-  type StructureChange,
-} from '../../../types/Workbook';
+import { type Sheet, type SheetObject } from '../../../types/Workbook';
 import { COLORS } from './colors';
-import { type GridView, type Pane } from './view';
+import { getObjectRect, type GridView, type Pane } from './view';
 
 const FONT = '12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const LINE_HEIGHT = 16;
@@ -21,26 +16,20 @@ const LABELS: Record<SheetObject['kind'], string> = {
 
 const images = new WeakMap<Blob, HTMLImageElement>();
 
-/** Pictures, and frames in place of what the app cannot show. */
+/** Charts, pictures, and frames in place of what the app cannot show. */
 export function drawObjects(
   context: CanvasRenderingContext2D,
-  { columns, rows, sheet }: GridView,
+  view: GridView,
   { rect: paneRect, shift }: Pane,
   onImageLoad: () => void,
 ): void {
+  const { sheet, workbook } = view;
+
   for (const object of sheet.objects) {
-    const { image, kind, text = LABELS[kind] } = object;
-    const { end: right, start: left } = getEdges(
-      sheet,
-      object,
-      'column',
-      columns,
-    );
-    const { end: bottom, start: top } = getEdges(sheet, object, 'row', rows);
-    const height = bottom - top;
-    const width = right - left;
-    const x = Math.round(left + shift.x);
-    const y = Math.round(top + shift.y);
+    const { chart: sheetChart, image, kind, text = LABELS[kind] } = object;
+    const { height, width, ...position } = getObjectRect(view, object, shift);
+    const x = Math.round(position.x);
+    const y = Math.round(position.y);
 
     if (
       height <= 0 ||
@@ -62,6 +51,12 @@ export function drawObjects(
       if (!element.complete) {
         continue;
       }
+    }
+    const chart = sheetChart && readChart(sheetChart, workbook.theme);
+
+    if (chart) {
+      drawChart(context, chart, workbook, { height, width, x, y });
+      continue;
     }
     context.fillStyle = COLORS.objectFill;
     context.fillRect(x, y, width, height);
@@ -88,25 +83,6 @@ export function drawObjects(
     });
     context.restore();
   }
-}
-
-/** In pixels from the start of the sheet. */
-export function getEdges(
-  { changes = [] }: Sheet,
-  object: SheetObject,
-  axis: StructureChange['axis'],
-  lines: Axis,
-): { end: number; start: number } {
-  const { end, start } = moveSpan(
-    object[`${axis}s`],
-    axis,
-    object.behavior,
-    changes,
-  );
-  const getOffset = ({ index, offset }: ObjectEdge) =>
-    lines.getOffset(index) + offset;
-
-  return { end: getOffset(end), start: getOffset(start) };
 }
 
 /** Makes the pictures of a sheet ready to be drawn. */

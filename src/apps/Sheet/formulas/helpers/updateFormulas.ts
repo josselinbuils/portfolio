@@ -1,15 +1,21 @@
+import { replaceFormulas } from '../../file/helpers/updateReferences';
 import {
   type ConditionalRule,
   type ScalePoint,
 } from '../../types/ConditionalFormat';
 import { type RangeRule, type RuleUpdater } from '../../types/RangeRule';
 import { type ValidationRule } from '../../types/Validation';
-import { type Cell, type Position, type Sheet } from '../../types/Workbook';
+import {
+  type Cell,
+  type Position,
+  type Sheet,
+  type SheetObject,
+} from '../../types/Workbook';
 
 /** Changes the formulas of a sheet, where the cells that stay the same are kept. */
 export function updateFormulas(
   sheet: Sheet,
-  /** The position is only given for a cell, not for a rule. */
+  /** The position is only given for a cell, not for a rule or a chart. */
   update: (formula: string, position?: Position) => string,
 ): Sheet {
   const rows = new Map(sheet.rows);
@@ -41,6 +47,7 @@ export function updateFormulas(
       updateRuleFormulas,
       update,
     ),
+    objects: updateCharts(sheet.objects, update),
     rows: hasChanged ? rows : sheet.rows,
     validations: updateRules(
       sheet.validations,
@@ -97,6 +104,24 @@ export function updateValidationFormulas(
   return formulas.every((formula, index) => formula === rule.formulas[index])
     ? rule
     : { ...rule, formulas };
+}
+
+/** The same objects if no chart changes. */
+function updateCharts(
+  objects: Sheet['objects'],
+  update: (formula: string) => string,
+): Sheet['objects'] {
+  const newObjects = objects.map((object): SheetObject => {
+    const source = object.chart && replaceFormulas(object.chart.source, update);
+
+    return source === object.chart?.source || source === undefined
+      ? object
+      : { ...object, chart: { source } };
+  });
+
+  return newObjects.some((object, index) => object !== objects[index])
+    ? newObjects
+    : objects;
 }
 
 /** Gives the same list if none of its rules changes. */

@@ -13,11 +13,17 @@ import { useMenu } from '@/platform/components/Menu/useMenu';
 import { COLUMNS_MAX, getAddress, ROWS_MAX } from '../../formulas/addresses';
 import { createSheetMenu } from '../../helpers/createSheetMenu';
 import { getCellMenuItems } from '../../helpers/getCellMenuItems';
+import { getObjectMenuItems } from '../../helpers/getObjectMenuItems';
 import { fillDownToNeighbours } from '../../store/cellActions';
 import { copySelection, paste } from '../../store/clipboardActions';
 import { getActiveSheet, getSelection } from '../../store/documentActions';
 import { setEditing, startEditing } from '../../store/editingActions';
 import { getDisplay } from '../../store/getDisplay';
+import {
+  getSelectedObject,
+  openObject,
+  selectObject,
+} from '../../store/objectActions';
 import { type SheetState, useSheetStore } from '../../store/useSheetStore';
 import { getStyleIndex, getUsedRange } from '../../store/utils/cells';
 import {
@@ -32,7 +38,7 @@ import {
   getLineHeight,
 } from '../../store/utils/text';
 import { getZoom, setZoom } from '../../store/zoomActions';
-import { type Position } from '../../types/Workbook';
+import { type Position, type SheetObject } from '../../types/Workbook';
 import { FormulaField } from '../FormulaField/FormulaField';
 import { CellNote } from './components/CellNote';
 import classes from './Grid.module.css';
@@ -41,9 +47,12 @@ import { type Drag, drawGrid } from './helpers/drawGrid';
 import { getHit } from './helpers/getHit';
 import { getZoomedScroll } from './helpers/getZoomedScroll';
 import { handleGridKey } from './helpers/handleGridKey';
+import { handleObjectKey } from './helpers/handleObjectKey';
+import { getObjectHit } from './helpers/objectHandles';
 import { RecalculationEffect } from './helpers/RecalculationEffect';
 import {
   createView,
+  getObjectRect,
   getRangeRect,
   getScrollTo,
   type GridView,
@@ -94,6 +103,8 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
     [file],
   );
   const selection = useSheetStore(getSelection);
+  const objectSelection = useSheetStore((state) => state.selectedObject);
+  const selectedObject = useSheetStore(getSelectedObject);
   const sheet = useSheetStore(getActiveSheet);
   const workbook = useSheetStore((state) => state.history.present.workbook);
   const { active, focus, ranges } = selection;
@@ -284,6 +295,9 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
 
           handleRef.current.hidden =
             state.editing !== undefined ||
+            getSelectedObject(state) !== undefined ||
+            getObjectHit(currentView, { x, y }, undefined, false) !==
+              undefined ||
             selectedRanges.length > 1 ||
             isWholeColumns(range) ||
             isWholeRows(range) ||
@@ -313,10 +327,18 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
     handleFillStart,
     handlePointerDown,
     handlePointerMove,
+    handleTouchStart,
   } = useGridPointer({
     dragRef,
     focusInput: () => inputRef.current?.focus({ preventScroll: true }),
     getView,
+    onObjectTap: ({ clientX, clientY }, object) => {
+      if (object.kind === 'chart') {
+        openObject(object);
+      } else {
+        showObjectMenu(object, clientX, clientY);
+      }
+    },
     openPopup,
     requestDraw,
     scrollBy: (x, y) => {
@@ -399,10 +421,43 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
     });
   }, [extendTo, focus, getView, pickFocus, ranges, scrollTo, sheet.id]);
 
-  function handleIdleKeyDown(event: KeyboardEvent) {
-    const { columns, frozen, height, rows, scrollLeft, scrollTop, width } =
-      getView();
+  // Shows the chart that has just been added or selected with the keyboard
+  useLayoutEffect(() => {
+    const view = getView();
+    const object = getSelectedObject(useSheetStore.getState());
 
+    if (!objectSelection?.mustShow || !object) {
+      return;
+    }
+    const { height, width, x, y } = getObjectRect(view, object);
+    const start = {
+      column: view.columns.getIndex(x),
+      row: view.rows.getIndex(y),
+    };
+    const end = {
+      column: view.columns.getIndex(x + width),
+      row: view.rows.getIndex(y + height),
+    };
+
+    extendTo(view, end);
+
+    for (const position of [end, start]) {
+      scrollTo(getView(), getScrollTo(getView(), position));
+    }
+  }, [extendTo, getView, objectSelection, scrollTo]);
+
+  function showObjectMenu(object: SheetObject, x: number, y: number) {
+    showMenu(createSheetMenu(getObjectMenuItems(object), { x, y }));
+  }
+
+  function handleIdleKeyDown(event: KeyboardEvent) {
+    const view = getView();
+    const { columns, frozen, height, rows, scrollLeft, scrollTop, width } =
+      view;
+
+    if (handleObjectKey(event, view)) {
+      return;
+    }
     if (event.altKey && event.key === 'ArrowDown') {
       event.preventDefault();
       buttonRef.current?.click();
@@ -434,14 +489,21 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
     const { clientX, clientY } = event;
     const { left, top } = canvasRef.current!.getBoundingClientRect();
     const view = getView();
-    const { area } = getHit(
-      view,
-      (clientX - left) / view.zoom,
-      (clientY - top) / view.zoom,
-    );
+    const point = {
+      x: (clientX - left) / view.zoom,
+      y: (clientY - top) / view.zoom,
+    };
+    const { area } = getHit(view, point.x, point.y);
     const items = getCellMenuItems(area === 'corner' ? 'all' : area);
+    const objectHit = getObjectHit(view, point, selectedObject, false);
 
     event.preventDefault();
+
+    if (objectHit) {
+      selectObject(objectHit.object.id);
+      showObjectMenu(objectHit.object, clientX, clientY);
+      return;
+    }
     showMenu(
       createSheetMenu(
         items.map(({ onClick, title }) => ({
@@ -458,7 +520,7 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
   }
 
   function handleCopy(event: ClipboardEvent, isCut: boolean) {
-    const content = !editing && copySelection(isCut);
+    const content = !editing && !selectedObject && copySelection(isCut);
 
     if (content) {
       event.preventDefault();
@@ -510,6 +572,7 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
             onMouseDown={(event) => event.preventDefault()}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
+            onTouchStart={handleTouchStart}
             ref={canvasRef}
           />
           <div className={classes.overlay}>
@@ -562,7 +625,9 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
             )}
           </div>
           <p aria-live="polite" className={classes.announcement}>
-            {`${getAddress(active)} ${activeText}`}
+            {selectedObject
+              ? `${selectedObject.kind === 'chart' ? 'Chart' : 'Picture'} selected`
+              : `${getAddress(active)} ${activeText}`}
           </p>
         </div>
       </div>

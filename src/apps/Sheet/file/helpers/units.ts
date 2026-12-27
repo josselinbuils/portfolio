@@ -31,6 +31,11 @@ export function toColumnWidth(pixels: number, digitWidth: number): number {
   );
 }
 
+/** To the unit of the drawings. */
+export function toDrawingOffset(pixels: number): number {
+  return Math.round(pixels * OFFSETS_PER_PIXEL);
+}
+
 /** From the unit of the drawings. */
 export function toDrawingPixels(offset: number): number {
   return offset / OFFSETS_PER_PIXEL;

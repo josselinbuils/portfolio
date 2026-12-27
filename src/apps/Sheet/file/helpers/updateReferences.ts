@@ -8,18 +8,28 @@ const FORMULA_ATTRIBUTES =
 const FORMULA_ELEMENTS =
   /(<(?:\w+:)?(?:FmlaLink|FmlaRange|FmlaTxbx|f|sqref)(?:\s[^>]*)?>)([^<]+)/g;
 
+/** Changes the formulas of a chart, a drawing or a control. */
+export function replaceFormulas(
+  source: string,
+  update: (formula: string) => string,
+): string {
+  const replace = (_: string, start: string, content: string): string =>
+    start + updateText(content, update);
+
+  return source
+    .replace(FORMULA_ELEMENTS, replace)
+    .replace(FORMULA_ATTRIBUTES, replace);
+}
+
 /** References to the sheets in a chart, a drawing, a control or the source of a pivot table. */
 export function updateReferences(
   source: string,
   updates: SheetUpdates,
 ): string {
   // They always name the sheet.
-  const update = (_: string, start: string, content: string): string =>
-    start + updateText(content, (formula) => updateFormula(formula, updates));
-
-  const newSource = source
-    .replace(FORMULA_ELEMENTS, update)
-    .replace(FORMULA_ATTRIBUTES, update);
+  const newSource = replaceFormulas(source, (formula) =>
+    updateFormula(formula, updates),
+  );
 
   return newSource.includes('worksheetSource')
     ? updatePivotSource(newSource, updates)

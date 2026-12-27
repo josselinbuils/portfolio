@@ -13,6 +13,13 @@ import {
   pickReference,
 } from '../../../store/editingActions';
 import {
+  getSelectedObject,
+  openObject,
+  placeObject,
+  selectObject,
+  updatePlace,
+} from '../../../store/objectActions';
+import {
   select,
   selectLines,
   selectRange,
@@ -32,18 +39,32 @@ import {
   joinRanges,
   WHOLE_SHEET,
 } from '../../../store/utils/ranges';
-import { type Position, type Range } from '../../../types/Workbook';
+import {
+  type Position,
+  type Range,
+  type SheetObject,
+} from '../../../types/Workbook';
 import { getTypingCaret } from '../../../utils/getTypingCaret';
 import { type Drag } from '../helpers/drawGrid';
 import { followPointer } from '../helpers/followPointer';
 import { getHit } from '../helpers/getHit';
+import {
+  getObjectHit,
+  moveObjectRect,
+  type ObjectHit,
+} from '../helpers/objectHandles';
 import { getCellAt, type GridView } from '../helpers/view';
+
+/** In pixels, for a press that moves an object instead of selecting it. */
+const DRAG_THRESHOLD = 4;
 
 type GridPointerOptions = {
   dragRef: MutableRefObject<Drag>;
   /** Gives the keys to the grid, with its keyboard on a phone. */
   focusInput: () => void;
   getView: () => GridView;
+  /** When a finger taps a chart or a picture that is already selected. */
+  onObjectTap: (event: PointerEvent, object: SheetObject) => void;
   /** Opens what the button of the active cell shows. */
   openPopup: () => void;
   requestDraw: () => void;
@@ -56,17 +77,72 @@ export function useGridPointer({
   dragRef,
   focusInput,
   getView,
+  onObjectTap,
   openPopup,
   requestDraw,
   scrollBy,
 }: GridPointerOptions) {
   const pointerTypeRef = useRef('mouse');
 
-  function getPoint({ clientX, clientY }: MouseEvent, element: Element) {
+  function getPoint(
+    { clientX, clientY }: Pick<MouseEvent, 'clientX' | 'clientY'>,
+    element: Element,
+  ) {
     const { left, top } = element.getBoundingClientRect();
     const { zoom } = getView();
 
     return { x: (clientX - left) / zoom, y: (clientY - top) / zoom };
+  }
+
+  function findObject(event: MouseEvent): ObjectHit | undefined {
+    return getObjectHit(
+      getView(),
+      getPoint(event, event.currentTarget as Element),
+      getSelectedObject(useSheetStore.getState()),
+      pointerTypeRef.current === 'touch',
+    );
+  }
+
+  /** Moves it, or resizes it from one of its handles. */
+  function dragObject(event: PointerEvent, hit: ObjectHit) {
+    const canvas = event.currentTarget as HTMLElement;
+    const { object } = hit;
+    const start = getPoint(event, canvas);
+    const { frozenBottom, frozenRight, scrollLeft, scrollTop } = getView();
+    let place: ReturnType<typeof placeObject> | undefined;
+
+    drag(
+      event,
+      (_, point) => {
+        const view = getView();
+        const distance = {
+          x:
+            point.x -
+            start.x +
+            (start.x < frozenRight ? 0 : view.scrollLeft - scrollLeft),
+          y:
+            point.y -
+            start.y +
+            (start.y < frozenBottom ? 0 : view.scrollTop - scrollTop),
+        };
+
+        if (place || Math.hypot(distance.x, distance.y) >= DRAG_THRESHOLD) {
+          place = placeObject(view, view.sheet, moveObjectRect(hit, distance));
+          dragRef.current = { object: { ...object, ...place } };
+          requestDraw();
+        }
+      },
+      () => {
+        dragRef.current = {};
+        requestDraw();
+
+        if (place) {
+          updatePlace(object, place);
+        } else if (hit.isSelected && event.pointerType === 'touch') {
+          onObjectTap(event, object);
+        }
+      },
+    );
   }
 
   function drag(
@@ -179,8 +255,13 @@ export function useGridPointer({
 
     pointerTypeRef.current = event.pointerType;
 
-    // A finger scrolls, unless it is only a tap
+    const objectHit = findObject(event);
+
+    // A finger scrolls, unless it is only a tap or it moves the selected object
     if (event.pointerType === 'touch' || button === MouseButton.Middle) {
+      if (objectHit?.isSelected && button === MouseButton.Left) {
+        dragObject(event, objectHit);
+      }
       return;
     }
     if (button === MouseButton.Left && canPickReference(getTypingCaret())) {
@@ -192,11 +273,22 @@ export function useGridPointer({
       return;
     }
     // The buttons wait for the click, as a release out of a popup closes it
-    if ((cellButton && button === MouseButton.Left) || !commitEditing()) {
+    if (
+      (cellButton && !objectHit && button === MouseButton.Left) ||
+      !commitEditing()
+    ) {
       return;
     }
     focusInput();
 
+    if (objectHit) {
+      selectObject(objectHit.object.id);
+
+      if (button === MouseButton.Left) {
+        dragObject(event, objectHit);
+      }
+      return;
+    }
     if (button === MouseButton.Right || (ctrlKey && isMacOs())) {
       // The menu is about the selection
       if (area === 'cells' && !isInSelection(position)) {
@@ -242,7 +334,12 @@ export function useGridPointer({
     const { x, y } = getPoint(event, event.currentTarget as Element);
     const { area, button, position } = getHit(getView(), x, y);
 
-    if (button && !canPickReference(getTypingCaret()) && commitEditing()) {
+    if (
+      button &&
+      !findObject(event) &&
+      !canPickReference(getTypingCaret()) &&
+      commitEditing()
+    ) {
       select(button);
       openPopup();
       return;
@@ -267,8 +364,17 @@ export function useGridPointer({
       return;
     }
     // Closes the keyboard of the phone
-    if (editing && activeElement instanceof HTMLElement) {
+    if (
+      activeElement instanceof HTMLInputElement ||
+      (editing && activeElement instanceof HTMLElement)
+    ) {
       activeElement.blur();
+    }
+    const objectHit = findObject(event);
+
+    if (objectHit) {
+      selectObject(objectHit.object.id);
+      return;
     }
     if (area === 'corner') {
       selectRange(WHOLE_SHEET);
@@ -299,8 +405,11 @@ export function useGridPointer({
     }
     const { x, y } = getPoint(event, event.currentTarget as Element);
     const { area, boundary, button } = getHit(getView(), x, y);
+    const objectHit = findObject(event);
 
-    if (boundary) {
+    if (objectHit) {
+      openObject(objectHit.object);
+    } else if (boundary) {
       fitLines(boundary.axis, getResizedLines(boundary.axis, boundary.index));
     } else if (
       area === 'cells' &&
@@ -319,11 +428,15 @@ export function useGridPointer({
     const { area, boundary, button } = getHit(getView(), x, y);
 
     if (event.buttons === 0) {
-      canvas.style.cursor = boundary
-        ? `${boundary.axis === 'column' ? 'col' : 'row'}-resize`
-        : area === 'cells' && !button
-          ? 'cell'
-          : 'default';
+      const objectHit = findObject(event);
+
+      canvas.style.cursor = objectHit
+        ? getObjectCursor(objectHit)
+        : boundary
+          ? `${boundary.axis === 'column' ? 'col' : 'row'}-resize`
+          : area === 'cells' && !button
+            ? 'cell'
+            : 'default';
     }
   }
 
@@ -370,12 +483,28 @@ export function useGridPointer({
     );
   }
 
+  /** The page does not scroll with a finger that moves the selected object. */
+  function handleTouchStart(event: TouchEvent) {
+    const [touch] = event.touches;
+    const hit = getObjectHit(
+      getView(),
+      getPoint(touch, event.currentTarget as Element),
+      getSelectedObject(useSheetStore.getState()),
+      true,
+    );
+
+    if (hit?.isSelected && event.touches.length === 1) {
+      event.preventDefault();
+    }
+  }
+
   return {
     handleClick,
     handleDoubleClick,
     handleFillStart,
     handlePointerDown,
     handlePointerMove,
+    handleTouchStart,
   };
 }
 
@@ -403,6 +532,19 @@ function getFillTarget(source: Range, position: Position): Range {
         : { column: position.column, row: source.top },
     ),
   );
+}
+
+function getObjectCursor({ handle }: ObjectHit): string {
+  if (!handle) {
+    return 'move';
+  }
+  return handle.x === 0
+    ? 'ns-resize'
+    : handle.y === 0
+      ? 'ew-resize'
+      : handle.x === handle.y
+        ? 'nwse-resize'
+        : 'nesw-resize';
 }
 
 /** How far a point is out of the cells that scroll, slowed down. */

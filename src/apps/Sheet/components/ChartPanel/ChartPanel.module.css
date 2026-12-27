@@ -1,0 +1,10 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+
+  > span:first-child {
+    font-size: 1.3rem;
+    color: var(--sheet-text-muted);
+  }
+}

@@ -61,6 +61,7 @@ export function copySheet(
       ...updateFormulas(sheet, update),
       id,
       name,
+      originId: sheet.originId ?? sheet.id,
     }),
     tables: [...tables, ...newTables.map(({ table }) => table)],
   };

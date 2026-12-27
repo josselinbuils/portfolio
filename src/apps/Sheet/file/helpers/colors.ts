@@ -7,7 +7,7 @@ export type ColorReader = (
 ) => string | undefined;
 
 /** Order of the indexes used by the files, unlike the one of the theme itself. */
-const THEME_COLORS = [
+export const THEME_COLORS = [
   'lt1',
   'dk1',
   'lt2',
@@ -37,11 +37,36 @@ const DEFAULT_THEME = [
   '954f72',
 ];
 
+/** Keeps the hue and the saturation. The lightness goes from 0 to 1. */
+export function changeLightness(
+  color: string,
+  change: (lightness: number) => number,
+): string {
+  const channels = getChannels(color).map((channel) => channel / 255);
+  const max = Math.max(...channels);
+  const min = Math.min(...channels);
+  const lightness = (max + min) / 2;
+  const chroma = max - min;
+  const range = 1 - Math.abs(2 * lightness - 1);
+  const saturation = range === 0 ? 0 : chroma / range;
+  const newLightness = Math.min(Math.max(change(lightness), 0), 1);
+  const newChroma = (1 - Math.abs(2 * newLightness - 1)) * saturation;
+
+  return toColor(
+    channels.map(
+      (channel) =>
+        255 *
+        (newLightness +
+          (chroma === 0 ? 0 : ((channel - lightness) / chroma) * newChroma)),
+    ),
+  );
+}
+
 export function createColorReader(
   styles: undefined | XmlNode,
   theme: string | undefined,
 ): ColorReader {
-  const themeColors = theme ? readThemeColors(theme) : DEFAULT_THEME;
+  const themeColors = readThemeColors(theme);
   // The first ones are there twice
   const palette = [...INDEXED_COLORS.slice(0, 8), ...INDEXED_COLORS];
 
@@ -82,39 +107,13 @@ export function mixColors(color: string, other: string, share: number): string {
   );
 }
 
-/** Changes the lightness, from -1 for black to 1 for white. */
-function applyTint(color: string, tint: number): string {
-  if (tint === 0) {
-    return color;
+/** In the order of their names, nothing for the ones that cannot be read. */
+export function readThemeColors(
+  theme: string | undefined,
+): (string | undefined)[] {
+  if (!theme) {
+    return DEFAULT_THEME;
   }
-  const channels = getChannels(color).map((channel) => channel / 255);
-  const max = Math.max(...channels);
-  const min = Math.min(...channels);
-  const lightness = (max + min) / 2;
-  const chroma = max - min;
-  const range = 1 - Math.abs(2 * lightness - 1);
-  const saturation = range === 0 ? 0 : chroma / range;
-  const newLightness =
-    tint < 0 ? lightness * (1 + tint) : lightness * (1 - tint) + tint;
-  const newChroma = (1 - Math.abs(2 * newLightness - 1)) * saturation;
-
-  return toColor(
-    channels.map(
-      (channel) =>
-        255 *
-        (newLightness +
-          (chroma === 0 ? 0 : ((channel - lightness) / chroma) * newChroma)),
-    ),
-  );
-}
-
-function getChannels(color: string): number[] {
-  return [1, 3, 5].map((start) =>
-    Number.parseInt(color.slice(start, start + 2), 16),
-  );
-}
-
-function readThemeColors(theme: string): (string | undefined)[] {
   const scheme = findAll(parseXml(theme), 'clrScheme').at(0);
 
   return THEME_COLORS.map((name) => {
@@ -122,6 +121,21 @@ function readThemeColors(theme: string): (string | undefined)[] {
 
     return color?.attributes.get('lastClr') ?? color?.attributes.get('val');
   });
+}
+
+/** Changes the lightness, from -1 for black to 1 for white. */
+function applyTint(color: string, tint: number): string {
+  return tint === 0
+    ? color
+    : changeLightness(color, (lightness) =>
+        tint < 0 ? lightness * (1 + tint) : lightness * (1 - tint) + tint,
+      );
+}
+
+function getChannels(color: string): number[] {
+  return [1, 3, 5].map((start) =>
+    Number.parseInt(color.slice(start, start + 2), 16),
+  );
 }
 
 function toColor(channels: number[]): string {

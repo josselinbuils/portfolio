@@ -1,11 +1,17 @@
+import { getSelectedObject } from '../../../store/objectActions';
 import { type SheetState } from '../../../store/useSheetStore';
-import { type Range } from '../../../types/Workbook';
+import {
+  type Range,
+  type Sheet,
+  type SheetObject,
+} from '../../../types/Workbook';
 import { drawFilterButtons } from './buttons';
 import { COLORS } from './colors';
 import { drawCells } from './drawCells';
 import { drawHeaders } from './drawHeaders';
 import { drawObjects } from './drawObjects';
 import { drawSelection } from './drawSelection';
+import { drawObjectHandles } from './objectHandles';
 import { type RecalculationEffect } from './RecalculationEffect';
 import { getPanes, type GridView, HEADER_HEIGHT } from './view';
 
@@ -13,6 +19,8 @@ import { getPanes, type GridView, HEADER_HEIGHT } from './view';
 export type Drag = {
   /** Range that the fill handle covers. */
   fill?: Range;
+  /** Chart or picture, where it would go. */
+  object?: SheetObject;
   /** Where the line being resized would end. */
   resize?: { axis: 'column' | 'row'; offset: number };
 };
@@ -51,6 +59,11 @@ export function drawGrid(
     Math.round(HEADER_HEIGHT / pixel) * pixel - HEADER_HEIGHT,
   );
 
+  const selectedObject = drag.object ?? getSelectedObject(state);
+  const objectsView = drag.object
+    ? { ...view, sheet: moveObject(view.sheet, drag.object) }
+    : view;
+
   for (const pane of getPanes(view)) {
     const { rect } = pane;
 
@@ -60,8 +73,15 @@ export function drawGrid(
     context.clip();
     drawCells(context, view, pane, state, effect);
     drawFilterButtons(context, view, pane);
-    drawObjects(context, view, pane, onImageLoad);
-    drawSelection(context, view, pane, state, drag);
+
+    if (!selectedObject) {
+      drawSelection(context, view, pane, state, drag);
+    }
+    drawObjects(context, objectsView, pane, onImageLoad);
+
+    if (selectedObject) {
+      drawObjectHandles(context, objectsView, pane, selectedObject);
+    }
     context.restore();
   }
   drawHeaders(context, view, state);
@@ -85,4 +105,13 @@ export function drawGrid(
       context.fillRect(0, offset - 1, width, 1);
     }
   }
+}
+
+function moveObject(sheet: Sheet, object: SheetObject): Sheet {
+  return {
+    ...sheet,
+    objects: sheet.objects.map((item) =>
+      item.id === object.id ? object : item,
+    ),
+  };
 }

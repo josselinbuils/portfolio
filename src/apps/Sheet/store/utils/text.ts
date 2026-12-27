@@ -1,5 +1,10 @@
 import { type CellStyle } from '../../types/CellStyle';
 
+type FontStyle = Pick<
+  CellStyle,
+  'fontFamily' | 'fontSize' | 'isBold' | 'isItalic'
+>;
+
 /** On each side of the text of a cell. */
 export const CELL_PADDING = 3;
 /** Its letters are one under the other. */
@@ -11,7 +16,7 @@ const PIXELS_PER_POINT = 4 / 3;
 /** Their usual replacement is wider, so numbers would no longer fit. */
 const NARROW_FONTS = /^(aptos|calibri|carlito)/i;
 
-const fonts = new WeakMap<Partial<CellStyle>, string>();
+const fonts = new WeakMap<FontStyle, string>();
 let context: CanvasRenderingContext2D | null | undefined;
 
 /** Clockwise, in radians. */
@@ -19,7 +24,7 @@ export function getAngle(rotation: number): number {
   return ((rotation <= 90 ? -rotation : rotation - 90) * Math.PI) / 180;
 }
 
-export function getFont(style: CellStyle): string {
+export function getFont(style: FontStyle): string {
   let font = fonts.get(style);
 
   if (font === undefined) {
@@ -36,7 +41,7 @@ export function getFont(style: CellStyle): string {
   return font;
 }
 
-export function getFontFamily({ fontFamily }: CellStyle): string {
+export function getFontFamily({ fontFamily }: FontStyle): string {
   const name = `"${fontFamily.replaceAll(/["\\]/g, '')}"`;
 
   return NARROW_FONTS.test(fontFamily)
@@ -45,7 +50,7 @@ export function getFontFamily({ fontFamily }: CellStyle): string {
 }
 
 /** In pixels. */
-export function getFontSize({ fontSize }: CellStyle): number {
+export function getFontSize({ fontSize }: FontStyle): number {
   return fontSize * PIXELS_PER_POINT;
 }
 
@@ -53,7 +58,7 @@ export function getIndentWidth({ indent = 0 }: CellStyle): number {
   return indent * INDENT_WIDTH;
 }
 
-export function getLineHeight(style: CellStyle): number {
+export function getLineHeight(style: FontStyle): number {
   return Math.round(getFontSize(style) * 1.3);
 }
 

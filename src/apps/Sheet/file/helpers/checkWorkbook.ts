@@ -53,11 +53,13 @@ export function checkWorkbook(file: OpenedFile, { sheets }: Workbook): void {
 
 /** Sheet of the file that a sheet comes from: itself, or the one that was duplicated. */
 export function findOrigin(
-  { id, objects }: Sheet,
+  { id, objects, originId }: Sheet,
   { workbook }: OpenedFile,
 ): Sheet | undefined {
   return (
     workbook.sheets.find((sheet) => sheet.id === id) ??
-    workbook.sheets.find((sheet) => sheet.objects === objects)
+    workbook.sheets.find(
+      (sheet) => sheet.id === originId || sheet.objects === objects,
+    )
   );
 }

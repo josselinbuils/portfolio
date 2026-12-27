@@ -3,6 +3,7 @@ import {
   type ObjectEdge,
   type ObjectSpan,
   type Range,
+  type Sheet,
   type SheetObject,
   type StructureChange,
 } from '../../types/Workbook';
@@ -28,6 +29,20 @@ export function getNewIndex(
     }
   }
   return newIndex;
+}
+
+/** Where an object is on an axis of the sheet as it is now. */
+export function getObjectSpan(
+  { changes = [] }: Pick<Sheet, 'changes'>,
+  object: SheetObject,
+  axis: StructureChange['axis'],
+): ObjectSpan {
+  return moveSpan(
+    object[`${axis}s`],
+    axis,
+    object.behavior,
+    changes.slice(object.changeCount),
+  );
 }
 
 /** Index in the file of a row or column, undefined if it was added. */

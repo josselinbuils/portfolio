@@ -37,6 +37,15 @@ export type Editing = {
   text: string;
 };
 
+export type ObjectSelection = {
+  id: string;
+  /** Whether the grid has to scroll to it. */
+  mustShow: boolean;
+  /** The one of the cells at that time: the object is no longer selected once they are. */
+  selection: Selection;
+  sheetId: string;
+};
+
 export type PanelName = 'chart' | 'list' | 'pivot' | 'rules';
 
 export type Pick = {
@@ -82,6 +91,7 @@ export type SheetState = {
   panel?: PanelName;
   /** Last content opened or saved. */
   savedWorkbook?: Workbook;
+  selectedObject?: ObjectSelection;
   /** By sheet. */
   selections: ReadonlyMap<string, Selection>;
   /** Sheet shown. */

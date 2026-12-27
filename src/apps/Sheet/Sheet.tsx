@@ -13,6 +13,7 @@ import { getDroppedHandle } from '@/platform/utils/getDroppedHandle';
 import { getPathTarget } from '@/platform/utils/getPathTarget';
 import { isTyping } from '@/platform/utils/isTyping';
 
+import { ChartPanel } from './components/ChartPanel/ChartPanel';
 import { FindPanel } from './components/FindPanel/FindPanel';
 import { FormulaBar } from './components/FormulaBar/FormulaBar';
 import { Grid } from './components/Grid/Grid';
@@ -224,6 +225,7 @@ const Sheet: WindowComponent = ({
         {panel === 'list' && <ListPanel onDone={focusGrid} />}
         {panel === 'rules' && <RulesPanel onDone={focusGrid} />}
         {pivot && <PivotPanel onDone={focusGrid} pivot={pivot} />}
+        {panel === 'chart' && <ChartPanel onDone={focusGrid} />}
         <div className={classes.bottomBar}>
           <SheetTabs onDone={focusGrid} />
           <StatusBar onDone={focusGrid} title={title} />

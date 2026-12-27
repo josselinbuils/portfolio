@@ -1,5 +1,5 @@
 import { COLORS } from '../../components/Grid/helpers/colors';
-import { getEdges } from '../../components/Grid/helpers/drawObjects';
+import { getObjectRect } from '../../components/Grid/helpers/view';
 import { getValue } from '../../store/calculator';
 import { type Geometry, getContentWidth } from '../../store/geometry';
 import { getShownRange } from '../../store/getShownRange';
@@ -74,14 +74,17 @@ function getContentRange(
   sheet: Sheet,
   { columns, rows }: Geometry,
 ): Range | undefined {
-  const ends = sheet.objects.map((object) =>
-    createRange({
-      column: columns.getIndex(
-        getEdges(sheet, object, 'column', columns).end - 1,
-      ),
-      row: rows.getIndex(getEdges(sheet, object, 'row', rows).end - 1),
-    }),
-  );
+  const ends = sheet.objects.map((object) => {
+    const { height, width, x, y } = getObjectRect(
+      { columns, rows, sheet },
+      object,
+    );
+
+    return createRange({
+      column: columns.getIndex(x + width - 1),
+      row: rows.getIndex(y + height - 1),
+    });
+  });
 
   for (const [row, { cells }] of sheet.rows) {
     let lastText = -1;

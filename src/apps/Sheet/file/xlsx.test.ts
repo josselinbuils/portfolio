@@ -485,12 +485,13 @@ describe('xlsx', () => {
       expect(source).toContain(
         'sqref="B5"><formula1>$D$5:$D$7</formula1></dataValidation>',
       );
-      expect(await readSource(newFile, 'xl/charts/chart1.xml')).toContain(
-        'Sheet1!$B$5:$B$11',
-      );
+      const chartSource = await readSource(newFile, 'xl/charts/chart1.xml');
+
+      expect(chartSource).toContain('Sheet1!$B$5:$B$11');
       expect(newFile.workbook.sheets[0].objects).toEqual(
         file.workbook.sheets[0].objects.map((object) => ({
           ...object,
+          chart: { source: chartSource },
           rows: {
             end: { index: 11, offset: 0 },
             start: { index: 6, offset: 0 },

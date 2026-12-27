@@ -14,6 +14,7 @@ import {
 import { readFormula } from './helpers/fileFormulas';
 import { readSheet, type SheetContext } from './helpers/readSheet';
 import { readStyles } from './helpers/readStyles';
+import { readTheme } from './helpers/readTheme';
 import {
   CONTENT_TYPES_PATH,
   type Parts,
@@ -135,10 +136,8 @@ async function readWorkbook(fileParts: Parts): Promise<OpenedFile> {
   const strings = parts.get(
     relations.find(({ type }) => type === 'sharedStrings')?.target ?? '',
   );
-  const styles = readStyles(
-    await readRelated('styles'),
-    await readRelated('theme'),
-  );
+  const theme = await readRelated('theme');
+  const styles = readStyles(await readRelated('styles'), theme);
   const context: SheetContext = {
     count: { cells: 0 },
     parts,
@@ -200,6 +199,7 @@ async function readWorkbook(fileParts: Parts): Promise<OpenedFile> {
     sheets,
     styles: styles.cells,
     tables,
+    ...(theme && { theme: readTheme(theme) }),
     usesDates1904,
   };
 

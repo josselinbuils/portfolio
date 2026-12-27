@@ -2,6 +2,7 @@ import { type FilePart } from '../../types/OpenedFile';
 import {
   type ObjectEdge,
   type ObjectSpan,
+  type SheetChart,
   type SheetObject,
 } from '../../types/Workbook';
 import { type Parts, readRelations } from './relations';
@@ -28,6 +29,21 @@ const IMAGE_TYPES: Record<string, string> = {
 };
 
 const ANCHORS = ['absoluteAnchor', 'oneCellAnchor', 'twoCellAnchor'];
+
+/** In the order of the file: the id of an object is its rank. */
+export function getAnchors(drawing: XmlNode): XmlNode[] {
+  return ANCHORS.flatMap((name) => findAll(drawing, name)).sort(
+    (first, second) => first.start - second.start,
+  );
+}
+
+/** Relation to the part of the chart that an anchor holds, if any. */
+export function getChartId(anchor: XmlNode): string | undefined {
+  const frame = getContents(anchor).find(({ name }) => name === 'graphicFrame');
+  const chart = frame && findAll(frame, 'chart').at(0);
+
+  return chart && getPrefixedAttribute(chart, 'id');
+}
 
 /** Place of an object, whose size is given in one of the kinds of anchors and its last corner in another. */
 export function readAnchor(
@@ -86,9 +102,22 @@ export async function readObjects(
 ): Promise<SheetObject[]> {
   const root = parseXml(await readPart(parts.get(path) as FilePart));
   const relations = await readRelations(parts, path);
-  const anchors = ANCHORS.flatMap((name) => findAll(root, name)).sort(
-    (a, b) => a.start - b.start,
-  );
+
+  const readChart = async (
+    anchor: XmlNode,
+  ): Promise<SheetChart | undefined> => {
+    const id = getChartId(anchor);
+    const { target = '', type } =
+      relations.find((relation) => relation.id === id) ?? {};
+    const part = type === 'chart' ? parts.get(target) : undefined;
+
+    try {
+      return part && { source: await readPart(part) };
+    } catch {
+      // A damaged chart does not prevent from reading the cells
+      return undefined;
+    }
+  };
 
   const readImage = async (picture: XmlNode): Promise<Blob | undefined> => {
     const blip = findAll(picture, 'blip').at(0);
@@ -104,7 +133,8 @@ export async function readObjects(
   };
 
   return Promise.all(
-    anchors.map(async (anchor): Promise<SheetObject> => {
+    getAnchors(root).map(async (anchor, index): Promise<SheetObject> => {
+      const chart = await readChart(anchor);
       const picture = getContents(anchor).find(({ name }) => name === 'pic');
       const image = picture && (await readImage(picture));
       const kind =
@@ -120,6 +150,8 @@ export async function readObjects(
 
       return {
         ...readAnchor(anchor),
+        ...(chart && { chart }),
+        id: String(index),
         kind: picture ? 'picture' : kind,
         ...(image && { image }),
         ...(text && { text }),

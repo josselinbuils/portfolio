@@ -4,6 +4,7 @@ import { type FilterColumns } from './Filter';
 import { type PivotTable } from './PivotTable';
 import { type PrintSettings } from './PrintSettings';
 import { type TableStyle } from './TableStyle';
+import { type Theme } from './Theme';
 import { type Validation } from './Validation';
 
 export type Cell = {
@@ -109,6 +110,8 @@ export type Sheet = {
   merges: readonly Range[];
   name: string;
   objects: readonly SheetObject[];
+  /** Sheet of the file that it was duplicated from. */
+  originId?: string;
   /** Only for a sheet of the file. */
   print?: PrintSettings;
   rows: ReadonlyMap<number, Row>;
@@ -118,6 +121,9 @@ export type Sheet = {
   zoom?: number;
 };
 
+/** Content of the part that describes a chart, with the formulas of the cells that it shows. */
+export type SheetChart = { source: string };
+
 export type SheetFilter = {
   /** Only the ones that differ from the others. */
   columns: FilterColumns;
@@ -125,11 +131,16 @@ export type SheetFilter = {
   range: Range;
 };
 
-/** Something placed over the cells, which is kept in the file but cannot be edited. */
+/** Something placed over the cells. */
 export type SheetObject = {
   /** When rows or columns are added or removed: stays there, moves with its first cell, or with all of them. */
   behavior: 'absolute' | 'oneCell' | 'twoCell';
+  /** Changes of the sheet that were made before it was put there, none for its place in the file. */
+  changeCount?: number;
+  chart?: SheetChart;
   columns: ObjectSpan;
+  /** Unique in its sheet. */
+  id: string;
   /** Only for the pictures that a browser can show. */
   image?: Blob;
   kind: 'chart' | 'other' | 'picture';
@@ -176,6 +187,8 @@ export type Workbook = {
   /** New ones are added at the end. */
   styles: readonly CellStyle[];
   tables: readonly Table[];
+  /** The one of Office if missing. */
+  theme?: Theme;
   /** Whether the day 0 is in 1904 instead of 1900. */
   usesDates1904: boolean;
 };

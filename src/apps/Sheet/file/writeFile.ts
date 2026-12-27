@@ -31,6 +31,7 @@ import { hasUpdates, type SheetUpdates } from './helpers/updateFormula';
 import { updateReferences } from './helpers/updateReferences';
 import { writeComments } from './helpers/writeComments';
 import { writeLinks } from './helpers/writeLinks';
+import { writeObjects } from './helpers/writeObjects';
 import { isSameValue } from './helpers/writeRows';
 import { writeSheet } from './helpers/writeSheet';
 import { createStyleWriter } from './helpers/writeStyles';
@@ -107,6 +108,8 @@ export async function writeFile(
     ? await getDynamicArrayIndex(editor, workbookPath)
     : undefined;
 
+  const charts = new Map<string, string>();
+
   for (const writing of writings) {
     const { isDynamic, isFilled, origin, path, sheet } = writing;
     const getCurrentValue = (
@@ -141,6 +144,13 @@ export async function writeFile(
       });
       await moveObjects(editor, path, sheet.changes ?? []);
     }
+    source = await writeObjects(source, {
+      charts,
+      editor,
+      origin,
+      path,
+      sheet,
+    });
     source = await writeLinks(source, { ...writing, editor, file });
     source = await writeComments(source, {
       ...writing,
@@ -173,6 +183,12 @@ export async function writeFile(
     workbook,
     writings,
   });
+
+  // Their formulas have already been updated
+  for (const [path, source] of charts) {
+    await editor.read(path);
+    editor.write(path, source);
+  }
   const stylesSource = styles.getSource();
 
   if (stylesSource !== undefined && editor.has(stylesPath)) {
