@@ -8,7 +8,7 @@ taskbar, and a set of apps written from scratch.
 
 **[josselinbuils.dev](https://josselinbuils.dev)**
 
-![The portfolio desktop with the Terminal, CodeEditor, DICOMViewer and MP3Player apps open](preview.webp)
+![The portfolio desktop with the Terminal, CADEditor, DICOMViewer and Minitel apps open](preview.webp)
 
 ## Apps
 
