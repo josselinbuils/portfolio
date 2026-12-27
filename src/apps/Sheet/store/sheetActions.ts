@@ -22,6 +22,7 @@ import {
   showError,
 } from './documentActions';
 import { canPickReference, commitEditing } from './editingActions';
+import { clearCriteria } from './filterActions';
 import { getFitWidth } from './geometry';
 import { selectRange } from './selectionActions';
 import { getFirstSheetId, useSheetStore } from './useSheetStore';
@@ -104,7 +105,9 @@ export function changeLines(
   }
   edit((workbook, sheet) =>
     changeStructure(
-      workbook,
+      axis === 'column' && type === 'delete'
+        ? clearCriteria(workbook, sheet, { left: first, right: last })
+        : workbook,
       type === 'delete'
         ? getRemovals(workbook, sheet, axis, first, last)
         : {

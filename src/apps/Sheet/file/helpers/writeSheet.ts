@@ -4,6 +4,7 @@ import { getOldIndex } from './changes';
 import { setChild, WORKSHEET_ELEMENTS } from './elements';
 import { getRangeAddress, parseRanges } from './ranges';
 import { toColumnWidth, toRowHeight } from './units';
+import { writeFilter } from './writeFilter';
 import { type RowsWriting, writeRows } from './writeRows';
 import {
   editXml,
@@ -74,6 +75,9 @@ export function writeSheet(
   }
   if (sheet.columns !== oldSheet.columns) {
     set('cols', writeColumns(root, digitWidth, writing));
+  }
+  if (sheet.filter !== oldSheet.filter) {
+    set('autoFilter', writeFilter(root, sheet.filter));
   }
   if (sheet.merges !== oldSheet.merges) {
     set('mergeCells', writeMerges(root, sheet.merges));

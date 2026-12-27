@@ -44,6 +44,8 @@ type GridPointerOptions = {
   /** Gives the keys to the grid, with its keyboard on a phone. */
   focusInput: () => void;
   getView: () => GridView;
+  /** Opens what the button of the active cell shows. */
+  openPopup: () => void;
   requestDraw: () => void;
   /** Moves the grid while a drag is out of it. */
   scrollBy: (x: number, y: number) => void;
@@ -54,6 +56,7 @@ export function useGridPointer({
   dragRef,
   focusInput,
   getView,
+  openPopup,
   requestDraw,
   scrollBy,
 }: GridPointerOptions) {
@@ -169,7 +172,7 @@ export function useGridPointer({
     const { x, y } = getPoint(event, canvas);
     const view = getView();
     const hit = getHit(view, x, y);
-    const { area, boundary, position } = hit;
+    const { area, boundary, button: cellButton, position } = hit;
 
     pointerTypeRef.current = event.pointerType;
 
@@ -185,7 +188,8 @@ export function useGridPointer({
       }
       return;
     }
-    if (!commitEditing()) {
+    // The buttons wait for the click, as a release out of a popup closes it
+    if ((cellButton && button === MouseButton.Left) || !commitEditing()) {
       return;
     }
     focusInput();
@@ -230,14 +234,19 @@ export function useGridPointer({
     }
   }
 
-  /** The mouse has already done all on its press. */
+  /** The mouse has already done all on its press, but for the buttons. */
   function handleClick(event: MouseEvent) {
+    const { x, y } = getPoint(event, event.currentTarget as Element);
+    const { area, button, position } = getHit(getView(), x, y);
+
+    if (button && !canPickReference(getTypingCaret()) && commitEditing()) {
+      select(button);
+      openPopup();
+      return;
+    }
     if (pointerTypeRef.current !== 'touch') {
       return;
     }
-    const { x, y } = getPoint(event, event.currentTarget as Element);
-    const { area, position } = getHit(getView(), x, y);
-
     if (canPickReference(getTypingCaret())) {
       if (area === 'cells') {
         pickReference(createRange(position), {
@@ -286,11 +295,15 @@ export function useGridPointer({
       return;
     }
     const { x, y } = getPoint(event, event.currentTarget as Element);
-    const { area, boundary } = getHit(getView(), x, y);
+    const { area, boundary, button } = getHit(getView(), x, y);
 
     if (boundary) {
       fitLines(boundary.axis, getResizedLines(boundary.axis, boundary.index));
-    } else if (area === 'cells' && !useSheetStore.getState().editing) {
+    } else if (
+      area === 'cells' &&
+      !button &&
+      !useSheetStore.getState().editing
+    ) {
       editActiveCell();
       focusInput();
     }
@@ -300,12 +313,12 @@ export function useGridPointer({
   function handlePointerMove(event: PointerEvent) {
     const canvas = event.currentTarget as HTMLElement;
     const { x, y } = getPoint(event, canvas);
-    const { area, boundary } = getHit(getView(), x, y);
+    const { area, boundary, button } = getHit(getView(), x, y);
 
     if (event.buttons === 0) {
       canvas.style.cursor = boundary
         ? `${boundary.axis === 'column' ? 'col' : 'row'}-resize`
-        : area === 'cells'
+        : area === 'cells' && !button
           ? 'cell'
           : 'default';
     }

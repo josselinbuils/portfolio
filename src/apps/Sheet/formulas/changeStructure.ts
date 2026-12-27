@@ -4,6 +4,7 @@ import { updateFormula } from '../file/helpers/updateFormula';
 import { getArrayRanges, getUsedRange } from '../store/utils/cells';
 import { isInRange, isSingleCell } from '../store/utils/ranges';
 import { type ConditionalFormat } from '../types/ConditionalFormat';
+import { type FilterColumns } from '../types/Filter';
 import {
   type Cell,
   type Position,
@@ -205,7 +206,15 @@ function moveCells(sheet: Sheet, changes: Changes): Sheet {
         ? moveItems(columns, changes, ({ isHidden, ...column }) => column)
         : columns,
     comments: moveAddresses(comments),
-    filter: filterRange && { ...filter, range: filterRange },
+    filter: filterRange && {
+      columns: moveFilterColumns(
+        filter.columns,
+        filter.range,
+        filterRange,
+        changes,
+      ),
+      range: filterRange,
+    },
     frozen: {
       ...frozen,
       [lines]: changes.reduce((frozenCount, { count, index, type }) => {
@@ -258,6 +267,23 @@ function moveConditionalFormats(sheet: Sheet, changes: Changes): Sheet {
       },
     ),
   };
+}
+
+function moveFilterColumns(
+  columns: FilterColumns,
+  range: Range,
+  newRange: Range,
+  changes: Changes,
+): FilterColumns {
+  return new Map(
+    [...columns].flatMap(([index, column]) => {
+      const newColumn = getNewIndex(range.left + index, 'column', changes);
+
+      return newColumn === undefined
+        ? []
+        : [[newColumn - newRange.left, column]];
+    }),
+  );
 }
 
 /** The new rows and columns look like the previous one. */
@@ -330,7 +356,7 @@ function moveRows(rows: Sheet['rows'], changes: Changes): Sheet['rows'] {
  * @throws when its headers would be removed without it, or all its other rows.
  */
 function moveTable(table: Table, changes: Changes): Table | undefined {
-  const { columns, hasNoHeaders, hasTotals, name, range } = table;
+  const { columns, filter, hasNoHeaders, hasTotals, name, range } = table;
   const newRange = moveRange(range, changes);
 
   if (!newRange) {
@@ -375,6 +401,9 @@ function moveTable(table: Table, changes: Changes): Table | undefined {
   return {
     ...table,
     columns: newColumns,
+    ...(filter && {
+      filter: moveFilterColumns(filter, range, newRange, changes),
+    }),
     hasTotals: keepsTotals,
     range: newRange,
   };

@@ -117,6 +117,7 @@ export async function writeFile(
     if (
       sheet === origin &&
       !isUpdated &&
+      workbook.tables === fileWorkbook.tables &&
       hasSameValues(sheet, getCurrentValue)
     ) {
       continue;

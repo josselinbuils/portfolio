@@ -3,6 +3,7 @@ import {
   type TableUpdate,
   updateTableReferences,
 } from '../../formulas/updateTableReferences';
+import { getTableFilter } from '../../store/utils/filters';
 import {
   type Sheet,
   type StructureChange,
@@ -10,12 +11,14 @@ import {
   type Workbook,
 } from '../../types/Workbook';
 import { getOldIndex, moveRange } from './changes';
+import { setChild } from './elements';
 import { moveXml } from './moveXml';
 import { type PartsEditor } from './PartsEditor';
 import { type SheetWriting } from './placeSheets';
 import { getRangeAddress, isSameArrayRange } from './ranges';
 import { getTableName } from './readSheet';
 import { hasUpdates } from './updateFormula';
+import { writeFilter } from './writeFilter';
 import {
   decodeText,
   editXml,
@@ -38,6 +41,8 @@ type TablesWriting = Pick<SheetWriting, 'path' | 'sheet' | 'updates'> & {
   workbook: Workbook;
 };
 
+/** First ones of a table, in the order that the format wants. */
+const TABLE_ELEMENTS = ['autoFilter', 'sortState', 'tableColumns'];
 const COLUMN_FORMULA =
   /(<(?:\w+:)?(?:calculatedColumnFormula|totalsRowFormula)(?:\s[^>]*)?>)([^<]+)/g;
 
@@ -230,7 +235,6 @@ function writeTable(
   const root = parseXml(source);
   const { prefix } = root;
   const list = findChild(root, 'tableColumns');
-  const filter = findChild(root, 'autoFilter');
   const ids = list?.children.map(({ attributes }) =>
     Number(attributes.get('id') ?? 0),
   );
@@ -261,12 +265,10 @@ function writeTable(
     ]),
   ];
 
-  if (filter) {
-    const bottom = range.bottom - (hasTotals ? 1 : 0);
+  const filterText = writeFilter(root, getTableFilter(table));
 
-    edits.push(
-      updateTag(filter, [['ref', getRangeAddress({ ...range, bottom })]]),
-    );
+  if (filterText !== '' || findChild(root, 'autoFilter')) {
+    edits.push(setChild(root, TABLE_ELEMENTS, 'autoFilter', filterText));
   }
   if (list) {
     edits.push({

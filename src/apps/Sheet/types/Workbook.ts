@@ -1,5 +1,6 @@
 import { type CellStyle } from './CellStyle';
 import { type ConditionalFormat } from './ConditionalFormat';
+import { type FilterColumns } from './Filter';
 import { type TableStyle } from './TableStyle';
 
 export type Cell = {
@@ -95,8 +96,8 @@ export type Sheet = {
 };
 
 export type SheetFilter = {
-  /** Whether it has criteria, which hide the other rows. */
-  isActive: boolean;
+  /** Only the ones that differ from the others. */
+  columns: FilterColumns;
   /** With its headers. */
   range: Range;
 };
@@ -125,11 +126,11 @@ export type StructureChange = {
 
 export type Table = {
   columns: readonly string[];
+  /** Missing if its headers have no filter buttons. */
+  filter?: FilterColumns;
   /** Whether its first row is already data. */
   hasNoHeaders?: boolean;
   hasTotals: boolean;
-  /** Whether it has criteria, which hide the other rows. */
-  isFiltered?: boolean;
   name: string;
   /** With its headers and totals. */
   range: Range;

@@ -1,4 +1,3 @@
-import { getRank } from '../../formulas/helpers/values';
 import { type Range, type Sheet, type Workbook } from '../../types/Workbook';
 import { getValue } from '../calculator';
 import {
@@ -7,6 +6,7 @@ import {
   getCell,
   getStyleIndex,
 } from '../utils/cells';
+import { compareValues } from '../utils/compareValues';
 import { createFilterTest } from '../utils/filters';
 import { intersects, isSingleCell } from '../utils/ranges';
 import { checkAttachments } from './checkAttachments';
@@ -32,7 +32,6 @@ export function sortRows(
     throw new Error('Array formulas cannot be sorted.');
   }
   const { bottom, top } = getSortedRange(workbook, sheet, range, column);
-  const collator = new Intl.Collator(undefined, { sensitivity: 'accent' });
   const direction = isDescending ? -1 : 1;
   const isFiltered = createFilterTest(sheet, workbook.tables);
   const rows = Array.from(
@@ -41,22 +40,13 @@ export function sortRows(
   ).filter((row) => !isFiltered(row));
   const sortedRows = rows
     .map((row) => ({ row, value: getValue(sheet.id, { column, row }) }))
-    .toSorted((first, second) => {
-      const rank = getRank(first.value) - getRank(second.value);
-
-      if (first.value === undefined || second.value === undefined) {
-        return rank;
-      }
-      if (rank !== 0) {
-        return rank * direction;
-      }
-      return (
-        direction *
-        (typeof first.value === 'string' && typeof second.value === 'string'
-          ? collator.compare(first.value, second.value)
-          : Number(first.value) - Number(second.value) || 0)
-      );
-    });
+    .toSorted(
+      (first, second) =>
+        compareValues(first.value, second.value) *
+        (first.value === undefined || second.value === undefined
+          ? 1
+          : direction),
+    );
   const copyCell = createCellCopier(sheet, range);
   const changes: CellChange[] = [];
 

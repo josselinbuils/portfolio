@@ -3,6 +3,7 @@ export const COLORS = {
   accentTint: 'rgb(43 39 64 / 9%)',
   /** Row and column of the active cell. */
   band: '#f1eefb',
+  button: 'rgb(255 255 255 / 80%)',
   /** One after the other. */
   columnHeaders: ['#ffcdbd', '#ffe29b', '#cfe8d9', '#c6e0f7', '#f6cadb'],
   comment: '#c2410c',

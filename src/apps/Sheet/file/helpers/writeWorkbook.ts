@@ -1,3 +1,4 @@
+import { FILTER_NAME } from '../../store/utils/filters';
 import {
   type DefinedName,
   type Sheet,
@@ -195,6 +196,7 @@ export function writeWorkbook(
           [
             ['name', item.name],
             ['localSheetId', getPosition(item.sheetId)],
+            ['hidden', item.name === FILTER_NAME ? 1 : undefined],
           ],
           encodeText(writeFormula(item.formula)),
         ),

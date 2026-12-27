@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { changeStructure } from '../formulas/changeStructure';
 import { createCalculator } from '../formulas/createCalculator';
 import { renameSheet } from '../formulas/renameSheet';
+import { type FilterColumns } from '../types/Filter';
 import { type OpenedFile } from '../types/OpenedFile';
 import { type Cell, type Workbook } from '../types/Workbook';
 import { createFile } from './createFile';
@@ -512,6 +513,114 @@ describe('xlsx', () => {
           sheets: [{ ...sheet, id: 'copy', name: 'Copy' }, sheet],
         }),
       ).rejects.toThrow('cannot be duplicated');
+    });
+
+    it('only writes the criteria that change in a filter', async () => {
+      const unknown = '<filterColumn colId="0"><top10 val="3"/></filterColumn>';
+      const dates =
+        '<filterColumn colId="2"><filters blank="1"><filter val="a &amp; b"/><dateGroupItem year="2024" month="3" dateTimeGrouping="month"/></filters></filterColumn>';
+      const file = await openSheet(
+        `<sheetData/><autoFilter ref="A1:D9" xr:uid="1">${unknown}<filterColumn colId="1" hiddenButton="1"/>${dates}</autoFilter><mergeCells count="1"><mergeCell ref="F1:G1"/></mergeCells>`,
+      );
+      const [sheet] = file.workbook.sheets;
+      const { columns = new Map(), range } = sheet.filter ?? {};
+
+      expect([...columns]).toEqual([
+        [0, { criterion: { type: 'unknown' } }],
+        [1, { hasNoButton: true }],
+        [
+          2,
+          {
+            criterion: {
+              dates: [{ month: 3, year: 2024 }],
+              hasBlanks: true,
+              texts: ['a & b'],
+              type: 'values',
+            },
+          },
+        ],
+      ]);
+
+      const filterBy = async (newColumns: FilterColumns) =>
+        readSource(
+          await save(file, {
+            ...file.workbook,
+            sheets: [
+              {
+                ...sheet,
+                filter: range && { columns: newColumns, range },
+              },
+            ],
+          }),
+          SHEET,
+        );
+
+      expect(
+        await filterBy(
+          new Map(columns).set(3, {
+            criterion: {
+              comparisons: [
+                { operator: 'greaterThan', value: '1' },
+                { operator: 'equal', value: '*"*' },
+              ],
+              needsAll: true,
+              type: 'comparisons',
+            },
+          }),
+        ),
+      ).toContain(
+        `<autoFilter ref="A1:D9" xr:uid="1">${unknown}<filterColumn colId="1" hiddenButton="1"/>${dates}<filterColumn colId="3"><customFilters and="1"><customFilter operator="greaterThan" val="1"/><customFilter val="*&quot;*"/></customFilters></filterColumn></autoFilter><mergeCells`,
+      );
+
+      // The columns move with their criteria
+      const moved = await save(
+        file,
+        changeStructure(file.workbook, {
+          axis: 'column',
+          count: 1,
+          index: 1,
+          sheetId: sheet.id,
+          type: 'delete',
+        }),
+      );
+      expect(await readSource(moved, SHEET)).toContain(
+        `<autoFilter ref="A1:C9" xr:uid="1">${unknown}${dates.replace('"2"', '"1"')}</autoFilter>`,
+      );
+    });
+
+    it('filters the tables', async () => {
+      const file = await openParts(TABLE_PARTS);
+      const [table] = file.workbook.tables;
+      const filterBy = async (filter: FilterColumns | undefined) =>
+        readSource(
+          await save(file, {
+            ...file.workbook,
+            tables: [{ ...table, filter }],
+          }),
+          'xl/tables/table1.xml',
+        );
+
+      expect(table.filter).toEqual(new Map());
+      expect(await filterBy(undefined)).not.toContain('autoFilter');
+      expect(
+        await filterBy(
+          new Map([
+            [
+              1,
+              {
+                criterion: {
+                  dates: [{ day: 5, month: 1, year: 2024 }],
+                  hasBlanks: false,
+                  texts: ['2'],
+                  type: 'values',
+                },
+              },
+            ],
+          ]),
+        ),
+      ).toContain(
+        '<autoFilter ref="A1:B2"><filterColumn colId="1"><filters><filter val="2"/><dateGroupItem year="2024" month="1" day="5" dateTimeGrouping="day"/></filters></filterColumn></autoFilter>',
+      );
     });
 
     it('names the columns of the tables and of their copies', async () => {

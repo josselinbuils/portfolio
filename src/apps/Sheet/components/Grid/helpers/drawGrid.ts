@@ -1,5 +1,6 @@
 import { type SheetState } from '../../../store/useSheetStore';
 import { type Range } from '../../../types/Workbook';
+import { drawFilterButtons } from './buttons';
 import { COLORS } from './colors';
 import { drawCells } from './drawCells';
 import { drawHeaders } from './drawHeaders';
@@ -54,6 +55,7 @@ export function drawGrid(
     context.rect(rect.x, rect.y, rect.width, rect.height);
     context.clip();
     drawCells(context, view, pane, state, effect);
+    drawFilterButtons(context, view, pane);
     drawObjects(context, view, pane, onImageLoad);
     drawSelection(context, view, pane, state, drag);
     context.restore();

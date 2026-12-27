@@ -17,6 +17,7 @@ import { readFormula } from './fileFormulas';
 import { getLimits } from './getLimits';
 import { parseRanges } from './ranges';
 import { readConditionalFormats } from './readConditionalFormats';
+import { readFilterColumns } from './readFilterColumns';
 import { readObjects } from './readObjects';
 import { type StyleSheet } from './readStyles';
 import { type Parts, readRelations, type Relation } from './relations';
@@ -234,13 +235,7 @@ function readFilter(node: XmlNode): SheetFilter | undefined {
   const filter = findChild(node, 'autoFilter');
   const range = parseRanges(filter?.attributes.get('ref')).at(0);
 
-  return (
-    filter &&
-    range && {
-      isActive: findChild(filter, 'filterColumn') !== undefined,
-      range,
-    }
-  );
+  return filter && range && { columns: readFilterColumns(filter), range };
 }
 
 function readFrozen(view: undefined | XmlNode): Sheet['frozen'] {
@@ -437,6 +432,7 @@ async function readTables(
       .map(async ({ target }) => {
         const root = parseXml(await readPart(parts.get(target) as FilePart));
         const range = parseRanges(root.attributes.get('ref')).at(0);
+        const filter = readFilter(root)?.columns;
 
         return range
           ? [
@@ -444,10 +440,10 @@ async function readTables(
                 columns: findAll(root, 'tableColumn').map(({ attributes }) =>
                   decodeText(attributes.get('name') ?? ''),
                 ),
+                ...(filter && { filter }),
                 ...(hasNoHeaders(root) && { hasNoHeaders: true }),
                 hasTotals:
                   Number(root.attributes.get('totalsRowCount') ?? 0) > 0,
-                ...(readFilter(root)?.isActive && { isFiltered: true }),
                 name: getTableName(root),
                 range,
                 sheetId,

@@ -5,6 +5,7 @@ import { faArrowDownAZ } from '@fortawesome/free-solid-svg-icons/faArrowDownAZ';
 import { faArrowDownZA } from '@fortawesome/free-solid-svg-icons/faArrowDownZA';
 import { faBold } from '@fortawesome/free-solid-svg-icons/faBold';
 import { faFillDrip } from '@fortawesome/free-solid-svg-icons/faFillDrip';
+import { faFilter } from '@fortawesome/free-solid-svg-icons/faFilter';
 import { faFont } from '@fortawesome/free-solid-svg-icons/faFont';
 import { faItalic } from '@fortawesome/free-solid-svg-icons/faItalic';
 import { faPercent } from '@fortawesome/free-solid-svg-icons/faPercent';
@@ -25,6 +26,7 @@ import {
   toggleStyle,
 } from '../../store/cellActions';
 import { getActiveSheet, getSelection } from '../../store/documentActions';
+import { getActiveFilter, toggleFilter } from '../../store/filterActions';
 import { toggleFrozen } from '../../store/sheetActions';
 import { useSheetStore } from '../../store/useSheetStore';
 import { intersects } from '../../store/utils/ranges';
@@ -85,6 +87,9 @@ export const Toolbar: FunctionComponent<ToolbarProps> = ({ onDone }) => {
     getActiveSheet(state).merges.some((merge) =>
       getSelection(state).ranges.some((range) => intersects(range, merge)),
     ),
+  );
+  const hasFilter = useSheetStore(
+    (state) => getActiveFilter(state) !== undefined,
   );
   const isFrozen = useSheetStore((state) => {
     const { columns, rows } = getActiveSheet(state).frozen;
@@ -238,6 +243,12 @@ export const Toolbar: FunctionComponent<ToolbarProps> = ({ onDone }) => {
           icon={faArrowDownZA}
           label="Sort Z to A"
           onClick={afterTyping(() => sortSelection(true))}
+        />
+        <ToolButton
+          icon={faFilter}
+          isPressed={hasFilter}
+          label="Filter"
+          onClick={afterTyping(toggleFilter)}
         />
         <ToolButton
           icon={faFreeze}

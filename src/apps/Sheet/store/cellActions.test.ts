@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { type FilterOperator } from '../types/Filter';
+
 describe('cellActions', () => {
   let app: Awaited<ReturnType<typeof loadApp>>;
 
@@ -16,6 +18,7 @@ describe('cellActions', () => {
       ...(await import('./clipboardActions')),
       ...(await import('./documentActions')),
       ...(await import('./editingActions')),
+      ...(await import('./filterActions')),
       ...(await import('./getDisplay')),
       ...(await import('./selectionActions')),
       ...(await import('./sheetActions')),
@@ -118,6 +121,80 @@ describe('cellActions', () => {
     expect(getStyle(1, 1).borderTop).toBeDefined();
   });
 
+  it('filters a list, sorts it and shows it all again', async () => {
+    const getFilter = () => {
+      const filter = app.getActiveFilter();
+
+      if (!filter) {
+        throw new Error('No filter');
+      }
+      return filter;
+    };
+    const getVisibleNames = () =>
+      Array.from({ length: 6 }, (_, row) => row)
+        .filter((row) => !getSheetState().sheet.rows.get(row)?.isHidden)
+        .map((row) => getText(0, row));
+    const filterBy = (
+      operator: FilterOperator,
+      value: string,
+      column = 0,
+    ): void => {
+      app.setCriterion(getFilter(), column, {
+        comparisons: [{ operator, value }],
+        needsAll: false,
+        type: 'comparisons',
+      });
+    };
+
+    await fillSheet('Name|Count', 'pear|10', 'Fig|2', '|30', 'apple|4');
+    selectCells('B3');
+    app.toggleFilter();
+    expect(getFilter().range).toEqual({ bottom: 4, left: 0, right: 1, top: 0 });
+    expect(getSheetState().workbook.names).toMatchObject([
+      { formula: 'Sheet1!$A$1:$B$5', name: '_xlnm._FilterDatabase' },
+    ]);
+
+    filterBy('equal', '*p*');
+    expect(getVisibleNames()).toEqual(['Name', 'pear', 'apple', '']);
+    filterBy('greaterThanOrEqual', '10', 1);
+    expect(getVisibleNames()).toEqual(['Name', 'pear', '']);
+    filterBy('equal', '');
+    expect(getVisibleNames()).toEqual(['Name', '', '']);
+    app.setCriterion(getFilter(), 0, undefined);
+    expect(getVisibleNames()).toEqual(['Name', 'pear', '', '']);
+
+    app.sortList(getFilter(), 1, true);
+    expect(getVisibleNames()).toEqual(['Name', '', 'pear', '']);
+    app.undoLast();
+
+    // With the rows added since then
+    app.select({ column: 1, row: 5 });
+    app.startEditing('50');
+    app.commitEditing();
+    app.setCriterion(getFilter(), 1, {
+      dates: [],
+      hasBlanks: false,
+      texts: ['2', '50'],
+      type: 'values',
+    });
+    expect(getFilter().range.bottom).toBe(5);
+    expect(getVisibleNames()).toEqual(['Name', 'Fig', '']);
+
+    // A column that is removed takes its criterion with it
+    selectCells('B1');
+    app.changeLines('column', 'delete');
+    selectCells('A1');
+    expect(getFilter().columns.size).toBe(0);
+    expect(getVisibleNames()).toHaveLength(6);
+    app.undoLast();
+
+    selectCells('A1');
+    app.toggleFilter();
+    expect(app.getActiveFilter()).toBeUndefined();
+    expect(getVisibleNames()).toHaveLength(6);
+    expect(getSheetState().workbook.names).toEqual([]);
+  });
+
   it('keeps the rows that a filter hides', async () => {
     const fillList = async () => {
       await fillSheet('Name|Count', 'pear|1', 'fig|2', 'kiwi|3', 'apple|4');
@@ -128,7 +205,7 @@ describe('cellActions', () => {
           {
             ...sheet,
             filter: {
-              isActive: true,
+              columns: new Map([[0, { criterion: { type: 'unknown' } }]]),
               range: { bottom: 4, left: 0, right: 1, top: 0 },
             },
           },

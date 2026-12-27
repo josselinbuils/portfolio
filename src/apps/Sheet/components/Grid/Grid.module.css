@@ -108,6 +108,24 @@
   }
 }
 
+/* Over the one that the canvas draws */
+.cellButton {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 0;
+  border: none;
+  border-radius: 0.5rem;
+  background: none;
+
+  @media (pointer: coarse) {
+    &::before {
+      position: absolute;
+      inset: -0.8rem -0.4rem;
+      content: '';
+    }
+  }
+}
+
 .note {
   font-family: var(--sheet-font);
   font-size: 1.2rem;

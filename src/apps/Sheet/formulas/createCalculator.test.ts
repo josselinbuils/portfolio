@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { type FilterColumns } from '../types/Filter';
 import { type CellValue, type Workbook } from '../types/Workbook';
 import { parseAddress } from './addresses';
 import { type Calculator, createCalculator } from './createCalculator';
@@ -420,19 +421,21 @@ describe('createCalculator', () => {
       isHidden: true,
     });
     const range = { bottom: 3, left: 0, right: 0, top: 0 };
-    const getTotals = (isActive: boolean) =>
+    const getTotals = (columns: FilterColumns) =>
       getValues(
         createCalculator({
           ...workbook,
-          sheets: [{ ...sheet, filter: { isActive, range }, rows }],
+          sheets: [{ ...sheet, filter: { columns, range }, rows }],
         }),
         'B1',
         'B2',
         'B3',
       );
 
-    expect(getTotals(true)).toEqual([101, 101, 111]);
-    expect(getTotals(false)).toEqual([111, 101, 111]);
+    expect(
+      getTotals(new Map([[0, { criterion: { type: 'unknown' } }]])),
+    ).toEqual([101, 101, 111]);
+    expect(getTotals(new Map())).toEqual([111, 101, 111]);
   });
 
   it('counts the first row of a table without titles', () => {

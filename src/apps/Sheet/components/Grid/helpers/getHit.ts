@@ -1,5 +1,6 @@
 import { type Axis } from '../../../store/utils/axis';
 import { type Position } from '../../../types/Workbook';
+import { getButtonAt } from './buttons';
 import { getCellAt, type GridView, HEADER_HEIGHT } from './view';
 
 export type Hit = {
@@ -7,6 +8,8 @@ export type Hit = {
   area: 'cells' | 'column' | 'corner' | 'row';
   /** Line whose end is at the point, on the headers. */
   boundary?: { axis: 'column' | 'row'; index: number; offset: number };
+  /** Cell whose button is at the point. */
+  button?: Position;
   position: Position;
 };
 
@@ -48,7 +51,7 @@ export function getHit(view: GridView, x: number, y: number): Hit {
       position,
     };
   }
-  return { area: 'cells', position };
+  return { area: 'cells', button: getButtonAt(view, position, x), position };
 }
 
 function getBoundary(

@@ -113,6 +113,53 @@ export function forEachMatch(
     : count;
 }
 
+/** Such as >=10, <>a* or 3/4. */
+export function parseCriterion(
+  value: Scalar,
+  usesDates1904: boolean,
+): Criterion {
+  if (typeof value !== 'string') {
+    return isError(value)
+      ? {
+          isMet: (item) => isError(item) && item.error === value.error,
+        }
+      : createEqualCriterion(value ?? 0);
+  }
+  const [, operator = '=', text] = CRITERION.exec(value) ?? [];
+  const isEqual = operator === '=';
+
+  if (isEqual || operator === '<>') {
+    const { equalValue, isMet } = parseEqualCriterion(
+      text,
+      value === text,
+      usesDates1904,
+    );
+
+    return isEqual ? { equalValue, isMet } : { isMet: (item) => !isMet(item) };
+  }
+  const limit = parseNumber(text, usesDates1904) ?? parseBoolean(text) ?? text;
+
+  return {
+    isMet: (item) => {
+      if (item === undefined || getRank(item) !== getRank(limit)) {
+        return false;
+      }
+      const order = compare(item, limit);
+
+      switch (operator) {
+        case '<':
+          return order < 0;
+        case '<=':
+          return order <= 0;
+        case '>':
+          return order > 0;
+        default:
+          return order >= 0;
+      }
+    },
+  };
+}
+
 function createEqualCriterion(
   equalValue: boolean | number | string,
   equalText?: string,
@@ -156,49 +203,6 @@ function parseBoolean(text: string): boolean | undefined {
   const upperText = text.toUpperCase();
 
   return upperText === 'TRUE' || (upperText === 'FALSE' ? false : undefined);
-}
-
-function parseCriterion(value: Scalar, usesDates1904: boolean): Criterion {
-  if (typeof value !== 'string') {
-    return isError(value)
-      ? {
-          isMet: (item) => isError(item) && item.error === value.error,
-        }
-      : createEqualCriterion(value ?? 0);
-  }
-  const [, operator = '=', text] = CRITERION.exec(value) ?? [];
-  const isEqual = operator === '=';
-
-  if (isEqual || operator === '<>') {
-    const { equalValue, isMet } = parseEqualCriterion(
-      text,
-      value === text,
-      usesDates1904,
-    );
-
-    return isEqual ? { equalValue, isMet } : { isMet: (item) => !isMet(item) };
-  }
-  const limit = parseNumber(text, usesDates1904) ?? parseBoolean(text) ?? text;
-
-  return {
-    isMet: (item) => {
-      if (item === undefined || getRank(item) !== getRank(limit)) {
-        return false;
-      }
-      const order = compare(item, limit);
-
-      switch (operator) {
-        case '<':
-          return order < 0;
-        case '<=':
-          return order <= 0;
-        case '>':
-          return order > 0;
-        default:
-          return order >= 0;
-      }
-    },
-  };
 }
 
 function parseEqualCriterion(

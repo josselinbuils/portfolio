@@ -34,6 +34,7 @@ import { type Position } from '../../types/Workbook';
 import { FormulaField } from '../FormulaField/FormulaField';
 import { CellNote } from './components/CellNote';
 import classes from './Grid.module.css';
+import { getButtonRect } from './helpers/buttons';
 import { type Drag, drawGrid } from './helpers/drawGrid';
 import { getHit } from './helpers/getHit';
 import { handleGridKey } from './helpers/handleGridKey';
@@ -45,6 +46,7 @@ import {
   type GridView,
   HEADER_HEIGHT,
 } from './helpers/view';
+import { useCellPopup } from './hooks/useCellPopup';
 import { useGridPointer } from './hooks/useGridPointer';
 
 export type GridProps = {
@@ -57,6 +59,7 @@ const EXTRA_COLUMNS = 8;
 const EXTRA_ROWS = 40;
 
 export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<Drag>({});
@@ -70,6 +73,7 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const shownSheetIdRef = useRef<string>(undefined);
   const { menuElement, showMenu } = useMenu();
+  const { button, openPopup, popup } = useCellPopup(buttonRef);
   const editing = useSheetStore((state) => state.editing);
   const file = useSheetStore((state) => state.history.present.file);
   // The sheets of two files can have the same id
@@ -183,6 +187,17 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
           editorStyle.minWidth = `${cellRect.width + 3}px`;
           editorStyle.maxWidth = `${Math.max(width - cellRect.x, cellRect.width + 3)}px`;
         }
+        if (buttonRef.current) {
+          const { style: buttonStyle } = buttonRef.current;
+          const buttonRect = getButtonRect(cellRect);
+
+          buttonStyle.height = `${buttonRect.height}px`;
+          buttonStyle.left = `${buttonRect.x}px`;
+          buttonStyle.top = `${buttonRect.y}px`;
+          // Its popup stays beside it
+          buttonStyle.visibility = isCovered ? 'hidden' : '';
+          buttonStyle.width = `${buttonRect.width}px`;
+        }
         if (noteRef.current) {
           const isAtRight =
             cellRect.x + cellRect.width + noteRef.current.offsetWidth < width;
@@ -240,6 +255,7 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
     dragRef,
     focusInput: () => inputRef.current?.focus({ preventScroll: true }),
     getView,
+    openPopup,
     requestDraw,
     scrollBy: (x, y) => scrollerRef.current?.scrollBy(x, y),
   });
@@ -316,6 +332,11 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
     const { columns, frozen, height, rows, scrollLeft, scrollTop, width } =
       getView();
 
+    if (event.altKey && event.key === 'ArrowDown') {
+      event.preventDefault();
+      buttonRef.current?.click();
+      return;
+    }
     if (
       handleGridKey(event, {
         columns: Math.max(
@@ -452,6 +473,7 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
                   }
                   ref={handleRef}
                 />
+                {button}
               </>
             )}
           </div>
@@ -461,6 +483,7 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
         </div>
       </div>
       {menuElement}
+      {popup}
     </div>
   );
 };

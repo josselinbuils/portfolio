@@ -179,6 +179,15 @@ export function getUsedRange({ rows }: Sheet): Range {
   return range;
 }
 
+export function hasContent(sheet: Sheet, range: Range): boolean {
+  let isContentFound = false;
+
+  forEachCell(sheet, range, (cell) => {
+    isContentFound ||= isFilled(cell);
+  });
+  return isContentFound;
+}
+
 export function isFilled(cell: Cell | undefined): boolean {
   return cell?.formula !== undefined || cell?.value !== undefined;
 }
@@ -218,13 +227,4 @@ export function updateSheet(
       sheet.id === sheetId ? update(sheet) : sheet,
     ),
   };
-}
-
-function hasContent(sheet: Sheet, range: Range): boolean {
-  let isContentFound = false;
-
-  forEachCell(sheet, range, (cell) => {
-    isContentFound ||= isFilled(cell);
-  });
-  return isContentFound;
 }
