@@ -28,6 +28,8 @@ import {
 import { getDigitWidth } from './helpers/units';
 import { hasUpdates, type SheetUpdates } from './helpers/updateFormula';
 import { updateReferences } from './helpers/updateReferences';
+import { writeComments } from './helpers/writeComments';
+import { writeLinks } from './helpers/writeLinks';
 import { isSameValue } from './helpers/writeRows';
 import { writeSheet } from './helpers/writeSheet';
 import { createStyleWriter } from './helpers/writeStyles';
@@ -138,6 +140,13 @@ export async function writeFile(
       });
       await moveObjects(editor, path, sheet.changes ?? []);
     }
+    source = await writeLinks(source, { ...writing, editor, file });
+    source = await writeComments(source, {
+      ...writing,
+      editor,
+      file,
+      workbook,
+    });
     editor.write(
       path,
       writeSheet(source, getDigitWidth(fileWorkbook.styles[0]), {

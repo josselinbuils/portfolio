@@ -17,8 +17,22 @@ export type Cell = {
   value?: CellValue;
 };
 
+/**
+ * A note, or a thread of comments. The same object wherever it was moved or copied,
+ * to find in the file all that the app does not know about it.
+ */
+export type CellComment = { text: string };
+
 /** Such as #N/A. */
 export type CellError = { error: string };
+
+/** The same object for all its cells, wherever they were moved or copied. */
+export type CellLink = {
+  /** Whether only its first cell is known, as it has too many ones. */
+  isLarge?: boolean;
+  /** Address of the web page, empty for the other links. */
+  page: string;
+};
 
 /** The dates are numbers, shown as dates by their format. */
 export type CellValue = boolean | CellError | number | string;
@@ -77,7 +91,7 @@ export type Sheet = {
   changes?: readonly StructureChange[];
   columns: ReadonlyMap<number, Column>;
   /** By address, such as B3. */
-  comments: ReadonlyMap<string, string>;
+  comments: ReadonlyMap<string, CellComment>;
   conditionalFormats: readonly ConditionalFormat[];
   defaultColumnWidth: number;
   defaultRowHeight: number;
@@ -88,8 +102,8 @@ export type Sheet = {
   /** Never changes, unlike the name. */
   id: string;
   isHidden: boolean;
-  /** Address of the web page of a cell, by address of the cell. Empty for the other links. */
-  links: ReadonlyMap<string, string>;
+  /** By address. */
+  links: ReadonlyMap<string, CellLink>;
   merges: readonly Range[];
   name: string;
   objects: readonly SheetObject[];

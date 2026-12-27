@@ -1,5 +1,6 @@
 import {
   type Column,
+  type Position,
   type Range,
   type Sheet,
   type Workbook,
@@ -17,9 +18,11 @@ import {
   containsRange,
   intersectRanges,
   intersects,
+  isInRange,
   isWholeColumns,
   isWholeRows,
   joinRanges,
+  movePosition,
   moveRange,
   WHOLE_SHEET,
 } from '../utils/ranges';
@@ -27,6 +30,7 @@ import { createStyleList } from '../utils/styles';
 import { checkMerges } from './checkMerges';
 import { createCellCopier } from './createCellCopier';
 import { editCells } from './editCells';
+import { replaceAttachments } from './replaceAttachments';
 import { pasteSheetRules, splitHiddenRows } from './sheetRules';
 
 /** Copies cells to a range, as many times as it can contain them. */
@@ -61,8 +65,12 @@ export function pasteCells(
       ? index
       : addStyle(sourceStyles[index]);
   const isFiltered = createFilterTest(sheet, workbook.tables);
+  // The rows hidden by a filter are not where the visitor sees one cell go
+  const isSkipped = ({ row }: Position) =>
+    height === 1 && rowRepeat > 1 && isFiltered(row);
   const copyCell = createCellCopier(source, sourceRange);
   const changes: CellChange[] = [];
+  const distances: { columns: number; rows: number }[] = [];
   const columns = new Map<number, Column>(sheet.columns);
   const merges: Range[] = [];
 
@@ -72,6 +80,7 @@ export function pasteCells(
         columns: target.left - sourceRange.left + columnIndex * width,
         rows: target.top - sourceRange.top + rowIndex * height,
       };
+      distances.push(distance);
 
       for (let { top: row } = sourceRange; row <= bottom; row++) {
         for (let { left: column } = sourceRange; column <= right; column++) {
@@ -81,8 +90,7 @@ export function pasteCells(
             row: row + distance.rows,
           };
 
-          // The rows hidden by a filter are not where the visitor sees one cell go
-          if (height === 1 && rowRepeat > 1 && isFiltered(newPosition.row)) {
+          if (isSkipped(newPosition)) {
             continue;
           }
           changes.push({
@@ -131,6 +139,8 @@ export function pasteCells(
       },
       WHOLE_SHEET,
     ) ?? target;
+  const isPasted = (position: Position) =>
+    isInRange(range, position) && !isSkipped(position);
   checkMerges(workbook, sheet.id, merges);
   const newWorkbook = editCells(
     { ...workbook, styles },
@@ -147,6 +157,13 @@ export function pasteCells(
       ? newWorkbook
       : updateSheet(newWorkbook, sheet.id, (newSheet) => ({
           ...newSheet,
+          ...replaceAttachments(newSheet, isPasted, source, (position) =>
+            isInRange(sourceRange, position)
+              ? distances
+                  .map((distance) => movePosition(position, distance))
+                  .filter(isPasted)
+              : [],
+          ),
           ...pasteSheetRules(
             newSheet,
             source,

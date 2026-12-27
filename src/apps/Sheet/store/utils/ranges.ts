@@ -102,6 +102,13 @@ export function joinRanges(range: Range, other: Range): Range {
   };
 }
 
+export function movePosition(
+  { column, row }: Position,
+  { columns, rows }: { columns: number; rows: number },
+): Position {
+  return { column: column + columns, row: row + rows };
+}
+
 export function moveRange(
   range: Range,
   { columns, rows }: { columns: number; rows: number },

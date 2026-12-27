@@ -1,5 +1,5 @@
 import { getNewIndex, getOldIndex, moveRange } from '../file/helpers/changes';
-import { moveAddress } from '../file/helpers/moveXml';
+import { moveAddresses } from '../file/helpers/moveXml';
 import { updateFormula } from '../file/helpers/updateFormula';
 import { getArrayRanges, getUsedRange } from '../store/utils/cells';
 import { isInRange, isSingleCell } from '../store/utils/ranges';
@@ -207,14 +207,6 @@ function moveCells(sheet: Sheet, changes: Changes): Sheet {
   const { columns, comments, filter, frozen, links, merges, rows } = sheet;
   const filterRange = filter && moveRange(filter.range, changes);
   const lines = `${axis}s` as const;
-  const moveAddresses = (items: ReadonlyMap<string, string>) =>
-    new Map(
-      [...items].flatMap(([address, item]) => {
-        const newAddress = moveAddress(address, changes);
-
-        return newAddress === undefined ? [] : [[newAddress, item]];
-      }),
-    );
 
   return {
     ...sheet,
@@ -223,7 +215,7 @@ function moveCells(sheet: Sheet, changes: Changes): Sheet {
       axis === 'column'
         ? moveItems(columns, changes, ({ isHidden, ...column }) => column)
         : columns,
-    comments: moveAddresses(comments),
+    comments: moveAddresses(comments, changes),
     filter: filterRange && {
       columns: moveFilterColumns(
         filter.columns,
@@ -244,7 +236,7 @@ function moveCells(sheet: Sheet, changes: Changes): Sheet {
           : Math.max(frozenCount - count, index);
       }, frozen[lines]),
     },
-    links: moveAddresses(links),
+    links: moveAddresses(links, changes),
     merges: merges
       .flatMap((merge) => moveRange(merge, changes) ?? [])
       .filter((merge) => !isSingleCell(merge)),

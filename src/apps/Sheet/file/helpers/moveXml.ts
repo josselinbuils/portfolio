@@ -92,6 +92,20 @@ export function moveAddress(
     : getAddress({ column, row });
 }
 
+/** Without what was at the addresses that were removed. */
+export function moveAddresses<T>(
+  items: ReadonlyMap<string, T>,
+  changes: readonly StructureChange[],
+): Map<string, T> {
+  return new Map(
+    [...items].flatMap(([address, item]): [string, T][] => {
+      const newAddress = moveAddress(address, changes);
+
+      return newAddress === undefined ? [] : [[newAddress, item]];
+    }),
+  );
+}
+
 /**
  * Moves the addresses that the app does not know in a sheet or a table, for the
  * changes of its rows and columns and the ones of the other sheets.

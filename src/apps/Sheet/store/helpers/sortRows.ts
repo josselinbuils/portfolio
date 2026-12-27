@@ -1,17 +1,24 @@
-import { type Range, type Sheet, type Workbook } from '../../types/Workbook';
+import {
+  type Position,
+  type Range,
+  type Sheet,
+  type Workbook,
+} from '../../types/Workbook';
 import { getValue } from '../calculator';
 import {
   type CellChange,
   getArrayRanges,
   getCell,
   getStyleIndex,
+  updateSheet,
 } from '../utils/cells';
 import { compareValues } from '../utils/compareValues';
 import { createFilterTest } from '../utils/filters';
-import { intersects, isSingleCell } from '../utils/ranges';
+import { intersects, isInRange, isSingleCell } from '../utils/ranges';
 import { checkAttachments } from './checkAttachments';
 import { createCellCopier } from './createCellCopier';
 import { editCells } from './editCells';
+import { replaceAttachments } from './replaceAttachments';
 
 /** Blank cells go last in both directions, and the rows hidden by a filter stay where they are. */
 export function sortRows(
@@ -49,6 +56,11 @@ export function sortRows(
     );
   const copyCell = createCellCopier(sheet, range);
   const changes: CellChange[] = [];
+  const newRows = new Map(
+    sortedRows.map(({ row }, index) => [row, rows[index]]),
+  );
+  const isMoved = (position: Position) =>
+    isInRange(range, position) && newRows.has(position.row);
 
   sortedRows.forEach(({ row }, index) => {
     const newRow = rows[index];
@@ -68,9 +80,23 @@ export function sortRows(
       });
     }
   });
-  checkAttachments(sheet, changes);
+  if (changes.length === 0) {
+    return workbook;
+  }
+  checkAttachments(sheet, { ...range, bottom, top });
 
-  return changes.length > 0 ? editCells(workbook, sheet.id, changes) : workbook;
+  return updateSheet(
+    editCells(workbook, sheet.id, changes),
+    sheet.id,
+    (newSheet) => ({
+      ...newSheet,
+      ...replaceAttachments(sheet, isMoved, sheet, (position) =>
+        isMoved(position)
+          ? [{ ...position, row: newRows.get(position.row) ?? position.row }]
+          : [],
+      ),
+    }),
+  );
 }
 
 /** Without the headers, nor the totals of a table. */

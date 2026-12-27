@@ -1,19 +1,16 @@
-import { getAddress } from '../../formulas/addresses';
-import { type Sheet } from '../../types/Workbook';
-import { type CellChange } from '../utils/cells';
+import { parseAddress } from '../../formulas/addresses';
+import { type Range, type Sheet } from '../../types/Workbook';
+import { isInRange } from '../utils/ranges';
 
-/** @throws when cells that would move have a note or a link, which the file keeps at their address. */
-export function checkAttachments(
-  { comments, links }: Sheet,
-  changes: readonly CellChange[],
-): void {
-  if (
-    changes.some(({ position }) => {
-      const address = getAddress(position);
+/** @throws when cells that would move have a link that cannot follow them. */
+export function checkAttachments({ links }: Sheet, range: Range): void {
+  for (const [address, { isLarge }] of links) {
+    const position = parseAddress(address);
 
-      return comments.has(address) || links.has(address);
-    })
-  ) {
-    throw new Error('Cells with a note or a link cannot be moved or sorted.');
+    if (isLarge && position && isInRange(range, position)) {
+      throw new Error(
+        'These cells cannot be moved or sorted, as their link covers too many cells.',
+      );
+    }
   }
 }

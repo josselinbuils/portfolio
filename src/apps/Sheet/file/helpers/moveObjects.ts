@@ -1,6 +1,7 @@
 import { type ObjectEdge, type StructureChange } from '../../types/Workbook';
 import { getNewIndex, moveSpan } from './changes';
 import { moveAddress } from './moveXml';
+import { mapNoteShapes, moveNoteShape } from './noteShapes';
 import { type PartsEditor } from './PartsEditor';
 import { readAnchor } from './readObjects';
 import {
@@ -87,43 +88,16 @@ function moveDrawing(source: string, changes: Changes): string {
   );
 }
 
-/** Frames of the comments in the old format, which is not always valid XML. */
+/** Frames of the notes. */
 function moveNotes(source: string, changes: Changes): string {
-  return source.replace(
-    /<((?:\w+:)?)shape\b(?:[^>"']|"[^"]*"|'[^']*')*>[\s\S]*?<\/\1shape>/g,
-    (shape) => {
-      const [row, column] = ['Row', 'Column'].map((name) =>
-        Number(new RegExp(`:${name}>\\s*(\\d+)\\s*<`).exec(shape)?.[1]),
-      );
+  return mapNoteShapes(source, (shape, position) => {
+    const column = getNewIndex(position.column, 'column', changes);
+    const row = getNewIndex(position.row, 'row', changes);
 
-      if (Number.isNaN(row) || Number.isNaN(column)) {
-        return shape;
-      }
-      const newRow = getNewIndex(row, 'row', changes);
-      const newColumn = getNewIndex(column, 'column', changes);
-
-      if (newRow === undefined || newColumn === undefined) {
-        return '';
-      }
-      return shape
-        .replace(/(:Row>)[^<]*/, `$1${newRow}`)
-        .replace(/(:Column>)[^<]*/, `$1${newColumn}`)
-        .replace(/(:Anchor>)([^<]*)/, (_, tag: string, text: string) => {
-          // Column, distance, row and distance of a corner, then of the other one.
-          const values = text.split(',').map(Number);
-          const distances = [newColumn - column, 0, newRow - row, 0];
-
-          return (
-            tag +
-            values
-              .map((value, index) =>
-                Math.max(0, value + distances[index % distances.length]),
-              )
-              .join(', ')
-          );
-        });
-    },
-  );
+    return column === undefined || row === undefined
+      ? ''
+      : moveNoteShape(shape, { column, row });
+  });
 }
 
 function writeEdge(

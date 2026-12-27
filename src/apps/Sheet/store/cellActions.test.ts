@@ -544,12 +544,15 @@ describe('cellActions', () => {
     app.commitWorkbook({
       ...getSheetState().workbook,
       sheets: [
-        { ...getSheetState().sheet, comments: new Map([['H2', 'A note']]) },
+        {
+          ...getSheetState().sheet,
+          links: new Map([['H2', { isLarge: true, page: '' }]]),
+        },
       ],
     });
     transfer('H2', 'F4', true);
     expect(getMessage()).toBe(
-      'Cells with a note or a link cannot be moved or sorted.',
+      'These cells cannot be moved or sorted, as their link covers too many cells.',
     );
 
     transfer('D4', 'F4', true);
@@ -565,6 +568,48 @@ describe('cellActions', () => {
     // No merge goes out of the sheet
     transfer('F1:G1', 'XFD1');
     expect(getSheetState().sheet.merges).toHaveLength(1);
+  });
+
+  it('moves and copies the notes and the links with their cells', async () => {
+    await fillSheet('3|c', '1|a', '2|b');
+    const { sheet, workbook } = getSheetState();
+    const comment = { text: 'A note' };
+    const link = { page: 'https://example.com/' };
+    const getAttachments = () => {
+      const { comments, links } = getSheetState().sheet;
+
+      return [...comments, ...links];
+    };
+    app.commitWorkbook({
+      ...workbook,
+      sheets: [
+        {
+          ...sheet,
+          comments: new Map([['A1', comment]]),
+          links: new Map([['B2', link]]),
+        },
+      ],
+    });
+
+    selectCells('A1:B3');
+    app.sortSelection(false);
+    expect(getAttachments()).toEqual([
+      ['A3', comment],
+      ['B1', link],
+    ]);
+
+    transfer('A3:B3', 'A1', true);
+    expect(getAttachments()).toEqual([['A1', comment]]);
+
+    transfer('A1', 'D1:D2');
+    expect(getAttachments().map(([address]) => address)).toEqual([
+      'A1',
+      'D1',
+      'D2',
+    ]);
+
+    transfer('A2', 'D1');
+    expect(getAttachments().map(([address]) => address)).toEqual(['A1', 'D2']);
   });
 
   it.each([

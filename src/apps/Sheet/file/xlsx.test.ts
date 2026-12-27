@@ -212,9 +212,9 @@ describe('xlsx', () => {
       });
 
       expect([...workbook.sheets[0].links]).toEqual([
-        ['A1', 'https://example.com/#top'],
-        ['A2', 'https://example.com/#top'],
-        ['B1', ''],
+        ['A1', { page: 'https://example.com/#top' }],
+        ['A2', { page: 'https://example.com/#top' }],
+        ['B1', { page: '' }],
       ]);
     });
 
@@ -497,6 +497,133 @@ describe('xlsx', () => {
           },
         })),
       );
+    });
+
+    it('moves the comments and the links with their cells', async () => {
+      const id = '{9FE0EFFC-F649-7D41-B909-522703F4B7ED}';
+      const file = await openParts({
+        [SHEET]: createSheet(
+          '<sheetData/><hyperlinks><hyperlink ref="A1:A2" r:id="rId4" tooltip="Tip"/><hyperlink ref="C1" location="Sheet1!C3"/></hyperlinks><legacyDrawing r:id="rId1"/>',
+        ),
+        [SHEET_RELATIONS]: `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${TYPES}/vmlDrawing" Target="../drawings/vmlDrawing1.vml"/><Relationship Id="rId2" Type="${TYPES}/comments" Target="../comments1.xml"/><Relationship Id="rId3" Type="http://schemas.microsoft.com/office/2017/10/relationships/threadedComment" Target="../threadedComments/threadedComment1.xml"/><Relationship Id="rId4" Type="${TYPES}/hyperlink" Target="https://example.com/" TargetMode="External"/></Relationships>`,
+        'xl/comments1.xml': `<comments ${NAMESPACES} xmlns:xr="xr"><authors><author>Ann</author><author>tc=${id}</author></authors><commentList><comment ref="B1" authorId="0"><text><r><rPr><b/></rPr><t>Old</t></r></text></comment><comment ref="B2" authorId="1" xr:uid="${id}"><text><t>For the old versions</t></text></comment></commentList></comments>`,
+        'xl/drawings/vmlDrawing1.vml': `<xml xmlns:v="v" xmlns:o="o" xmlns:x="x"><v:shapetype id="_x0000_t202"/>${[
+          0, 1,
+        ]
+          .map(
+            (row) =>
+              `<v:shape id="_x0000_s${1025 + row}" type="#_x0000_t202" fillcolor="#abcdef"><br><x:ClientData ObjectType="Note"><x:Anchor>2, 15, ${row}, 2, 4, 15, ${row + 4}, 1</x:Anchor><x:Row>${row}</x:Row><x:Column>1</x:Column></x:ClientData></v:shape>`,
+          )
+          .join('')}</xml>`,
+        'xl/threadedComments/threadedComment1.xml': `<ThreadedComments xmlns="threads"><threadedComment ref="B2" personId="{P}" id="${id}"><text>New</text></threadedComment><threadedComment ref="B2" personId="{P}" id="{A}" parentId="${id}"><text>Answer</text></threadedComment></ThreadedComments>`,
+      });
+      const [sheet] = file.workbook.sheets;
+      const { comments, links } = sheet;
+      const [note, thread] = [...comments.values()];
+      const [page, , place] = [...links.values()];
+      const other = { ...sheet, id: 'other', name: 'Other', objects: [] };
+
+      expect([note, thread]).toEqual([
+        { text: 'Old' },
+        { text: 'New\nAnswer' },
+      ]);
+
+      const newFile = await save(file, {
+        ...file.workbook,
+        sheets: [
+          {
+            ...sheet,
+            comments: new Map([
+              ['A5', thread],
+              ['D9', thread],
+            ]),
+            links: new Map([
+              ['A2', page],
+              ['D9', place],
+            ]),
+          },
+          {
+            ...other,
+            comments: new Map([
+              ['A1', note],
+              ['A2', { text: 'From <another> file' }],
+              ['B1', thread],
+            ]),
+            links: new Map([
+              ['A1', page],
+              ['A2', page],
+              ['A3', { page: 'https://example.com/?a&b' }],
+            ]),
+          },
+        ],
+      });
+      const [first, second] = newFile.workbook.sheets;
+      const read = (path: string) => readSource(newFile, path);
+
+      expect([first.comments, first.links]).toEqual([
+        new Map([
+          ['A5', thread],
+          ['D9', thread],
+        ]),
+        new Map([
+          ['A2', page],
+          ['D9', place],
+        ]),
+      ]);
+      expect([second.comments, second.links]).toEqual([
+        new Map([
+          ['A1', note],
+          ['A2', { text: 'From <another> file' }],
+          ['B1', thread],
+        ]),
+        new Map([
+          ['A1', page],
+          ['A2', page],
+          ['A3', { page: 'https://example.com/?a&b' }],
+        ]),
+      ]);
+      expect(await read(SHEET)).toContain(
+        '<hyperlinks><hyperlink ref="A2" r:id="rId4" tooltip="Tip"/><hyperlink ref="D9" location="Sheet1!C3"/></hyperlinks>',
+      );
+      expect(await read(second.id)).toMatch(
+        /<legacyDrawing xmlns:r="[^"]*" r:id="rId\d"\/>/,
+      );
+      const frames = await read('xl/drawings/vmlDrawing1.vml');
+      expect(frames.match(/<x:Anchor>[^<]*|<x:Row>\d+|<x:Column>\d+/g)).toEqual(
+        [
+          '<x:Anchor>1, 15, 4, 2, 3, 15, 8, 1',
+          '<x:Row>4',
+          '<x:Column>0',
+          '<x:Anchor>4, 15, 8, 2, 6, 15, 12, 1',
+          '<x:Row>8',
+          '<x:Column>3',
+        ],
+      );
+      expect(await read('xl/drawings/vmlDrawing2.vml')).toContain(
+        'fillcolor="#abcdef"',
+      );
+
+      // Each copy of a comment has its own identifier, the one of its answers and of its note
+      const sources = await Promise.all(
+        ['1', '2'].flatMap((index) => [
+          read(`xl/comments${index}.xml`),
+          read(`xl/threadedComments/threadedComment${index}.xml`),
+        ]),
+      );
+      const getIds = (text: string, pattern: RegExp) =>
+        Array.from(text.matchAll(pattern), ([, item]) => item);
+      const ids = sources.flatMap((text) =>
+        getIds(text, /<threadedComment [^>]*\bid="([^"]*)"(?! parentId)/g),
+      );
+
+      expect(new Set(ids).size).toBe(3);
+      expect(
+        sources.flatMap((text) => getIds(text, / parentId="([^"]*)"/g)),
+      ).toEqual(ids);
+      expect(
+        sources.flatMap((text) => getIds(text, /xr:uid="([^"]*)"/g)),
+      ).toEqual(ids);
+      ids.forEach((item) => expect(sources.join('')).toContain(`>tc=${item}<`));
     });
 
     it('refuses to damage what it cannot move', async () => {

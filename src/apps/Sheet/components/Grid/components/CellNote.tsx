@@ -29,8 +29,8 @@ export const CellNote: FunctionComponent<CellNoteProps> = ({
   sheet,
 }) => {
   const address = getAddress(position);
-  const comment = sheet.comments.get(address);
-  const link = sheet.links.get(address);
+  const comment = sheet.comments.get(address)?.text;
+  const link = sheet.links.get(address)?.page;
   const isLinkSafe = link !== undefined && /^(?:https?|mailto):/i.test(link);
   const isValueOld = isOutdated(sheet.id, position);
   const value =

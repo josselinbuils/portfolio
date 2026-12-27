@@ -94,7 +94,7 @@ describe('changeStructure', () => {
         [1, { isHidden: true, width: 200 }],
         [4, { width: 50 }],
       ]),
-      comments: new Map([['C1', 'Note']]),
+      comments: new Map([['C1', { text: 'Note' }]]),
       conditionalFormats: [
         {
           ranges: [{ bottom: 5, left: 1, right: 3, top: 0 }],
@@ -123,7 +123,7 @@ describe('changeStructure', () => {
         [2, { width: 200 }],
         [5, { width: 50 }],
       ]),
-      comments: new Map([['D1', 'Note']]),
+      comments: new Map([['D1', { text: 'Note' }]]),
       conditionalFormats: [
         { ranges: [{ left: 1, right: 4 }], rule: { formula: 'B1>$A1' } },
       ],
@@ -133,7 +133,7 @@ describe('changeStructure', () => {
     expect(inserted[0].rows.get(1)?.cells.get(2)).toEqual({ styleIndex: 3 });
     expect(deleted[0]).toMatchObject({
       columns: new Map([[3, { width: 50 }]]),
-      comments: new Map([['B1', 'Note']]),
+      comments: new Map([['B1', { text: 'Note' }]]),
       conditionalFormats: [
         { ranges: [{ left: 1, right: 2 }], rule: { formula: 'B1>$A1' } },
       ],

@@ -1,9 +1,11 @@
-import { getAddress, parseAddress } from '../../formulas/addresses';
+import { parseAddress } from '../../formulas/addresses';
 import { moveFormula } from '../../formulas/moveFormula';
 import { type FilePart, type SheetLimits } from '../../types/OpenedFile';
 import { type TableStyle } from '../../types/TableStyle';
 import {
   type Cell,
+  type CellComment,
+  type CellLink,
   type CellValue,
   type Column,
   type Position,
@@ -32,6 +34,7 @@ import {
   scanRows,
 } from './sheetData';
 import { getDigitWidth, toColumnPixels, toPixels } from './units';
+import { getLinkAddresses } from './writeLinks';
 import {
   decodeText,
   findAll,
@@ -58,8 +61,6 @@ type SharedFormula = Position & { formula: string };
 const DEFAULT_WIDTH_CHARACTERS = 8;
 const DEFAULT_ROW_POINTS = 15;
 const MAX_CELL_COUNT = 1_000_000;
-/** A link over more cells is only given to the first one. */
-const MAX_LINK_CELLS = 1000;
 /** The default widths are multiples of it. */
 const WIDTH_STEP = 8;
 
@@ -195,8 +196,8 @@ function readColumns(root: XmlNode, digitWidth: number): Map<number, Column> {
 async function readComments(
   relations: readonly Relation[],
   parts: Parts,
-): Promise<Map<string, string>> {
-  const comments = new Map<string, string>();
+): Promise<Map<string, CellComment>> {
+  const comments = new Map<string, CellComment>();
   const threads = new Map<string, string[]>();
 
   for (const { target, type } of relations) {
@@ -208,10 +209,9 @@ async function readComments(
       findAll(root, 'comment').forEach((comment) => {
         const text = findChild(comment, 'text');
 
-        comments.set(
-          comment.attributes.get('ref') ?? '',
-          text ? readRichText(root.source, text) : '',
-        );
+        comments.set(comment.attributes.get('ref') ?? '', {
+          text: text ? readRichText(root.source, text) : '',
+        });
       });
     }
     if (part && type === 'threadedComment') {
@@ -228,7 +228,7 @@ async function readComments(
     }
   }
   threads.forEach((texts, address) => {
-    comments.set(address, texts.join('\n'));
+    comments.set(address, { text: texts.join('\n') });
   });
   return comments;
 }
@@ -261,8 +261,8 @@ function readFrozen(view: undefined | XmlNode): Sheet['frozen'] {
 function readLinks(
   root: XmlNode,
   relations: readonly Relation[],
-): Map<string, string> {
-  const links = new Map<string, string>();
+): Map<string, CellLink> {
+  const links = new Map<string, CellLink>();
 
   findAll(root, 'hyperlink').forEach((link) => {
     const id = getPrefixedAttribute(link, 'id');
@@ -273,16 +273,10 @@ function readLinks(
       ? target + (location ? `#${location}` : '')
       : '';
 
-    parseRanges(link.attributes.get('ref')).forEach((range) => {
-      const { bottom, left, right, top } = range;
-      const isLarge = (bottom - top + 1) * (right - left + 1) > MAX_LINK_CELLS;
+    const { addresses, isLarge } = getLinkAddresses(link);
+    const item: CellLink = { page, ...(isLarge && { isLarge }) };
 
-      for (let row = top; row <= (isLarge ? top : bottom); row++) {
-        for (let column = left; column <= (isLarge ? left : right); column++) {
-          links.set(getAddress({ column, row }), page);
-        }
-      }
-    });
+    addresses.forEach((address) => links.set(address, item));
   });
   return links;
 }

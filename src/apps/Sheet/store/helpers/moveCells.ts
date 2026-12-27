@@ -20,12 +20,14 @@ import {
   intersectRanges,
   intersects,
   isInRange,
+  movePosition,
   moveRange,
   WHOLE_SHEET,
 } from '../utils/ranges';
 import { checkAttachments } from './checkAttachments';
 import { checkMerges } from './checkMerges';
 import { editCells } from './editCells';
+import { replaceAttachments } from './replaceAttachments';
 import {
   moveSheetRules,
   receiveSheetRules,
@@ -108,13 +110,16 @@ export function moveCells(
   const movedMerges = source.merges
     .filter(isMoved)
     .map((merge) => moveRange(merge, distance));
-  checkAttachments(source, removals);
+  checkAttachments(source, sourceRange);
   checkMerges(workbook, target.id, movedMerges);
   const clearedWorkbook = updateSheet(
     editCells(workbook, source.id, removals),
     source.id,
     (sheet) => ({
       ...sheet,
+      ...replaceAttachments(sheet, (position) =>
+        isInRange(sourceRange, position),
+      ),
       merges: sheet.merges.filter((merge) => !isMoved(merge)),
     }),
   );
@@ -123,6 +128,15 @@ export function moveCells(
     target.id,
     (sheet) => ({
       ...sheet,
+      ...replaceAttachments(
+        sheet,
+        (position) => isInRange(range, position),
+        source,
+        (position) =>
+          isInRange(sourceRange, position)
+            ? [movePosition(position, distance)]
+            : [],
+      ),
       merges: [
         ...sheet.merges.filter((merge) => !intersects(merge, range)),
         ...movedMerges,

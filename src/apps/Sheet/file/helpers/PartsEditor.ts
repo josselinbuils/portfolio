@@ -54,11 +54,12 @@ export class PartsEditor {
     );
   }
 
-  /** Gives the id of the relation. */
+  /** Gives the id of the relation. The type is its last word, or all of it when it is not an ordinary one. */
   async addRelation(
     path: string,
     type: string,
     target: string,
+    isExternal = false,
   ): Promise<string> {
     const relationsPath = this.findRelationsPath(path);
     const root = parseOpenRoot(
@@ -82,13 +83,16 @@ export class PartsEditor {
       relationsPath,
       appendChild(root, 'Relationship', [
         ['Id', `rId${index}`],
-        ['Type', `${types}/${type}`],
+        ['Type', type.includes('/') ? type : `${types}/${type}`],
         [
           'Target',
-          target.startsWith(folder)
-            ? target.slice(folder.length)
-            : `/${target}`,
+          isExternal
+            ? target
+            : target.startsWith(folder)
+              ? target.slice(folder.length)
+              : `/${target}`,
         ],
+        ...(isExternal ? [['TargetMode', 'External'] as const] : []),
       ]),
     );
     return `rId${index}`;

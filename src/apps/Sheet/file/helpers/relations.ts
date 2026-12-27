@@ -22,6 +22,25 @@ export const RELATIONS_XMLNS =
 export const RELATION_TYPES =
   'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 
+/** The attribute that gives a relation to an element, whose prefix can be missing in the part. */
+export function createIdAttributes(
+  { attributes }: XmlNode,
+  id: string,
+): [name: string, value: string][] {
+  const [name] =
+    [...attributes].find(
+      ([key, value]) =>
+        key.startsWith('xmlns:') && value.endsWith('/relationships'),
+    ) ?? [];
+
+  return name
+    ? [[`${name.slice('xmlns:'.length)}:id`, id]]
+    : [
+        ['xmlns:r', RELATION_TYPES],
+        ['r:id', id],
+      ];
+}
+
 /** Paths ignore the case. */
 export function findPath(
   parts: ReadonlyMap<string, unknown>,
