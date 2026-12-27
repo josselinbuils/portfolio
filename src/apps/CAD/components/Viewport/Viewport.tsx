@@ -23,6 +23,7 @@ import {
   startSketch,
   updateDraft,
 } from '../../store/actions';
+import { type DocumentLink, getDocumentLink } from '../../store/documentLinks';
 import { getShownBodies } from '../../store/getShownBodies';
 import { type SketchTool, useCADStore } from '../../store/useCADStore';
 import { type Plane } from '../../types/Model';
@@ -110,8 +111,8 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   const [scene, setScene] = useState<Scene3D>();
   const [hasFailed, setHasFailed] = useState(false);
   const [hovered, setHovered] = useState<PickResult>();
-  /** Features of the document when it was last framed. */
-  const knownIdsRef = useRef<string[]>(undefined);
+  /** Document that was last framed, with its features at that time. */
+  const framedRef = useRef<{ ids: string[]; link: DocumentLink }>(undefined);
   const pressRef = useRef({ x: 0, y: 0 });
 
   const feature = draft?.present;
@@ -308,23 +309,29 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     }
   }, [scene, sketchPlane]);
 
-  // Frames a new document, what comes first in it, and what is imported
+  // Resets the view for another document, and frames what comes first in it or what is imported
   useEffect(() => {
     // The model only matches the features once it is rebuilt
     if (!scene || !isLoaded || isBusy || sketchId) {
       return;
     }
-    const knownIds = knownIdsRef.current;
-    const newFeatures = features.filter(({ id }) => !knownIds?.includes(id));
-    const wasEmpty = knownIds?.length === 0;
-    knownIdsRef.current = features.map(({ id }) => id);
+    const framed = framedRef.current;
+    const link = getDocumentLink(history.present);
+    framedRef.current = { ids: features.map(({ id }) => id), link };
 
-    if (newFeatures.length === features.length && !wasEmpty) {
+    // Two documents can have features with the same identifiers
+    if (framed?.link !== link) {
       scene.goHome();
-    } else if (newFeatures.some(({ type }) => type === 'import' || wasEmpty)) {
+    } else if (
+      features.some(
+        ({ id, type }) =>
+          !framed.ids.includes(id) &&
+          (type === 'import' || framed.ids.length === 0),
+      )
+    ) {
       scene.fit();
     }
-  }, [features, isBusy, isLoaded, scene, sketchId]);
+  }, [features, history, isBusy, isLoaded, scene, sketchId]);
 
   useEffect(() => {
     const bodies = pickableBodies ?? model?.bodies ?? [];
