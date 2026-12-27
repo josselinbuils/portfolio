@@ -835,6 +835,7 @@ export class Scene3D {
       HOME_VIEW,
       PICTURE_SIZE,
       PICTURE_MARGIN,
+      this.shownBodies.map(({ body }) => body.vertices),
     );
     const camera = new OrthographicCamera().copy(this.camera, false);
     const environmentIntensity = this.scene.environmentIntensity;
@@ -899,20 +900,38 @@ export class Scene3D {
     return this.raycaster;
   }
 
-  /** View that shows a whole box. */
+  /**
+   * View that shows a whole box, or all the points when there are some: the
+   * corners of their box are often far from them.
+   */
   private frame(
     box: Box3,
     angles: ViewAngles,
     { height, width }: { height: number; width: number },
     margin: number,
+    points: Float32Array[] = [],
   ): CameraView {
-    const target = box.getCenter(new Vector3());
     const view = new Matrix4().lookAt(
       new Vector3(...getViewDirection(angles)),
       new Vector3(),
       this.camera.up,
     );
-    const size = box.applyMatrix4(view.invert()).getSize(new Vector3());
+    const inverseView = view.clone().invert();
+    const seenBox = new Box3();
+    const point = new Vector3();
+
+    for (const values of points) {
+      for (let index = 0; index < values.length; index += 3) {
+        seenBox.expandByPoint(
+          point.fromArray(values, index).applyMatrix4(inverseView),
+        );
+      }
+    }
+    if (seenBox.isEmpty()) {
+      seenBox.copy(box).applyMatrix4(inverseView);
+    }
+    const target = seenBox.getCenter(new Vector3()).applyMatrix4(view);
+    const size = seenBox.getSize(new Vector3());
 
     return {
       angles,
