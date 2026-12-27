@@ -2,21 +2,18 @@ import { type RefObject } from 'preact';
 import { useEffect } from 'preact/hooks';
 
 import { useDynamicRef } from '@/platform/hooks/useDynamicRef';
+import { type Position } from '@/platform/interfaces/Position';
 
-/** In the window. */
-type Point = { x: number; y: number };
+import { usePinch } from './usePinch';
 
 type Zoom = {
   getScale: () => number;
-  /** The point stays where it is. */
-  setScale: (scale: number, point: Point) => void;
+  /** The point of the window stays where it is. */
+  setScale: (scale: number, point: Position<number>) => void;
 };
 
 /** A notch of a wheel is a lot more than a step of a pinch. */
 const DELTA_MAX = 30;
-
-/** Of Safari, for the pinch of a trackpad. */
-type GestureEvent = MouseEvent & { scale: number };
 
 /** Zooms with a pinch, or with Ctrl and the wheel. Two fingers also scroll, whatever the tool. */
 export function useZoomGestures(
@@ -25,6 +22,11 @@ export function useZoomGestures(
 ): void {
   const zoomRef = useDynamicRef(zoom);
 
+  usePinch(scrollerRef, ({ factor, from, to }) => {
+    scrollerRef.current!.scrollBy(from.x - to.x, from.y - to.y);
+    zoom.setScale(zoom.getScale() * factor, to);
+  });
+
   useEffect(() => {
     const scroller = scrollerRef.current;
 
@@ -32,9 +34,6 @@ export function useZoomGestures(
       return;
     }
     const controller = new AbortController();
-    const options = { passive: false, signal: controller.signal };
-    let lastTouch: undefined | { center: Point; distance: number };
-    let startScale = 1;
 
     scroller.addEventListener(
       'wheel',
@@ -45,102 +44,13 @@ export function useZoomGestures(
           event.preventDefault();
           zoomRef.current.setScale(
             zoomRef.current.getScale() * Math.exp(-delta / 100),
-            {
-              x: event.clientX,
-              y: event.clientY,
-            },
+            { x: event.clientX, y: event.clientY },
           );
         }
       },
-      options,
-    );
-
-    scroller.addEventListener(
-      'touchstart',
-      (event) => {
-        if (event.touches.length === 2) {
-          event.preventDefault();
-          lastTouch = readTouches(event.touches);
-        }
-      },
-      options,
-    );
-    scroller.addEventListener(
-      'touchmove',
-      (event) => {
-        if (event.touches.length !== 2 || !lastTouch) {
-          return;
-        }
-        const touch = readTouches(event.touches);
-
-        if (event.cancelable) {
-          event.preventDefault();
-        }
-        scroller.scrollBy(
-          lastTouch.center.x - touch.center.x,
-          lastTouch.center.y - touch.center.y,
-        );
-        zoomRef.current.setScale(
-          (zoomRef.current.getScale() * touch.distance) / lastTouch.distance,
-          touch.center,
-        );
-        lastTouch = touch;
-      },
-      options,
-    );
-    scroller.addEventListener(
-      'touchend',
-      () => {
-        lastTouch = undefined;
-      },
-      options,
-    );
-
-    scroller.addEventListener(
-      'gesturestart',
-      (event) => {
-        event.preventDefault();
-        startScale = zoomRef.current.getScale();
-      },
-      options,
-    );
-    scroller.addEventListener(
-      'gesturechange',
-      (event) => {
-        const { clientX, clientY, scale } = event as GestureEvent;
-
-        event.preventDefault();
-
-        // The touches already do it on a phone
-        if (!lastTouch) {
-          zoomRef.current.setScale(startScale * scale, {
-            x: clientX,
-            y: clientY,
-          });
-        }
-      },
-      options,
+      { passive: false, signal: controller.signal },
     );
 
     return () => controller.abort();
   }, [scrollerRef, zoomRef]);
-}
-
-function readTouches([first, second]: TouchList): {
-  center: Point;
-  distance: number;
-} {
-  return {
-    center: {
-      x: (first.clientX + second.clientX) / 2,
-      y: (first.clientY + second.clientY) / 2,
-    },
-    distance: Math.max(
-      Math.hypot(
-        first.clientX - second.clientX,
-        first.clientY - second.clientY,
-      ),
-      1,
-    ),
-  };
 }

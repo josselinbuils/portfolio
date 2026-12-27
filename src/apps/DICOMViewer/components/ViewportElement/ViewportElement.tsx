@@ -2,6 +2,7 @@ import cn from 'classnames';
 import { type FunctionComponent, type TargetedWheelEvent } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 
+import { usePinch } from '@/apps/shared/hooks/usePinch';
 import { MouseButton } from '@/platform/constants';
 import { useElementSize } from '@/platform/hooks/useElementSize';
 
@@ -12,7 +13,6 @@ import { getSlices, moveToSlice } from '../../utils/slices';
 import { startTool, type ToolStarter } from '../../utils/startTool';
 import { ProgressRing } from '../ProgressRing';
 import { zoomImage } from './helpers/zoomImage';
-import { usePinch } from './hooks/usePinch';
 import { type Renderer } from './renderers/Renderer';
 import { onDeviceLost } from './renderers/webgpu/utils/sharedResources';
 import classes from './ViewportElement.module.css';
@@ -56,7 +56,12 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
   const [isStarted, setIsStarted] = useState(false);
   const [progress, setProgress] = useState<number>();
 
-  usePinch(elementRef, viewport);
+  usePinch(elementRef, ({ factor, from, to }) => {
+    const { left, top } = elementRef.current!.getBoundingClientRect();
+    const [start, end] = [from, to].map(({ x, y }) => [x - left, y - top]);
+
+    zoomImage(viewport, factor, start, end);
+  });
 
   if (!isStarted && viewportHeight > 0 && viewportWidth > 0) {
     setIsStarted(true);
