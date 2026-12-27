@@ -86,6 +86,8 @@ export const Toolbar: FunctionComponent<ToolbarProps> = ({
   const lineWidth = useDrawStore((state) =>
     showLineWidth ? state.lineWidth : 0,
   );
+  const isFilled = useDrawStore((state) => state.isFilled);
+  const isRegular = useDrawStore((state) => state.isRegular);
 
   return (
     <div aria-label="Paint tools" className={classes.options} role="toolbar">
@@ -210,7 +212,7 @@ export const Toolbar: FunctionComponent<ToolbarProps> = ({
       {showFillTip && (
         <div
           aria-label="Mouse button hints"
-          className={classes.group}
+          className={cn(classes.group, classes.mouseOnly)}
           role="group"
         >
           <span aria-label="Right click" className={classes.mouseIcon}>
@@ -218,6 +220,33 @@ export const Toolbar: FunctionComponent<ToolbarProps> = ({
             <span className={cn(classes.mouseHalf, classes.mouseHalfRight)} />
           </span>
           <span className={classes.fillTipLabel}>Fill</span>
+        </div>
+      )}
+      {showFillTip && (
+        <div
+          aria-label="Shape options"
+          className={cn(classes.group, classes.touchOnly)}
+          role="group"
+        >
+          <button
+            aria-pressed={isFilled}
+            className={cn(classes.actionBtn, classes.toggle)}
+            onClick={() => useDrawStore.setState({ isFilled: !isFilled })}
+            type="button"
+          >
+            Fill
+          </button>
+          {['circle', 'rect'].includes(tool) && (
+            <button
+              aria-label="Same width and height"
+              aria-pressed={isRegular}
+              className={cn(classes.actionBtn, classes.toggle)}
+              onClick={() => useDrawStore.setState({ isRegular: !isRegular })}
+              type="button"
+            >
+              1:1
+            </button>
+          )}
         </div>
       )}
       <div

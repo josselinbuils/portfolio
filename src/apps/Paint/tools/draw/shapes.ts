@@ -4,6 +4,7 @@ import { create } from 'zustand/react';
 
 import { MAIN_BUTTON, SECONDARY_BUTTON } from '../../constants';
 import {
+  type Gesture,
   type ToolDescriptor,
   type ToolListenerData,
 } from '../../types/ToolDescriptor';
@@ -23,7 +24,7 @@ export const circleDescriptor = {
   description: 'Circle',
   icon: faCircle,
   name: 'circle' as const,
-  onMouseDown: (event, data) => handleShapeMouseDown(event, data, 'circle'),
+  onPointerDown: (event, data) => handleShape(event, data, 'circle'),
   shortcuts: lineWidthShortcuts,
 } satisfies ToolDescriptor;
 
@@ -31,7 +32,7 @@ export const rectDescriptor = {
   description: 'Rectangle',
   icon: faSquare,
   name: 'rect' as const,
-  onMouseDown: (event, data) => handleShapeMouseDown(event, data, 'rect'),
+  onPointerDown: (event, data) => handleShape(event, data, 'rect'),
   shortcuts: lineWidthShortcuts,
 } satisfies ToolDescriptor;
 
@@ -102,11 +103,11 @@ function drawShape(
   context.stroke();
 }
 
-function handleShapeMouseDown(
-  event: MouseEvent,
+function handleShape(
+  event: PointerEvent,
   data: ToolListenerData,
   shapeTool: 'circle' | 'rect',
-): void {
+): Gesture | undefined {
   if (![MAIN_BUTTON, SECONDARY_BUTTON].includes(event.button)) {
     return;
   }
@@ -121,12 +122,12 @@ function handleShapeMouseDown(
     overlayCanvas.height,
   );
 
-  const { lineWidth } = useDrawStore.getState();
+  const { isFilled, isRegular, lineWidth } = useDrawStore.getState();
   const { fillColor, strokeColor } = usePaletteStore.getState();
   const { cornerRadius } = useRectStore.getState();
-  const fillOn = event.button === SECONDARY_BUTTON;
+  const fillOn = isFilled || event.button === SECONDARY_BUTTON;
 
-  function onMouseMove(moveEvent: MouseEvent) {
+  function move(moveEvent: PointerEvent) {
     const context = getCanvasContext(overlayCanvas);
     const { x: x1, y: y1 } = getPositionInCanvas(moveEvent, mainCanvas);
 
@@ -137,14 +138,11 @@ function handleShapeMouseDown(
       shapeTool,
       { x0, x1, y0, y1 },
       { cornerRadius, fillColor, fillOn, lineWidth, strokeColor },
-      moveEvent.shiftKey,
+      isRegular || moveEvent.shiftKey,
     );
   }
 
-  function onMouseUp(upEvent: MouseEvent) {
-    window.removeEventListener('mousemove', onMouseMove);
-    window.removeEventListener('mouseup', onMouseUp);
-
+  function end(upEvent: PointerEvent) {
     getCanvasContext(overlayCanvas).clearRect(
       0,
       0,
@@ -153,13 +151,14 @@ function handleShapeMouseDown(
     );
 
     const { x, y } = getPositionInCanvas(upEvent, mainCanvas);
+    const keepRatio = isRegular || upEvent.shiftKey;
 
-    const x1 = upEvent.shiftKey
+    const x1 = keepRatio
       ? x0 +
         Math.sign(x - x0 || 1) * Math.max(Math.abs(x - x0), Math.abs(y - y0))
       : x;
 
-    const y1 = upEvent.shiftKey
+    const y1 = keepRatio
       ? y0 +
         Math.sign(y - y0 || 1) * Math.max(Math.abs(x - x0), Math.abs(y - y0))
       : y;
@@ -172,11 +171,10 @@ function handleShapeMouseDown(
         shapeTool,
         { x0, x1, y0, y1 },
         { cornerRadius, fillColor, fillOn, lineWidth, strokeColor },
-        upEvent.shiftKey,
+        keepRatio,
       );
     }
   }
 
-  window.addEventListener('mousemove', onMouseMove);
-  window.addEventListener('mouseup', onMouseUp);
+  return { end, move };
 }

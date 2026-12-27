@@ -18,6 +18,8 @@ type ObjectState = {
     | 'idle'
     | 'loading'
     | 'segmenting';
+  /** Of the points to come, which otherwise replace the ones before. */
+  tapLabel?: 0 | 1;
 };
 
 export const useObjectStore = create<ObjectState>(() => ({

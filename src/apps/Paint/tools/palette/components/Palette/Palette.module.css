@@ -39,8 +39,10 @@
     0 0 0 0.1rem rgba(0, 0, 0, 0.18),
     0 0.2rem 0.6rem rgba(0, 0, 0, 0.12);
 
-  &:hover {
-    transform: scale(1.08);
+  @media (hover: hover) {
+    &:hover {
+      transform: scale(1.08);
+    }
   }
 
   &:focus-visible {
@@ -100,11 +102,13 @@
   border-radius: 50%;
   box-shadow: 0 0 0 0.1rem rgba(0, 0, 0, 0.15);
 
-  &:hover {
-    transform: scale(1.2);
-    box-shadow:
-      0 0 0 0.1rem rgba(0, 0, 0, 0.2),
-      0 0.4rem 1rem rgba(0, 0, 0, 0.18);
+  @media (hover: hover) {
+    &:hover {
+      transform: scale(1.2);
+      box-shadow:
+        0 0 0 0.1rem rgba(0, 0, 0, 0.2),
+        0 0.4rem 1rem rgba(0, 0, 0, 0.18);
+    }
   }
 
   &:focus-visible {
@@ -134,5 +138,34 @@
   /* The children that replace the colors need the whole width */
   .status:nth-child(2) {
     display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .strokeFill {
+    width: 5.4rem;
+    height: 5rem;
+  }
+
+  .sfFill,
+  .sfStroke {
+    width: 3.6rem;
+    height: 3.6rem;
+  }
+
+  .swatches {
+    height: 4.4rem;
+    scrollbar-width: none;
+  }
+
+  .swatch {
+    width: 3.6rem;
+    height: 3.6rem;
+  }
+
+  @container (max-width: 700px) {
+    .status {
+      display: none;
+    }
   }
 }

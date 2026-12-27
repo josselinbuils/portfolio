@@ -6,13 +6,13 @@ import classes from './SelectionOutline.module.css';
 
 export type SelectionOutlineProps = {
   height: number;
-  onMouseDown?: (event: MouseEvent) => void; // makes the inside movable
+  isMovable: boolean; // from the inside
   width: number;
 };
 
 export const SelectionOutline: FunctionComponent<SelectionOutlineProps> = ({
   height,
-  onMouseDown,
+  isMovable,
   width,
 }) => {
   const selection = useSelectionStore((state) => state.selection);
@@ -25,10 +25,9 @@ export const SelectionOutline: FunctionComponent<SelectionOutlineProps> = ({
     <svg
       aria-hidden="true"
       className={cn(classes.selectionOutline, {
-        [classes.movable]: onMouseDown,
+        [classes.movable]: isMovable,
       })}
       onContextMenu={(event) => event.preventDefault()}
-      onMouseDown={onMouseDown}
       viewBox={`0 0 ${width} ${height}`}
     >
       <g transform={`translate(${selection.x} ${selection.y})`}>

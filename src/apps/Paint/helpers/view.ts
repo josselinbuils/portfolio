@@ -1,6 +1,7 @@
 import { type Size } from '@/platform/interfaces/Size';
 
 import { ZOOM_LEVELS } from '../constants';
+import { type Position } from '../utils/getPositionInCanvas';
 
 const VISIBLE_PART_PX = 40;
 
@@ -21,6 +22,16 @@ export function boundView(
     y: Math.min(Math.max(y, -maxY), maxY),
     zoom,
   };
+}
+
+/** Goes from the center of the viewport, as the points and the offset of a view. */
+export function toViewPoint(
+  viewport: HTMLElement,
+  { x, y }: Position,
+): Position {
+  const { height, left, top, width } = viewport.getBoundingClientRect();
+
+  return { x: x - left - width / 2, y: y - top - height / 2 };
 }
 
 /** Zooms around a point that stays in place, given from the center of the viewport. */

@@ -40,9 +40,11 @@
   outline: none;
   background: #f7f7f7;
 
-  &:hover {
-    color: #111;
-    background: #e8e8e8;
+  @media (hover: hover) {
+    &:hover {
+      color: #111;
+      background: #e8e8e8;
+    }
   }
 
   &:focus-visible {
@@ -50,7 +52,7 @@
     outline-offset: 0.2rem;
   }
 
-  &.primary {
+  &:is(.primary, [aria-pressed='true']) {
     color: #fff;
     background: var(--primary-color);
   }
@@ -58,6 +60,23 @@
   &:disabled {
     cursor: not-allowed;
     opacity: 0.3;
+  }
+
+  @media (pointer: coarse) {
+    height: 4rem;
+  }
+}
+
+/* What the keys do */
+@media not (any-pointer: coarse) {
+  .touchOnly {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .keysHint {
+    display: none;
   }
 }
 

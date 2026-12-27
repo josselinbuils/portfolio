@@ -5,6 +5,7 @@ import {
   type ToolDescriptor,
   type ToolListenerData,
 } from '../../types/ToolDescriptor';
+import { actOnPress } from '../../utils/actOnPress';
 import { getCanvasContext } from '../../utils/getCanvasContext';
 import { getPositionInCanvas } from '../../utils/getPositionInCanvas';
 import { usePaletteStore } from './usePaletteStore';
@@ -13,10 +14,11 @@ export const colorPickerDescriptor = {
   description: 'Color picker',
   icon: faEyeDropper,
   name: 'colorPicker' as const,
-  onMouseDown: handlePicker,
+  onPointerDown: (event, data) =>
+    actOnPress(event, () => pickColor(event, data)),
 } satisfies ToolDescriptor;
 
-function handlePicker(event: MouseEvent, { mainCanvas }: ToolListenerData) {
+function pickColor(event: PointerEvent, { mainCanvas }: ToolListenerData) {
   const context = getCanvasContext(mainCanvas);
   const { x, y } = getPositionInCanvas(event, mainCanvas);
   const imageData = context.getImageData(x, y, 1, 1).data;

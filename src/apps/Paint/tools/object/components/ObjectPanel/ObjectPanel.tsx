@@ -13,6 +13,8 @@ export type ObjectPanelProps = {
   onBlur: () => void;
   onCrop: () => void;
   onCutOut: () => void;
+  onDelete: () => void;
+  onDeselect: () => void;
   onErase: () => void;
 };
 
@@ -22,6 +24,8 @@ export const ObjectPanel: FunctionComponent<ObjectPanelProps> = ({
   onBlur,
   onCrop,
   onCutOut,
+  onDelete,
+  onDeselect,
   onErase,
 }) => {
   const downloadedMB = useObjectStore((state) => toMB(state.downloadedBytes));
@@ -29,6 +33,7 @@ export const ObjectPanel: FunctionComponent<ObjectPanelProps> = ({
   const failure = useObjectStore((state) => state.failure);
   const ratio = useObjectStore((state) => state.ratio);
   const status = useObjectStore((state) => state.status);
+  const tapLabel = useObjectStore((state) => state.tapLabel);
   const hasSelection = useSelectionStore((state) => state.selection !== null);
   const isDisabled = !hasSelection || status !== 'idle';
   const isDownloading = status === 'loading' && downloadedMB < downloadMB;
@@ -147,6 +152,44 @@ export const ObjectPanel: FunctionComponent<ObjectPanelProps> = ({
               Blur background
             </button>
           )}
+          {isWand &&
+            ([1, 0] as const).map((label) => (
+              <button
+                aria-pressed={tapLabel === label}
+                className={cn(classes.button, classes.touchOnly)}
+                disabled={!hasSelection}
+                key={label}
+                onClick={() =>
+                  useObjectStore.setState({
+                    tapLabel: tapLabel === label ? undefined : label,
+                  })
+                }
+                type="button"
+              >
+                {label ? 'Add part' : 'Remove part'}
+              </button>
+            ))}
+          {isSelecting && (
+            <>
+              {!isWand && (
+                <button
+                  className={cn(classes.button, classes.touchOnly)}
+                  disabled={isDisabled}
+                  onClick={onDelete}
+                  type="button"
+                >
+                  Delete
+                </button>
+              )}
+              <button
+                className={cn(classes.button, classes.touchOnly)}
+                onClick={onDeselect}
+                type="button"
+              >
+                Deselect
+              </button>
+            </>
+          )}
           {failure ? (
             <>
               <p className={cn(classes.message, classes.failure)} role="alert">
@@ -173,6 +216,12 @@ export const ObjectPanel: FunctionComponent<ObjectPanelProps> = ({
               {status === 'blurring' && 'Blurring the background…'}
               {status === 'filling' && 'Filling the hole…'}
               {status === 'idle' && getHint(isWand, hasSelection)}
+              {status === 'idle' && isWand && hasSelection && (
+                <span className={classes.keysHint}>
+                  {' '}
+                  Shift+click adds a part, Alt+click removes one.
+                </span>
+              )}
             </p>
           )}
         </>
@@ -186,13 +235,11 @@ function focus(element: HTMLElement | null): void {
 }
 
 function getHint(isWand: boolean, hasSelection: boolean): string {
-  if (isWand) {
-    return hasSelection
-      ? 'Drag it to move it. Shift+click adds a part, Alt+click removes one.'
-      : 'Click an object to select it, then move it, erase it or cut it out.';
+  if (hasSelection) {
+    return 'Drag it to move it.';
   }
-  return hasSelection
-    ? 'Drag it to move it.'
+  return isWand
+    ? 'Click an object to select it, then move it, erase it or cut it out.'
     : 'Select a part of the image, then move it, copy it, cut it out or crop to it.';
 }
 

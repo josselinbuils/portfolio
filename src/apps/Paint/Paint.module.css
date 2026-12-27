@@ -5,6 +5,8 @@
   overflow: hidden;
   flex-direction: column;
   height: 100%;
+  /* A page zoomed by accident could not be zoomed back from the image */
+  touch-action: pan-x;
   user-select: none;
 }
 
@@ -36,6 +38,7 @@
   background-color: #dce1eb;
   background-image: radial-gradient(circle, #c4cad7 0.1rem, transparent 0.1rem);
   background-size: 2rem 2rem;
+  touch-action: none;
 
   &.cursorCrosshair * {
     cursor: crosshair !important;

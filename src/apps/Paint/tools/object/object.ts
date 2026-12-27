@@ -2,9 +2,11 @@ import { faWandMagicSparkles } from '@fortawesome/free-solid-svg-icons/faWandMag
 
 import { MAIN_BUTTON } from '../../constants';
 import {
+  type Gesture,
   type ToolDescriptor,
   type ToolListenerData,
 } from '../../types/ToolDescriptor';
+import { actOnPress } from '../../utils/actOnPress';
 import { getCanvasContext } from '../../utils/getCanvasContext';
 import { getPositionInCanvas } from '../../utils/getPositionInCanvas';
 import { useSelectionStore } from '../selection/useSelectionStore';
@@ -20,6 +22,7 @@ import { type ModelName } from './helpers/vision/modelFiles';
 import { estimateDepth, fillHole, segment } from './helpers/vision/vision';
 import { type ObjectPoint, useObjectStore } from './useObjectStore';
 
+const FINGER_RADIUS_PX = 20;
 const POINT_RADIUS_PX = 8;
 const WAND_MODELS: ModelName[] = ['decoder', 'encoder', 'inpainter'];
 
@@ -30,7 +33,7 @@ export const objectDescriptor = {
   icon: faWandMagicSparkles,
   name: 'object' as const,
   onDeactivate: forgetPoints,
-  onMouseDown: handleObject,
+  onPointerDown: handleObject,
 } satisfies ToolDescriptor;
 
 let segmenting = false;
@@ -96,20 +99,23 @@ export function removePoint(point: ObjectPoint, data: ToolListenerData): void {
   );
 }
 
-function addPoint(event: MouseEvent, data: ToolListenerData): void {
-  const { points } = useObjectStore.getState();
+function addPoint(event: PointerEvent, data: ToolListenerData): void {
+  const { points, tapLabel } = useObjectStore.getState();
   const point: ObjectPoint = {
     ...getPositionInCanvas(event, data.mainCanvas),
-    label: event.altKey ? 0 : 1,
+    label: event.altKey || tapLabel === 0 ? 0 : 1,
   };
 
-  if (!event.altKey && !event.shiftKey) {
+  if (!event.altKey && !event.shiftKey && tapLabel === undefined) {
     setPoints([point], data);
     return;
   }
 
   const { clientWidth, width } = data.mainCanvas;
-  const radius = (POINT_RADIUS_PX * width) / clientWidth;
+  const radius =
+    ((event.pointerType === 'touch' ? FINGER_RADIUS_PX : POINT_RADIUS_PX) *
+      width) /
+    clientWidth;
   const clicked = points.find(
     ({ x, y }) => Math.hypot(x - point.x, y - point.y) < radius,
   );
@@ -160,21 +166,22 @@ async function fillSelection(
 }
 
 function forgetPoints(): void {
-  useObjectStore.setState({ failure: null, points: [] });
+  useObjectStore.setState({ failure: null, points: [], tapLabel: undefined });
 }
 
-function handleObject(event: MouseEvent, data: ToolListenerData): void {
-  if (
-    event.button === MAIN_BUTTON &&
-    !dragSelection(
-      event,
-      data,
-      () => fillSelection(data),
-      () => addPoint(event, data),
-    )
-  ) {
-    addPoint(event, data);
+function handleObject(
+  event: PointerEvent,
+  data: ToolListenerData,
+): Gesture | undefined {
+  if (event.button !== MAIN_BUTTON) {
+    return;
   }
+  const add = () => addPoint(event, data);
+
+  return (
+    dragSelection(event, data, () => fillSelection(data), add) ??
+    actOnPress(event, add)
+  );
 }
 
 /** Returns what each point to add shows, without what is to be left out of it. */

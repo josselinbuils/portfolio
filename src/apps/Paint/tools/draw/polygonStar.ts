@@ -4,6 +4,7 @@ import { create } from 'zustand/react';
 
 import { MAIN_BUTTON, SECONDARY_BUTTON } from '../../constants';
 import {
+  type Gesture,
   type ToolDescriptor,
   type ToolListenerData,
 } from '../../types/ToolDescriptor';
@@ -25,7 +26,7 @@ export const polygonDescriptor = {
   description: 'Polygon',
   icon: faPentagon,
   name: 'polygon' as const,
-  onMouseDown: (event, data) => handleMouseDown(event, data, false),
+  onPointerDown: (event, data) => handlePointerDown(event, data, false),
   shortcuts: lineWidthShortcuts,
 } satisfies ToolDescriptor;
 
@@ -33,7 +34,7 @@ export const starDescriptor = {
   description: 'Star',
   icon: faStar,
   name: 'star' as const,
-  onMouseDown: (event, data) => handleMouseDown(event, data, true),
+  onPointerDown: (event, data) => handlePointerDown(event, data, true),
   shortcuts: lineWidthShortcuts,
 } satisfies ToolDescriptor;
 
@@ -99,11 +100,11 @@ function drawPolygonStar(
   context.stroke();
 }
 
-function handleMouseDown(
-  event: MouseEvent,
+function handlePointerDown(
+  event: PointerEvent,
   data: ToolListenerData,
   starMode: boolean,
-): void {
+): Gesture | undefined {
   if (![MAIN_BUTTON, SECONDARY_BUTTON].includes(event.button)) {
     return;
   }
@@ -118,12 +119,12 @@ function handleMouseDown(
     overlayCanvas.height,
   );
 
-  const { lineWidth } = useDrawStore.getState();
+  const { isFilled, lineWidth } = useDrawStore.getState();
   const { fillColor, strokeColor } = usePaletteStore.getState();
   const { sides } = usePolygonStarStore.getState();
-  const fillOn = event.button === SECONDARY_BUTTON;
+  const fillOn = isFilled || event.button === SECONDARY_BUTTON;
 
-  function onMouseMove(moveEvent: MouseEvent): void {
+  function move(moveEvent: PointerEvent): void {
     const { x, y } = getPositionInCanvas(moveEvent, mainCanvas);
     const dx = x - startPosition.x;
     const dy = y - startPosition.y;
@@ -141,10 +142,7 @@ function handleMouseDown(
     });
   }
 
-  function onMouseUp(upEvent: MouseEvent): void {
-    window.removeEventListener('mousemove', onMouseMove);
-    window.removeEventListener('mouseup', onMouseUp);
-
+  function end(upEvent: PointerEvent): void {
     const { x: mx, y: my } = getPositionInCanvas(upEvent, mainCanvas);
     const dx = mx - startPosition.x;
     const dy = my - startPosition.y;
@@ -171,6 +169,5 @@ function handleMouseDown(
     }
   }
 
-  window.addEventListener('mousemove', onMouseMove);
-  window.addEventListener('mouseup', onMouseUp);
+  return { end, move };
 }

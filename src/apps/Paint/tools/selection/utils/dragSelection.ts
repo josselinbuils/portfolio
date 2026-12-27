@@ -1,4 +1,5 @@
 import {
+  type Gesture,
   type Revision,
   type ToolListenerData,
 } from '../../../types/ToolDescriptor';
@@ -19,21 +20,20 @@ type Drag = {
 };
 
 /**
- * Moves the content of the selection when the event starts inside it. Returns
- * whether it does.
+ * Moves the content of the selection when the event starts inside it.
  *
- * `removeContent` makes the hole in the image, `onClick` runs when the mouse is
+ * `removeContent` makes the hole in the image, `onClick` runs when the pointer is
  * released without a move.
  */
 export function dragSelection(
-  event: MouseEvent,
+  event: PointerEvent,
   data: ToolListenerData,
   removeContent = () => {
     deleteSelection(data);
     return Promise.resolve(true);
   },
   onClick = clearSelection,
-): boolean {
+): Gesture | undefined {
   const { getRevision, mainCanvas, overlayCanvas } = data;
   const context = getCanvasContext(mainCanvas);
   const overlayContext = getCanvasContext(overlayCanvas);
@@ -44,7 +44,7 @@ export function dragSelection(
     !selection ||
     !context.isPointInPath(toPath(selection), start.x, start.y)
   ) {
-    return false;
+    return;
   }
 
   const origin = selection;
@@ -59,7 +59,7 @@ export function dragSelection(
     }
   }
 
-  function onMouseMove(moveEvent: MouseEvent) {
+  function move(moveEvent: PointerEvent) {
     const distance = Math.hypot(
       moveEvent.clientX - event.clientX,
       moveEvent.clientY - event.clientY,
@@ -87,10 +87,7 @@ export function dragSelection(
     drawPiece(drag.piece);
   }
 
-  function onMouseUp() {
-    window.removeEventListener('mousemove', onMouseMove);
-    window.removeEventListener('mouseup', onMouseUp);
-
+  function end() {
     if (drag) {
       void drop(drag);
     } else {
@@ -111,8 +108,5 @@ export function dragSelection(
     }
   }
 
-  window.addEventListener('mousemove', onMouseMove);
-  window.addEventListener('mouseup', onMouseUp);
-
-  return true;
+  return { end, move };
 }

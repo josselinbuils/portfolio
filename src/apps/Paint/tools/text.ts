@@ -7,6 +7,7 @@ import {
   type ToolDescriptor,
   type ToolListenerData,
 } from '../types/ToolDescriptor';
+import { actOnPress } from '../utils/actOnPress';
 import { getCanvasContext } from '../utils/getCanvasContext';
 import { getPositionInCanvas } from '../utils/getPositionInCanvas';
 import { usePaletteStore } from './palette/usePaletteStore';
@@ -30,7 +31,10 @@ export const textDescriptor = {
   icon: faFont,
   name: 'text' as const,
   onDeactivate: ({ mainCanvas, snapshot }) => commitText(mainCanvas, snapshot),
-  onMouseDown: openText,
+  onPointerDown: (event, data) =>
+    event.button === MAIN_BUTTON
+      ? actOnPress(event, () => openText(event, data))
+      : undefined,
 } satisfies ToolDescriptor;
 
 export function commitText(
@@ -78,12 +82,9 @@ export function commitText(
 }
 
 function openText(
-  event: MouseEvent,
+  event: PointerEvent,
   { mainCanvas, snapshot, viewportElement }: ToolListenerData,
 ): void {
-  if (event.button !== MAIN_BUTTON) {
-    return;
-  }
   commitText(mainCanvas, snapshot);
 
   const position = getPositionInCanvas(event, mainCanvas);
@@ -96,6 +97,7 @@ function openText(
     'Text input — Enter to commit, Escape to cancel',
   );
   textarea.className = classes.textOverlay;
+  textarea.enterKeyHint = 'done';
   textarea.dataset.x = String(position.x);
   textarea.dataset.y = String(position.y);
   textarea.dataset.size = String(fontSize);
@@ -127,5 +129,12 @@ function openText(
 
   viewportElement.appendChild(textarea);
   useTextStore.setState({ input: textarea });
-  requestAnimationFrame(() => textarea.focus());
+
+  if (event.pointerType === 'mouse') {
+    // The press moves the focus just after
+    requestAnimationFrame(() => textarea.focus());
+  } else {
+    // iOS only shows its keyboard during the release
+    textarea.focus();
+  }
 }

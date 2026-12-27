@@ -3,6 +3,7 @@ import { faPencil } from '@fortawesome/free-solid-svg-icons/faPencil';
 
 import { MAIN_BUTTON, SECONDARY_BUTTON } from '../../constants';
 import {
+  type Gesture,
   type ToolDescriptor,
   type ToolListenerData,
 } from '../../types/ToolDescriptor';
@@ -19,25 +20,27 @@ export const eraserDescriptor = {
   description: 'Eraser',
   icon: faEraser,
   name: 'eraser' as const,
-  onMouseDown: handleEraser,
+  onPointerDown: handleEraser,
   shortcuts: lineWidthShortcuts,
+  startsAtOnce: true,
 } satisfies ToolDescriptor;
 
 export const pencilDescriptor = {
   description: 'Pencil',
   icon: faPencil,
   name: 'pencil' as const,
-  onMouseDown: handlePencil,
+  onPointerDown: handlePencil,
   shortcuts: lineWidthShortcuts,
+  startsAtOnce: true,
 } satisfies ToolDescriptor;
 
 /** Follows the pointer with curves that go through the middle of its positions. */
 function drawStroke(
-  event: MouseEvent,
+  event: PointerEvent,
   { mainCanvas, snapshot }: ToolListenerData,
   color: string,
   operation: GlobalCompositeOperation,
-): void {
+): Gesture {
   const context = getCanvasContext(mainCanvas);
   const { lineWidth } = useDrawStore.getState();
   let position = getExactPositionInCanvas(event, mainCanvas);
@@ -69,43 +72,50 @@ function drawStroke(
     context.stroke();
   }
 
-  function onPointerMove(moveEvent: PointerEvent) {
-    // Not every browser gives the positions between two frames
-    const events =
-      (moveEvent as Partial<PointerEvent>).getCoalescedEvents?.() ?? [];
-
-    draw(
-      (events.length > 0 ? events : [moveEvent]).map((pointerEvent) =>
-        getExactPositionInCanvas(pointerEvent, mainCanvas),
-      ),
-    );
-  }
-
-  function onMouseUp() {
-    window.removeEventListener('pointermove', onPointerMove);
-    window.removeEventListener('mouseup', onMouseUp);
-    // Goes to the end, further than the last middle
-    draw([position]);
+  function cancel() {
     context.globalCompositeOperation = 'source-over';
   }
 
-  window.addEventListener('pointermove', onPointerMove);
-  window.addEventListener('mouseup', onMouseUp);
+  return {
+    cancel,
+    end: () => {
+      // Goes to the end, further than the last middle
+      draw([position]);
+      cancel();
+    },
+    move: (moveEvent) => {
+      // Not every browser gives the positions between two frames
+      const events =
+        (moveEvent as Partial<PointerEvent>).getCoalescedEvents?.() ?? [];
+
+      draw(
+        (events.length > 0 ? events : [moveEvent]).map((pointerEvent) =>
+          getExactPositionInCanvas(pointerEvent, mainCanvas),
+        ),
+      );
+    },
+  };
 }
 
-function handleEraser(event: MouseEvent, data: ToolListenerData): void {
+function handleEraser(
+  event: PointerEvent,
+  data: ToolListenerData,
+): Gesture | undefined {
   if (event.button === MAIN_BUTTON) {
-    drawStroke(event, data, '#000', 'destination-out');
+    return drawStroke(event, data, '#000', 'destination-out');
   }
 }
 
-function handlePencil(event: MouseEvent, data: ToolListenerData): void {
+function handlePencil(
+  event: PointerEvent,
+  data: ToolListenerData,
+): Gesture | undefined {
   if (![MAIN_BUTTON, SECONDARY_BUTTON].includes(event.button)) {
     return;
   }
   const { fillColor, strokeColor } = usePaletteStore.getState();
 
-  drawStroke(
+  return drawStroke(
     event,
     data,
     event.button === MAIN_BUTTON ? strokeColor : fillColor,

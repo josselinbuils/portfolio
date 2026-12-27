@@ -11,6 +11,10 @@ export const BrushCursor: FunctionComponent<{ zoom: number }> = ({ zoom }) => {
   const cursorRef = useRef<HTMLDivElement>(null);
   const size = useDrawStore((state) => state.lineWidth * zoom);
 
+  function hide() {
+    cursorRef.current!.style.visibility = 'hidden';
+  }
+
   useEventListener('pointermove', ({ buttons, clientX, clientY, target }) => {
     const cursor = cursorRef.current!;
     const parent = cursor.parentElement!;
@@ -24,6 +28,20 @@ export const BrushCursor: FunctionComponent<{ zoom: number }> = ({ zoom }) => {
     }
     cursor.style.left = `${clientX - left}px`;
     cursor.style.top = `${clientY - top}px`;
+  });
+
+  // Nothing is over the screen before nor after a finger
+  useEventListener('pointerdown', ({ pointerType }) => {
+    if (pointerType === 'touch') {
+      hide();
+    }
+  });
+
+  // A stylus that goes away from the screen
+  useEventListener('pointerout', ({ pointerType, relatedTarget }) => {
+    if (pointerType === 'pen' && !relatedTarget) {
+      hide();
+    }
   });
 
   return (

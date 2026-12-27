@@ -27,7 +27,9 @@ import {
 import { getUndoMax } from './helpers/getUndoMax';
 import { isBlank } from './helpers/isBlank';
 import { loadImage } from './helpers/loadImage';
-import { boundView, type View, zoomView } from './helpers/view';
+import { type Pinch } from './helpers/trackPointers';
+import { boundView, toViewPoint, type View, zoomView } from './helpers/view';
+import { usePointers } from './hooks/usePointers';
 import { useStoredImage } from './hooks/useStoredImage';
 import classes from './Paint.module.css';
 import { ObjectPanel } from './tools/object/components/ObjectPanel/ObjectPanel';
@@ -51,6 +53,7 @@ import { pasteImage } from './tools/selection/utils/pasteImage';
 import { selectRect } from './tools/selection/utils/selectRect';
 import { type Tool, tools } from './tools/tools';
 import {
+  type Gesture,
   type Revision,
   type ToolDescriptor,
   type ToolListenerData,
@@ -65,6 +68,8 @@ import {
 
 const INITIAL_VIEW: View = { x: 0, y: 0, zoom: 1 };
 
+type UndoRedoState = { redoStack: ImageData[]; undoStack: ImageData[] };
+
 export const Paint: WindowComponent = ({
   active,
   windowRef,
@@ -72,10 +77,7 @@ export const Paint: WindowComponent = ({
 }) => {
   const [currentTool, setCurrentTool] = useState<Tool>('pencil');
   const [status, setStatus] = useState('');
-  const [undoRedoState, setUndoRedoState] = useState<{
-    redoStack: ImageData[];
-    undoStack: ImageData[];
-  }>({
+  const [undoRedoState, setUndoRedoState] = useState<UndoRedoState>({
     redoStack: [],
     undoStack: [],
   });
@@ -95,6 +97,12 @@ export const Paint: WindowComponent = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingImageRef = useRef<HTMLImageElement | ImageData | null>(null);
   const revisionRef = useRef<Revision>({});
+  /** What was there before the last change of the image. */
+  const lastChangeRef = useRef<{
+    history: UndoRedoState;
+    imageData: ImageData;
+    revision: Revision;
+  }>(undefined);
   const moveViewRef = useDynamicRef(moveView);
   const resetToolRef = useDynamicRef(resetTool);
   const viewportSize = useElementSize(viewportRef);
@@ -174,17 +182,23 @@ export const Paint: WindowComponent = ({
       canvas.height,
     );
 
+    const revision = revisionRef.current;
+
     revisionRef.current = {};
     handleImageChange();
 
     // A tool can hold this function through several renders
-    setUndoRedoState(({ undoStack }) => ({
-      redoStack: [],
-      undoStack: [
-        ...undoStack.slice(-getUndoMax(imageData.data.length)),
-        imageData,
-      ],
-    }));
+    setUndoRedoState((history) => {
+      lastChangeRef.current = { history, imageData, revision };
+
+      return {
+        redoStack: [],
+        undoStack: [
+          ...history.undoStack.slice(-getUndoMax(imageData.data.length)),
+          imageData,
+        ],
+      };
+    });
   }
 
   function restore(imageData: ImageData) {
@@ -424,21 +438,76 @@ export const Paint: WindowComponent = ({
     };
   }
 
-  function onMouseDown(event: MouseEvent) {
-    if (event.button === MIDDLE_BUTTON) {
-      return;
+  function startGesture(event: PointerEvent): Gesture {
+    if (event.pointerType !== 'mouse') {
+      // As a press of the mouse does, which ends the text being typed
+      windowRef.current?.windowRef.current?.focus();
     }
+    const { selection } = useSelectionStore.getState();
+    const data = createListenerData();
+    let isDropped = false;
 
-    if (!mainRef.current || !overlayRef.current) {
-      return;
-    }
-
+    lastChangeRef.current = undefined;
     useObjectStore.setState({ failure: null });
-    toolDescriptor.onMouseDown(event, createListenerData());
+
+    const gesture = toolDescriptor.onPointerDown(event, {
+      ...data,
+      // Refuses what the gesture is still waiting for once it is dropped
+      getRevision: () => (isDropped ? {} : revisionRef.current),
+    });
+
+    return {
+      cancel: () => {
+        const { mainCanvas, overlayCanvas } = data;
+        const { height, width } = overlayCanvas;
+
+        isDropped = true;
+        getCanvasContext(overlayCanvas).clearRect(0, 0, width, height);
+        useSelectionStore.setState({ selection });
+
+        if (lastChangeRef.current) {
+          const { history, imageData, revision } = lastChangeRef.current;
+
+          getCanvasContext(mainCanvas).putImageData(imageData, 0, 0);
+          revisionRef.current = revision;
+          setUndoRedoState(history);
+          handleImageChange();
+        }
+        gesture?.cancel?.();
+      },
+      end: (upEvent) => {
+        gesture?.end?.(upEvent);
+
+        // It can be stored in the middle of a stroke, when the hand is lifted
+        if (lastChangeRef.current) {
+          handleImageChange();
+        }
+      },
+      move: gesture?.move,
+    };
   }
 
+  function pinch({ from, ratio, to }: Pinch) {
+    const center = toViewPoint(viewportRef.current!, to);
+
+    moveView(({ x, y, zoom }) =>
+      zoomView(
+        { x: x + to.x - from.x, y: y + to.y - from.y, zoom },
+        zoom * ratio,
+        center,
+      ),
+    );
+  }
+
+  usePointers(viewportRef, mainRef, {
+    onPinch: pinch,
+    onStart: startGesture,
+    startsAtOnce: ({ pointerType }) =>
+      pointerType === 'mouse' || (toolDescriptor.startsAtOnce ?? false),
+  });
+
   useEffect(() => {
-    const onMouseMove = throttle((event: MouseEvent) => {
+    const onPointerMove = throttle((event: PointerEvent) => {
       if (!mainRef.current) {
         return;
       }
@@ -449,10 +518,10 @@ export const Paint: WindowComponent = ({
       );
     }, 33);
 
-    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('pointermove', onPointerMove);
 
     return () => {
-      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('pointermove', onPointerMove);
     };
   }, []);
 
@@ -510,11 +579,10 @@ export const Paint: WindowComponent = ({
         return;
       }
 
-      const { height, left, top, width } = viewport!.getBoundingClientRect();
-      const pointer = {
-        x: event.clientX - left - width / 2,
-        y: event.clientY - top - height / 2,
-      };
+      const pointer = toViewPoint(viewport!, {
+        x: event.clientX,
+        y: event.clientY,
+      });
       // Follows the fingers of a pinch, a notch of a wheel being a lot more
       const zoomDelta = Math.min(
         Math.max(deltaY, -ZOOM_DELTA_MAX),
@@ -660,7 +728,6 @@ export const Paint: WindowComponent = ({
               className={cn(classes.canvasLayer, classes.mainCanvas)}
               height={canvasSize.height}
               onContextMenu={(event) => event.preventDefault()}
-              onMouseDown={onMouseDown}
               ref={mainRef}
               width={canvasSize.width}
             />
@@ -670,12 +737,7 @@ export const Paint: WindowComponent = ({
               ref={overlayRef}
               width={canvasSize.width}
             />
-            <SelectionOutline
-              {...canvasSize}
-              onMouseDown={
-                toolDescriptor.dragsSelection ? onMouseDown : undefined
-              }
-            />
+            <SelectionOutline {...canvasSize} isMovable={isSelecting} />
             {isWand && (
               <ObjectPoints
                 {...canvasSize}
@@ -695,6 +757,8 @@ export const Paint: WindowComponent = ({
               onBlur={() => blurBackground(createListenerData())}
               onCrop={crop}
               onCutOut={() => cutOut(createListenerData())}
+              onDelete={deleteContent}
+              onDeselect={resetTool}
               onErase={() => eraseSelection(createListenerData())}
             />
           )}

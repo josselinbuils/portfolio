@@ -4,6 +4,7 @@ import { throttle } from '@/platform/utils/throttle';
 
 import { MAIN_BUTTON, SECONDARY_BUTTON } from '../constants';
 import {
+  type Gesture,
   type ToolDescriptor,
   type ToolListenerData,
 } from '../types/ToolDescriptor';
@@ -19,13 +20,13 @@ export const paintBucketDescriptor = {
   description: 'Paint bucket',
   icon: faFillDrip,
   name: 'paintBucket' as const,
-  onMouseDown: handlePaintBucket,
+  onPointerDown: handlePaintBucket,
 } satisfies ToolDescriptor;
 
 function handlePaintBucket(
-  event: MouseEvent,
-  { mainCanvas, snapshot }: ToolListenerData,
-) {
+  event: PointerEvent,
+  { getRevision, mainCanvas, snapshot }: ToolListenerData,
+): Gesture | undefined {
   if (![MAIN_BUTTON, SECONDARY_BUTTON].includes(event.button)) {
     return;
   }
@@ -52,6 +53,7 @@ function handlePaintBucket(
 
   const originalData = context.getImageData(0, 0, width, height).data;
   const area = { height, width, x, y };
+  const revision = getRevision();
 
   function fill(tolerance: number) {
     const data = fillArea(
@@ -65,17 +67,16 @@ function handlePaintBucket(
 
   fill(1);
 
-  const onMouseMove = throttle((moveEvent: MouseEvent) => {
-    const pos = getPositionInCanvas(moveEvent, mainCanvas);
+  return {
+    move: throttle((moveEvent: PointerEvent) => {
+      const pos = getPositionInCanvas(moveEvent, mainCanvas);
 
-    fill(Math.min(255, 1 + Math.round(Math.hypot(pos.x - x, pos.y - y) * 0.5)));
-  }, 200);
-
-  function onMouseUp() {
-    window.removeEventListener('mousemove', onMouseMove);
-    window.removeEventListener('mouseup', onMouseUp);
-  }
-
-  window.addEventListener('mousemove', onMouseMove);
-  window.addEventListener('mouseup', onMouseUp);
+      // The fill can be dropped or undone in the meantime
+      if (revision === getRevision()) {
+        fill(
+          Math.min(255, 1 + Math.round(Math.hypot(pos.x - x, pos.y - y) * 0.5)),
+        );
+      }
+    }, 200),
+  };
 }
