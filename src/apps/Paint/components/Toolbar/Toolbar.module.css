@@ -235,13 +235,10 @@
 }
 
 .selectInput {
-  font-family: var(--font-family), sans-serif;
-  font-size: 1.3rem;
-  padding: var(--spacing-4) var(--spacing-8);
+  --select-accent: var(--primary-color);
+
+  width: 11rem;
   color: #1a1a1a;
-  border: 0.1rem solid rgba(0, 0, 0, 0.12);
-  border-radius: var(--radius-8);
-  background: #f7f7f7;
 }
 
 .zoomLabel {

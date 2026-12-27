@@ -6,6 +6,10 @@
 
   grid-template-columns: 1fr 13rem;
 
+  --select-accent: var(--cad-accent);
+  --select-list-bg: var(--cad-bg);
+  --select-list-color: var(--cad-text);
+
   span {
     color: var(--cad-text);
   }
@@ -43,9 +47,9 @@
     }
   }
 
-  [type='number'],
-  select {
+  [type='number'] {
     font: inherit;
+    font-family: var(--cad-font-data), monospace;
     box-sizing: border-box;
     width: 100%;
     height: 2.6rem;
@@ -55,6 +59,8 @@
     border-radius: var(--radius-4);
     outline: none;
     background: rgb(0 0 0 / 25%);
+    text-align: right;
+    appearance: textfield;
 
     &:focus {
       border-color: var(--cad-accent);
@@ -63,21 +69,10 @@
     &[aria-invalid='true'] {
       border-color: var(--cad-danger);
     }
-  }
-
-  [type='number'] {
-    font-family: var(--cad-font-data), monospace;
-    text-align: right;
-
-    appearance: textfield;
 
     &::-webkit-inner-spin-button {
       display: none;
     }
-  }
-
-  option {
-    background: var(--cad-bg);
   }
 }
 

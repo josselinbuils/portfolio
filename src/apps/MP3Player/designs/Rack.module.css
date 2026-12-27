@@ -204,11 +204,14 @@
   background: var(--lo);
 
   .design {
-    width: 15rem;
+    --select-accent: var(--line);
+    --select-bg: none;
+    --select-height: 2.4rem;
+    --select-list-bg: var(--lo);
+    --select-list-color: var(--hi);
+    --select-radius: 0.2rem;
 
-    select {
-      padding: 0 2.4rem 0 0.8rem;
-    }
+    width: 15rem;
   }
 }
 

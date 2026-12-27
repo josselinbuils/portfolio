@@ -1,26 +1,11 @@
-/* The list lies on the text, since the zoom can have any value */
 .zoomField {
-  position: relative;
-  display: grid;
-  box-sizing: border-box;
-  min-width: 5rem;
-  height: 2.2rem;
-  padding: 0 0.6rem;
+  --select-height: 2.2rem;
+
+  width: 7rem;
   font-variant-numeric: tabular-nums;
-  border: 0.1rem solid var(--pdf-border-strong);
-  border-radius: var(--radius-2);
-  background: var(--pdf-bg);
-  place-items: center;
 
-  &:focus-within {
-    border-color: var(--pdf-accent);
-  }
-
-  select {
-    position: absolute;
-    width: 100%;
-    height: 100%;
-    opacity: 0;
-    inset: 0;
+  /* Another level than the ones to choose, only shown when the list is closed */
+  option:checked:has(+ [value='width']) {
+    display: none;
   }
 }

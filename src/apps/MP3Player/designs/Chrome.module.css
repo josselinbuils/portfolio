@@ -210,11 +210,14 @@
   box-shadow: var(--bead-shadow);
 
   .design {
-    width: 14.8rem;
+    --select-accent: var(--glow);
+    --select-bg: none;
+    --select-height: 2.8rem;
+    --select-list-bg: var(--glass-bottom);
+    --select-list-color: #ffffff;
+    --select-radius: 1.4rem;
 
-    select {
-      padding: 0 3rem 0 1.4rem;
-    }
+    width: 14.8rem;
   }
 }
 

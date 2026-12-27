@@ -2,9 +2,10 @@ import { faBold } from '@fortawesome/free-solid-svg-icons/faBold';
 import { faItalic } from '@fortawesome/free-solid-svg-icons/faItalic';
 import { type FunctionComponent } from 'preact';
 
+import { Select } from '@/platform/components/Select/Select';
+
 import { type TextFont, type TextStyle } from '../../../types/Text';
 import { ColorField } from '../../ColorField/ColorField';
-import fieldClasses from '../../field.module.css';
 import { ToolButton } from '../../ToolButton';
 import { COLORS } from '../colors';
 import classes from '../Properties.module.css';
@@ -17,11 +18,11 @@ export type TextPropertiesProps = {
   style: TextStyle;
 };
 
-const FONTS: { font: TextFont; label: string }[] = [
-  { font: 'original', label: 'Font of the file' },
-  { font: 'sans', label: 'Sans serif' },
-  { font: 'serif', label: 'Serif' },
-  { font: 'mono', label: 'Monospace' },
+const FONTS: { label: string; value: TextFont }[] = [
+  { label: 'Font of the file', value: 'original' },
+  { label: 'Sans serif', value: 'sans' },
+  { label: 'Serif', value: 'serif' },
+  { label: 'Monospace', value: 'mono' },
 ];
 
 export const TextProperties: FunctionComponent<TextPropertiesProps> = ({
@@ -30,21 +31,13 @@ export const TextProperties: FunctionComponent<TextPropertiesProps> = ({
   style: { color, font, isBold, isItalic, size },
 }) => (
   <>
-    <select
-      aria-label="Font"
-      className={fieldClasses.field}
-      onChange={({ currentTarget }) =>
-        onChange({ font: currentTarget.value as TextFont })
-      }
-      style={{ flex: '0 1 auto' }}
+    <Select
+      className={classes.font}
+      label="Font"
+      onChange={(newFont) => onChange({ font: newFont as TextFont })}
+      options={FONTS.slice(hasOriginalFont ? 0 : 1)}
       value={font}
-    >
-      {FONTS.slice(hasOriginalFont ? 0 : 1).map((item) => (
-        <option key={item.font} value={item.font}>
-          {item.label}
-        </option>
-      ))}
-    </select>
+    />
     <div className={classes.row}>
       <NumberField
         className={classes.number}

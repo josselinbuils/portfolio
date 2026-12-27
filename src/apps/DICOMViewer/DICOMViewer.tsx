@@ -114,14 +114,12 @@ const DICOMViewer: WindowComponent = ({
             className={classes.layoutSelect}
             label="Layout"
             onChange={setLayoutId}
+            options={layouts.map(({ id, name }) => ({
+              label: name,
+              value: id,
+            }))}
             value={layout.id}
-          >
-            {layouts.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </Select>
+          />
         )
       }
       titleClassName={classes.titleBar}

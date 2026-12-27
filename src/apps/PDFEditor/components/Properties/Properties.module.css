@@ -16,7 +16,6 @@
   }
 
   textarea,
-  select,
   input[type='text'] {
     width: 100%;
   }
@@ -40,10 +39,12 @@
     textarea {
       height: 5rem;
     }
+  }
+}
 
-    select {
-      width: 14rem;
-    }
+.font {
+  @container (max-width: 800px) {
+    width: 14rem;
   }
 }
 

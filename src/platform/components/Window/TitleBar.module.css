@@ -48,24 +48,16 @@
   position: absolute;
   top: 0;
   right: 0;
+  left: var(--title-bar-content-left, auto);
   display: flex;
   align-items: center;
   height: var(--title-bar-height, 3rem);
+  /* The window can still be moved between the parts of the content */
+  pointer-events: none;
+}
 
-  select {
-    font: inherit;
-    border: none;
-  }
-
-  option {
-    color: #000000;
-  }
-
-  /* Arrow of the select */
-  svg:has(+ select) {
-    right: 0.8rem;
-    height: 1.2rem;
-  }
+:where(.content > *) {
+  pointer-events: auto;
 }
 
 .title {

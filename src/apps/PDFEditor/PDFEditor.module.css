@@ -18,6 +18,9 @@
   user-select: none;
   color: var(--pdf-text);
   background: var(--pdf-surface);
+
+  --select-accent: var(--pdf-accent);
+  --select-list-color: var(--pdf-text);
 }
 
 /* Low specificity, so that the components can override it */

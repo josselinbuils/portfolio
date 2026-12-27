@@ -1,5 +1,7 @@
 import { type FunctionComponent } from 'preact';
 
+import { Select } from '@/platform/components/Select/Select';
+
 import classes from './Field.module.css';
 
 export type SelectFieldProps = {
@@ -16,17 +18,13 @@ export const SelectField: FunctionComponent<SelectFieldProps> = ({
   options,
   value,
 }) => (
-  <label className={classes.field}>
+  <div className={classes.field}>
     {label}
-    <select
-      onChange={({ currentTarget }) => onChange(currentTarget.value)}
+    <Select
+      label={label}
+      onChange={onChange}
+      options={options.map(([key, text]) => ({ label: text, value: key }))}
       value={value}
-    >
-      {options.map(([key, text]) => (
-        <option key={key} value={key}>
-          {text}
-        </option>
-      ))}
-    </select>
-  </label>
+    />
+  </div>
 );

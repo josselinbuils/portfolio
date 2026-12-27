@@ -22,14 +22,9 @@ export const ThemePicker: FunctionComponent<ThemePickerProps> = ({
         className={classes.design}
         label="Design"
         onChange={onChange}
+        options={designs.map(({ id, name }) => ({ label: name, value: id }))}
         value={designId}
-      >
-        {designs.map(({ id, name }) => (
-          <option key={id} value={id}>
-            {name}
-          </option>
-        ))}
-      </Select>
+      />
       {skins.map(({ id, name, swatch }) => (
         <button
           aria-label={name}

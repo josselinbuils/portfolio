@@ -183,11 +183,14 @@
   box-shadow: var(--key-shadow);
 
   .design {
-    width: 12.4rem;
+    --select-accent: var(--led);
+    --select-bg: none;
+    --select-height: 2.4rem;
+    --select-list-bg: var(--screen);
+    --select-list-color: var(--ink);
+    --select-radius: 0.5rem;
 
-    select {
-      padding: 0 2.8rem 0 1.2rem;
-    }
+    width: 12.4rem;
   }
 }
 

@@ -137,11 +137,14 @@
   background: rgb(255 255 255 / 82%);
 
   .design {
-    width: 14.4rem;
+    --select-accent: var(--deep);
+    --select-bg: none;
+    --select-height: 3rem;
+    --select-list-bg: #ffffff;
+    --select-list-color: var(--ink);
+    --select-radius: 1.5rem;
 
-    select {
-      padding: 0 3rem 0 1.4rem;
-    }
+    width: 14.4rem;
   }
 }
 

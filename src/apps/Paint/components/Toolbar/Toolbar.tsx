@@ -10,6 +10,8 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 
+import { Select } from '@/platform/components/Select/Select';
+
 import { FONT_OPTIONS, LINE_WIDTHS, ZOOM_LEVELS } from '../../constants';
 import { usePolygonStarStore } from '../../tools/draw/polygonStar';
 import { useRectStore } from '../../tools/draw/shapes';
@@ -192,22 +194,15 @@ export const Toolbar: FunctionComponent<ToolbarProps> = ({
               <span aria-hidden="true" className={classes.label}>
                 Font
               </span>
-              <select
-                aria-label="Font family"
+              <Select
                 className={classes.selectInput}
-                onChange={(event) => {
-                  useTextStore.setState({
-                    fontFamily: (event.target as HTMLSelectElement).value,
-                  });
-                }}
+                label="Font family"
+                onChange={(newFamily) =>
+                  useTextStore.setState({ fontFamily: newFamily })
+                }
+                options={FONT_OPTIONS}
                 value={fontFamily}
-              >
-                {FONT_OPTIONS.map((fontOption) => (
-                  <option key={fontOption.value} value={fontOption.value}>
-                    {fontOption.label}
-                  </option>
-                ))}
-              </select>
+              />
             </>
           )}
         </div>

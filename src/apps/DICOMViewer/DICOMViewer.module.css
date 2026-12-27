@@ -32,16 +32,15 @@
   }
 
   .layoutSelect {
-    line-height: 3rem;
-    width: 15rem;
-    height: 3rem;
-    margin-right: 0.8rem;
-    border-radius: var(--dv-radius-sm);
-    background: var(--dv-surface);
+    --select-accent: var(--dv-accent);
+    --select-bg: var(--dv-surface);
+    --select-height: 3rem;
+    --select-hover: var(--dv-border);
+    --select-list-bg: var(--dv-surface);
+    --select-list-color: var(--dv-color);
 
-    select {
-      padding: 0 3rem 0 1.2rem;
-    }
+    width: 15rem;
+    margin-right: 0.8rem;
   }
 }
 
