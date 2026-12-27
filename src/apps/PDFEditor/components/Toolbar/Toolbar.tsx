@@ -19,6 +19,7 @@ import { faUnderline } from '@fortawesome/free-solid-svg-icons/faUnderline';
 import { type FunctionComponent } from 'preact';
 import { useState } from 'preact/hooks';
 
+import { createMenu, MENU_WIDTH } from '@/platform/components/Menu/createMenu';
 import { useMenu } from '@/platform/components/Menu/useMenu';
 
 import { TOOL_KEYS } from '../../hooks/useShortcuts';
@@ -27,7 +28,6 @@ import { insertPickedPicture } from '../../store/objectActions';
 import { type Tool, usePDFApp, usePDFState } from '../../store/PDFApp';
 import { moveInHistory, selectTool } from '../../store/toolActions';
 import { getRedactions } from '../../utils/getRedactions';
-import { createMenu, MENU_WIDTH } from '../Menu/createMenu';
 import { ToolButton } from '../ToolButton';
 import { AboutDialog } from './components/AboutDialog';
 import { PageField } from './components/PageField';

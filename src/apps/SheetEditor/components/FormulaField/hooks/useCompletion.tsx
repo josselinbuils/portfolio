@@ -1,12 +1,12 @@
 import cn from 'classnames';
 import { type JSX, type RefObject } from 'preact';
 
+import menuClasses from '@/platform/components/Menu/lightMenu.module.css';
 import { useMenu } from '@/platform/components/Menu/useMenu';
 
 import { setEditing } from '../../../store/editingActions';
 import { useSheetStore } from '../../../store/useSheetStore';
 import { getTypedName } from '../../../store/utils/formulaText';
-import menuClasses from '../../SheetMenu/SheetMenu.module.css';
 import classes from '../FormulaField.module.css';
 import { getCompletions } from '../helpers/getCompletions';
 

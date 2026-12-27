@@ -8,6 +8,7 @@ import { useElementSize } from '@/platform/hooks/useElementSize';
 import { useEventListener } from '@/platform/hooks/useEventListener';
 import { useFileDrop } from '@/platform/hooks/useFileDrop';
 import { windowManager } from '@/platform/services/windowManager/windowManager';
+import { getDroppedHandle } from '@/platform/utils/getDroppedHandle';
 import { isTyping } from '@/platform/utils/isTyping';
 
 import { ConfirmDialog } from './components/ConfirmDialog/ConfirmDialog';
@@ -30,7 +31,6 @@ import { createPDFApp, type PanelTab, PDFAppContext } from './store/PDFApp';
 import { getSelectedLines } from './store/selectionActions';
 import { hasChanges } from './utils/hasChanges';
 import { getSelectedString } from './utils/nativeSelection';
-import { getDroppedHandle } from './utils/pickFile';
 import { getLinesText } from './utils/textPlaces';
 
 /** In pixels, below which the panel would cover too much of the pages. */

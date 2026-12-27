@@ -6,6 +6,7 @@ import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 
+import { createMenu, separate } from '@/platform/components/Menu/createMenu';
 import {
   type MenuItemDescriptor,
   useMenu,
@@ -26,7 +27,6 @@ import { setGesture } from '../../../../store/toolActions';
 import { goToPage } from '../../../../store/viewActions';
 import { type PageId } from '../../../../types/Page';
 import { createStack, findItem } from '../../../../utils/stack';
-import { createMenu, separate } from '../../../Menu/createMenu';
 import { ToolButton } from '../../../ToolButton';
 import { type SidePanelProps } from '../../SidePanel';
 import classes from './PageList.module.css';

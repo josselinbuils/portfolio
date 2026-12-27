@@ -3,6 +3,7 @@ import { type FunctionComponent } from 'preact';
 import { useState } from 'preact/hooks';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
+import { createMenu, separate } from '@/platform/components/Menu/createMenu';
 import { useMenu } from '@/platform/components/Menu/useMenu';
 
 import { exportCsv } from '../../store/documentActions';
@@ -18,7 +19,6 @@ import {
 } from '../../store/sheetActions';
 import { useSheetStore } from '../../store/useSheetStore';
 import { getTypingCaret } from '../../utils/getTypingCaret';
-import { createMenu, separate } from '../SheetMenu/createMenu';
 import { SheetTab } from './components/SheetTab';
 import classes from './SheetTabs.module.css';
 

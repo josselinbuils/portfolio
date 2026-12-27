@@ -9,6 +9,7 @@ import { useFileDrop } from '@/platform/hooks/useFileDrop';
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
 import { windowManager } from '@/platform/services/windowManager/windowManager';
 import { getAppPath } from '@/platform/utils/getAppPath';
+import { getDroppedHandle } from '@/platform/utils/getDroppedHandle';
 import { getPathTarget } from '@/platform/utils/getPathTarget';
 import { isTyping } from '@/platform/utils/isTyping';
 
@@ -19,7 +20,6 @@ import { SheetTabs } from './components/SheetTabs/SheetTabs';
 import { StatusBar } from './components/StatusBar/StatusBar';
 import { Toolbar } from './components/Toolbar/Toolbar';
 import { focusNextArea } from './helpers/focusNextArea';
-import { getDroppedHandle } from './helpers/getDroppedHandle';
 import { useFileOpener } from './hooks/useFileOpener';
 import classes from './SheetEditor.module.css';
 import { SheetEditorDescriptor } from './SheetEditorDescriptor';

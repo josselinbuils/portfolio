@@ -1,13 +1,9 @@
-import {
-  type MenuDescriptor,
-  type MenuItemDescriptor,
-} from '@/platform/components/Menu/useMenu';
-
-import classes from './Menu.module.css';
+import classes from './lightMenu.module.css';
+import { type MenuDescriptor, type MenuItemDescriptor } from './useMenu';
 
 const ITEM_HEIGHT = 28;
 const MARGIN = 48;
-export const MENU_WIDTH = 210;
+export const MENU_WIDTH = 236;
 
 /** Kept inside the page. */
 export function createMenu(

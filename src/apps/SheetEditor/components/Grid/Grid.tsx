@@ -7,9 +7,11 @@ import {
   useRef,
 } from 'preact/hooks';
 
+import { createMenu } from '@/platform/components/Menu/createMenu';
 import { useMenu } from '@/platform/components/Menu/useMenu';
 
 import { COLUMNS_MAX, getAddress, ROWS_MAX } from '../../formulas/addresses';
+import { getCellMenuItems } from '../../helpers/getCellMenuItems';
 import { fillDownToNeighbours } from '../../store/cellActions';
 import { copySelection, paste } from '../../store/clipboardActions';
 import { getActiveSheet, getSelection } from '../../store/documentActions';
@@ -30,8 +32,6 @@ import {
 } from '../../store/utils/text';
 import { type Position } from '../../types/Workbook';
 import { FormulaField } from '../FormulaField/FormulaField';
-import { createMenu } from '../SheetMenu/createMenu';
-import { getCellMenuItems } from '../SheetMenu/getCellMenuItems';
 import { CellNote } from './components/CellNote';
 import classes from './Grid.module.css';
 import { type Drag, drawGrid } from './helpers/drawGrid';

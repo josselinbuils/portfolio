@@ -1,14 +1,14 @@
+import { separate } from '@/platform/components/Menu/createMenu';
 import { type MenuItemDescriptor } from '@/platform/components/Menu/useMenu';
 
-import { clearSelection, sortSelection } from '../../store/cellActions';
-import { pasteFromMenu, writeSelection } from '../../store/clipboardActions';
+import { clearSelection, sortSelection } from '../store/cellActions';
+import { pasteFromMenu, writeSelection } from '../store/clipboardActions';
 import {
   changeLines,
   fitLines,
   type LineAxis,
   setLinesHidden,
-} from '../../store/sheetActions';
-import { separate } from './createMenu';
+} from '../store/sheetActions';
 
 /** What can be done with the selected cells, columns or rows. */
 export function getCellMenuItems(

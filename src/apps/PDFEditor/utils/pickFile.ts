@@ -11,26 +11,10 @@ type FilePickers = {
 
 type FileType = { accept: Record<string, string[]>; description: string };
 
-type ItemWithHandle = DataTransferItem & {
-  getAsFileSystemHandle?: () => Promise<FileSystemHandle | null>;
-};
-
 const PDF_TYPE: FileType = {
   accept: { 'application/pdf': ['.pdf'] },
   description: 'PDF files',
 };
-
-/** To save in the file dropped, where the browser can do it. */
-export async function getDroppedHandle({
-  dataTransfer,
-}: DragEvent): Promise<FileSystemFileHandle | undefined> {
-  const item: ItemWithHandle | undefined = [
-    ...(dataTransfer?.items ?? []),
-  ].find(({ kind }) => kind === 'file');
-  const handle = await item?.getAsFileSystemHandle?.();
-
-  return handle?.kind === 'file' ? (handle as FileSystemFileHandle) : undefined;
-}
 
 /** Nothing if the visitor chooses none. */
 export async function pickFile(accept: string): Promise<File | undefined> {

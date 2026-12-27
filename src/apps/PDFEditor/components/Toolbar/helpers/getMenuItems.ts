@@ -1,3 +1,4 @@
+import { separate } from '@/platform/components/Menu/createMenu';
 import { type MenuItemDescriptor } from '@/platform/components/Menu/useMenu';
 
 import {
@@ -9,7 +10,6 @@ import {
 } from '../../../store/fileActions';
 import { type PDFApp } from '../../../store/PDFApp';
 import { zoom } from '../../../store/viewActions';
-import { separate } from '../../Menu/createMenu';
 
 /** The commands that are not often used. */
 export function getMenuItems(

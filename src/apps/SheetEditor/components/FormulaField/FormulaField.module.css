@@ -53,9 +53,9 @@
 }
 
 .menu {
-  --sheet-menu-height: 22rem;
+  --menu-height: 22rem;
   /* Wide enough for the help of the functions */
-  --sheet-menu-width: min(42rem, calc(100vw - 1.6rem));
+  --menu-width: min(42rem, calc(100vw - 1.6rem));
 
   strong {
     font-weight: 600;

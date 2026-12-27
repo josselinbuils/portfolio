@@ -19,9 +19,11 @@ import { faStrikethrough } from '@fortawesome/free-solid-svg-icons/faStrikethrou
 import { faUnderline } from '@fortawesome/free-solid-svg-icons/faUnderline';
 import { type FunctionComponent } from 'preact';
 
+import { createMenu } from '@/platform/components/Menu/createMenu';
 import { useMenu } from '@/platform/components/Menu/useMenu';
 import { isTyping } from '@/platform/utils/isTyping';
 
+import { getCellMenuItems } from '../../helpers/getCellMenuItems';
 import {
   changeDecimals,
   getActiveStyle,
@@ -44,8 +46,6 @@ import { toggleFrozen } from '../../store/sheetActions';
 import { useSheetStore } from '../../store/useSheetStore';
 import { intersects } from '../../store/utils/ranges';
 import { type CellStyle } from '../../types/CellStyle';
-import { createMenu } from '../SheetMenu/createMenu';
-import { getCellMenuItems } from '../SheetMenu/getCellMenuItems';
 import { BorderButton } from './components/BorderButton';
 import { ColorButton } from './components/ColorButton';
 import { LinkButton } from './components/LinkButton';
