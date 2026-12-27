@@ -7,6 +7,7 @@ import {
   addProjections,
   addShape,
   cancelDraft,
+  cleanUp,
   confirmDraft,
   editFeature,
   importDocument,
@@ -31,7 +32,15 @@ const rebuild = vi.hoisted(() =>
   vi.fn<() => Promise<Partial<Model>>>(() => Promise.resolve({ bodies: [] })),
 );
 
-vi.mock('../kernel/kernelClient', () => ({ kernelClient: { rebuild } }));
+const cleanUpFeatures = vi.hoisted(() =>
+  vi.fn<(features: Feature[]) => Promise<Feature[]>>(),
+);
+const stopKernel = vi.hoisted(() => vi.fn<() => void>());
+
+vi.mock('../kernel/kernelClient', () => ({
+  kernelClient: { cleanUp: cleanUpFeatures, rebuild },
+  stopKernel,
+}));
 
 describe('actions', () => {
   function drawSketch(): void {
@@ -47,6 +56,47 @@ describe('actions', () => {
         feature.type === 'sketch' ? feature.shapes : undefined,
       );
   }
+
+  it('replaces the timeline by a shorter one, which can be undone', async () => {
+    drawSketch();
+    confirmDraft();
+    startSketch('XZ');
+    addShape({ diameter: 5, type: 'circle', x: 0, y: 0 }, []);
+    confirmDraft();
+    await vi.waitUntil(() => !useCADStore.getState().isBusy);
+    cleanUpFeatures.mockImplementationOnce((features) =>
+      Promise.resolve(features.slice(1)),
+    );
+    await cleanUp();
+
+    expect(getSketches()).toHaveLength(1);
+    expect(useCADStore.getState().notice).toContain('From 2 to 1 steps');
+
+    undoLast();
+    expect(getSketches()).toHaveLength(2);
+    expect(useCADStore.getState().notice).toBeUndefined();
+  });
+
+  it('stops the clean-up when the document changes', async () => {
+    drawSketch();
+    confirmDraft();
+    await vi.waitUntil(() => !useCADStore.getState().isBusy);
+    const { promise, reject } = Promise.withResolvers<Feature[]>();
+    cleanUpFeatures.mockReturnValueOnce(promise);
+    stopKernel.mockImplementationOnce(() => reject(new Error('Stopped')));
+    const cleaning = cleanUp();
+
+    expect(useCADStore.getState().isCleaningUp).toBe(true);
+    renameItem(useCADStore.getState().history.present[0].id, 'Renamed');
+    await cleaning;
+
+    expect(stopKernel).toHaveBeenCalledOnce();
+    expect(useCADStore.getState()).toMatchObject({
+      isCleaningUp: false,
+      message: undefined,
+    });
+    expect(useCADStore.getState().history.present[0].name).toBe('Renamed');
+  });
 
   it('opens a project file, and tells when it is not one', async () => {
     const project = serialiseDocument({

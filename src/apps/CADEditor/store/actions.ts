@@ -96,6 +96,7 @@ const IDLE = {
   isSectionOpen: false,
   measurement: undefined,
   message: undefined,
+  notice: undefined,
   paintedBodyId: undefined,
 };
 
@@ -107,6 +108,8 @@ let isRebuildNeeded = false;
 useCADStore.subscribe((state, previousState) => {
   if (
     state.draft !== previousState.draft ||
+    // Even a new name would be lost
+    (state.isCleaningUp && state.history !== previousState.history) ||
     !haveSameShapes(state.history.present, previousState.history.present)
   ) {
     void rebuild();
@@ -115,6 +118,9 @@ useCADStore.subscribe((state, previousState) => {
     state.history !== previousState.history ||
     state.toggledIds !== previousState.toggledIds;
 
+  if (state.notice && hasDocumentChanged && previousState.notice) {
+    setState({ notice: undefined });
+  }
   if (
     hasDocumentChanged ||
     getEditedSketch(state) !== getEditedSketch(previousState)
@@ -265,6 +271,49 @@ export function cancelDraft(): void {
   });
 }
 
+/**
+ * Merges the features that do the same thing and removes the ones that change
+ * nothing. Any change of the document in the meantime stops it.
+ */
+export async function cleanUp(): Promise<void> {
+  const { history, isBusy } = getState();
+  const features = history.present;
+
+  if (isBusy) {
+    return;
+  }
+  setState({
+    isBusy: true,
+    isCleaningUp: true,
+    message: undefined,
+    notice: undefined,
+  });
+
+  try {
+    const cleanedFeatures = await kernelClient.cleanUp(features);
+    const stepCount = cleanedFeatures.length;
+    setState({ isBusy: false, isCleaningUp: false });
+
+    if (stepCount < features.length) {
+      setState({
+        history: commit(history, cleanedFeatures),
+        notice: `From ${features.length} to ${stepCount} steps, with the same bodies.`,
+        selectedFeatureId: undefined,
+        selection: [],
+      });
+    } else {
+      setState({ notice: 'There is nothing to clean up.' });
+    }
+  } catch (error) {
+    // Unless the document has changed, which already starts it again
+    if (getState().isCleaningUp) {
+      setState({ isCleaningUp: false });
+      showError(error);
+      void rebuild();
+    }
+  }
+}
+
 export function confirmDraft(): void {
   const { draft, history } = getState();
   const feature = getFinishedDraft();
@@ -343,6 +392,7 @@ export function escape(): void {
   const {
     draft,
     editedSize,
+    isCleaningUp,
     isPickingPlane,
     isSectionOpen,
     measurement,
@@ -352,7 +402,9 @@ export function escape(): void {
     sketchTool,
   } = getState();
 
-  if (editedSize) {
+  if (isCleaningUp) {
+    void rebuild();
+  } else if (editedSize) {
     setState({ editedSize: undefined });
   } else if (draft?.present.type === 'sketch') {
     if (selectedConstraintIndex !== undefined || selectedEntities.length > 0) {
@@ -378,6 +430,7 @@ export function escape(): void {
   } else {
     setState({
       message: undefined,
+      notice: undefined,
       selectedFeatureId: undefined,
       selection: [],
     });
@@ -499,6 +552,10 @@ export async function rebuild(): Promise<void> {
 
   if (isRebuilding) {
     return;
+  }
+  if (getState().isCleaningUp) {
+    setState({ isCleaningUp: false });
+    stopKernel();
   }
   isRebuilding = true;
   setState({ isBusy: true });

@@ -42,15 +42,20 @@ type CADState = {
   editedSize?: { index: number; size: SketchSize };
   history: History<Feature[]>;
   isBusy: boolean;
+  /** While the kernel looks for a shorter timeline. */
+  isCleaningUp: boolean;
   isPickingPlane: boolean;
   isSectionOpen: boolean;
   isSelectingBodies: boolean;
   isWireframe: boolean;
   /** Items being measured, only while the tool is open. */
   measurement?: { items: MeasuredItem[]; result?: Measure };
+  /** What went wrong. */
   message?: string;
   /** Undefined until the kernel is loaded. */
   model?: Model;
+  /** What was done, until the document changes. */
+  notice?: string;
   /** Body whose look is being changed. */
   paintedBodyId?: string;
   /** Hides a part of the bodies, which are not changed. */
@@ -73,6 +78,7 @@ export const useCADStore = create<CADState>(() => ({
   draft: savedDocument.draft && createHistory(savedDocument.draft),
   history: createHistory(savedDocument.features),
   isBusy: false,
+  isCleaningUp: false,
   isPickingPlane: false,
   isSectionOpen: false,
   isSelectingBodies: false,

@@ -8,6 +8,7 @@ let nextId = 0;
 let worker: Worker | undefined;
 
 export const kernelClient: Kernel = {
+  cleanUp: async (...args) => exec('cleanUp', args),
   exportFile: async (...args) => exec('exportFile', args),
   findRounding: async (...args) => exec('findRounding', args),
   measure: async (...args) => exec('measure', args),

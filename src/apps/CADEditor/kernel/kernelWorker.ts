@@ -18,6 +18,8 @@ import {
   type KernelState,
 } from './helpers/applyFeature';
 import { getSeat } from './helpers/assemble';
+import { cleanUpTimeline } from './helpers/cleanUp/cleanUpTimeline';
+import { deleteUnusedShapes } from './helpers/deleteUnusedShapes';
 import { exportBodies, type ExportedBody } from './helpers/exportBodies';
 import { FeatureError } from './helpers/FeatureError';
 import { findRounding } from './helpers/findRounding';
@@ -36,6 +38,14 @@ const HINTS: Partial<Record<FeatureType, string>> = {
 let steps: TimelineStep<KernelState>[] = [];
 
 const kernel = {
+  /** Gives a shorter timeline with the same bodies, or the same one. */
+  async cleanUp(features: Feature[]): Promise<Feature[]> {
+    await updateSteps(features);
+    steps = await cleanUpTimeline(steps);
+
+    return steps.map(({ feature }) => feature);
+  },
+
   async exportFile(
     format: FileFormat,
     bodies: (ExportedBody & { id: string })[],
@@ -66,15 +76,7 @@ const kernel = {
 
   /** Also gives what the feature being created or edited needs to be shown. */
   async rebuild(features: Feature[], draftId?: string): Promise<Model> {
-    const previousSteps = steps;
-    steps = await rebuildTimeline(
-      features,
-      previousSteps,
-      INITIAL_STATE,
-      applyFeature,
-      getErrorMessage,
-    );
-    deleteUnusedShapes(previousSteps);
+    await updateSteps(features);
 
     const { bodies, importedLabels, sketches } = getState(steps);
     const draft = features.find(({ id }) => id === draftId);
@@ -171,21 +173,6 @@ self.addEventListener(
   },
 );
 
-/** The kernel's memory is not garbage collected. */
-function deleteUnusedShapes(previousSteps: TimelineStep<KernelState>[]): void {
-  const getShapes = (items: TimelineStep<KernelState>[]) =>
-    new Set<Shape3D>(
-      items.flatMap(({ state: { bodies, tools } }) => [
-        ...bodies.values(),
-        ...[...tools.values()].flatMap(({ solids }) => solids),
-      ]),
-    );
-
-  getShapes(previousSteps)
-    .difference(getShapes(steps))
-    .forEach((shape) => shape.delete());
-}
-
 /** Axis the arrow of the feature being edited is dragged along. */
 function getAxis(state: KernelState, feature: Feature): Plane | undefined {
   if (feature.type === 'assemble') {
@@ -237,4 +224,16 @@ function getState(items: TimelineStep<KernelState>[]): KernelState {
 
 function meshBodies(bodies: ReadonlyMap<string, AnyShape>): Body[] {
   return [...bodies].map(([id, shape]) => ({ ...meshShape(shape), id }));
+}
+
+async function updateSteps(features: Feature[]): Promise<void> {
+  const previousSteps = steps;
+  steps = await rebuildTimeline(
+    features,
+    previousSteps,
+    INITIAL_STATE,
+    applyFeature,
+    getErrorMessage,
+  );
+  deleteUnusedShapes(previousSteps, steps);
 }

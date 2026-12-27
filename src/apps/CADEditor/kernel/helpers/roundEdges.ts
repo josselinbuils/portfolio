@@ -36,6 +36,28 @@ type Origin = { roundings: Rounding[]; sharpBody: Shape3D };
 
 const ORIGINS = new WeakMap<Shape3D, Origin>();
 
+/** Finds the edge that another one was a part of, before a fillet cut its ends. */
+export function findLongerEdge(
+  { edges }: Shape3D,
+  part: Edge,
+  growth: number,
+): Edge | undefined {
+  const vertices = POSITIONS.map((position) =>
+    makeVertex(part.pointAt(position)),
+  );
+  const result = edges.find(
+    (edge) =>
+      edge.length > part.length - TOLERANCE &&
+      edge.length < part.length + growth &&
+      vertices.every(
+        (vertex) => measureDistanceBetween(vertex, edge) < TOLERANCE,
+      ),
+  );
+  vertices.forEach((vertex) => vertex.delete());
+
+  return result;
+}
+
 /**
  * Rounds edges of a body. The kernel fails on some of the fillets that meet
  * others or that go over the next faces, so other ways are tried then.
@@ -107,28 +129,6 @@ function findGap(body: Shape3D, { edges, size }: Rounding): number | undefined {
         ends.some((end) => Math.hypot(...subtract(end, point)) < 2 * size),
       ),
   )?.length;
-}
-
-/** Finds the edge that another one was a part of, before a fillet cut its ends. */
-function findLongerEdge(
-  { edges }: Shape3D,
-  part: Edge,
-  growth: number,
-): Edge | undefined {
-  const vertices = POSITIONS.map((position) =>
-    makeVertex(part.pointAt(position)),
-  );
-  const result = edges.find(
-    (edge) =>
-      edge.length > part.length - TOLERANCE &&
-      edge.length < part.length + growth &&
-      vertices.every(
-        (vertex) => measureDistanceBetween(vertex, edge) < TOLERANCE,
-      ),
-  );
-  vertices.forEach((vertex) => vertex.delete());
-
-  return result;
 }
 
 /**
