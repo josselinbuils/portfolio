@@ -25,6 +25,7 @@ import {
   toggleConstruction,
   togglePainting,
   togglePickingColor,
+  toggleVisibility,
   trimEdge,
   undoLast,
   updateDraft,
@@ -331,6 +332,66 @@ describe('actions', () => {
       });
       escape();
       expect(getState().paintedBodyId).toBeUndefined();
+    });
+
+    it('moves and assembles an imported file as a whole', () => {
+      const other: Feature = { ...file, id: 'other' };
+      const bodies = ['file', 'file/2', 'other', 'other/2'].map((id) => ({
+        edges: [],
+        faces: [
+          {
+            center: [0, 0, 0],
+            count: 0,
+            edges: [],
+            hashCode: 0,
+            normal: [0, 0, 1],
+            start: 0,
+          },
+        ],
+        id,
+      })) as unknown as Body[];
+      const getDraft = () => useCADStore.getState().draft?.present;
+      const click = (bodyId: string) =>
+        selectItem({ bodyId, index: 0, kind: 'face' }, false);
+
+      openDocument([file, other]);
+      useCADStore.setState({
+        model: { bodies, pickableBodies: bodies } as Model,
+        selectedFeatureId: 'file',
+      });
+      startFeature('move');
+      expect(getDraft()).toMatchObject({ bodyId: 'file', isWhole: true });
+      cancelDraft();
+
+      startFeature('assemble');
+      click('file');
+      click('file/2');
+      expect(getDraft()).toMatchObject({ from: { bodyId: 'file/2' } });
+      expect(getDraft()).not.toHaveProperty('to');
+      click('other');
+      expect(getDraft()).toMatchObject({
+        from: { bodyId: 'file/2' },
+        to: { bodyId: 'other' },
+      });
+
+      // Its parts can still be assembled together
+      updateDraft({ ...getDraft()!, isWhole: false } as Feature);
+      click('file');
+      expect(getDraft()).toMatchObject({
+        from: { bodyId: 'file/2' },
+        to: { bodyId: 'file' },
+      });
+      cancelDraft();
+    });
+
+    it('hides several bodies together', () => {
+      const getHidden = () => useCADStore.getState().toggledIds;
+
+      openDocument([file], ['file']);
+      toggleVisibility(['file', 'file/2']);
+      expect(getHidden()).toEqual(['file', 'file/2']);
+      toggleVisibility(['file', 'file/2']);
+      expect(getHidden()).toEqual([]);
     });
 
     it('takes the names and the looks of an imported file once', async () => {

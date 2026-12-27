@@ -4,14 +4,18 @@ import { type FunctionComponent } from 'preact';
 import { editFeature, selectItem } from '../../store/actions';
 import { getShownBodies } from '../../store/getShownBodies';
 import { useCADStore } from '../../store/useCADStore';
+import { type Feature } from '../../types/Feature';
 import {
   applyDraft,
   getBodyLook,
   getBodyName,
+  getCreatorId,
+  haveSameImport,
   isVisible,
 } from '../../utils/features';
 import classes from './Browser.module.css';
-import { BrowserItem } from './components/BrowserItem';
+import { BrowserItem, type BrowserItemProps } from './components/BrowserItem';
+import { ImportItem } from './components/ImportItem';
 
 /** Lists the bodies and the sketches of the document. */
 export const Browser: FunctionComponent = () => {
@@ -36,6 +40,7 @@ export const Browser: FunctionComponent = () => {
     isSelected:
       paintedBodyId === id ||
       selection.some((item) => item.kind !== 'profile' && item.bodyId === id),
+    isVisible: isVisible(features, toggledIds, id),
     name: getBodyName(features, id),
     onClick: () => selectItem({ bodyId: id, kind: 'body' }, false),
     title: 'Select the body',
@@ -45,6 +50,7 @@ export const Browser: FunctionComponent = () => {
     id,
     isBody: false,
     isSelected: false,
+    isVisible: isVisible(features, toggledIds, id),
     name,
     onClick: () => editFeature(id),
     title: 'Edit the sketch',
@@ -67,16 +73,32 @@ export const Browser: FunctionComponent = () => {
             <span>{items.length}</span>
           </h2>
           <ul className={classes.list}>
-            {items.map((item) => (
-              <BrowserItem
-                isVisible={isVisible(features, toggledIds, item.id)}
-                key={item.id}
-                {...item}
-              />
-            ))}
+            {groupImports(items, features).map(([id, group]) =>
+              group.length > 1 ? (
+                <ImportItem
+                  items={group}
+                  key={id}
+                  name={features.find((feature) => feature.id === id)!.name}
+                />
+              ) : (
+                <BrowserItem key={id} {...group[0]} />
+              ),
+            )}
           </ul>
         </section>
       ))}
     </nav>
   );
 };
+
+/** Gives the bodies of a same file under the id of its import. */
+function groupImports(
+  items: BrowserItemProps[],
+  features: Feature[],
+): [string, BrowserItemProps[]][] {
+  return [
+    ...Map.groupBy(items, ({ id }) =>
+      haveSameImport(features, id, id) ? getCreatorId(id) : id,
+    ),
+  ];
+}

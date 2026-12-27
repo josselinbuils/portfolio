@@ -20,6 +20,18 @@
   scrollbar-width: thin;
 }
 
+/* As wide as the swatches */
+.chevron {
+  flex-shrink: 0;
+  width: 1rem;
+  color: var(--cad-text-muted);
+}
+
+.count {
+  margin-left: auto;
+  color: var(--cad-text-muted);
+}
+
 /* Leaves the view to what is being drawn or changed */
 .editing {
   @media (max-width: 599px), (max-height: 500px) {
@@ -87,6 +99,12 @@
   .item:not(:hover) .secondary:not(:focus-visible) {
     display: none;
   }
+}
+
+.parts {
+  margin: 0;
+  padding: 0 0 0 var(--spacing-12);
+  list-style: none;
 }
 
 .swatch {

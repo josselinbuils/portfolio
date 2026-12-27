@@ -460,7 +460,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
       return 'Drag the arrow to move the cut, or click a flat face';
     }
     if (feature?.type === 'move') {
-      return 'Drag an arrow to move the body, a ring to turn it';
+      return 'Drag an arrow to move it, a ring to turn it, or click another body';
     }
     if (profileSketch && getClosedShapes(profileSketch).length > 1) {
       return 'Click the parts of the sketch to use or leave out';

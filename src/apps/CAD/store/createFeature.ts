@@ -12,7 +12,7 @@ import {
 } from '../types/Feature';
 import { type Body } from '../types/Model';
 import { type Selection } from '../types/Selection';
-import { usesSketch } from '../utils/features';
+import { haveSameImport, usesSketch } from '../utils/features';
 import {
   createEdgeRefs,
   createFaceRef,
@@ -34,14 +34,18 @@ type Context = {
   selection: Selection[];
 };
 
-/** What is picked on the first body replaces what it is held by. */
+/** What is picked on what moves replaces what it is held by. */
 export function addSeat(
   feature: FeatureOf<'assemble'>,
   seat: SeatRef,
+  features: Feature[],
 ): FeatureOf<'assemble'> {
-  const { from = seat } = feature;
+  const { from = seat, isWhole } = feature;
+  const isMoved =
+    seat.bodyId === from.bodyId ||
+    (isWhole && haveSameImport(features, seat.bodyId, from.bodyId));
 
-  return { ...feature, [seat.bodyId === from.bodyId ? 'from' : 'to']: seat };
+  return { ...feature, [isMoved ? 'from' : 'to']: seat };
 }
 
 /** Prepares a feature from what is selected. Throws what the user has to do first. */
@@ -67,13 +71,17 @@ export function createFeature(
       requireBodies(bodies, 2);
       return bodyItems
         .flatMap((item) => createSeatRef(item, bodies) ?? [])
-        .reduce(addSeat, {
-          ...base,
-          angle: 0,
-          distance: 0,
-          isFlipped: false,
-          type,
-        });
+        .reduce<FeatureOf<'assemble'>>(
+          (feature, seat) => addSeat(feature, seat, features),
+          {
+            ...base,
+            angle: 0,
+            distance: 0,
+            isFlipped: false,
+            isWhole: true,
+            type,
+          },
+        );
 
     case 'chamfer':
     case 'fillet':
@@ -175,7 +183,12 @@ export function createFeature(
       return {
         ...base,
         ...POSITION,
-        bodyId,
+        // What was just imported, for instance
+        bodyId:
+          selectedBodyIds.at(0) ??
+          bodies.find(({ id }) => id === selectedFeatureId)?.id ??
+          bodyId,
+        isWhole: true,
         rotationX: 0,
         rotationY: 0,
         rotationZ: 0,

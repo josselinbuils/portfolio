@@ -780,7 +780,7 @@ export function selectItem(
     const seat = createSeatRef(item, model?.pickableBodies ?? []);
 
     if (seat) {
-      updateDraft(addSeat(feature, seat));
+      updateDraft(addSeat(feature, seat, history.present));
     }
     return;
   }
@@ -1091,14 +1091,16 @@ export function toggleSuppressed(featureId: string): void {
   });
 }
 
-export function toggleVisibility(id: string): void {
+/** Several bodies are hidden together, and shown once none of them is. */
+export function toggleVisibility(ids: string[]): void {
   const { toggledIds } = getState();
+  const otherIds = toggledIds.filter((id) => !ids.includes(id));
 
   setState({
     selection: [],
-    toggledIds: toggledIds.includes(id)
-      ? toggledIds.filter((toggledId) => toggledId !== id)
-      : [...toggledIds, id],
+    toggledIds: ids.every((id) => toggledIds.includes(id))
+      ? otherIds
+      : [...otherIds, ...ids],
   });
 }
 

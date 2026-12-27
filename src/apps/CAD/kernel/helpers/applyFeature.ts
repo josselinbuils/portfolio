@@ -48,9 +48,12 @@ import { deleteFaces } from './deleteFaces';
 import { drawOutlines } from './drawOutlines';
 import { FeatureError } from './FeatureError';
 import { getExactEdge } from './getExactEdge';
+import { getMovedIds } from './getMovedIds';
+import { getPivot } from './getPivot';
 import { type ImportedSolid } from './ImportedSolid';
 import { importFile } from './importFile';
 import { meshShape } from './meshShape';
+import { moveMesh } from './moveMesh';
 import { roundEdges } from './roundEdges';
 import { addRoundings, findEdges, getEdges, type Rounding } from './roundings';
 import { runBoolean } from './runBoolean';
@@ -102,9 +105,9 @@ export async function applyFeature(
       const { from, to } = feature;
 
       return from && to
-        ? moveBody(
+        ? moveBodies(
             state,
-            from.bodyId,
+            getMovedIds(state, feature),
             assemble(state.bodies, feature, from, to),
           )
         : state;
@@ -248,9 +251,10 @@ export async function applyFeature(
     }
 
     case 'move': {
-      const { center } = getBody(state, feature.bodyId).boundingBox;
+      const bodyIds = getMovedIds(state, feature);
+      const { center } = getPivot(bodyIds.map((id) => getBody(state, id)));
 
-      return moveBody(state, feature.bodyId, (shape) =>
+      return moveBodies(state, bodyIds, (shape) =>
         shape
           .clone()
           .rotate(feature.rotationX, center, [1, 0, 0])
@@ -737,28 +741,43 @@ function joinSolids(solids: Shape3D[]): Shape3D {
   return solids.reduce((result, solid) => runBoolean(result, solid, 'join'));
 }
 
-/** Moves a body, with what can still be repeated on it. */
-function moveBody(state: KernelState, bodyId: string, move: Move): KernelState {
+/** Moves some bodies, with what can still be repeated on them. */
+function moveBodies(
+  state: KernelState,
+  bodyIds: string[],
+  move: Move,
+): KernelState {
+  const isMoved = (bodyId: string) => bodyIds.includes(bodyId);
   const moveTool = (tool: Tool): Tool => ({
     ...tool,
     isScattered:
       tool.isScattered ||
-      (tool.otherTargetIds &&
-        [tool.targetId, ...tool.otherTargetIds].includes(bodyId)),
+      tool.otherTargetIds?.some(
+        (bodyId) => isMoved(bodyId) !== isMoved(tool.targetId),
+      ),
     roundings: tool.roundings.map((rounding) =>
-      rounding.bodyId === bodyId
+      isMoved(rounding.bodyId)
         ? { ...rounding, edges: rounding.edges.map((edge) => move(edge)) }
         : rounding,
     ),
     solids:
-      tool.operation !== 'new' && tool.targetId === bodyId
+      tool.operation !== 'new' && isMoved(tool.targetId)
         ? tool.solids.map((solid) => move(solid))
         : tool.solids,
   });
 
   return {
     ...state,
-    bodies: new Map(state.bodies).set(bodyId, move(getBody(state, bodyId))),
+    bodies: new Map([
+      ...state.bodies,
+      ...bodyIds.map((id) => {
+        const body = getBody(state, id);
+        const copy = move(body);
+        moveMesh(body, copy, move);
+
+        return [id, copy] as const;
+      }),
+    ]),
     tools: new Map([...state.tools].map(([id, tool]) => [id, moveTool(tool)])),
   };
 }

@@ -16,7 +16,7 @@ import {
   type RevolveAxis,
 } from '../../types/Feature';
 import { isOnFace } from '../../utils/extrusion';
-import { getBodyName } from '../../utils/features';
+import { getBodyName, haveSameImport } from '../../utils/features';
 import { CheckboxField } from '../CheckboxField';
 import fieldClasses from '../Field.module.css';
 import { Icon } from '../Icon';
@@ -166,10 +166,16 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
   const previousFeatures = index >= 0 ? features.slice(0, index) : features;
   const error = model?.errors[feature.id];
 
+  const bodies = model?.pickableBodies ?? model?.bodies ?? [];
+  const movedId =
+    (feature.type === 'assemble' && feature.from?.bodyId) ||
+    (feature.type === 'move' && feature.bodyId) ||
+    '';
+
   const getBodyOptions = (currentId: string) =>
     [
       ...new Set([
-        ...(model?.pickableBodies ?? model?.bodies ?? [])
+        ...bodies
           .map(({ id }) => id)
           .filter((id) =>
             previousFeatures.some((other) => id.startsWith(other.id)),
@@ -196,8 +202,27 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
     updateDraft(change);
   }
 
+  /** Whether other bodies come from the same file. */
+  function isImportPart(bodyId: string): boolean {
+    return bodies.some(
+      ({ id }) => id !== bodyId && haveSameImport(features, id, bodyId),
+    );
+  }
+
   function setValue(key: string, value: unknown): void {
     updateDraft({ ...feature, [key]: value } as Feature);
+  }
+
+  function setWhole(isWhole: boolean): void {
+    if (feature?.type === 'assemble') {
+      const { to } = feature;
+      const isOnItself =
+        isWhole && to && haveSameImport(features, to.bodyId, movedId);
+
+      updateDraft({ ...feature, isWhole, to: isOnItself ? undefined : to });
+    } else {
+      setValue('isWhole', isWhole);
+    }
   }
 
   return (
@@ -274,6 +299,14 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
           value={feature.bodyId}
         />
       )}
+      {(feature.type === 'assemble' || feature.type === 'move') &&
+        isImportPart(movedId) && (
+          <CheckboxField
+            label="Whole import"
+            onChange={setWhole}
+            value={feature.isWhole ?? false}
+          />
+        )}
       {feature.type === 'mirror' && (
         <PlaneField
           onChange={(plane) => updateDraft({ ...feature, plane })}

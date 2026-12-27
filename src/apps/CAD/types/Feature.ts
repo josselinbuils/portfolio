@@ -57,6 +57,7 @@ export type Feature = (
       ))
   | (Position & {
       bodyId: string;
+      isWhole?: boolean;
       rotationX: number;
       rotationY: number;
       rotationZ: number;
@@ -95,6 +96,8 @@ export type Feature = (
       /** Undefined as long as the user has not picked it, like the other one. */
       from?: SeatRef;
       isFlipped: boolean;
+      /** The other bodies of an imported file follow, as for a move. */
+      isWhole?: boolean;
       to?: SeatRef;
       type: 'assemble';
     }

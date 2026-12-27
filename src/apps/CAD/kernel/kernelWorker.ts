@@ -1,4 +1,4 @@
-import { type AnyShape, getOC, setOC, type Shape3D } from 'replicad';
+import { type AnyShape, getOC, setOC } from 'replicad';
 import initOpenCascade from 'replicad-opencascadejs';
 import wasmUrl from 'replicad-opencascadejs/wasm?url';
 
@@ -9,7 +9,7 @@ import {
   type Point3,
 } from '../types/Feature';
 import { type Measure, type MeasuredItem } from '../types/Measure';
-import { type Body, type Model, type Pivot, type Plane } from '../types/Model';
+import { type Body, type Model, type Plane } from '../types/Model';
 import {
   applyFeature,
   getPatternAxis,
@@ -23,6 +23,8 @@ import { deleteUnusedShapes } from './helpers/deleteUnusedShapes';
 import { exportBodies, type ExportedBody } from './helpers/exportBodies';
 import { FeatureError } from './helpers/FeatureError';
 import { findRounding } from './helpers/findRounding';
+import { getMovedIds } from './helpers/getMovedIds';
+import { getPivot } from './helpers/getPivot';
 import { measure } from './helpers/measure';
 import { meshShape } from './helpers/meshShape';
 import { rebuildTimeline, type TimelineStep } from './helpers/rebuildTimeline';
@@ -122,8 +124,12 @@ const kernel = {
           ? meshBodies(previousBodies)
           : undefined,
       pivot:
-        draft?.type === 'move'
-          ? getPivot(previousBodies.get(draft.bodyId))
+        draft?.type === 'move' && previousBodies.has(draft.bodyId)
+          ? getPivot(
+              getMovedIds(previousState, draft).map((id) =>
+                previousBodies.get(id)!,
+              ),
+            )
           : undefined,
       sketchPlanes: Object.fromEntries(
         [...sketches].map(([id, { plane }]) => [id, plane]),
@@ -209,13 +215,6 @@ function getErrorMessage(error: unknown, { type }: Feature): string {
       : error,
   );
   return HINTS[type] ?? 'The kernel could not compute this operation.';
-}
-
-function getPivot(body: Shape3D | undefined): Pivot | undefined {
-  if (body) {
-    const { center, depth, height, width } = body.boundingBox;
-    return { center, radius: Math.hypot(depth, height, width) / 2 };
-  }
 }
 
 function getState(items: TimelineStep<KernelState>[]): KernelState {

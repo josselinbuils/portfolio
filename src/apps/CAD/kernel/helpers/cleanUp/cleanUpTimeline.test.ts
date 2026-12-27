@@ -1,4 +1,4 @@
-import { measureVolume, setOC } from 'replicad';
+import { exportSTEP, makeBaseBox, measureVolume, setOC } from 'replicad';
 import initOpenCascade from 'replicad-opencascadejs';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -228,6 +228,50 @@ describe('cleanUpTimeline', () => {
     expect(
       await cleanUp([...plate, move('go', 10), move('further', 5)]),
     ).toMatchObject([{}, {}, { id: 'go', x: 15 }]);
+  });
+
+  it('merges the moves of an imported file, whatever body they were picked on', async () => {
+    const box = makeBaseBox(10, 10, 10);
+    const file = exportSTEP([
+      { shape: box },
+      { shape: box.clone().translateX(20) },
+    ]);
+    const data = Buffer.from(await file.arrayBuffer()).toString('base64');
+    const move = (id: string, bodyId: string, isWhole: boolean): Feature => ({
+      bodyId,
+      id,
+      isWhole,
+      name: id,
+      rotationX: 0,
+      rotationY: 0,
+      rotationZ: 0,
+      type: 'move',
+      x: 10,
+      y: 0,
+      z: 0,
+    });
+    const base: Feature = {
+      data: `data:;base64,${data}`,
+      format: 'step',
+      id: 'file',
+      name: 'Boxes.step',
+      type: 'import',
+    };
+
+    expect(
+      await cleanUp([
+        base,
+        move('go', 'file', true),
+        move('further', 'file/2', true),
+      ]),
+    ).toMatchObject([{}, { id: 'go', x: 20 }]);
+    expect(
+      await cleanUp([
+        base,
+        move('go', 'file', true),
+        move('part', 'file', false),
+      ]),
+    ).toHaveLength(3);
   });
 
   it('keeps the features that fail', async () => {

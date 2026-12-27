@@ -3,7 +3,7 @@ import {
   type FeatureOf,
   type SketchProfile,
 } from '../../../types/Feature';
-import { usesSketch } from '../../../utils/features';
+import { haveSameImport, usesSketch } from '../../../utils/features';
 import { getDefaultProfiles } from '../../../utils/sketchProfile';
 
 type Move = FeatureOf<'move'>;
@@ -117,7 +117,7 @@ function merge(
       : undefined;
   }
   if (first.type === 'move' && second.type === 'move') {
-    return mergeMoves(first, second);
+    return mergeMoves(features, first, second);
   }
   return isSweep(first) &&
     isSweep(second) &&
@@ -128,12 +128,23 @@ function merge(
 }
 
 /** Only the ones that do not turn the body. */
-function mergeMoves(first: Move, second: Move): Move | undefined {
+function mergeMoves(
+  features: Feature[],
+  first: Move,
+  second: Move,
+): Move | undefined {
+  const isSameObject =
+    (first.isWhole &&
+      second.isWhole &&
+      haveSameImport(features, first.bodyId, second.bodyId)) ||
+    (first.bodyId === second.bodyId &&
+      (first.isWhole ?? false) === (second.isWhole ?? false));
   const isTurning = [first, second].some(
     ({ rotationX, rotationY, rotationZ }) =>
       rotationX !== 0 || rotationY !== 0 || rotationZ !== 0,
   );
-  return first.bodyId === second.bodyId && !isTurning
+
+  return isSameObject && !isTurning
     ? {
         ...first,
         x: first.x + second.x,

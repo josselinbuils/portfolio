@@ -61,6 +61,23 @@ export function getChosenLook(features: Feature[], bodyId: string): BodyLook {
   return findCreator(features, bodyId)?.bodyLooks?.[bodyId] ?? {};
 }
 
+/** The bodies are named after the feature that creates them. */
+export function getCreatorId(bodyId: string): string {
+  return bodyId.split('/')[0];
+}
+
+/** Whether two bodies come from the same file. */
+export function haveSameImport(
+  features: Feature[],
+  bodyId: string,
+  otherId: string,
+): boolean {
+  return (
+    getCreatorId(bodyId) === getCreatorId(otherId) &&
+    findCreator(features, bodyId)?.type === 'import'
+  );
+}
+
 /** Whether two timelines give the same bodies, whatever they are called or look like. */
 export function haveSameShapes(
   features: Feature[],
@@ -168,7 +185,7 @@ export function withMaterial(look: BodyLook, material: MaterialId): BodyLook {
 }
 
 function findCreator(features: Feature[], bodyId: string): Feature | undefined {
-  const [featureId] = bodyId.split('/');
+  const featureId = getCreatorId(bodyId);
 
   return features.find(({ id }) => id === featureId);
 }

@@ -639,6 +639,159 @@ describe('applyFeature', () => {
     ]);
   });
 
+  describe('move and assemble an imported file', () => {
+    const move: FeatureOf<'move'> = {
+      bodyId: 'file/2',
+      id: 'move',
+      isWhole: true,
+      name: 'Move',
+      rotationX: 0,
+      rotationY: 0,
+      rotationZ: 0,
+      type: 'move',
+      x: 0,
+      y: 0,
+      z: 5,
+    };
+    let base: Feature[];
+
+    const getCenters = async (...features: Feature[]) => {
+      const steps = await rebuild([...base, ...features]);
+      expect(getErrors(steps)).toEqual([]);
+
+      return Object.fromEntries(
+        [...steps.at(-1)!.state.bodies].map(([id, { boundingBox }]) => [
+          id,
+          boundingBox.center.map((value) => Math.round(value) + 0),
+        ]),
+      );
+    };
+
+    beforeAll(async () => {
+      const box = makeBaseBox(10, 10, 10);
+      const file = exportSTEP([
+        { shape: box },
+        { shape: box.clone().translateX(20) },
+      ]);
+      base = [
+        {
+          depth: 10,
+          height: 10,
+          id: 'table',
+          name: 'Table',
+          operation: 'new',
+          targetId: '',
+          type: 'box',
+          width: 10,
+          x: 0,
+          y: 50,
+          z: 0,
+        },
+        {
+          data: await toDataUrl(file),
+          format: 'step',
+          id: 'file',
+          name: 'Boxes.step',
+          type: 'import',
+        },
+      ];
+    });
+
+    it('moves all its bodies, or a single one', async () => {
+      expect(await getCenters(move)).toEqual({
+        file: [0, 0, 10],
+        'file/2': [20, 0, 10],
+        table: [0, 50, 5],
+      });
+      expect(await getCenters({ ...move, isWhole: undefined })).toEqual({
+        file: [0, 0, 5],
+        'file/2': [20, 0, 10],
+        table: [0, 50, 5],
+      });
+      // Nothing else follows
+      expect(await getCenters({ ...move, bodyId: 'table' })).toEqual({
+        file: [0, 0, 5],
+        'file/2': [20, 0, 5],
+        table: [0, 50, 10],
+      });
+    });
+
+    it('turns all its bodies around their common center', async () => {
+      expect(await getCenters({ ...move, rotationZ: 90, z: 0 })).toEqual({
+        file: [10, -10, 5],
+        'file/2': [10, 10, 5],
+        table: [0, 50, 5],
+      });
+    });
+
+    it('assembles all its bodies by one of their faces', async () => {
+      const steps = await rebuild(base);
+      const bodies = [...steps.at(-1)!.state.bodies].map(([id, body]) => ({
+        ...meshShape(body),
+        id,
+      }));
+      const pick = (bodyId: string, side: number) => {
+        const { faces } = bodies.find(({ id }) => id === bodyId)!;
+        const index = faces.findIndex(({ normal }) => normal?.[2] === side);
+
+        return createSeatRef({ bodyId, index, kind: 'face' }, bodies);
+      };
+
+      expect(
+        await getCenters({
+          angle: 0,
+          distance: 0,
+          from: pick('file/2', -1),
+          id: 'assemble',
+          isFlipped: false,
+          isWhole: true,
+          name: 'Assemble',
+          to: pick('table', 1),
+          type: 'assemble',
+        }),
+      ).toEqual({
+        file: [-20, 50, 15],
+        'file/2': [0, 50, 15],
+        table: [0, 50, 5],
+      });
+    });
+
+    it('repeats what goes through its bodies, once they all moved', async () => {
+      const groove: FeatureOf<'box'> = {
+        depth: 2,
+        height: 2,
+        id: 'groove',
+        name: 'Groove',
+        operation: 'cut',
+        otherTargetIds: ['file/2'],
+        targetId: 'file',
+        type: 'box',
+        width: 40,
+        x: 10,
+        y: 0,
+        z: 8,
+      };
+      const row: FeatureOf<'pattern'> = {
+        angle: 360,
+        axis: 'Y',
+        count: 2,
+        id: 'row',
+        layout: 'row',
+        name: 'Row',
+        operation: 'new',
+        source: { id: 'groove', kind: 'feature' },
+        spacing: 3,
+        type: 'pattern',
+      };
+      const steps = await rebuild([...base, groove, move, row]);
+      const { bodies } = steps.at(-1)!.state;
+
+      expect(getErrors(steps)).toEqual([]);
+      expect(measureVolume(bodies.get('file')!)).toBeCloseTo(1000 - 80);
+      expect(measureVolume(bodies.get('file/2')!)).toBeCloseTo(1000 - 80);
+    });
+  });
+
   describe('mirror and pattern', () => {
     const createBox = (
       change: Partial<FeatureOf<'box'>> = {},

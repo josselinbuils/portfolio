@@ -130,7 +130,7 @@ export const BrowserItem: FunctionComponent<BrowserItemProps> = ({
           <button
             aria-label={`${isVisible ? 'Hide' : 'Show'} ${name}`}
             className={classes.action}
-            onClick={() => toggleVisibility(id)}
+            onClick={() => toggleVisibility([id])}
             title={isVisible ? 'Hide' : 'Show'}
             type="button"
           >

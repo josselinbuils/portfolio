@@ -13,7 +13,8 @@ import { meshFaces } from './meshFaces';
 
 const ANGULAR_TOLERANCE = 0.12;
 
-const meshes = new WeakMap<AnyShape, BodyMesh>();
+/** The ones that were already made. */
+export const meshes = new WeakMap<AnyShape, BodyMesh>();
 
 export function meshShape(shape: AnyShape): BodyMesh {
   const existingMesh = meshes.get(shape);
