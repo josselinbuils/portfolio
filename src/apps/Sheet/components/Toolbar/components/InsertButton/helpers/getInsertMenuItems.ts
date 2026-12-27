@@ -1,5 +1,12 @@
 import { type MenuItemDescriptor } from '@/platform/components/Menu/useMenu';
 
+import { useSheetStore } from '../../../../../store/useSheetStore';
+
 export function getInsertMenuItems(): MenuItemDescriptor[] {
-  return [];
+  return [
+    {
+      onClick: () => useSheetStore.setState({ panel: 'rules' }),
+      title: 'Conditional format',
+    },
+  ];
 }

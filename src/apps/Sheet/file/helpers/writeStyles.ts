@@ -14,6 +14,8 @@ import {
 } from './xml';
 
 export type StyleWriter = {
+  /** Index in the file of the style of a conditional format. */
+  addConditional: (style: Partial<CellStyle>) => number;
   /**
    * Index in the file of a style given to a cell that had another one, whose
    * details that the app does not know are kept.
@@ -65,7 +67,9 @@ const LISTS = [
   'borders',
   'cellStyleXfs',
   'cellXfs',
+  'dxfs',
 ];
+const LISTS_AND_OTHERS = LISTS.toSpliced(-1, 0, 'cellStyles');
 
 const EMPTY_ROOT = parseXml(EMPTY_STYLES);
 
@@ -81,7 +85,8 @@ export function createStyleWriter(
   const lists = Object.fromEntries(
     LISTS.map((name) => [name, createList(root, name)]),
   );
-  const { borders, cellXfs, fills, fonts, numFmts } = lists;
+  const { borders, cellXfs, dxfs, fills, fonts, numFmts } = lists;
+  let hasConditional = false;
   const indexes = new Map<string, number>();
   const formats = new Map([
     ...[...BUILT_IN_FORMATS].map(([id, code]) => [code, id] as const),
@@ -194,6 +199,17 @@ export function createStyleWriter(
   };
 
   return {
+    addConditional: (style) => {
+      hasConditional = true;
+
+      return dxfs.add(
+        writeConditional(
+          root,
+          style,
+          style.format === undefined ? undefined : getFormatId(style.format),
+        ),
+      );
+    },
     getIndex: (styleIndex, previousIndex) => {
       if (styleIndex < fileStyleCount) {
         return styleIndex;
@@ -206,7 +222,7 @@ export function createStyleWriter(
       return index;
     },
     getSource: () => {
-      return indexes.size > 0
+      return indexes.size > 0 || hasConditional
         ? editXml(
             root.source,
             Object.values(lists).flatMap(({ getEdits }) => getEdits()),
@@ -214,6 +230,10 @@ export function createStyleWriter(
         : undefined;
     },
   };
+}
+
+export function toFileColor(color: string): string {
+  return `FF${color.slice(1).toUpperCase()}`;
 }
 
 function createElement(
@@ -255,8 +275,12 @@ function createList(root: XmlNode, name: string): StyleList {
       }
       const content = [...items.map(getXml), ...newItems].join('');
       const previous = root.children
-        .filter((child) => LISTS.indexOf(child.name) < LISTS.indexOf(name))
-        .filter((child) => LISTS.includes(child.name))
+        .filter((child) => LISTS_AND_OTHERS.includes(child.name))
+        .filter(
+          (child) =>
+            LISTS_AND_OTHERS.indexOf(child.name) <
+            LISTS_AND_OTHERS.indexOf(name),
+        )
         .at(-1);
 
       return [
@@ -277,10 +301,6 @@ function createList(root: XmlNode, name: string): StyleList {
     },
     items,
   };
-}
-
-function toFileColor(color: string): string {
-  return `FF${color.slice(1).toUpperCase()}`;
 }
 
 function writeBorder(root: XmlNode, name: string, border?: Border): string {
@@ -305,7 +325,7 @@ function writeBorder(root: XmlNode, name: string, border?: Border): string {
 function writeBorders(
   root: XmlNode,
   previous: undefined | XmlNode,
-  style: CellStyle,
+  style: Partial<CellStyle>,
   hasChanged: (key: keyof CellStyle) => boolean,
 ): string {
   const sides = BORDER_SIDES.map(([name, strictName]) => {
@@ -325,6 +345,49 @@ function writeBorders(
     'border',
     Object.fromEntries(previous?.attributes ?? []),
     [...sides, ...others.map(getXml)].join(''),
+  );
+}
+
+/** Only what the style changes. The color of a plain fill is not where the cells have it. */
+function writeConditional(
+  root: XmlNode,
+  style: Partial<CellStyle>,
+  formatId: number | undefined,
+): string {
+  const { fill, format } = style;
+  const isSet = (key: keyof CellStyle): boolean => style[key] !== undefined;
+  const hasBorder = Object.values(SIDES).some(isSet);
+  const hasFont = (
+    ['color', 'isBold', 'isItalic', 'isStruck', 'isUnderlined'] as const
+  ).some(isSet);
+
+  return createElement(
+    root,
+    'dxf',
+    {},
+    [
+      hasFont ? writeFont(root, undefined, style, isSet) : '',
+      formatId === undefined
+        ? ''
+        : createElement(root, 'numFmt', {
+            formatCode: format,
+            numFmtId: formatId,
+          }),
+      fill
+        ? createElement(
+            root,
+            'fill',
+            {},
+            createElement(
+              root,
+              'patternFill',
+              {},
+              createElement(root, 'bgColor', { rgb: toFileColor(fill) }),
+            ),
+          )
+        : '',
+      hasBorder ? writeBorders(root, undefined, style, isSet) : '',
+    ].join(''),
   );
 }
 
@@ -348,7 +411,7 @@ function writeFill(root: XmlNode, fill: string | undefined): string {
 function writeFont(
   root: XmlNode,
   previous: undefined | XmlNode,
-  style: CellStyle,
+  style: Partial<CellStyle>,
   hasChanged: (key: keyof CellStyle) => boolean,
 ): string {
   const elements = new Map(

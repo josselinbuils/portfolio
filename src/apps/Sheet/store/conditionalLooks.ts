@@ -1,4 +1,5 @@
 import { COLUMNS_MAX } from '../formulas/addresses';
+import { getRuleFormula } from '../formulas/getRuleFormula';
 import { moveFormula } from '../formulas/moveFormula';
 import { type CellStyle } from '../types/CellStyle';
 import {
@@ -6,6 +7,7 @@ import {
   type ScalePoint,
 } from '../types/ConditionalFormat';
 import {
+  type CellValue,
   type Position,
   type Range,
   type Sheet,
@@ -31,7 +33,12 @@ const caches = new WeakMap<
   Workbook,
   Map<string, Map<number, ConditionalLook>>
 >();
+const ruleFormulas = new WeakMap<ConditionalFormat, string>();
 const sortedNumbers = new WeakMap<Workbook, Map<ConditionalFormat, number[]>>();
+const valueCounts = new WeakMap<
+  Workbook,
+  Map<ConditionalFormat, Map<string, number>>
+>();
 
 /** What the conditional formats of a sheet give to a cell. */
 export function getConditionalLook(
@@ -84,13 +91,42 @@ function applyFormat(
 ): ConditionalLook | undefined {
   const { ranges, rule } = format;
 
-  if (rule.type === 'formula') {
-    return doesApply(rule.formula, sheet, ranges[0], position)
+  if (rule.type === 'unknown') {
+    return undefined;
+  }
+  if (
+    rule.type === 'comparison' ||
+    rule.type === 'formula' ||
+    rule.type === 'text'
+  ) {
+    const formula = getOrCreate(
+      ruleFormulas,
+      format,
+      () => getRuleFormula(format) ?? '',
+    );
+
+    return doesApply(formula, sheet, ranges[0], position)
       ? { style: rule.style }
       : undefined;
   }
   const value = getValue(sheet.id, position);
 
+  if (rule.type === 'duplicates') {
+    const counts = getOrCreate(
+      getOrCreate(
+        valueCounts,
+        workbook,
+        () => new Map<ConditionalFormat, Map<string, number>>(),
+      ),
+      format,
+      () => countValues(sheet, ranges),
+    );
+    const count = counts.get(getValueKey(value) ?? '') ?? 0;
+
+    return count > 0 && (count === 1) === rule.isUnique
+      ? { style: rule.style }
+      : undefined;
+  }
   if (typeof value !== 'number') {
     return undefined;
   }
@@ -135,7 +171,34 @@ function applyFormat(
 
       return { hidesValue, icon: { index, name } };
     }
+    case 'rank': {
+      const { count, isBottom, isPercent, style } = rule;
+      const place = isPercent
+        ? Math.max(Math.floor((numbers.length * count) / 100), 1)
+        : Math.min(count, numbers.length);
+      const isMet = isBottom
+        ? value <= numbers[place - 1]
+        : value >= numbers[numbers.length - place];
+
+      return isMet ? { style } : undefined;
+    }
   }
+}
+
+function countValues(
+  sheet: Sheet,
+  ranges: readonly Range[],
+): Map<string, number> {
+  const counts = new Map<string, number>();
+
+  forEachValue(sheet, ranges, (value) => {
+    const key = getValueKey(value);
+
+    if (key !== undefined) {
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+  });
+  return counts;
 }
 
 function doesApply(
@@ -154,6 +217,18 @@ function doesApply(
   );
 
   return value === true || (typeof value === 'number' && value !== 0);
+}
+
+function forEachValue(
+  sheet: Sheet,
+  ranges: readonly Range[],
+  callback: (value: CellValue | undefined) => void,
+): void {
+  for (const range of ranges) {
+    forEachCell(sheet, range, (_cell, position) =>
+      callback(getValue(sheet.id, position)),
+    );
+  }
 }
 
 function getOrCreate<K, V>(
@@ -230,14 +305,17 @@ function getScaleColor(
 function getSortedNumbers(sheet: Sheet, ranges: readonly Range[]): number[] {
   const numbers: number[] = [];
 
-  for (const range of ranges) {
-    forEachCell(sheet, range, (_cell, position) => {
-      const value = getValue(sheet.id, position);
-
-      if (typeof value === 'number') {
-        numbers.push(value);
-      }
-    });
-  }
+  forEachValue(sheet, ranges, (value) => {
+    if (typeof value === 'number') {
+      numbers.push(value);
+    }
+  });
   return numbers.sort((first, second) => first - second);
+}
+
+/** Same for the texts that only differ by their case, nothing for a blank or an error. */
+function getValueKey(value: CellValue | undefined): string | undefined {
+  return value === undefined || value === '' || typeof value === 'object'
+    ? undefined
+    : String(value).toLowerCase();
 }

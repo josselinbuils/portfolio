@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { type ConditionalRule } from '../types/ConditionalFormat';
 import { type FilterOperator } from '../types/Filter';
+import { getRangesText } from './utils/rangesText';
 
 describe('cellActions', () => {
   let app: Awaited<ReturnType<typeof loadApp>>;
@@ -19,6 +21,8 @@ describe('cellActions', () => {
       ...(await import('./documentActions')),
       ...(await import('./editingActions')),
       ...(await import('./filterActions')),
+      ...(await import('./ruleActions')),
+      ...(await import('./conditionalLooks')),
       ...(await import('./getDisplay')),
       ...(await import('./selectionActions')),
       ...(await import('./sheetActions')),
@@ -233,6 +237,135 @@ describe('cellActions', () => {
     await fillList();
     transfer('B1', 'A2:A5');
     expect(getColumn(0, 5)).toEqual(['Name', 'Count', 'fig', 'kiwi', 'Count']);
+  });
+
+  /** Sets the only rule of the sheet. */
+  function setRule(address: string, rule: ConditionalRule): void {
+    selectCells(address);
+    const { ranges } = app.getSelection(app.useSheetStore.getState());
+    app.changeFormats(() => [{ ranges, rule }]);
+  }
+
+  /** Addresses of the cells that the rules highlight, in the first rows and columns. */
+  function getHighlights(): string[] {
+    const { sheet, workbook } = getSheetState();
+
+    return Array.from({ length: 8 }, (_row, row) =>
+      ['A', 'B', 'C', 'D'].flatMap((name, column) =>
+        app.getConditionalLook(workbook, sheet, { column, row }).style?.fill
+          ? `${name}${row + 1}`
+          : [],
+      ),
+    ).flat();
+  }
+
+  it('highlights the cells that meet the rules', async () => {
+    const style = { fill: '#ff0000' };
+    await fillSheet('1|tea', '2|Tea', '3|jam', '4|green tea', '|');
+
+    setRule('A1:A4', {
+      formulas: ['2', '3'],
+      operator: 'between',
+      style,
+      type: 'comparison',
+    });
+    expect(getHighlights()).toEqual(['A2', 'A3']);
+
+    setRule('A1:B4', { isUnique: false, style, type: 'duplicates' });
+    expect(getHighlights()).toEqual(['B1', 'B2']);
+
+    setRule('B1:B5', { isUnique: true, style, type: 'duplicates' });
+    expect(getHighlights()).toEqual(['B3', 'B4']);
+
+    setRule('A1:B5', {
+      count: 50,
+      isBottom: false,
+      isPercent: true,
+      style,
+      type: 'rank',
+    });
+    expect(getHighlights()).toEqual(['A3', 'A4']);
+
+    setRule('B1:B5', {
+      operator: 'endsWith',
+      style,
+      text: 'tea',
+      type: 'text',
+    });
+    expect(getHighlights()).toEqual(['B1', 'B2', 'B4']);
+  });
+
+  it('moves the rules with the cells', async () => {
+    const getRules = () =>
+      getSheetState().sheet.conditionalFormats.map(({ ranges, rule }) => [
+        getRangesText(ranges),
+        rule.type === 'formula' ? rule.formula : rule.type,
+      ]);
+    await fillSheet('1|2', '2|1', '3|4', '4|3');
+    const setFormula = () =>
+      setRule('A1:A4', {
+        formula: 'A1>B1',
+        style: { fill: '#ff0000' },
+        type: 'formula',
+      });
+    setFormula();
+    expect(getHighlights()).toEqual(['A2', 'A4']);
+
+    // The same rule for the cells around
+    transfer('A2', 'A5:A6');
+    expect(getRules()).toEqual([['A1:A6', 'A1>B1']]);
+    transfer('C1', 'A1');
+    expect(getRules()).toEqual([['A2:A6', 'A2>B2']]);
+
+    // A part of its cells, then all of them, with what they refer to
+    setFormula();
+    transfer('A1:A2', 'D1', true);
+    expect(getRules()).toEqual([['A3:A4, D1:D2', 'A3>B3']]);
+    setFormula();
+    transfer('A1:A4', 'C3', true);
+    expect(getRules()).toEqual([['C3:C6', 'C3>B1']]);
+
+    // In another sheet
+    setFormula();
+    const { id, name } = getSheetState().sheet;
+    app.addSheet();
+    const { id: newId } = getSheetState().sheet;
+    app.activateSheet(id);
+    selectCells('A3:A4');
+    const { text = '' } = app.copySelection(true) ?? {};
+    app.activateSheet(newId);
+    app.paste({ html: '', text });
+    expect(getRules()).toEqual([['A1:A2', `A1>${name}!B3`]]);
+    app.activateSheet(id);
+    expect(getRules()).toEqual([['A1:A2', 'A1>B1']]);
+  });
+
+  it('keeps a single step for the changes of a form', async () => {
+    await fillSheet('1');
+    const editLive = app.createLiveEdit();
+    const addRule = (count: number) =>
+      app.changeFormats(
+        (formats) => [
+          {
+            ranges: [{ bottom: 0, left: 0, right: 0, top: 0 }],
+            rule: {
+              count,
+              isBottom: false,
+              isPercent: false,
+              style: {},
+              type: 'rank',
+            },
+          },
+          ...formats,
+        ],
+        editLive,
+      );
+    addRule(1);
+    addRule(2);
+    expect(getSheetState().sheet.conditionalFormats).toHaveLength(1);
+    app.undoLast();
+    expect(getSheetState().sheet.conditionalFormats).toHaveLength(0);
+    expect(getText(0, 0)).toBe('1');
   });
 
   it('keeps the titles of a list first', async () => {

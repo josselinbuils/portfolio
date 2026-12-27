@@ -1,5 +1,8 @@
+import { getAddress } from '../../formulas/addresses';
+import { quoteText } from '../../formulas/getRuleFormula';
 import { type CellStyle } from '../../types/CellStyle';
 import {
+  type ComparisonOperator,
   type ConditionalFormat,
   type ConditionalRule,
   type ScalePoint,
@@ -7,122 +10,94 @@ import {
 import { type Range } from '../../types/Workbook';
 import { type ColorReader } from './colors';
 import { readFormula } from './fileFormulas';
-import { getRangeAddress, parseRanges } from './ranges';
+import { getRangeAddress } from './ranges';
 import { type StyleSheet } from './readStyles';
+import { getNodeRanges } from './ruleNodes';
 import { findAll, findChild, getText, isTrue, type XmlNode } from './xml';
 
-const OPERATORS: Record<string, string> = {
-  equal: '=',
-  greaterThan: '>',
-  greaterThanOrEqual: '>=',
-  lessThan: '<',
-  lessThanOrEqual: '<=',
-  notEqual: '<>',
+/** Kinds that only have a formula here. */
+const LABELS: Record<string, string> = {
+  aboveAverage: 'Compared with the average',
+  containsBlanks: 'Blank',
+  containsErrors: 'Error',
+  notContainsBlanks: 'Not blank',
+  notContainsErrors: 'Not an error',
+  timePeriod: 'Date',
 };
-
+const OPERATORS: readonly ComparisonOperator[] = [
+  'between',
+  'equal',
+  'greaterThan',
+  'greaterThanOrEqual',
+  'lessThan',
+  'lessThanOrEqual',
+  'notBetween',
+  'notEqual',
+];
 const POINT_TYPES = ['max', 'min', 'percent', 'percentile'] as const;
+
+/** All the rules of a sheet, in the order of the file. */
+export function getRuleNodes(
+  root: XmlNode,
+): { group: XmlNode; node: XmlNode }[] {
+  return findAll(root, 'conditionalFormatting').flatMap((group) =>
+    group.children
+      .filter(
+        ({ attributes, name }) =>
+          // The extensions without priority only add details to another rule
+          name === 'cfRule' && attributes.has('priority'),
+      )
+      .map((node) => ({ group, node })),
+  );
+}
 
 export function readConditionalFormats(
   root: XmlNode,
   styles: StyleSheet,
 ): ConditionalFormat[] {
-  return findAll(root, 'conditionalFormatting')
-    .flatMap((node) => {
-      const ranges = parseRanges(
-        node.attributes.get('sqref') ?? getText(findChild(node, 'sqref')),
-      );
+  return getRuleNodes(root)
+    .flatMap(({ group, node }, origin) => {
+      const { attributes } = node;
+      const ranges = getNodeRanges(group);
 
-      return node.children.flatMap((child) => {
-        const { attributes, name } = child;
-        const priority = attributes.get('priority');
-        // The extensions without priority only add details to another rule
-        const rule =
-          name === 'cfRule' && priority !== undefined && ranges.length > 0
-            ? readRule(child, ranges, styles)
-            : undefined;
-
-        return rule
-          ? {
-              format: {
-                ranges,
-                rule,
-                ...(isTrue(attributes.get('stopIfTrue')) && {
-                  stopsNext: true,
-                }),
+      return ranges.length > 0
+        ? {
+            format: {
+              origin,
+              ranges,
+              rule: readRule(node, ranges, styles) ?? {
+                type: 'unknown' as const,
               },
-              priority: Number(priority),
-            }
-          : [];
-      });
+              ...(isTrue(attributes.get('stopIfTrue')) && { stopsNext: true }),
+            },
+            priority: Number(attributes.get('priority')),
+          }
+        : [];
     })
     .sort((first, second) => first.priority - second.priority)
     .map(({ format }) => format);
 }
 
-function getFixedAddress(range: Range): string {
-  return getRangeAddress(range).replace(/([A-Z]+)(\d+)/g, '$$$1$$$2');
-}
-
-/** Nothing for the rules that are not made of a condition on each cell. */
-function getRuleFormula(
+/** Excel compares each cell with the average of all the ranges. */
+function getAverageFormula(
   { attributes }: XmlNode,
-  formulas: readonly string[],
   ranges: readonly Range[],
-): string | undefined {
+): string {
   const [{ left, top }] = ranges;
-  const cell = getRangeAddress({ bottom: top, left, right: left, top });
-  const range = ranges.length === 1 ? getFixedAddress(ranges[0]) : undefined;
-  const [first, second] = formulas as (string | undefined)[];
-  const operator = attributes.get('operator') ?? '';
+  const cell = getAddress({ column: left, row: top });
+  const cells = ranges
+    .map((range) =>
+      getRangeAddress(range).replace(/([A-Z]+)(\d+)/g, '$$$1$$$2'),
+    )
+    .join(',');
+  const isBelow = !isTrue(attributes.get('aboveAverage') ?? '1');
+  const deviation = Number(attributes.get('stdDev') ?? 0);
+  const comparison = `${isBelow ? '<' : '>'}${isTrue(attributes.get('equalAverage')) ? '=' : ''}`;
+  const limit = deviation
+    ? `AVERAGE(${cells})${isBelow ? '-' : '+'}${deviation}*STDEVP(${cells})`
+    : `AVERAGE(${cells})`;
 
-  switch (attributes.get('type')) {
-    case 'aboveAverage': {
-      const isBelow = !isTrue(attributes.get('aboveAverage') ?? '1');
-      const deviation = Number(attributes.get('stdDev') ?? 0);
-      const comparison = `${isBelow ? '<' : '>'}${isTrue(attributes.get('equalAverage')) ? '=' : ''}`;
-      const limit = deviation
-        ? `AVERAGE(${range})${isBelow ? '-' : '+'}${deviation}*STDEVP(${range})`
-        : `AVERAGE(${range})`;
-
-      return range && `AND(ISNUMBER(${cell}),${cell}${comparison}${limit})`;
-    }
-    case 'cellIs': {
-      if (operator === 'between') {
-        return `AND(${cell}>=(${first}),${cell}<=(${second}))`;
-      }
-      if (operator === 'notBetween') {
-        return `OR(${cell}<(${first}),${cell}>(${second}))`;
-      }
-      return operator in OPERATORS
-        ? `${cell}${OPERATORS[operator]}(${first})`
-        : undefined;
-    }
-    case 'duplicateValues':
-    case 'uniqueValues': {
-      const count = ranges
-        .map((area) => `COUNTIF(${getFixedAddress(area)},${cell})`)
-        .join('+');
-      const comparison =
-        attributes.get('type') === 'uniqueValues' ? '=1' : '>1';
-
-      return `AND(${cell}<>"",${count}${comparison})`;
-    }
-    case 'top10': {
-      const rank = Number(attributes.get('rank') ?? 10);
-      const count = isTrue(attributes.get('percent'))
-        ? `MAX(1,INT(COUNT(${range})*${rank}%))`
-        : `MIN(${rank},COUNT(${range}))`;
-      const isBottom = isTrue(attributes.get('bottom'));
-
-      return (
-        range &&
-        `AND(ISNUMBER(${cell}),${cell}${isBottom ? '<=SMALL' : '>=LARGE'}(${range},${count}))`
-      );
-    }
-    default:
-      // The files give the formula of all the others.
-      return first;
-  }
+  return `AND(ISNUMBER(${cell}),${cell}${comparison}${limit})`;
 }
 
 function hidesValue({ attributes }: XmlNode): boolean {
@@ -141,6 +116,69 @@ function readColorScale(
   return points && points.length >= 2 && points.length === colors.length
     ? { points, type: 'colorScale' }
     : undefined;
+}
+
+function readCondition(
+  node: XmlNode,
+  formulas: readonly string[],
+  ranges: readonly Range[],
+  style: Partial<CellStyle>,
+): ConditionalRule | undefined {
+  const { attributes } = node;
+  const type = attributes.get('type') ?? '';
+  const [formula = ''] = formulas;
+
+  switch (type) {
+    case 'aboveAverage':
+      return {
+        formula: getAverageFormula(node, ranges),
+        label: LABELS[type],
+        style,
+        type: 'formula',
+      };
+    case 'beginsWith':
+    case 'containsText':
+    case 'endsWith':
+    case 'notContainsText': {
+      const text = attributes.get('text') ?? '';
+
+      // Otherwise the text comes from a cell
+      return text !== '' && formula.includes(quoteText(text))
+        ? { operator: type, style, text, type: 'text' }
+        : formula
+          ? { formula, label: 'Text', style, type: 'formula' }
+          : undefined;
+    }
+    case 'cellIs': {
+      const operator = OPERATORS.find(
+        (item) => item === attributes.get('operator'),
+      );
+
+      return operator && formulas.length >= (/between/i.test(operator) ? 2 : 1)
+        ? { formulas, operator, style, type: 'comparison' }
+        : undefined;
+    }
+    case 'duplicateValues':
+    case 'uniqueValues':
+      return { isUnique: type === 'uniqueValues', style, type: 'duplicates' };
+    case 'top10':
+      return {
+        count: Number(attributes.get('rank') ?? 10),
+        isBottom: isTrue(attributes.get('bottom')),
+        isPercent: isTrue(attributes.get('percent')),
+        style,
+        type: 'rank',
+      };
+    default:
+      return formula
+        ? {
+            formula,
+            ...(type !== 'expression' && { label: LABELS[type] ?? 'Other' }),
+            style,
+            type: 'formula',
+          }
+        : undefined;
+  }
 }
 
 /** Nothing if one of them is not known. */
@@ -192,7 +230,14 @@ function readRule(
       readColor(findChild(bar, 'fillColor'));
 
     return color
-      ? { color, hidesValue: hidesValue(bar), type: 'dataBar' }
+      ? {
+          color,
+          ...(!findAll(bar, 'cfvo').every(({ attributes }) =>
+            /^(?:auto)?(?:max|min)$/i.test(attributes.get('type') ?? ''),
+          ) && { hasLimits: true }),
+          hidesValue: hidesValue(bar),
+          type: 'dataBar',
+        }
       : undefined;
   }
   if (icons) {
@@ -213,16 +258,11 @@ function readRule(
   const ownStyle = findChild(node, 'dxf');
   const style = ownStyle
     ? readConditional(ownStyle)
-    : (conditional[Number(node.attributes.get('dxfId'))] as
-        Partial<CellStyle> | undefined);
-
-  if (!style) {
-    return undefined;
-  }
+    : ((conditional[Number(node.attributes.get('dxfId'))] as
+        Partial<CellStyle> | undefined) ?? {});
   const formulas = node.children
     .filter(({ name }) => name === 'formula' || name === 'f')
     .map((formula) => readFormula(getText(formula)));
-  const formula = getRuleFormula(node, formulas, ranges);
 
-  return formula ? { formula, style, type: 'formula' } : undefined;
+  return readCondition(node, formulas, ranges, style);
 }

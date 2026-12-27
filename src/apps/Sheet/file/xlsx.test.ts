@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { changeStructure } from '../formulas/changeStructure';
 import { createCalculator } from '../formulas/createCalculator';
 import { renameSheet } from '../formulas/renameSheet';
+import { type ConditionalFormat } from '../types/ConditionalFormat';
 import { type FilterColumns } from '../types/Filter';
 import { type OpenedFile } from '../types/OpenedFile';
 import { type Cell, type Workbook } from '../types/Workbook';
@@ -621,6 +622,91 @@ describe('xlsx', () => {
       ).toContain(
         '<autoFilter ref="A1:B2"><filterColumn colId="1"><filters><filter val="2"/><dateGroupItem year="2024" month="1" day="5" dateTimeGrouping="day"/></filters></filterColumn></autoFilter>',
       );
+    });
+
+    it('only writes the conditional formats that change', async () => {
+      const bar =
+        '<conditionalFormatting sqref="B1:B9"><cfRule type="dataBar" priority="4"><dataBar><cfvo type="min"/><cfvo type="max"/><color rgb="FF638EC6"/></dataBar><extLst><ext uri="{B025F937-C7B1-47D3-B67F-A62EFF666E3E}"><x14:id>{1}</x14:id></ext></extLst></cfRule></conditionalFormatting>';
+      const other =
+        '<conditionalFormatting sqref="A1:A9 C2" xr:uid="2"><cfRule type="cellIs" dxfId="0" priority="2" operator="lessThan"><formula>$D$1</formula></cfRule><cfRule type="aboveAverage" dxfId="0" priority="7"/></conditionalFormatting>';
+      const file = await openParts({
+        [SHEET]: createSheet(
+          `<sheetData/>${other}${bar}<extLst><ext uri="{78C0D931-6437-407d-A8EE-F0AAD7539E65}"><x14:conditionalFormattings><x14:conditionalFormatting><x14:cfRule type="dataBar" id="{1}"/><xm:sqref>B1:B9</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst>`,
+        ),
+        [STYLES]: `<styleSheet ${NAMESPACES}><fonts count="1"><font/></fonts><fills count="1"><fill/></fills><borders count="1"><border/></borders><cellXfs count="1"><xf/></cellXfs><cellStyles count="0"/><dxfs count="1"><dxf><font><b/></font></dxf></dxfs><tableStyles count="0"/></styleSheet>`,
+      });
+      const [sheet] = file.workbook.sheets;
+      const [first, second, third] = sheet.conditionalFormats;
+      const writeFormats = async (
+        conditionalFormats: readonly ConditionalFormat[],
+      ) => {
+        const newFile = await save(file, {
+          ...file.workbook,
+          sheets: [{ ...sheet, conditionalFormats }],
+        });
+
+        return {
+          formats: newFile.workbook.sheets[0].conditionalFormats,
+          source: await readSource(newFile, SHEET),
+          styles: await readSource(newFile, STYLES),
+        };
+      };
+
+      expect([first.rule.type, second.rule.type, third.rule.type]).toEqual([
+        'comparison',
+        'dataBar',
+        'formula',
+      ]);
+
+      // A new one before the others, and one of the file on fewer cells
+      const [range] = first.ranges;
+      const added = await writeFormats([
+        {
+          ranges: [range],
+          rule: {
+            operator: 'containsText',
+            style: { color: '#8c2121', fill: '#f9d2d2' },
+            text: '"a" & b',
+            type: 'text',
+          },
+        },
+        { ...first, ranges: [{ ...range, top: 2 }] },
+        second,
+        third,
+      ]);
+      expect(added.source).toContain(bar);
+      expect(added.source).toContain(
+        '<conditionalFormatting sqref="A1:A9 C2" xr:uid="2"><cfRule type="aboveAverage" dxfId="0" priority="7"/></conditionalFormatting><conditionalFormatting sqref="A3:A9" xr:uid="2"><cfRule type="cellIs" dxfId="0" priority="2" operator="lessThan"><formula>$D$1</formula></cfRule></conditionalFormatting>',
+      );
+      expect(added.source).toContain(
+        '<conditionalFormatting sqref="A1:A9"><cfRule type="containsText" dxfId="1" priority="1" operator="containsText" text="&quot;a&quot; &amp; b"><formula>NOT(ISERROR(SEARCH(&quot;&quot;&quot;a&quot;&quot; &amp; b&quot;,A1)))</formula></cfRule>',
+      );
+      expect(added.styles).toContain(
+        '<dxfs count="2"><dxf><font><b/></font></dxf><dxf><font><color rgb="FF8C2121"/></font><fill><patternFill><bgColor rgb="FFF9D2D2"/></patternFill></fill></dxf></dxfs><tableStyles',
+      );
+      expect(added.formats.map(({ rule }) => rule.type)).toEqual([
+        'text',
+        'comparison',
+        'dataBar',
+        'formula',
+      ]);
+
+      // The order is the one of the priorities
+      const swapped = await writeFormats([second, first, third]);
+      expect(swapped.source).toContain(
+        other.replace('priority="2"', 'priority="5"'),
+      );
+      expect(swapped.source).toContain(bar);
+
+      // The details of a bar leave with it, and come with a new one
+      const removed = await writeFormats([first, third]);
+      expect(removed.source).toBe(createSheet(`<sheetData/>${other}`));
+      const { source } = await writeFormats([{ ...second, origin: undefined }]);
+      const id = /<x14:id>(.*?)<\/x14:id>/.exec(source)?.[1] ?? '';
+      expect(id).not.toBe('{1}');
+      expect(source).not.toContain('{1}');
+      expect(source).toContain(`<x14:cfRule type="dataBar" id="${id}">`);
+      expect(source).toContain('<xm:sqref>B1:B9</xm:sqref>');
     });
 
     it('names the columns of the tables and of their copies', async () => {

@@ -26,6 +26,11 @@ import {
 import { checkAttachments } from './checkAttachments';
 import { checkMerges } from './checkMerges';
 import { editCells } from './editCells';
+import {
+  moveSheetRules,
+  receiveSheetRules,
+  removeSheetRules,
+} from './sheetRules';
 
 type Move = {
   distance: { columns: number; rows: number };
@@ -125,6 +130,22 @@ export function moveCells(
     }),
   );
 
+  function getRules(sheet: Sheet, newSheet: Sheet): Partial<Sheet> {
+    if (source.id === target.id) {
+      return sheet.id === source.id
+        ? moveSheetRules(sheet, newSheet, sourceRange, distance)
+        : {};
+    }
+    if (sheet.id === source.id) {
+      return removeSheetRules(newSheet, sourceRange);
+    }
+    return sheet.id === target.id
+      ? receiveSheetRules(newSheet, source, sourceRange, distance, (formula) =>
+          moveReferences(formula, source.name, target.name, move),
+        )
+      : {};
+  }
+
   return {
     range,
     workbook: {
@@ -133,8 +154,8 @@ export function moveCells(
         ...name,
         formula: moveReferences(name.formula, '', '', move),
       })),
-      sheets: movedWorkbook.sheets.map((sheet) =>
-        updateFormulas(sheet, (formula, position) => {
+      sheets: movedWorkbook.sheets.map((sheet) => {
+        const newSheet = updateFormulas(sheet, (formula, position) => {
           const hasMoved =
             position !== undefined &&
             sheet.id === target.id &&
@@ -146,8 +167,10 @@ export function moveCells(
             sheet.name,
             move,
           );
-        }),
-      ),
+        });
+
+        return { ...newSheet, ...getRules(sheet, newSheet) };
+      }),
     },
   };
 }

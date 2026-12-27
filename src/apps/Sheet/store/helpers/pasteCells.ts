@@ -27,6 +27,7 @@ import { createStyleList } from '../utils/styles';
 import { checkMerges } from './checkMerges';
 import { createCellCopier } from './createCellCopier';
 import { editCells } from './editCells';
+import { pasteSheetRules, splitHiddenRows } from './sheetRules';
 
 /** Copies cells to a range, as many times as it can contain them. */
 export function pasteCells(
@@ -146,6 +147,15 @@ export function pasteCells(
       ? newWorkbook
       : updateSheet(newWorkbook, sheet.id, (newSheet) => ({
           ...newSheet,
+          ...pasteSheetRules(
+            newSheet,
+            source,
+            sourceRange,
+            target,
+            height === 1 && rowRepeat > 1
+              ? splitHiddenRows(range, isFiltered)
+              : [range],
+          ),
           columns,
           merges: [
             ...newSheet.merges.filter((merge) => !intersects(merge, range)),

@@ -16,6 +16,7 @@ import { isTyping } from '@/platform/utils/isTyping';
 import { FindPanel } from './components/FindPanel/FindPanel';
 import { FormulaBar } from './components/FormulaBar/FormulaBar';
 import { Grid } from './components/Grid/Grid';
+import { RulesPanel } from './components/RulesPanel/RulesPanel';
 import { SheetTabs } from './components/SheetTabs/SheetTabs';
 import { StatusBar } from './components/StatusBar/StatusBar';
 import { TitleTools } from './components/Toolbar/TitleTools';
@@ -46,6 +47,7 @@ const Sheet: WindowComponent = ({
   const document = useSheetStore(({ history }) => history.present);
   const isBusy = useSheetStore((state) => state.isBusy);
   const message = useSheetStore((state) => state.message);
+  const panel = useSheetStore((state) => state.panel);
   const mark = useSheetStore(isDirty) ? ' •' : '';
   const [isFinding, setIsFinding] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -204,6 +206,7 @@ const Sheet: WindowComponent = ({
             </p>
           )}
         </div>
+        {panel === 'rules' && <RulesPanel onDone={focusGrid} />}
         <div className={classes.bottomBar}>
           <SheetTabs onDone={focusGrid} />
           <StatusBar title={title} />

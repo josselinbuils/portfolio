@@ -4,12 +4,18 @@ import {
   type Sheet,
   type Workbook,
 } from '../../types/Workbook';
-import { type CellChange, getCell, getStyleIndex } from '../utils/cells';
+import {
+  type CellChange,
+  getCell,
+  getStyleIndex,
+  updateSheet,
+} from '../utils/cells';
 import { createFilterTest } from '../utils/filters';
 import { createCellCopier } from './createCellCopier';
 import { createSeries } from './createSeries';
 import { editCells } from './editCells';
 import { freezeCells } from './freezeCells';
+import { pasteSheetRules, splitHiddenRows } from './sheetRules';
 
 /** Fills a range from the cells of a smaller one, which is at one of its ends. */
 export function fillCells(
@@ -86,5 +92,18 @@ export function fillCells(
       });
     }
   }
-  return editCells(workbook, sheet.id, changes);
+  return updateSheet(
+    editCells(workbook, sheet.id, changes),
+    sheet.id,
+    (newSheet) => ({
+      ...newSheet,
+      ...pasteSheetRules(
+        newSheet,
+        sheet,
+        source,
+        source,
+        splitHiddenRows(target, isFiltered),
+      ),
+    }),
+  );
 }
