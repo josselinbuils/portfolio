@@ -3,6 +3,7 @@ import { type Executor } from './Executor';
 
 export const Help: Executor = () => (
   <Definitions
+    areCommands
     definitions={[
       ['about', 'who I am'],
       ['bm', 'build manager'],

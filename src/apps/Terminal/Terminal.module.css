@@ -17,6 +17,41 @@
   color: red;
 }
 
+/* Over the field, which gets the clicks */
+.editedInput {
+  position: relative;
+  pointer-events: none;
+}
+
+.field {
+  font: inherit;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  resize: none;
+  white-space: inherit;
+  color: transparent;
+  border: none;
+  outline: none;
+  background: none;
+  caret-color: transparent;
+  overflow-wrap: inherit;
+}
+
+/* For the ones who have no Ctrl key */
+.stop {
+  display: none;
+
+  @media (pointer: coarse) {
+    display: block;
+  }
+}
+
 .terminal {
   font-family: 'Courier New', Courier, monospace;
   font-size: 1.4rem;
@@ -27,9 +62,18 @@
   height: 100%;
   padding: var(--spacing-4) var(--spacing-8);
   color: var(--text-color);
+
+  /* Safari zooms on a field with a smaller text */
+  @media (pointer: coarse) {
+    font-size: 1.6rem;
+  }
 }
 
 .userInput {
+  position: relative;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+
   div + & {
     margin-top: 0.2rem;
   }

@@ -2,6 +2,7 @@ import { faGithub } from '@fortawesome/free-brands-svg-icons/faGithub';
 import { faLinkedin } from '@fortawesome/free-brands-svg-icons/faLinkedin';
 import { faAddressCard } from '@fortawesome/free-solid-svg-icons/faAddressCard';
 
+import { ButtonLink } from '@/platform/components/ButtonLink/ButtonLink';
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
 
 import { type Executor } from '../Executor';
@@ -35,7 +36,9 @@ export const About: Executor = () => (
           <FontAwesomeIcon icon={faAddressCard} />
         </a>
       </p>
-      <p className={classes.help}>Type help for more information</p>
+      <p className={classes.help}>
+        Type <ButtonLink value="help">help</ButtonLink> for more information
+      </p>
       <p className={classes.apps}>Pick an icon in the bar to open an app</p>
     </div>
   </div>

@@ -1,6 +1,13 @@
 import { Deferred } from '@josselinbuils/utils/Deferred';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'preact/hooks';
 
+import { ButtonLink } from '@/platform/components/ButtonLink/ButtonLink';
 import { Window } from '@/platform/components/Window/Window';
 import { type WindowComponent } from '@/platform/components/Window/WindowComponent';
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
@@ -13,6 +20,7 @@ import { BashError } from './executors/BashError/BashError';
 import { Command } from './executors/Command/Command';
 import { type Executor } from './executors/Executor';
 import { UserQuery } from './executors/UserQuery';
+import { getCoveredHeight } from './helpers/getCoveredHeight';
 import classes from './Terminal.module.css';
 
 const executors: Record<string, () => Promise<AsyncExecutor | Executor>> = {
@@ -38,6 +46,9 @@ const initialExecutions: Execution[] = [
   },
 ];
 
+/** Of what Command writes before its text. */
+const PROMPT_LENGTH = 4;
+
 const Terminal: WindowComponent = ({
   active,
   windowRef,
@@ -51,52 +62,61 @@ const Terminal: WindowComponent = ({
   const [commandIndex, setCommandIndex] = useState(commands.length);
   const [executions, executionManager] = useList<Execution>(initialExecutions);
   const [userInput, setUserInput] = useState('');
-  const completionRef = useRef<{ index: number; input: string } | undefined>(
-    undefined,
-  );
+  const completionRef = useRef<{
+    index: number;
+    input: string;
+    match: string;
+  }>(undefined);
   const executorIdRef = useRef(initialExecutions.length - 1);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const terminalRef = useRef<HTMLDivElement>(null);
   const lastExec = executions.at(-1);
   const query = lastExec?.query;
   const waiting = lastExec?.inProgress === true;
 
+  const readInput = useCallback(() => {
+    const input = inputRef.current as HTMLTextAreaElement;
+    const { selectionStart, value } = input;
+
+    // A command has a single line, whatever is pasted
+    if (value.includes('\n')) {
+      input.value = value.replaceAll('\n', ' ');
+      input.setSelectionRange(selectionStart, selectionStart);
+    }
+    setCaretIndex(selectionStart);
+    setUserInput(input.value);
+  }, []);
+
   useKeyMap(
     {
       '*': (event) => {
-        if (waiting && !query) {
+        const { altKey, ctrlKey, key, metaKey, target } = event;
+
+        if (isComposing(event)) {
           return false;
         }
 
         if (
-          !userInput &&
-          [' ', 'Enter'].includes(event.key) &&
-          (event.target as Element).closest('a, button')
+          (key.length > 1 || key === ' ') &&
+          (target as Element).closest('a, button')
         ) {
           return false;
         }
+        focusInput();
 
-        if (event.key !== 'Tab') {
-          completionRef.current = undefined;
-        }
-
-        if (event.key.length === 1) {
-          if (event.altKey || event.metaKey || event.ctrlKey) {
-            return false;
-          }
-          setUserInput(
-            (input) =>
-              input.slice(0, caretIndex) + event.key + input.slice(caretIndex),
-          );
-          setCaretIndex((index) => index + 1);
-        } else if (!event.altKey && !event.ctrlKey && !event.metaKey) {
-          return navigate(event);
-        } else {
-          return false;
-        }
+        return !altKey && !ctrlKey && !metaKey && navigate(key);
       },
+      // Leave the printed text selected
+      'Alt,Control,Meta,Meta+C,Shift,Shift+Tab': () => false,
       'Control+C': () => {
+        const { selectionEnd, selectionStart } =
+          inputRef.current as HTMLTextAreaElement;
+
         // Copies, where it is the shortcut for it
-        if (!isMacOs() && getSelection()?.toString()) {
+        if (
+          !isMacOs() &&
+          (selectionEnd > selectionStart || getSelection()?.toString())
+        ) {
           return false;
         }
         void cancel();
@@ -107,27 +127,69 @@ const Terminal: WindowComponent = ({
         }
         executionManager.clear();
       },
+      // Not done by the browsers on macOS
+      End: () => moveCaret(userInput.length),
+      Home: () => moveCaret(0),
+      Tab: ({ target }) => {
+        if (target !== inputRef.current || waiting || !userInput) {
+          return false;
+        }
+        void complete();
+      },
     },
     active,
   );
 
+  // Before a click that activates the window gives the focus to its target
+  useLayoutEffect(() => {
+    if (active && !isTouchScreen()) {
+      focusInput();
+    }
+  }, [active]);
+
+  useEffect(() => {
+    document.addEventListener('selectionchange', readInput);
+    return () => document.removeEventListener('selectionchange', readInput);
+  }, [readInput]);
+
   useEffect(() => {
     const terminal = terminalRef.current as HTMLElement;
+    const viewport = window.visualViewport as VisualViewport;
 
-    const observer = new MutationObserver(() => {
+    const scrollToEnd = () => {
       terminal.scrollTop = terminal.scrollHeight;
-    });
+    };
+
+    const uncover = () => {
+      const { bottom } = terminal.getBoundingClientRect();
+      const height = getCoveredHeight(bottom, window.innerHeight, viewport);
+
+      terminal.style.paddingBottom =
+        height > 0 ? `calc(var(--spacing-4) + ${height}px)` : '';
+
+      if (height > 0) {
+        scrollToEnd();
+      }
+    };
+
+    const observer = new MutationObserver(scrollToEnd);
 
     observer.observe(terminal, {
       characterData: true,
       childList: true,
       subtree: true,
     });
+    viewport.addEventListener('resize', uncover);
 
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      viewport.removeEventListener('resize', uncover);
+    };
   }, []);
 
   async function cancel(): Promise<void> {
+    write('');
+
     if (waiting) {
       lastExec.inProgress = false;
 
@@ -139,31 +201,25 @@ const Terminal: WindowComponent = ({
           formatAnswer(userInput, hideAnswer),
         ]);
         delete lastExec.query;
-
-        setUserInput('');
-        setCaretIndex(0);
       }
       executionManager.update();
     } else {
-      setUserInput('');
-      setCaretIndex(0);
       await loadExecutor(Command, [userInput]);
     }
   }
 
   /** Each call in a row gives the next match of what was typed. */
   async function complete(): Promise<void> {
-    const { index, input } = completionRef.current ?? {
-      index: 0,
-      input: userInput,
-    };
+    const { index, input } =
+      completionRef.current?.match === userInput
+        ? completionRef.current
+        : { index: 0, input: userInput };
     const matches = await suggest(input);
 
     if (matches.length > 0) {
       const match = matches[index % matches.length];
-      completionRef.current = { index: index + 1, input };
-      setUserInput(match);
-      setCaretIndex(match.length);
+      completionRef.current = { index: index + 1, input, match };
+      write(match);
     }
   }
 
@@ -172,12 +228,12 @@ const Terminal: WindowComponent = ({
     const cleanStr = str.split(' ').filter(Boolean).join(' ');
 
     if (query) {
-      setUserInput('');
-      setCaretIndex(0);
+      write('');
       await loadExecutor(UserQuery, [
         query.str,
         formatAnswer(str, query.hideAnswer),
       ]);
+      // oxlint-disable-next-line react-hooks/immutability
       delete lastExec.query;
 
       executionManager.set((execs) => {
@@ -200,8 +256,7 @@ const Terminal: WindowComponent = ({
         executor = await executors[command](); // Has to be done before any state change
       }
 
-      setUserInput('');
-      setCaretIndex(0);
+      write('');
 
       if (commands[commands.length - 1] !== str) {
         commandManager.push(str);
@@ -228,8 +283,28 @@ const Terminal: WindowComponent = ({
     }
   }
 
+  function focusInput(): void {
+    inputRef.current?.focus({ preventScroll: true });
+  }
+
   function formatAnswer(str: string, hide: boolean): string {
     return hide ? str.replace(/./g, '*') : str;
+  }
+
+  function handleClick({ target }: MouseEvent): void {
+    // It ends a selection
+    if (getSelection()?.toString()) {
+      return;
+    }
+    const control = (target as Element).closest('a, button');
+    const command = control?.getAttribute('value');
+
+    if (command && !waiting) {
+      void exec(command);
+    }
+    if (!control || (command && !isTouchScreen())) {
+      focusInput();
+    }
   }
 
   async function loadExecutor(
@@ -261,63 +336,37 @@ const Terminal: WindowComponent = ({
     }
   }
 
-  function navigate(event: KeyboardEvent): false | void {
-    switch (event.key) {
+  function moveCaret(index: number): void {
+    inputRef.current?.setSelectionRange(index, index);
+    readInput();
+  }
+
+  function navigate(key: string): false | void {
+    switch (key) {
       case 'ArrowDown':
       case 'Down':
-        if (!query && commandIndex < commands.length) {
+        if (!waiting && commandIndex < commands.length) {
           const newIndex = commandIndex + 1;
           const newCommand =
             newIndex < commands.length ? commands[newIndex] : '';
           setCommandIndex(newIndex);
-          setUserInput(newCommand);
-          setCaretIndex(newCommand.length);
-        }
-        break;
-
-      case 'ArrowLeft':
-      case 'Left':
-        if (caretIndex > 0) {
-          setCaretIndex(caretIndex - 1);
-        }
-        break;
-
-      case 'ArrowRight':
-      case 'Right':
-        if (caretIndex < userInput.length) {
-          setCaretIndex(caretIndex + 1);
+          write(newCommand);
         }
         break;
 
       case 'ArrowUp':
       case 'Up':
-        if (!query && commandIndex > 0) {
+        if (!waiting && commandIndex > 0) {
           const newIndex = commandIndex - 1;
           const newCommand = commands[newIndex];
           setCommandIndex(newIndex);
-          setUserInput(newCommand);
-          setCaretIndex(newCommand.length);
-        }
-        break;
-
-      case 'Backspace':
-        if (caretIndex > 0) {
-          setUserInput(
-            userInput.slice(0, caretIndex - 1) + userInput.slice(caretIndex),
-          );
-          setCaretIndex(caretIndex - 1);
+          write(newCommand);
         }
         break;
 
       case 'Enter':
-        void exec(userInput);
-        break;
-
-      case 'Tab':
-        if (!query && userInput.length > 0) {
-          void complete();
-        } else {
-          return false;
+        if (!waiting || query) {
+          void exec(userInput);
         }
         break;
 
@@ -347,14 +396,27 @@ const Terminal: WindowComponent = ({
       .map((suggestion) => `${command} ${suggestion}`);
   }
 
-  const input = formatAnswer(userInput, query?.hideAnswer === true);
+  /** Replaces what is typed, with the caret at its end. */
+  function write(text: string): void {
+    (inputRef.current as HTMLTextAreaElement).value = text;
+    moveCaret(text.length);
+  }
+
+  const shownInput = formatAnswer(userInput, query?.hideAnswer === true);
+  // The whole character, some have two units
+  const [caretCharacter = '\u00A0'] = shownInput.slice(caretIndex);
   const editedInput = (
     <>
-      {input.slice(0, caretIndex)}
-      <span className={classes.caret}>{input[caretIndex] ?? '\u00A0'}</span>
-      {input.slice(caretIndex + 1)}
+      {shownInput.slice(0, caretIndex)}
+      <span className={classes.caret}>{caretCharacter}</span>
+      {shownInput.slice(caretIndex + caretCharacter.length)}
     </>
   );
+  let promptLength = PROMPT_LENGTH;
+
+  if (waiting) {
+    promptLength = query ? query.str.length + 1 : 0;
+  }
 
   return (
     <Window
@@ -367,7 +429,8 @@ const Terminal: WindowComponent = ({
       titleClassName={classes.terminalTitleBar}
       {...injectedWindowProps}
     >
-      <div className={classes.terminal} ref={terminalRef}>
+      {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- The keys go to the field */}
+      <div className={classes.terminal} onClick={handleClick} ref={terminalRef}>
         <div role="log">
           {executions.map(
             ({
@@ -396,10 +459,34 @@ const Terminal: WindowComponent = ({
           ✘ failed to run command bin/zsh: JavaScript disabled
         </noscript>
         <div className={classes.userInput}>
-          {!waiting && <Command args={[]}>{editedInput}</Command>}
-          {query && <UserQuery args={[query.str]}>{editedInput}</UserQuery>}
-          {waiting && !query && editedInput}
+          <textarea
+            aria-label={query?.str ?? 'Command'}
+            autoCapitalize="off"
+            autoComplete="off"
+            autoCorrect="off"
+            className={classes.field}
+            enterkeyhint="go"
+            onInput={readInput}
+            ref={inputRef}
+            rows={1}
+            spellcheck={false}
+            style={{ textIndent: `${promptLength}ch` }}
+          />
+          <div aria-hidden className={classes.editedInput}>
+            {!waiting && <Command args={[]}>{editedInput}</Command>}
+            {query && <UserQuery args={[query.str]}>{editedInput}</UserQuery>}
+            {waiting && !query && editedInput}
+          </div>
         </div>
+        {waiting && !query && (
+          <ButtonLink
+            aria-label="Stop"
+            className={classes.stop}
+            onClick={cancel}
+          >
+            ^C
+          </ButtonLink>
+        )}
       </div>
     </Window>
   );
@@ -424,3 +511,13 @@ type Execution = {
   ) => void;
   releaseHandler?: (error: Error | undefined) => void;
 };
+
+function isComposing(event: KeyboardEvent): boolean {
+  // oxlint-disable-next-line typescript/no-deprecated -- Safari says that the composition is over on the key that ends it
+  return event.keyCode === 229;
+}
+
+/** Where a field with the focus shows a keyboard. */
+function isTouchScreen(): boolean {
+  return matchMedia('(pointer: coarse)').matches;
+}

@@ -1,5 +1,7 @@
 import { type FunctionComponent } from 'preact';
 
+import { ButtonLink } from '@/platform/components/ButtonLink/ButtonLink';
+
 import classes from './CommandHelp.module.css';
 
 export type CommandHelpProps = {
@@ -40,8 +42,16 @@ export const CommandHelp: FunctionComponent<CommandHelpProps> = ({
           <div className={classes.values}>
             {values.map(({ value }) => (
               <p className={classes.value} key={value}>
-                {!value.startsWith('-') && '- '}
-                {value}
+                {value.startsWith('-') ? (
+                  value
+                ) : (
+                  <>
+                    -{' '}
+                    <ButtonLink value={`${command} ${value}`}>
+                      {value}
+                    </ButtonLink>
+                  </>
+                )}
               </p>
             ))}
           </div>
