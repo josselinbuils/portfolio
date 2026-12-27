@@ -1,0 +1,25 @@
+.pageField {
+  display: flex;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--pdf-text-muted);
+  gap: 0.5rem;
+
+  input {
+    font: inherit;
+    box-sizing: content-box;
+    height: 2rem;
+    padding: 0 0.3rem;
+    text-align: right;
+    color: var(--pdf-text);
+    border: 0.1rem solid var(--pdf-border-strong);
+    border-radius: var(--radius-2);
+    outline: none;
+    background: var(--pdf-bg);
+
+    &:focus {
+      border-color: var(--pdf-accent);
+    }
+  }
+}

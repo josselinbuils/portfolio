@@ -1,0 +1,79 @@
+.statusBar {
+  font-size: 1.2rem;
+  display: flex;
+  align-items: center;
+  flex: none;
+  min-height: 2.2rem;
+  padding: 0 var(--spacing-12);
+  user-select: text;
+  white-space: nowrap;
+  color: var(--pdf-text-muted);
+  border-top: 0.1rem solid var(--pdf-border);
+  background: var(--pdf-surface);
+  gap: var(--spacing-20);
+
+  @container (max-width: 860px) {
+    padding-block: 0.3rem;
+    gap: var(--spacing-8);
+  }
+}
+
+.message {
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+  color: var(--pdf-text);
+  text-overflow: ellipsis;
+
+  @container (max-width: 500px) {
+    /* The whole sentence is worth more than the height */
+    line-height: 1.2;
+    white-space: normal;
+  }
+}
+
+.open {
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  color: var(--pdf-accent);
+}
+
+.error {
+  color: var(--pdf-danger);
+}
+
+/* The title bar already shows it on large screens */
+.name {
+  overflow: hidden;
+  max-width: 30%;
+  text-overflow: ellipsis;
+
+  @media (min-width: 1025px) {
+    display: none;
+  }
+
+  &:has(+ .message:not(:empty)) {
+    @container (max-width: 500px) {
+      display: none;
+    }
+  }
+}
+
+.font,
+.size {
+  @container (max-width: 700px) {
+    display: none;
+  }
+}
+
+/* In the toolbar when there is room for them */
+.fields {
+  display: none;
+
+  @container (max-width: 860px) {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-8);
+  }
+}

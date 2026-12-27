@@ -1,0 +1,34 @@
+.button {
+  height: 2.8rem;
+  padding: 0 var(--spacing-12);
+  white-space: nowrap;
+  border: 0.1rem solid var(--pdf-border-strong);
+  border-radius: var(--radius-2);
+  background: var(--pdf-bg);
+
+  &:hover:not(:disabled) {
+    background: var(--pdf-hover);
+  }
+
+  &:focus-visible {
+    outline-offset: 0.1rem;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+  }
+
+  @media (pointer: coarse) {
+    height: 3.6rem;
+  }
+}
+
+.main {
+  color: #ffffff;
+  border-color: var(--pdf-accent);
+  background: var(--pdf-accent);
+
+  &:hover:not(:disabled) {
+    background: hsl(from var(--pdf-accent) h s calc(l - 6));
+  }
+}

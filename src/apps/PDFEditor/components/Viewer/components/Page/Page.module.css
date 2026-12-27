@@ -1,0 +1,190 @@
+.page {
+  position: absolute;
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow: 0 0 0 0.1rem rgb(0 0 0 / 12%);
+
+  &[data-tool='select'] {
+    &[data-hovered='text'] {
+      cursor: text;
+    }
+
+    &[data-hovered='annotations'],
+    &[data-hovered='picture'] {
+      cursor: move;
+    }
+  }
+
+  &:is(
+    [data-tool='highlight'],
+    [data-tool='strikeout'],
+    [data-tool='text'],
+    [data-tool='underline']
+  ) {
+    cursor: text;
+  }
+
+  &:is(
+    [data-tool='arrow'],
+    [data-tool='ellipse'],
+    [data-tool='ink'],
+    [data-tool='line'],
+    [data-tool='note'],
+    [data-tool='rectangle'],
+    [data-tool='redact']
+  ) {
+    cursor: crosshair;
+  }
+
+  /* A finger draws, and two of them scroll and zoom */
+  &:not([data-tool='note'], [data-tool='select'], [data-tool='text']) {
+    touch-action: none;
+  }
+}
+
+.canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+
+.detail {
+  position: absolute;
+}
+
+/* A pixel is a point in there */
+.layer {
+  position: absolute;
+  transform: scale(var(--scale));
+  transform-origin: 0 0;
+
+  > * {
+    position: absolute;
+    box-sizing: border-box;
+    transform-origin: 0 0;
+  }
+}
+
+.text {
+  inset: 0;
+
+  p {
+    font-family: Arial, sans-serif;
+    position: absolute;
+    margin: 0;
+    user-select: text;
+    transform-origin: 0 0;
+    white-space: pre;
+    color: transparent;
+  }
+
+  ::selection {
+    color: transparent;
+    background: rgb(26 102 204 / 28%);
+  }
+}
+
+.link {
+  outline-offset: 0;
+
+  .page:not([data-tool='select']) & {
+    cursor: inherit;
+  }
+
+  &:focus-visible {
+    outline: calc(2px / var(--scale)) solid var(--pdf-accent);
+  }
+}
+
+.match {
+  pointer-events: none;
+  background: rgb(255 214 0 / 40%);
+}
+
+.activeMatch {
+  outline: calc(1px / var(--scale)) solid #b35900;
+  background: rgb(255 140 0 / 50%);
+}
+
+.redaction {
+  padding: 0;
+  cursor: pointer;
+  border: calc(1px / var(--scale)) solid var(--pdf-danger);
+  background: rgb(0 0 0 / 45%);
+}
+
+.outline {
+  pointer-events: none;
+  outline: calc(1px / var(--scale)) solid
+    hsl(from var(--pdf-accent) h s l / 60%);
+}
+
+.selection {
+  cursor: move;
+  outline-offset: calc(1px / var(--scale));
+  outline: calc(1.5px / var(--scale)) solid var(--pdf-accent);
+  touch-action: none;
+
+  &:not([data-selection]) {
+    pointer-events: none;
+  }
+}
+
+.handle {
+  position: absolute;
+  box-sizing: border-box;
+  width: calc(9px / var(--scale));
+  height: calc(9px / var(--scale));
+  border: calc(1.5px / var(--scale)) solid var(--pdf-accent);
+  background: #ffffff;
+  touch-action: none;
+
+  /* Large enough for a finger */
+  @media (pointer: coarse) {
+    width: calc(12px / var(--scale));
+    height: calc(12px / var(--scale));
+
+    &::after {
+      position: absolute;
+      content: '';
+      inset: calc(-14px / var(--scale));
+    }
+  }
+}
+
+.typedLine {
+  pointer-events: none;
+  outline: calc(1px / var(--scale)) solid
+    hsl(from var(--pdf-accent) h s l / 45%);
+  outline-offset: calc(1px / var(--scale));
+}
+
+.typedSelection {
+  pointer-events: none;
+  background: rgb(26 102 204 / 28%);
+}
+
+.caret {
+  width: calc(1.5px / var(--scale));
+  animation: blink 1.1s steps(1) infinite;
+  pointer-events: none;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.drafts {
+  overflow: visible;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.area {
+  fill: rgb(0 0 0 / 35%);
+  stroke: var(--pdf-danger);
+  stroke-width: calc(1px / var(--scale));
+}

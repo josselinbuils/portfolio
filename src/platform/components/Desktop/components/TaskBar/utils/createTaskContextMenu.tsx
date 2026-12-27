@@ -39,7 +39,7 @@ export function createTaskContextMenu(
 
   if (windowInstance !== undefined) {
     items.push({
-      onClick: () => windowManager.closeWindow(windowInstance.id),
+      onClick: () => windowInstance.windowRef.current?.close(),
       title: (
         <>
           <div className={classes.contextMenuIcon}>

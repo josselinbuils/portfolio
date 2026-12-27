@@ -1,0 +1,47 @@
+.field {
+  font-family: Arial, sans-serif;
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 0.2rem;
+  resize: none;
+  transform-origin: 0 0;
+  color: transparent;
+  border: none;
+  border-radius: 0;
+  outline: none;
+  background: hsl(from var(--pdf-accent) h s l / 9%);
+  appearance: none;
+
+  &:disabled {
+    pointer-events: none;
+    background: none;
+  }
+
+  &:is(input:not([type='checkbox'], [type='radio']), textarea):focus {
+    color: #000000;
+    background: #eff5fe;
+  }
+
+  &:focus-visible {
+    outline: calc(1.5px / var(--scale)) solid var(--pdf-accent);
+  }
+
+  &:hover:not(:focus, :disabled) {
+    background: hsl(from var(--pdf-accent) h s l / 18%);
+  }
+
+  /* The list of the choices */
+  option {
+    color: #000000;
+  }
+}
+
+/* What the pointer does is then for the page */
+:global([data-tool]):not([data-tool='select']) .fieldLayer {
+  pointer-events: none;
+
+  .field {
+    pointer-events: none;
+  }
+}

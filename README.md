@@ -17,6 +17,7 @@ taskbar, and a set of apps written from scratch.
 | Terminal    | A command line that introduces me, opens the other apps and drives build-manager (builds, logs)  |
 | CADEditor   | A parametric 3D CAD editor: constrained sketches, extrusions, fillets, timeline, STEP, STL, 3MF  |
 | SheetEditor | A spreadsheet editor with formulas, for Excel files, csv and links to Google Sheets or OneDrive  |
+| PDFEditor   | A PDF editor: text, pictures, notes, forms, signatures, redaction, pages to move and merge       |
 | CodeEditor  | A collaborative editor with TypeScript type info, and games where your code plays the computer   |
 | DICOMViewer | A medical image viewer: slices, a tilted cut linked to 3 planes, 3D views from skin to bones     |
 | MP3Player   | A royalty-free music player backed by the Jamendo API, with 16 Winamp-inspired themes            |
@@ -114,3 +115,7 @@ COPYFILE_DISABLE=1 tar --exclude='.DS_Store' -cf $DIRNAME.tar $DIRNAME && COPYFI
 
 CADEditor uses [Open CASCADE Technology](https://github.com/Open-Cascade-SAS/OCCT), under LGPL 2.1 with the Open CASCADE
 exception: the [notice](src/apps/CADEditor/licenses.txt) links to its source code.
+
+PDFEditor uses [PDFium](https://pdfium.googlesource.com/pdfium/), built by [EmbedPDF](https://github.com/embedpdf/runtime),
+under [Apache 2.0](src/apps/PDFEditor/licenses.txt), and the [Liberation fonts](https://github.com/liberationfonts/liberation-fonts),
+under the [SIL Open Font License 1.1](src/apps/PDFEditor/engine/edit/fonts/files/LICENSE.txt).

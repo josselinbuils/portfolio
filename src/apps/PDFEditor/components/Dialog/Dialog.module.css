@@ -1,0 +1,41 @@
+.dialog {
+  font-family: var(--pdf-font);
+  font-size: 1.3rem;
+  line-height: 1.5;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(56rem, calc(100vw - 2.4rem));
+  padding: 0;
+  user-select: text;
+  color: var(--pdf-text);
+  border: 0.1rem solid var(--pdf-border-strong);
+  border-radius: var(--radius-4);
+  background: var(--pdf-bg);
+  box-shadow: var(--pdf-shadow);
+
+  &::backdrop {
+    background: rgb(0 0 0 / 25%);
+  }
+}
+
+.content {
+  display: flex;
+  overflow-y: auto;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-height: calc(100dvh - 4rem);
+  padding: 1.6rem;
+  gap: var(--spacing-12);
+
+  p {
+    margin: 0;
+  }
+
+  a {
+    color: var(--pdf-accent);
+  }
+
+  summary {
+    cursor: pointer;
+  }
+}

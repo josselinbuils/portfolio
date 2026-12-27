@@ -1,0 +1,21 @@
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  h2 {
+    font-size: 1.6rem;
+    margin: 0;
+  }
+}
+
+.licenses {
+  font-size: 1.1rem;
+  overflow: auto;
+  height: 30rem;
+  margin: var(--spacing-8) 0 0;
+  padding: var(--spacing-8);
+  white-space: pre-wrap;
+  border: 0.1rem solid var(--pdf-border);
+  background: var(--pdf-surface);
+}

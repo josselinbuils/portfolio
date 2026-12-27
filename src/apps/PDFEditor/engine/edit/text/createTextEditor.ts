@@ -1,0 +1,69 @@
+import { type StepId } from '../../../types/Document';
+import { type Point } from '../../../types/Geometry';
+import { type PageId } from '../../../types/Page';
+import { type TextEdit, type TextStyle } from '../../../types/Text';
+import { type Engine } from '../../core/Engine';
+import { editContent } from '../content/PageContent';
+import { readPageText } from '../content/readPageText';
+import { getDocumentFonts } from '../fonts/DocumentFonts';
+import { BlockSession } from './BlockSession';
+import { LineSession } from './LineSession';
+import { type TextChanges, type TextSession } from './TextSession';
+
+export type TextEditor = ReturnType<typeof createTextEditor>;
+
+/** Changes one text at a time, whose changes make a single step. */
+export function createTextEditor(engine: Engine) {
+  let session: TextSession | undefined;
+  // Those of the page are positive
+  let stepId: StepId = 0;
+
+  return {
+    finish: (): void => {
+      session = undefined;
+    },
+
+    start: async (pageId: PageId, lineId: number): Promise<TextEdit> => {
+      session = undefined;
+      const content = editContent(engine, pageId);
+      const text = readPageText(content);
+      const line = text.lines.find(({ id }) => id === lineId);
+
+      if (!line) {
+        throw new Error(
+          'This text changed in the meantime. Click on it again.',
+        );
+      }
+      const fonts = getDocumentFonts(engine);
+      stepId--;
+      session =
+        (await BlockSession.open(content, text, fonts, line, stepId)) ??
+        new LineSession(content, text, fonts, line, stepId);
+      return session.getEdit();
+    },
+
+    startNew: async (
+      pageId: PageId,
+      point: Point,
+      style: TextStyle,
+    ): Promise<TextEdit> => {
+      session = undefined;
+      stepId--;
+      session = await BlockSession.create(
+        editContent(engine, pageId),
+        getDocumentFonts(engine),
+        point,
+        style,
+        stepId,
+      );
+      return session.getEdit();
+    },
+
+    update: async (changes: TextChanges): Promise<TextEdit> => {
+      if (!session) {
+        throw new Error('No text is being changed.');
+      }
+      return session.update(changes);
+    },
+  };
+}

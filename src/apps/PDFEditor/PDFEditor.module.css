@@ -1,0 +1,68 @@
+.window {
+  border-color: var(--pdf-border-strong);
+  background: var(--pdf-surface);
+}
+
+.titleBar {
+  color: var(--pdf-text);
+}
+
+.pdfEditor {
+  font-family: var(--pdf-font);
+  font-size: 1.3rem;
+  position: relative;
+  display: flex;
+  container-type: inline-size;
+  flex-direction: column;
+  height: 100%;
+  user-select: none;
+  color: var(--pdf-text);
+  background: var(--pdf-surface);
+}
+
+/* Low specificity, so that the components can override it */
+:where(.pdfEditor) button {
+  font: inherit;
+  color: inherit;
+  border: none;
+  background: none;
+
+  &:focus-visible {
+    outline: 0.2rem solid var(--pdf-accent);
+    outline-offset: -0.2rem;
+  }
+}
+
+.workspace {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.center {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Covers the app, so that a drag only leaves it once out of the window */
+.dropZone {
+  font-size: 1.6rem;
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  display: grid;
+  border: 0.2rem dashed var(--pdf-accent);
+  background: rgb(255 255 255 / 85%);
+  place-items: center;
+}
+
+/* Safari zooms on the fields that have a smaller text */
+@media (pointer: coarse) {
+  .pdfEditor :is(input, select, textarea) {
+    font-size: 1.6rem;
+  }
+}

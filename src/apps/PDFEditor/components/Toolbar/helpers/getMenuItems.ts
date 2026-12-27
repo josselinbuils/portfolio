@@ -1,0 +1,41 @@
+import { type MenuItemDescriptor } from '@/platform/components/Menu/useMenu';
+
+import {
+  exportPage,
+  openPickedFile,
+  openSample,
+  print,
+  saveAs,
+} from '../../../store/fileActions';
+import { type PDFApp } from '../../../store/PDFApp';
+import { zoom } from '../../../store/viewActions';
+import { separate } from '../../Menu/createMenu';
+
+/** The commands that are not often used. */
+export function getMenuItems(
+  app: PDFApp,
+  openAbout: () => void,
+): MenuItemDescriptor[] {
+  const about = { onClick: openAbout, title: separate('About and licenses') };
+  const sample = {
+    onClick: () => void openSample(app),
+    title: 'Open the sample',
+  };
+
+  const open = { onClick: () => void openPickedFile(app), title: 'Open…' };
+
+  if (app.getState().status !== 'open') {
+    return [open, sample, about];
+  }
+  return [
+    open,
+    { onClick: () => void saveAs(app), title: 'Save as…' },
+    { onClick: () => void print(app), title: 'Print…' },
+    { onClick: () => void exportPage(app), title: 'Export the page as PNG' },
+    { onClick: () => zoom(app, 'in'), title: separate('Zoom in') },
+    { onClick: () => zoom(app, 'out'), title: 'Zoom out' },
+    { onClick: () => app.setState({ isFitWidth: true }), title: 'Fit width' },
+    { ...sample, title: separate(sample.title) },
+    { ...about, title: 'About and licenses' },
+  ];
+}

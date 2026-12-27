@@ -252,6 +252,9 @@ importers:
         specifier: ^5.1.0
         version: 5.1.0(react@19.3.1)
     devDependencies:
+      '@embedpdf/engine-runtime-wasm32':
+        specifier: 3.10.0
+        version: 3.10.0
       '@eslint-react/eslint-plugin':
         specifier: 5.30.8
         version: 5.30.8(eslint@10.16.0)(typescript@6.0.3)
@@ -428,6 +431,9 @@ packages:
 
   '@dimforge/rapier3d-compat@0.21.0':
     resolution: {integrity: sha512-tCl1HPGwOhn5aCQbgqWbOH+Nx/5fnr3IPAnzQuR7zIhC/raqi2yxC6LhvZqjdI2El5hQgY5RDAwDrAjAi2FdPA==}
+
+  '@embedpdf/engine-runtime-wasm32@3.10.0':
+    resolution: {integrity: sha512-4Ep3rJKU2Vsb+UoVwgxKIAUF/6KRWBY5vaxQB/Xfc5pPC+h4LEK80hICk0G0sZ8jjOJxgZ9elLz+VgoYur3pOQ==}
 
   '@esbuild/aix-ppc64@0.28.2':
     resolution: {integrity: sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ==}
@@ -2618,6 +2624,8 @@ snapshots:
   '@chevrotain/utils@12.0.0': {}
 
   '@dimforge/rapier3d-compat@0.21.0': {}
+
+  '@embedpdf/engine-runtime-wasm32@3.10.0': {}
 
   '@esbuild/aix-ppc64@0.28.2':
     optional: true

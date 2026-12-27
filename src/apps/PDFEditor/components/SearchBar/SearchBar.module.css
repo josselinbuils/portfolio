@@ -1,0 +1,21 @@
+.searchBar {
+  display: flex;
+  align-items: center;
+  flex: none;
+  justify-content: flex-end;
+  padding: 0.4rem var(--spacing-4);
+  border-bottom: 0.1rem solid var(--pdf-border);
+  background: var(--pdf-surface);
+  gap: 0.2rem;
+
+  input {
+    flex: 0 1 24rem;
+  }
+}
+
+.count {
+  min-width: 7rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--pdf-text-muted);
+}

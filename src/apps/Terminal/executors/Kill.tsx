@@ -8,18 +8,20 @@ import { type Executor } from './Executor';
 
 export const Kill: Executor = ({ args }) => {
   const target = args.join(' ');
-  const [ids] = useState(() =>
+  const [instances] = useState(() =>
     windowManager
       .getWindowInstances()
       .filter(({ appDescriptor, id }) =>
         [appDescriptor.name.toLowerCase(), String(id)].includes(
           target.toLowerCase(),
         ),
-      )
-      .map(({ id }) => id),
+      ),
   );
 
-  useEffect(() => ids.forEach((id) => windowManager.closeWindow(id)), [ids]);
+  useEffect(
+    () => instances.forEach(({ windowRef }) => windowRef.current?.close()),
+    [instances],
+  );
 
   if (!target) {
     return (
@@ -31,7 +33,7 @@ export const Kill: Executor = ({ args }) => {
     );
   }
 
-  return ids.length > 0 ? null : (
+  return instances.length > 0 ? null : (
     <BashError args={['kill', `${target}: no such window`]} />
   );
 };

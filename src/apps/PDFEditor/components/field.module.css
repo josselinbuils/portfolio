@@ -1,0 +1,27 @@
+/* For what is typed, in the bars and the dialogs. */
+.field {
+  font: inherit;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  height: 2.6rem;
+  margin: 0;
+  padding: 0 var(--spacing-8);
+  color: inherit;
+  border: 0.1rem solid var(--pdf-border-strong);
+  border-radius: var(--radius-2);
+  outline: none;
+  background: var(--pdf-bg);
+
+  &:focus {
+    border-color: var(--pdf-accent);
+  }
+
+  &[aria-invalid='true'] {
+    border-color: var(--pdf-danger);
+  }
+
+  @media (pointer: coarse) {
+    height: 3.6rem;
+  }
+}

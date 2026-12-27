@@ -98,6 +98,12 @@ export class Window extends Component<WindowProps, WindowState> {
     };
   }
 
+  /** The app can first ask what to do. */
+  close(): void {
+    const { id, onClose } = this.props;
+    onClose(id);
+  }
+
   override componentDidMount(): void {
     const { keepContentRatio, minHeight, minWidth, startMaximized } =
       this.props;

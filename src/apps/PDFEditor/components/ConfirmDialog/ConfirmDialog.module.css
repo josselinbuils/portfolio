@@ -1,0 +1,19 @@
+.answers {
+  display: flex;
+  flex-flow: row-reverse wrap;
+  gap: var(--spacing-8);
+}
+
+.password {
+  width: 28rem;
+}
+
+.text {
+  white-space: pre-line;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.6rem;
+}

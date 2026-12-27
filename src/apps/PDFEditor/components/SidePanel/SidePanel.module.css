@@ -1,0 +1,147 @@
+.sidePanel {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 17.6rem;
+  border-right: 0.1rem solid var(--pdf-border-strong);
+  background: var(--pdf-surface);
+
+  /* Over the pages, up to a click next to it */
+  @container (max-width: 700px) {
+    position: absolute;
+    z-index: 4;
+    width: min(26rem, 80%);
+    box-shadow: var(--pdf-shadow);
+    inset: 0 auto 0 0;
+  }
+}
+
+.backdrop {
+  display: none;
+
+  @container (max-width: 700px) {
+    position: absolute;
+    z-index: 3;
+    display: block;
+    background: rgb(0 0 0 / 20%);
+    inset: 0;
+  }
+}
+
+.tabs {
+  display: flex;
+  flex: none;
+  border-bottom: 0.1rem solid var(--pdf-border);
+
+  button {
+    flex: 1;
+    height: 3rem;
+    padding: 0;
+    color: var(--pdf-text-muted);
+    border-bottom: 0.2rem solid transparent;
+
+    &:hover {
+      background: var(--pdf-hover);
+    }
+
+    &[aria-selected='true'] {
+      color: var(--pdf-text);
+      border-color: var(--pdf-accent);
+    }
+
+    @media (pointer: coarse) {
+      height: 4rem;
+    }
+  }
+}
+
+.list {
+  overflow-y: auto;
+  flex: 1;
+  margin: 0;
+  padding: var(--spacing-4) 0;
+  list-style: none;
+
+  ul {
+    margin: 0;
+    padding: 0 0 0 1.4rem;
+    list-style: none;
+  }
+
+  button {
+    overflow: hidden;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.4rem var(--spacing-8);
+    text-align: left;
+    overflow-wrap: anywhere;
+
+    &:hover:not(:disabled) {
+      background: var(--pdf-hover);
+    }
+
+    &[aria-current='true'] {
+      background: var(--pdf-active);
+    }
+
+    @media (pointer: coarse) {
+      padding-block: 0.9rem;
+    }
+  }
+
+  summary {
+    display: flex;
+    align-items: center;
+    padding-left: 0.6rem;
+    cursor: pointer;
+
+    &::before {
+      flex: none;
+      width: 0.5rem;
+      height: 0.5rem;
+      margin-right: 0.2rem;
+      content: '';
+      transform: rotate(-45deg);
+      border: solid var(--pdf-text-muted);
+      border-width: 0 0.1rem 0.1rem 0;
+    }
+  }
+
+  details[open] > summary::before {
+    transform: rotate(45deg);
+  }
+}
+
+.empty {
+  margin: 0;
+  padding: var(--spacing-12);
+  color: var(--pdf-text-muted);
+}
+
+.annotation {
+  display: grid;
+  align-items: center;
+  column-gap: 0.6rem;
+  grid-template-columns: auto 1fr auto;
+
+  small {
+    font-size: 1.1rem;
+    color: var(--pdf-text-muted);
+  }
+
+  /* The text of the note */
+  span:last-child {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    grid-column: 2 / -1;
+    -webkit-line-clamp: 4;
+  }
+}
+
+.color {
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 0.1rem solid rgb(0 0 0 / 25%);
+}

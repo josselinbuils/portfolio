@@ -1,0 +1,14 @@
+.emptyState {
+  flex: 1;
+  margin: 0;
+  padding: 20% 2rem 0;
+  text-align: center;
+  background: var(--pdf-canvas);
+
+  button {
+    padding: 0;
+    cursor: pointer;
+    text-decoration: underline;
+    color: inherit;
+  }
+}
