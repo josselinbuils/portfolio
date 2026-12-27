@@ -21,7 +21,7 @@ import {
   confirmDraft,
   deleteSelected,
   escape,
-  importDocument,
+  importFile,
   pickPicture,
   redoLast,
   selectSketchTool,
@@ -47,7 +47,7 @@ const CAD: WindowComponent = ({
   );
   const isSignedIn = useProjectStore((state) => state.isSignedIn);
   const { coverProps, dropProps, isDraggingFiles } = useFileDrop((files) =>
-    files.forEach(importDocument),
+    files.forEach((file) => void importFile(file)),
   );
 
   useKernel();
@@ -134,7 +134,7 @@ const CAD: WindowComponent = ({
           <div className={classes.dropZone} {...coverProps}>
             {isSketching
               ? 'Drop a picture to trace it'
-              : 'Drop STEP, STL or 3MF files to import them'}
+              : 'Drop STEP, STL or 3MF files to insert them, or a project to open it'}
           </div>
         )}
       </div>

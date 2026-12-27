@@ -10,7 +10,7 @@
 
 .compact .tool {
   /* Only the icons, so that all the tools fit on one line in the smallest window */
-  @container (max-width: 130rem) {
+  @container (max-width: 128rem) {
     font-size: 0;
     min-width: 2.8rem;
   }
@@ -43,14 +43,6 @@
   @media (min-width: 600px) {
     margin-left: auto;
   }
-}
-
-.fileInput {
-  position: absolute;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-  opacity: 0;
 }
 
 .finish {

@@ -1,3 +1,4 @@
+import { blobToBase64 } from '@/apps/shared/utils/blobToBase64';
 import {
   commit,
   createHistory,
@@ -6,6 +7,7 @@ import {
   undo,
 } from '@/apps/shared/utils/history';
 import { pickFile } from '@/apps/shared/utils/pickFile';
+import { pickFiles } from '@/apps/shared/utils/pickFiles';
 import { createGUID } from '@/platform/utils/createGUID';
 import { download } from '@/platform/utils/download';
 
@@ -92,6 +94,7 @@ const NOTHING_SELECTED = {
 };
 
 const FILE_EXTENSION = /\.(3mf|stl|step|stp)$/i;
+const IMPORT_EXTENSIONS = '.3mf,.step,.stl,.stp';
 const MAX_FILE_NAME_LENGTH = 100;
 
 /** State without any current operation. */
@@ -501,48 +504,33 @@ export function exportProject(projectName?: string): void {
   );
 }
 
-/** A picture is traced in the edited sketch. */
-export function importDocument(file: File): void {
+/** Adds the content of a file to the document. A project replaces it, and a picture is traced in the edited sketch. */
+export async function importFile(file: File): Promise<void> {
   if (file.type.startsWith('image/')) {
-    void startPicture(file);
+    await startPicture(file);
     return;
   }
-  if (file.name.toLowerCase().endsWith(PROJECT_EXTENSION)) {
-    void openProject(file);
+  if (isProject(file)) {
+    await openFile(file);
     return;
   }
-  const [, extension] = FILE_EXTENSION.exec(file.name) ?? [];
+  try {
+    const feature = await readImport(file);
 
-  if (!extension) {
-    setState({
-      message:
-        'Only CAD projects, STEP, STL and 3MF files can be opened, and pictures in a sketch.',
-    });
-    return;
+    setState(({ history }) => ({
+      history: commit(history, [...history.present, feature]),
+      selectedFeatureId: feature.id,
+    }));
+  } catch (error) {
+    showError(error);
   }
-  const format = extension.toLowerCase().replace('stp', 'step') as FileFormat;
-  const reader = new FileReader();
+}
 
-  reader.addEventListener('load', () => {
-    const { history } = getState();
-    const id = createGUID();
-
-    setState({
-      history: commit(history, [
-        ...history.present,
-        {
-          data: reader.result as string,
-          format,
-          id,
-          name: file.name,
-          type: 'import',
-        },
-      ]),
-      selectedFeatureId: id,
-    });
-  });
-  reader.addEventListener('error', () => showError(reader.error));
-  reader.readAsDataURL(file);
+/** Asks for files, that are added to the document. */
+export async function insertFiles(): Promise<void> {
+  for (const file of await pickFiles(IMPORT_EXTENSIONS)) {
+    await importFile(file);
+  }
 }
 
 /** Undoing goes back to the previous document. */
@@ -563,6 +551,24 @@ export function openDocument(
   });
 }
 
+/** Replaces the document by the content of a file, alone. */
+export async function openFile(file: File): Promise<void> {
+  try {
+    if (!isProject(file)) {
+      openDocument([await readImport(file)]);
+      return;
+    }
+    const project = parseProject(await file.text());
+
+    if (!project) {
+      throw new Error(`${file.name} is not a project of this app.`);
+    }
+    openDocument(project.features, project.toggledIds);
+  } catch (error) {
+    showError(error);
+  }
+}
+
 /** Opens what the server has kept. */
 export function openJSON(json: string, projectId?: string): void {
   const document = parseDocument(json);
@@ -578,6 +584,15 @@ export async function openSample(sample: Sample): Promise<void> {
     openJSON(await getSampleDocument(sample));
   } catch (error) {
     showError(error);
+  }
+}
+
+/** Asks for a file to open. */
+export async function pickDocument(): Promise<void> {
+  const file = await pickFile(`${PROJECT_EXTENSION},${IMPORT_EXTENSIONS}`);
+
+  if (file) {
+    await openFile(file);
   }
 }
 
@@ -1321,6 +1336,10 @@ function getTimeline(): Feature[] {
     : features;
 }
 
+function isProject({ name }: File): boolean {
+  return name.toLowerCase().endsWith(PROJECT_EXTENSION);
+}
+
 /** The second item is measured from the first one, and a third one starts over. */
 function measureItem(item: MeasuredItem | undefined): void {
   const { items = [] } = getState().measurement ?? {};
@@ -1362,19 +1381,31 @@ function moveInHistory(move: <T>(history: History<T>) => History<T>): void {
   );
 }
 
-async function openProject(file: File): Promise<void> {
-  let project: SavedDocument | undefined;
-
+/** Undefined for any other content. */
+function parseProject(content: string): SavedDocument | undefined {
   try {
-    project = parseDocument(await file.text());
+    return parseDocument(content);
   } catch {
-    // Handled like an unknown content
+    // This is not even JSON
   }
-  if (project) {
-    openDocument(project.features, project.toggledIds);
-  } else {
-    setState({ message: `${file.name} is not a project of this app.` });
+}
+
+/** Step that adds the content of a STEP, STL or 3MF file. */
+async function readImport(file: File): Promise<FeatureOf<'import'>> {
+  const [, extension] = FILE_EXTENSION.exec(file.name) ?? [];
+
+  if (!extension) {
+    throw new Error(
+      'Only CAD projects, STEP, STL and 3MF files can be opened, and pictures in a sketch.',
+    );
   }
+  return {
+    data: await blobToBase64(file),
+    format: extension.toLowerCase().replace('stp', 'step') as FileFormat,
+    id: createGUID(),
+    name: file.name,
+    type: 'import',
+  };
 }
 
 /** Also selects the fillet or the chamfer of the selected face or edge, to change or delete it. */

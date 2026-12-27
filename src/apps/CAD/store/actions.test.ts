@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MATERIALS } from '../constants';
 import { type Feature, type SketchShape } from '../types/Feature';
@@ -12,8 +12,9 @@ import {
   confirmDraft,
   editFeature,
   escape,
-  importDocument,
+  importFile,
   openDocument,
+  openFile,
   redoLast,
   renameItem,
   selectEntity,
@@ -30,6 +31,7 @@ import {
   undoLast,
   updateDraft,
 } from './actions';
+import { getDocumentLink } from './documentLinks';
 import { useCADStore } from './useCADStore';
 
 const rebuild = vi.hoisted(() =>
@@ -102,41 +104,94 @@ describe('actions', () => {
     expect(useCADStore.getState().history.present[0].name).toBe('Renamed');
   });
 
-  it('opens a project file, and tells when it is not one', async () => {
-    const project = serialiseDocument({
-      features: [
-        {
-          depth: 10,
-          height: 10,
-          id: 'box',
-          name: 'Box',
-          operation: 'new',
-          targetId: '',
-          type: 'box',
-          width: 10,
-          x: 0,
-          y: 0,
-          z: 0,
-        },
+  describe('with files', () => {
+    const project = new File(
+      [
+        serialiseDocument({
+          features: [
+            {
+              depth: 10,
+              height: 10,
+              id: 'box',
+              name: 'Box',
+              operation: 'new',
+              targetId: '',
+              type: 'box',
+              width: 10,
+              x: 0,
+              y: 0,
+              z: 0,
+            },
+          ],
+          toggledIds: ['box'],
+        }),
       ],
-      toggledIds: ['box'],
+      'Part.cad',
+    );
+    const step = new File(['step'], 'Motor.STP');
+    const getNames = () =>
+      useCADStore.getState().history.present.map(({ name }) => name);
+
+    beforeEach(() => {
+      // Node.js has none
+      vi.stubGlobal(
+        'FileReader',
+        class {
+          onload?: () => void;
+          result = 'data:,';
+          readAsDataURL() {
+            queueMicrotask(() => this.onload!());
+          }
+        },
+      );
+      // The document is saved without any message
+      vi.stubGlobal('localStorage', { setItem: () => {} });
+      openDocument([]);
     });
 
-    openDocument([]);
-    importDocument(new File([project], 'Part.cad'));
-    await vi.waitFor(() => {
-      const { history, toggledIds } = useCADStore.getState();
-      expect(history.present).toMatchObject([{ id: 'box', name: 'Box' }]);
-      expect(toggledIds).toEqual(['box']);
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      openDocument([]);
     });
 
-    importDocument(new File(['{}'], 'Other.cad'));
-    await vi.waitFor(() =>
+    it('opens a project, and tells when it is not one', async () => {
+      await openFile(project);
+      expect(getNames()).toEqual(['Box']);
+      expect(useCADStore.getState().toggledIds).toEqual(['box']);
+
+      await openFile(new File(['{}'], 'Other.cad'));
       expect(useCADStore.getState().message).toBe(
         'Other.cad is not a project of this app.',
-      ),
-    );
-    openDocument([]);
+      );
+      expect(getNames()).toEqual(['Box']);
+    });
+
+    it('opens any other file alone, or adds it to the project', async () => {
+      await openFile(project);
+      const link = getDocumentLink(useCADStore.getState().history.present);
+
+      await importFile(step);
+      expect(getNames()).toEqual(['Box', 'Motor.STP']);
+      expect(useCADStore.getState().history.present[1]).toMatchObject({
+        format: 'step',
+        type: 'import',
+      });
+      expect(getDocumentLink(useCADStore.getState().history.present)).toBe(
+        link,
+      );
+
+      await openFile(step);
+      expect(getNames()).toEqual(['Motor.STP']);
+      expect(getDocumentLink(useCADStore.getState().history.present)).not.toBe(
+        link,
+      );
+
+      undoLast();
+      expect(getNames()).toEqual(['Box', 'Motor.STP']);
+
+      await openFile(new File([''], 'notes.txt'));
+      expect(useCADStore.getState().message).toContain('can be opened');
+    });
   });
 
   it('brings a cancelled sketch back when undoing', () => {

@@ -1,4 +1,3 @@
-import { faFolderOpen } from '@fortawesome/free-regular-svg-icons/faFolderOpen';
 import { faTrashCan } from '@fortawesome/free-regular-svg-icons/faTrashCan';
 import { faBan } from '@fortawesome/free-solid-svg-icons/faBan';
 import { faBroom } from '@fortawesome/free-solid-svg-icons/faBroom';
@@ -66,11 +65,7 @@ export const Timeline: FunctionComponent = () => {
                   title={itemError ? `${name}: ${itemError}` : name}
                   type="button"
                 >
-                  {type === 'import' ? (
-                    <FontAwesomeIcon icon={faFolderOpen} />
-                  ) : (
-                    <Icon name={type} />
-                  )}
+                  <Icon name={type} />
                 </button>
               </li>
             );

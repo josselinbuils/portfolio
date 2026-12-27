@@ -12,7 +12,7 @@ import { faXmark } from '@fortawesome/free-solid-svg-icons/faXmark';
 import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 import { type PropsWithChildren } from 'preact/compat';
-import { useRef, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
 
@@ -21,8 +21,9 @@ import {
   addConstraint,
   cancelDraft,
   confirmDraft,
-  importDocument,
+  insertFiles,
   openDocument,
+  pickDocument,
   pickPicture,
   redoLast,
   selectSketchTool,
@@ -102,7 +103,6 @@ export const Ribbon: FunctionComponent = () => {
     sketchTool,
   } = useCADStore();
   const isSignedIn = useProjectStore((state) => state.isSignedIn);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [areSamplesOpen, setAreSamplesOpen] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
 
@@ -113,13 +113,6 @@ export const Ribbon: FunctionComponent = () => {
     draft?.present.type === 'sketch'
       ? getShapes(draft.present.shapes, selectedEntities)
       : [];
-
-  function handleFile(event: Event): void {
-    const input = event.currentTarget as HTMLInputElement;
-
-    [...(input.files ?? [])].forEach(importDocument);
-    input.value = '';
-  }
 
   function renderFeatureTools(tools: FeatureTool[]) {
     return tools.map(({ key, type }) => (
@@ -201,7 +194,18 @@ export const Ribbon: FunctionComponent = () => {
           </>
         ) : (
           <>
-            <Group label="Create">{renderFeatureTools(CREATION_TOOLS)}</Group>
+            <Group label="Create">
+              {renderFeatureTools(CREATION_TOOLS)}
+              <button
+                className={classes.tool}
+                onClick={() => void insertFiles()}
+                title="Insert STEP, STL or 3MF files in this project. They can be dropped in the window too."
+                type="button"
+              >
+                <Icon name="import" />
+                Insert
+              </button>
+            </Group>
             <Group label="Modify">
               {renderFeatureTools(MODIFICATION_TOOLS)}
             </Group>
@@ -319,8 +323,8 @@ export const Ribbon: FunctionComponent = () => {
         )}
         <button
           className={classes.tool}
-          onClick={() => fileInputRef.current?.click()}
-          title="Open a project, or import STEP, STL or 3MF files. They can be dropped in the window too."
+          onClick={() => void pickDocument()}
+          title="Open a project, or a STEP, STL or 3MF file as a new one"
           type="button"
         >
           <FontAwesomeIcon icon={faFolderOpen} />
@@ -352,16 +356,6 @@ export const Ribbon: FunctionComponent = () => {
           About
         </button>
       </Group>
-      <input
-        accept=".3mf,.cad,.step,.stl,.stp"
-        aria-label="Projects, STEP, STL or 3MF files"
-        className={classes.fileInput}
-        multiple
-        onChange={handleFile}
-        ref={fileInputRef}
-        tabIndex={-1}
-        type="file"
-      />
       {isAboutOpen && <AboutDialog onClose={() => setIsAboutOpen(false)} />}
       {areSamplesOpen && (
         <SamplesDialog onClose={() => setAreSamplesOpen(false)} />
