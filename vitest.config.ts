@@ -13,7 +13,7 @@ export default defineConfig({
     ],
   },
   test: {
-    include: ['{config,server,src}/**/*.test.ts?(x)'],
+    include: ['{config,server,src,tools}/**/*.test.ts?(x)'],
     restoreMocks: true,
     unstubGlobals: true,
   },

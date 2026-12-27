@@ -11,6 +11,7 @@ import { addSolids } from './addSolids';
 import { findFlatFace } from './bodyParts';
 import { type Conversion } from './Conversion';
 import { convertExtent, getPosition } from './convertExtent';
+import { convertLostCut } from './convertLostCut';
 import { getOffsetFrom, tidy, toLength } from './geometry';
 import { type SweptProfile } from './sweptProfiles';
 
@@ -20,13 +21,16 @@ export async function convertExtrude(
   conversion: Conversion,
   step: ExtrudeStep,
 ): Promise<void> {
-  const { isThinExtrude, taperAngleOne, taperAngleTwo } = step.inputs;
+  const { isThinExtrude, profile, taperAngleOne, taperAngleTwo } = step.inputs;
 
   if (isThinExtrude) {
     throw new Error('thin extrusions are not converted');
   }
   if (taperAngleOne?.value || taperAngleTwo?.value) {
     conversion.addNote(step, 'its taper is left out');
+  }
+  if ([profile ?? []].flat().length === 0) {
+    return convertLostCut(conversion, step);
   }
   await addSolids(conversion, step, (swept) => {
     const start = convertStart(conversion, step, swept);

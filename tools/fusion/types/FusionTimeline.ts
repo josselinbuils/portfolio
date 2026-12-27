@@ -7,6 +7,7 @@ export type FusionAppearance = {
 };
 
 export type FusionBody = FusionOwner & {
+  area: number;
   boundingBox: { max: Point3; min: Point3 };
   isVisible: boolean | null;
   volume: number;
@@ -106,6 +107,7 @@ export type FusionFace = {
   body: FusionOwner;
   centroid: Point3;
   geometry: { type: string };
+  loops?: { edges: FusionCurve[] }[];
   /** At the point, out of the body. */
   normal: Point3 | null;
   /** Somewhere on the face, unlike its centroid. */

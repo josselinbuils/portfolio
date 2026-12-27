@@ -3,6 +3,7 @@ import { type Plane } from '@/apps/CADEditor/types/Model';
 import { add, cross, worldToPlane } from '@/apps/CADEditor/utils/plane';
 
 import { type FusionSketch, type FusionStepOf } from '../types/FusionTimeline';
+import { closeGaps } from './closeGaps';
 import { type Conversion } from './Conversion';
 import { convertConstraints } from './convertConstraints';
 import { createEdgeFollower } from './createEdgeFollower';
@@ -41,7 +42,7 @@ export async function convertSketch(
   const followEdge = createEdgeFollower(conversion, support);
   const indexes = new Map<string, number>();
   const positions = new Map(points.map((point) => [point.id, point.geometry]));
-  const shapes: SketchShape[] = [];
+  const convertedShapes: SketchShape[] = [];
 
   curves.forEach((curve) => {
     const { fitPoints = [], geometry, id, isConstruction } = curve;
@@ -55,11 +56,15 @@ export async function convertSketch(
       const drawnShape = isConstruction
         ? { ...shape, construction: true }
         : shape;
-      indexes.set(id, shapes.push(followEdge(curve, shape) ?? drawnShape) - 1);
+      indexes.set(
+        id,
+        convertedShapes.push(followEdge(curve, shape) ?? drawnShape) - 1,
+      );
     } else {
       conversion.addNote(step, `the curve ${id} is left out`);
     }
   });
+  const shapes = closeGaps(convertedShapes);
   const id = await conversion.add({
     constraints: convertConstraints(sketch, shapes, indexes, space),
     offset,

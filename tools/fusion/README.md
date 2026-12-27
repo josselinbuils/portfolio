@@ -31,7 +31,8 @@ What cannot be converted is left out and listed at the end with the reason, and 
 - Threads, even the modelled ones, which change the volume.
 - Bodies that come from a mesh, and the steps made on them: the export does not have the triangles. Pictures and
   construction planes are left out too, but what is placed on a plane is at the right position.
-- Extrusions whose profile Fusion has lost.
+- Extrusions whose profile Fusion has lost, except a cut through all of a single body: its profile is drawn again from the
+  edges that it left, if that removes as much as in Fusion.
 - Tapered and thin extrusions, fillets with a variable radius and chamfers with two sizes.
 - Sweeps, lofts, shells, patterns, and any other feature that is not listed in `helpers/convertStep.ts`.
 - Constraints that CADEditor does not have, like the symmetry, and texts in sketches.
