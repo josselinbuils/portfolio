@@ -811,7 +811,7 @@ export class Scene3D {
     return () => this.listeners.delete(listener);
   }
 
-  /** The bodies alone, or the sketches when there is none, as they are seen from here. */
+  /** The bodies alone, or the sketches when there is none, always from the same side. */
   async takePicture(): Promise<Blob | undefined> {
     const { height, width } = PICTURE_SIZE;
     const subject =
@@ -832,7 +832,7 @@ export class Scene3D {
     ].filter(({ visible }) => visible);
     const { angles, target, zoom } = this.frame(
       box,
-      this.getAngles(),
+      HOME_VIEW,
       PICTURE_SIZE,
       PICTURE_MARGIN,
     );
@@ -851,6 +851,9 @@ export class Scene3D {
       .add(target);
     camera.lookAt(target);
     camera.updateProjectionMatrix();
+    // The light comes from the camera
+    camera.add(this.light, this.light.target);
+    this.scene.add(camera);
 
     // The view is back before the browser displays anything
     hiddenObjects.forEach((object) => (object.visible = false));
@@ -864,6 +867,8 @@ export class Scene3D {
     context.drawImage(this.renderer.domElement, 0, 0);
 
     hiddenObjects.forEach((object) => (object.visible = true));
+    this.scene.remove(camera);
+    this.camera.add(this.light, this.light.target);
     this.setLight(lightIntensity, environmentIntensity);
     this.renderer.setPixelRatio(getPixelRatio());
     this.renderer.setSize(
