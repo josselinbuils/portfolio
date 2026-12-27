@@ -1,12 +1,18 @@
 import { env, InferenceSession, Tensor } from 'onnxruntime-web/webgpu';
 
+import { DownloadError, loadFile } from '@/apps/shared/utils/loadFile';
+
 import { type ObjectPoint } from '../../useObjectStore';
 import { type DepthMap } from './helpers/depth';
 import { enlarge } from './helpers/enlarge';
-import { DownloadError, loadFile } from './helpers/loadFile';
 import { pickMask, upscaleMask } from './helpers/slimSam';
 import { toPixelValues } from './helpers/toPixelValues';
-import { type Backend, type ModelFiles, type ModelName } from './modelFiles';
+import {
+  type Backend,
+  MODEL_CACHE,
+  type ModelFiles,
+  type ModelName,
+} from './modelFiles';
 
 export type VisionHandlers = typeof handlers;
 
@@ -117,7 +123,9 @@ async function load(
 ): Promise<void> {
   const [runtime, ...contents] = await Promise.all(
     (['runtime', ...models] as const).map((name) =>
-      loadFile(files[name], (bytes) => respond({ bytes, type: 'progress' })),
+      loadFile(files[name], MODEL_CACHE, (bytes) =>
+        respond({ bytes, type: 'progress' }),
+      ),
     ),
   );
   const options = {

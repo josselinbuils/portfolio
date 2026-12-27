@@ -1,5 +1,9 @@
 import { Deferred } from '@josselinbuils/utils/Deferred';
 
+import {
+  getDownloadBytes,
+  getDownloadFailure,
+} from '@/apps/shared/utils/loadFile';
 import { createGUID } from '@/platform/utils/createGUID';
 
 // A type-only import, otherwise the worker also runs in the page
@@ -17,8 +21,6 @@ import { computeCrop, type Rect } from './helpers/computeCrop';
 import { type DepthMap, getDepthSize } from './helpers/depth';
 import {
   type Backend,
-  getDownloadBytes,
-  getDownloadFailure,
   MODEL_CACHE,
   modelFiles,
   type ModelName,

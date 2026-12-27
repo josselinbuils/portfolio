@@ -1,19 +1,30 @@
-import {
-  getDownloadBytes,
-  getDownloadFailure,
-  MODEL_CACHE,
-  type ModelFile,
-} from '../modelFiles';
+export type RemoteFile = {
+  bytes: number;
+  downloadBytes?: number; // when the server compresses it
+  sha256: string;
+  url: string;
+};
 
 export class DownloadError extends Error {}
 
+export function getDownloadBytes({ bytes, downloadBytes }: RemoteFile): number {
+  return downloadBytes ?? bytes;
+}
+
+export function getDownloadFailure(): string {
+  return navigator.onLine
+    ? 'The download failed.'
+    : 'You are offline: connect to the Internet to download the models.';
+}
+
 /** Reads a file from the cache, or downloads, checks and caches it. */
 export async function loadFile(
-  file: ModelFile,
+  file: RemoteFile,
+  cacheName: string,
   onProgress: (bytes: number) => void,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const { sha256, url } = file;
-  const cache = await caches.open(MODEL_CACHE);
+  const cache = await caches.open(cacheName);
   const cached = await cache.match(url);
 
   if (cached) {
@@ -36,7 +47,7 @@ export async function loadFile(
 }
 
 async function download(
-  file: ModelFile,
+  file: RemoteFile,
   onProgress: (bytes: number) => void,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const { bytes, url } = file;

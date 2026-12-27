@@ -1,5 +1,7 @@
 import runtimeUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url';
 
+import { type RemoteFile } from '@/apps/shared/utils/loadFile';
+
 import upscalerUrl from './realesr-general-x2.onnx?url';
 
 const DEPTH_URL =
@@ -13,14 +15,7 @@ export const MODEL_CACHE = 'paint-models';
 
 export type Backend = 'wasm' | 'webgpu';
 
-export type ModelFile = {
-  bytes: number;
-  downloadBytes?: number; // when the server compresses it
-  sha256: string;
-  url: string;
-};
-
-export type ModelFiles = Record<'runtime' | ModelName, ModelFile>;
+export type ModelFiles = Record<'runtime' | ModelName, RemoteFile>;
 
 export type ModelName =
   'decoder' | 'depth' | 'encoder' | 'inpainter' | 'upscaler';
@@ -82,13 +77,3 @@ export const modelFiles: Record<Backend, ModelFiles> = {
     },
   },
 };
-
-export function getDownloadBytes({ bytes, downloadBytes }: ModelFile): number {
-  return downloadBytes ?? bytes;
-}
-
-export function getDownloadFailure(): string {
-  return navigator.onLine
-    ? 'The download failed.'
-    : 'You are offline: connect to the Internet to download the models.';
-}

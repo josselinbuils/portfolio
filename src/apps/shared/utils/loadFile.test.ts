@@ -36,11 +36,11 @@ describe('loadFile', () => {
     const onProgress = vi.fn<(bytes: number) => void>();
 
     stubServer('hello');
-    await loadFile(file, onProgress);
+    await loadFile(file, 'files', onProgress);
 
-    expect(new TextDecoder().decode(await loadFile(file, onProgress))).toBe(
-      'hello',
-    );
+    expect(
+      new TextDecoder().decode(await loadFile(file, 'files', onProgress)),
+    ).toBe('hello');
     expect(fetch).toHaveBeenCalledOnce();
     expect(onProgress).toHaveBeenCalledExactlyOnceWith(5);
   });
@@ -50,8 +50,12 @@ describe('loadFile', () => {
     async (content) => {
       stubServer(content);
 
-      await expect(loadFile(file, vi.fn())).rejects.toThrow(DownloadError);
-      await expect(loadFile(file, vi.fn())).rejects.toThrow(DownloadError);
+      await expect(loadFile(file, 'files', vi.fn())).rejects.toThrow(
+        DownloadError,
+      );
+      await expect(loadFile(file, 'files', vi.fn())).rejects.toThrow(
+        DownloadError,
+      );
       expect(fetch).toHaveBeenCalledTimes(2);
     },
   );
