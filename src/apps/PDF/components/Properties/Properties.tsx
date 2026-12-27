@@ -3,6 +3,7 @@ import { type ComponentChildren, type FunctionComponent } from 'preact';
 
 import { type PDFState, usePDFApp, usePDFState } from '../../store/PDFApp';
 import { changeTextStyle } from '../../store/textStyleActions';
+import { setWrapping } from '../../store/typingActions';
 import { getRedactions } from '../../utils/getRedactions';
 import { getSelectedItems } from '../../utils/selection';
 import { AnnotationProperties } from './components/AnnotationProperties';
@@ -38,7 +39,9 @@ export const Properties: FunctionComponent = () => {
       return (
         <TextProperties
           hasOriginalFont={!typing.edit.canBreak}
+          isWrapped={typing.edit.isWrapped}
           onChange={(style) => void changeTextStyle(app, style)}
+          onWrap={(isWrapped) => void setWrapping(app, isWrapped)}
           style={typing.edit.style}
         />
       );
@@ -87,7 +90,7 @@ export const Properties: FunctionComponent = () => {
       onMouseDown={(event) => {
         if (
           fields.length === 0 &&
-          (event.target as Element).closest('button')
+          (event.target as Element).closest('button, [data-keeps-focus]')
         ) {
           event.preventDefault();
         }

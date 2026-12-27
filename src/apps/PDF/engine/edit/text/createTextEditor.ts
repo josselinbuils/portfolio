@@ -7,10 +7,17 @@ import { editContent } from '../content/PageContent';
 import { readPageText } from '../content/readPageText';
 import { getDocumentFonts } from '../fonts/DocumentFonts';
 import { BlockSession } from './BlockSession';
-import { LineSession } from './LineSession';
+import { openLine } from './helpers/openLine';
 import { type TextChanges, type TextSession } from './TextSession';
 
 export type TextEditor = ReturnType<typeof createTextEditor>;
+
+export type TextStart = {
+  /** Only changes this line, even if it belongs to a paragraph. */
+  isAlone?: boolean;
+  /** As in `TextEdit`, true by default. */
+  isWrapped?: boolean;
+};
 
 /** Changes one text at a time, whose changes make a single step. */
 export function createTextEditor(engine: Engine) {
@@ -23,7 +30,11 @@ export function createTextEditor(engine: Engine) {
       session = undefined;
     },
 
-    start: async (pageId: PageId, lineId: number): Promise<TextEdit> => {
+    start: async (
+      pageId: PageId,
+      lineId: number,
+      options?: TextStart,
+    ): Promise<TextEdit> => {
       session = undefined;
       const content = editContent(engine, pageId);
       const text = readPageText(content);
@@ -38,7 +49,7 @@ export function createTextEditor(engine: Engine) {
       stepId--;
       session =
         (await BlockSession.open(content, text, fonts, line, stepId)) ??
-        new LineSession(content, text, fonts, line, stepId);
+        openLine(content, text, fonts, line, stepId, options);
       return session.getEdit();
     },
 

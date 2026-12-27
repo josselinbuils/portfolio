@@ -14,7 +14,10 @@ import { NumberField } from './NumberField';
 export type TextPropertiesProps = {
   /** The font of the file can be kept. */
   hasOriginalFont: boolean;
+  /** Only for a paragraph. */
+  isWrapped?: boolean;
   onChange: (style: Partial<TextStyle>) => void;
+  onWrap?: (isWrapped: boolean) => void;
   style: TextStyle;
 };
 
@@ -27,7 +30,9 @@ const FONTS: { label: string; value: TextFont }[] = [
 
 export const TextProperties: FunctionComponent<TextPropertiesProps> = ({
   hasOriginalFont,
+  isWrapped,
   onChange,
+  onWrap,
   style: { color, font, isBold, isItalic, size },
 }) => (
   <>
@@ -66,5 +71,15 @@ export const TextProperties: FunctionComponent<TextPropertiesProps> = ({
       onChange={(newColor) => onChange({ color: newColor })}
       value={color}
     />
+    {isWrapped !== undefined && (
+      <label className={classes.field} data-keeps-focus>
+        <input
+          checked={isWrapped}
+          onChange={() => onWrap?.(!isWrapped)}
+          type="checkbox"
+        />
+        Wrap the paragraph
+      </label>
+    )}
   </>
 );

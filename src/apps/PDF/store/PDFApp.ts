@@ -108,6 +108,8 @@ export type PDFState = DocumentState & {
   info?: DocumentInfo;
   isFitWidth: boolean;
   isSigning: boolean;
+  /** Whether the paragraphs are cut in lines again while they are typed. */
+  isWrapping: boolean;
   lockedFile?: OpenedFile & { content: File; isWrong: boolean };
   /** The address can be opened from the status bar. */
   message?: { isError: boolean; text: string; url?: string };
@@ -242,6 +244,7 @@ export function createPDFApp(): PDFApp {
     isChanged: false,
     isFitWidth: true,
     isSigning: false,
+    isWrapping: true,
     openId: 0,
     pages: [],
     panel: 'pages',

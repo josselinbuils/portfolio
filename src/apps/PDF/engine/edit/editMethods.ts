@@ -25,8 +25,9 @@ import { replacePicture } from './pictures/replacePicture';
 import { addRecognizedText } from './recognition/addRecognizedText';
 import { applyRedactions } from './redaction/applyRedactions';
 import { checkRedactions } from './redaction/checkRedactions';
-import { createTextEditor } from './text/createTextEditor';
+import { createTextEditor, type TextStart } from './text/createTextEditor';
 import { getBodyStyle } from './text/getBodyStyle';
+import { type TextChanges } from './text/TextSession';
 
 /** What changes the content of the pages. What cannot be done well throws a sentence and changes nothing. */
 export type EditMethods = {
@@ -87,8 +88,16 @@ export type EditMethods = {
     style: TextStyle,
   ) => Promise<TextEdit>;
 
-  /** Throws when the line cannot be typed again as it is. One text is edited at a time: the previous one is finished. */
-  startTextEdit: (pageId: PageId, lineId: number) => Promise<TextEdit>;
+  /**
+   * Throws when the line cannot be typed again as it is. The text is the whole
+   * paragraph of the line if it has one. One text is edited at a time: the
+   * previous one is finished.
+   */
+  startTextEdit: (
+    pageId: PageId,
+    lineId: number,
+    options?: TextStart,
+  ) => Promise<TextEdit>;
 
   /**
    * Moves, resizes and turns the objects as what takes the first frame to the
@@ -106,10 +115,7 @@ export type EditMethods = {
    * Changes the text being edited, whose whole new content is given. The calls
    * up to `finishTextEdit` are undone together.
    */
-  updateTextEdit: (changes: {
-    style?: Partial<TextStyle>;
-    text?: string;
-  }) => Promise<TextEdit>;
+  updateTextEdit: (changes: TextChanges) => Promise<TextEdit>;
 };
 
 export function createEditMethods(engine: Engine): EditMethods {

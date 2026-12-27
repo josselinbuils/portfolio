@@ -89,7 +89,9 @@ describe('edits', () => {
       },
       /** Changes a part of the text of a line. */
       type: async (from: string, to: string, style?: Partial<TextStyle>) => {
-        const { lines } = await methods.startTextEdit(0, findLine(from).id);
+        const { lines } = await methods.startTextEdit(0, findLine(from).id, {
+          isAlone: true,
+        });
         const edit = await methods.updateTextEdit({
           style,
           text: getText(lines[0]).replace(from, to),
@@ -151,6 +153,52 @@ describe('edits', () => {
       expect(comparePictures(after, draw())).toBe(0);
     });
 
+    it('moves the words of a paragraph from a line to the next', async () => {
+      const { draw, findLine, getTexts, methods, reopen } =
+        await setup('plain-text.pdf');
+      const texts = getTexts();
+      const text = texts.join('');
+      const longer = text.replace('ut labore', 'ut long labore');
+      const before = draw();
+
+      const { isWrapped, lines } = await methods.startTextEdit(
+        0,
+        findLine('invidunt').id,
+      );
+      expect(isWrapped).toBe(true);
+      expect(lines.map(getText)).toEqual(texts);
+
+      await methods.updateTextEdit({ text: longer });
+      const newTexts = getTexts();
+      expect(newTexts.join('')).toBe(longer);
+      expect(newTexts[0]).toBe(texts[0]);
+      expect(newTexts[1]).toMatch(/^invidunt ut long labore .* et $/);
+      expect(newTexts[2]).toMatch(/^accusam et justo/);
+
+      await methods.updateTextEdit({ text });
+      expect(comparePictures(before, draw())).toBe(0);
+
+      const alone = await methods.updateTextEdit({
+        isWrapped: false,
+        text: longer,
+      });
+      expect(alone.lines.map(getText)).toEqual(
+        texts.with(1, texts[1].replace('ut', 'ut long')),
+      );
+
+      await methods.updateTextEdit({ isWrapped: true });
+      const after = draw();
+      methods.finishTextEdit();
+      methods.undo();
+      expect(comparePictures(before, draw())).toBe(0);
+      methods.redo();
+      expect(comparePictures(after, draw())).toBe(0);
+
+      await reopen();
+      expect(getTexts()).toEqual(newTexts);
+      expect(comparePictures(after, draw())).toBe(0);
+    });
+
     it('undoes at once what was typed letter by letter', async () => {
       const { findLine, getTexts, methods } = await setup('google-docs.pdf');
       const texts = getTexts();
@@ -183,7 +231,9 @@ describe('edits', () => {
       const line = findLine('takimata sanctus est Lorem ipsum dolor sit amet.');
       const texts = getTexts();
 
-      const { style } = await methods.startTextEdit(0, line.id);
+      const { style } = await methods.startTextEdit(0, line.id, {
+        isAlone: true,
+      });
       expect(style).toEqual({
         color: '#000000',
         font: 'original',

@@ -130,6 +130,12 @@ export type EditFunctions = {
   FPDFPage_RemoveObject: (page: PageHandle, object: PageObjectHandle) => number;
   FPDFPageObj_AddMark: (object: PageObjectHandle, name: Pointer) => MarkHandle;
   FPDFPageObj_CountMarks: (object: PageObjectHandle) => number;
+  FPDFPageObj_CreateNewRect: (
+    left: number,
+    bottom: number,
+    width: number,
+    height: number,
+  ) => PageObjectHandle;
   FPDFPageObj_CreateTextObj: (
     document: DocumentHandle,
     font: FontHandle,
@@ -194,6 +200,16 @@ export type EditFunctions = {
     mark: MarkHandle,
     key: Pointer,
     value: number,
+  ) => number;
+  FPDFPath_GetDrawMode: (
+    path: PageObjectHandle,
+    fillMode: Pointer,
+    isStroked: Pointer,
+  ) => number;
+  FPDFPath_SetDrawMode: (
+    path: PageObjectHandle,
+    fillMode: number,
+    isStroked: number,
   ) => number;
   FPDFPathSegment_GetPoint: (
     segment: PathSegmentHandle,

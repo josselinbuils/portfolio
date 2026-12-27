@@ -11,9 +11,11 @@ import {
 import {
   finishTyping,
   followCaret,
+  moveCaret,
   typeText,
 } from '../../../store/typingActions';
 import { type Layout } from '../helpers/getLayout';
+import { getMovedOffset } from '../helpers/getMovedOffset';
 import classes from '../Viewer.module.css';
 
 export type TypingFieldProps = { layout: Layout };
@@ -78,16 +80,25 @@ export const TypingField: FunctionComponent<TypingFieldProps> = ({
       autoCorrect="off"
       className={classes.typingField}
       enterkeyhint="done"
-      onInput={() => {
+      onInput={({ isComposing }) => {
         if (app.getState().typing) {
           void typeText(app);
         } else if (!app.typingStart.current) {
-          void editSelectedText(app, { isTyped: true });
+          void editSelectedText(app, { isComposing, isTyped: true });
         }
       }}
       onKeyDown={(event) => {
         const { typing } = app.getState();
+        const offset =
+          typing?.edit.isWrapped === undefined || event.isComposing
+            ? undefined
+            : getMovedOffset(typing.edit.lines, typing.end, event);
 
+        if (typing && offset !== undefined) {
+          event.preventDefault();
+          moveCaret(app, offset, event.shiftKey ? typing.start : offset);
+          return;
+        }
         const isOver =
           event.key === 'Enter'
             ? !(event.shiftKey && typing?.edit.canBreak)

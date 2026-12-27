@@ -1,6 +1,8 @@
 import { type TextEdit, type TextStyle } from '../../../types/Text';
 
 export type TextChanges = {
+  /** For a text whose `isWrapped` is known. */
+  isWrapped?: boolean;
   style?: Partial<TextStyle>;
   /** The whole of it. */
   text?: string;

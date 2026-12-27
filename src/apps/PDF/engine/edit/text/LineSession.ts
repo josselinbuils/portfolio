@@ -1,53 +1,107 @@
 import { type StepId } from '../../../types/Document';
+import { type Box, type Point } from '../../../types/Geometry';
 import {
   type TextEdit,
   type TextLine,
   type TextStyle,
 } from '../../../types/Text';
-import { type Matrix, multiply, transformPoint } from '../../core/geometry';
+import { toFramePoint, toPagePoint } from '../../../utils/frames';
+import { getText } from '../../../utils/textPlaces';
+import {
+  getFrameBox,
+  invert,
+  type Matrix,
+  multiply,
+  transformPoint,
+} from '../../core/geometry';
 import { type PageObjectHandle } from '../../core/handles';
+import { type Rectangle } from '../../document/annotations/readAnnotationBox';
 import { createText } from '../content/createText';
+import { isCut } from '../content/helpers/isCut';
 import { type PageContent } from '../content/PageContent';
 import { type PageText } from '../content/readPageText';
 import { type SeparatedLines, separateLines } from '../content/separateLines';
 import { type DocumentFonts, type FontInfo } from '../fonts/DocumentFonts';
 import { alignLetters } from './alignLetters';
 import { checkLine } from './helpers/checkLine';
+import { checkParagraph } from './helpers/checkParagraph';
+import { type Paragraph } from './helpers/findParagraph';
+import { followRowEnds, type RowEnd } from './helpers/followRowEnds';
 import { getRuns, type Run } from './helpers/getRuns';
+import { getUsualSpace } from './helpers/getUsualSpace';
+import { isClear, withObjects } from './helpers/isClear';
 import { isPastEdge } from './helpers/isPastEdge';
 import { isVisible } from './helpers/isVisible';
+import { joinRows, type OwnRow } from './helpers/joinRows';
 import { LetterFinder } from './helpers/LetterFinder';
-import { getSpaceWidth, isBlank, layoutLine, type Piece } from './layoutLine';
+import { type Row } from './helpers/readRows';
+import { TextLinks } from './helpers/TextLinks';
+import { TextUnderlines } from './helpers/TextUnderlines';
+import { type Follower, WordFollower } from './helpers/WordFollower';
+import {
+  getLook,
+  getPieceWidth,
+  getSpaceWidth,
+  isBlank,
+  layoutLine,
+  type Piece,
+  type TypedPiece,
+} from './layoutLine';
 import { isSpace, type Look, readLine, type Unit } from './readLine';
 import { getTextColor, setTextColor } from './textColor';
 import { type TextChanges, type TextSession } from './TextSession';
 import { toLetters } from './toLetters';
+import { type PieceRow, wrapPieces } from './wrapPieces';
 
 type OwnLetter = { index: number; text: string; unit: Unit };
 
 type State = {
   edit: TextEdit;
+  isWrapped: boolean;
+  letters: string[];
+  links: Rectangle[];
   /** Those that the page draws. */
   objects: PageObjectHandle[];
+  rowEnds: RowEnd[];
   /** `font` is the one that was asked, even if the file has no bold for it. */
   style: TextStyle;
 };
 
 /** Of a space, compared to the size of the letters, when nothing else tells it. */
 const DEFAULT_SPACE = 0.25;
-/** In the space of the text, compared to the size of the letters. */
+/** In points. */
 const MAX_SHIFT = 1e-3;
+/** Of the letters of a new line, from its baseline, compared to their size. */
+const ASCENT = 0.75;
+const DESCENT = 0.2;
 
-/** A text of the file, whose letters that stay the same are not touched. */
+/**
+ * A text of the file, whose letters that stay the same are not touched: a line,
+ * or the whole paragraph that it belongs to. Places are the ones along and
+ * across this line, from its corner.
+ */
 export class LineSession implements TextSession {
-  /** What stays at its place when the size changes, in the space of the page. */
-  private readonly anchor;
+  /** What stays at its place when the size changes. */
+  private readonly anchor: Point;
+
+  /** For each line that the paragraph does not have in the file, whether something is already there. */
+  private readonly coveredRows = new Map<number, boolean>();
 
   private readonly createdObjects = new Map<string, PageObjectHandle>();
 
   private readonly finder: LetterFinder;
 
+  private readonly follower: WordFollower;
+
   private readonly info: FontInfo;
+
+  /** The spaces between the lines of the paragraph that the file does not draw. */
+  private readonly lineSpaces = new Set<Unit>();
+
+  private readonly links: TextLinks;
+
+  /** With the index of the line that each one comes from. */
+  private readonly lookRows: Map<Look, number>;
 
   private readonly looks: Look[];
 
@@ -55,11 +109,17 @@ export class LineSession implements TextSession {
 
   private readonly ownStyle: TextStyle;
 
+  private readonly rowEnds: RowEnd[];
+
+  private readonly rows: OwnRow[];
+
   private readonly separated: SeparatedLines;
 
   private readonly spaceWidth: number;
 
   private state: State;
+
+  private readonly underlines: TextUnderlines;
 
   private readonly units: Unit[];
 
@@ -69,24 +129,42 @@ export class LineSession implements TextSession {
     private readonly fonts: DocumentFonts,
     private readonly line: TextLine,
     private readonly stepId: StepId,
+    private readonly paragraph?: Paragraph,
+    isWrapped = true,
   ) {
-    checkLine(content, text, line);
+    const lines = paragraph?.rows.map((row) => row.line) ?? [line];
 
-    this.separated = separateLines(content, text, [line]);
+    lines.forEach((item) => checkLine(content, text, item));
+    this.separated = separateLines(content, text, lines);
 
-    if (!isVisible(content, this.separated, line)) {
+    if (!paragraph && !isVisible(content, this.separated, line)) {
       throw new Error('This text is not visible and cannot be changed.');
     }
-    this.units = readLine(content, text, this.separated, fonts, line);
-    this.looks = [
-      ...new Set(
-        this.units.flatMap(({ glyphs }) => glyphs.map(({ look }) => look)),
-      ),
-    ];
-    this.finder = new LetterFinder(content, text, fonts);
-    this.ownLetters = this.units.flatMap((unit) =>
-      unit.letters.map((letter, index) => ({ index, text: letter, unit })),
+    const units = lines.map((item) =>
+      readLine(content, text, this.separated, fonts, item),
     );
+
+    this.lookRows = new Map(
+      units.flatMap((rowUnits, index) =>
+        rowUnits.flatMap(({ glyphs }) =>
+          glyphs.map(({ look }) => [look, index]),
+        ),
+      ),
+    );
+    this.looks = [...this.lookRows.keys()];
+    lines.forEach((item, index) => {
+      const { x } = toFramePoint(line, item);
+
+      units[index].forEach((unit) => {
+        unit.start += x;
+      });
+      this.looks
+        .filter((look) => this.lookRows.get(look) === index)
+        .forEach((look) => {
+          look.start += x;
+        });
+    });
+    this.finder = new LetterFinder(content, text, fonts);
 
     const mainLook = this.looks.reduce((main, look) =>
       look.glyphCount > main.glyphCount ? look : main,
@@ -94,11 +172,75 @@ export class LineSession implements TextSession {
     const { fallbackScale, matrix, object, size } = mainLook;
     const [, , c, d] = multiply(matrix, content.page.matrix);
 
-    this.anchor = transformPoint(this.looks[0].matrix, { x: 0, y: 0 });
     this.info = fonts.getInfo(mainLook.font);
     this.spaceWidth =
-      getSpaceWidth(this.units, line.height) ??
-      this.getFontSpaceWidth(mainLook);
+      (paragraph?.alignment === 'justify'
+        ? getUsualSpace(units, this.getOwnSpaceWidth(mainLook))
+        : getSpaceWidth(units.flat(), line.height)) ??
+      this.getOwnSpaceWidth(mainLook) ??
+      DEFAULT_SPACE * fallbackScale.x * mainLook.size * mainLook.scale;
+
+    if (paragraph) {
+      const { alignment, end, rows, start } = paragraph;
+      const x = {
+        center: (start + end) / 2,
+        justify: start,
+        left: start,
+        right: end,
+      };
+
+      this.anchor = { x: x[alignment], y: rows[0].baseline };
+      this.rows = joinRows(
+        units,
+        this.spaceWidth,
+        text.lines.map((item) => getText(item)).join('\n'),
+      );
+    } else {
+      this.anchor = toFramePoint(
+        line,
+        transformPoint(multiply(this.looks[0].matrix, content.page.matrix), {
+          x: 0,
+          y: 0,
+        }),
+      );
+      this.rows = [{ units: units[0] }];
+    }
+    this.units = this.rows.flatMap((row) => row.units);
+    this.rows.slice(0, -1).forEach((row) => {
+      const unit = row.units[row.units.length - 1];
+
+      if (unit.glyphs.length === 0) {
+        this.lineSpaces.add(unit);
+      }
+    });
+    this.follower = new WordFollower(
+      line,
+      this.rows.map((row, index) => ({ line: lines[index], units: row.units })),
+    );
+    this.links = new TextLinks(content, this.follower);
+    this.underlines = new TextUnderlines(
+      content,
+      this.separated.objects,
+      this.follower,
+    );
+
+    if (paragraph) {
+      if (this.looks.some((look) => isCut(content.pdfium, look.object))) {
+        throw new Error('This text is cut by the edges of an area.');
+      }
+      checkParagraph(content, lines, this.getOtherObjects());
+    }
+    this.ownLetters = this.units.flatMap((unit) =>
+      unit.letters.map((letter, index) => ({ index, text: letter, unit })),
+    );
+    this.rowEnds = this.rows.slice(0, -1).map(({ units: rowUnits }) => {
+      const lastUnit = rowUnits[rowUnits.length - 1];
+      return {
+        isLost: false,
+        offset:
+          this.ownLetters.findLastIndex(({ unit }) => unit === lastUnit) + 1,
+      };
+    });
     this.ownStyle = {
       color: getTextColor(content.pdfium, object),
       font: this.info.isFallback ? this.info.family : 'original',
@@ -110,10 +252,24 @@ export class LineSession implements TextSession {
       edit: {
         canBreak: false,
         fontName: this.info.name,
-        lines: [line],
+        isWrapped: paragraph && isWrapped,
+        lines: paragraph
+          ? this.createLines(
+              this.layOut(
+                this.units.map((unit) => ({ type: 'kept', unit })),
+                this.ownStyle,
+                isWrapped ? undefined : this.rowEnds,
+              ),
+              this.ownStyle,
+            )
+          : [line],
         style: this.ownStyle,
       },
+      isWrapped,
+      letters: this.ownLetters.map((letter) => letter.text),
+      links: this.links.rectangles,
       objects: content.readObjects(),
+      rowEnds: this.rowEnds,
       style: this.ownStyle,
     };
   }
@@ -122,39 +278,59 @@ export class LineSession implements TextSession {
     return this.state.edit;
   }
 
-  async update({ style, text }: TextChanges): Promise<TextEdit> {
+  async update({
+    isWrapped = this.state.isWrapped,
+    style,
+    text,
+  }: TextChanges): Promise<TextEdit> {
     const { content } = this;
-    const letters =
-      text === undefined
-        ? this.state.edit.lines[0].letters.map((letter) => letter.text)
-        : toLetters(text);
+    const letters = text === undefined ? this.state.letters : toLetters(text);
+    const matches = alignLetters(
+      this.ownLetters.map((letter) => letter.text),
+      letters,
+    );
+    const rowEnds = followRowEnds(this.state.rowEnds, this.rowEnds, {
+      matches,
+      next: letters,
+      previous: this.state.letters,
+    });
     const wantedStyle = { ...this.state.style, ...style };
     const usedStyle = this.getUsedStyle(wantedStyle);
-    const pieces = await this.createPieces(letters, usedStyle);
+    const pieces = await this.createPieces(letters, matches, usedStyle);
+    const rows = this.layOut(
+      pieces,
+      usedStyle,
+      isWrapped ? undefined : rowEnds,
+      await this.createHyphens(usedStyle),
+    );
 
     if (content.readObjects().join() !== this.state.objects.join()) {
       throw new Error('This text changed in the meantime. Click on it again.');
     }
-    const starts = layoutLine(
-      this.units,
-      pieces,
-      this.line.height,
-      this.spaceWidth,
+    const underlines = this.underlines.getObjects(
+      this.follow(this.underlines.underlines, rows, usedStyle),
     );
-    const lineObjects = this.createObjects(pieces, starts, usedStyle);
+    const newObjects = this.createObjects(rows, usedStyle);
     const objects = this.separated.objects.flatMap(
-      (object) => lineObjects.get(object) ?? [object],
+      (object) => newObjects.get(object) ?? underlines.get(object) ?? [object],
     );
-    const line = this.createLine(pieces, starts, usedStyle);
+    const lines = this.createLines(rows, usedStyle);
     const state = {
       edit: {
         canBreak: false,
         fontName: this.info.name,
-        lines: [line],
-        notice: this.getNotice(line, pieces, usedStyle),
+        isWrapped: this.paragraph && isWrapped,
+        lines,
+        notice: this.getNotice(lines, pieces, usedStyle),
         style: usedStyle,
       },
+      isWrapped,
+      letters,
+      links: this.links.getRectangles(
+        this.follow(this.links.links, rows, usedStyle),
+      ),
       objects,
+      rowEnds,
       style: wantedStyle,
     };
     const { state: previousState } = this;
@@ -162,28 +338,59 @@ export class LineSession implements TextSession {
     content.change(objects, this.stepId, {
       redo: () => {
         this.state = state;
+        this.links.write(state.links);
       },
       undo: () => {
         this.state = previousState;
+        this.links.write(previousState.links);
       },
     });
     return state.edit;
   }
 
+  /** Gives their style to the hyphens of the paragraph. */
+  private async createHyphens(style: TextStyle): Promise<OwnRow[]> {
+    const { rows } = this;
+
+    return this.isRestyled(style)
+      ? Promise.all(
+          rows.map(async ({ hyphen, units }) => ({
+            hyphen: hyphen && {
+              ...(await this.createTypedPiece(
+                '-',
+                getLook(hyphen) ?? this.looks[0],
+                style,
+              )),
+              letter: '',
+            },
+            units,
+          })),
+        )
+      : rows;
+  }
+
   private createLine(
-    pieces: Piece[],
-    starts: number[],
+    { index: rowIndex, pieces, start: rowStart, starts }: PieceRow,
     { size }: TextStyle,
+    isLast: boolean,
   ): TextLine {
-    const { anchor, content, line, ownStyle } = this;
+    const { line, ownStyle } = this;
     const scale = size / ownStyle.size;
-    const shownAnchor = transformPoint(content.page.matrix, anchor);
+    const ownRow = this.getOwnRow(rowIndex);
+    const ownLine = ownRow?.line ?? line;
+    const top =
+      toFramePoint(line, ownLine).y +
+      this.getBaseline(rowIndex) -
+      (ownRow?.baseline ?? 0);
     const letters = pieces.flatMap((piece, pieceIndex) => {
-      const start = starts[pieceIndex];
+      const start = starts[pieceIndex] - rowStart;
       const texts = piece.type === 'kept' ? piece.unit.letters : [piece.letter];
+      const next = starts.at(pieceIndex + 1);
       const end = isBlank(piece)
-        ? (starts.at(pieceIndex + 1) ?? start + this.spaceWidth)
-        : start + (piece.type === 'kept' ? piece.unit.width : piece.width);
+        ? next === undefined
+          ? start + this.spaceWidth
+          : next - rowStart
+        : start + getPieceWidth(piece);
       const width = (end - start) / texts.length;
 
       return texts.map((text, index) => ({
@@ -195,23 +402,34 @@ export class LineSession implements TextSession {
     });
 
     return {
-      ...line,
-      height: line.height * scale,
+      ...ownLine,
+      ...toPagePoint(line, this.scalePlace({ x: rowStart, y: top }, scale)),
+      height: ownLine.height * scale,
       letters,
-      width: letters.reduce((width, { end }) => Math.max(width, end), 0),
-      x: shownAnchor.x + (line.x - shownAnchor.x) * scale,
-      y: shownAnchor.y + (line.y - shownAnchor.y) * scale,
+      separator: isLast ? ownLine.separator : '',
+      width: letters
+        .filter(({ text }) => isLast || text !== ' ')
+        .reduce((width, { end }) => Math.max(width, end), 0),
     };
+  }
+
+  private createLines(rows: PieceRow[], style: TextStyle): TextLine[] {
+    return rows.map((row, index) =>
+      this.createLine(row, style, index === rows.length - 1),
+    );
   }
 
   /** That of the file if nothing changes in it. */
   private createObject(
     { fallback, glyphs, look }: Run,
     { color, size }: TextStyle,
+    rowIndex: number,
   ): PageObjectHandle {
     const { content, createdObjects, ownStyle } = this;
     const [{ position: origin }] = glyphs;
     const isRecolored = color !== ownStyle.color;
+    const shift =
+      this.getBaseline(rowIndex) - this.getBaseline(this.lookRows.get(look)!);
 
     if (
       !fallback &&
@@ -219,7 +437,7 @@ export class LineSession implements TextSession {
       size === ownStyle.size &&
       glyphs.length === look.glyphCount &&
       glyphs.every(({ index }, order) => index === order) &&
-      Math.abs(origin) < MAX_SHIFT * look.size
+      Math.abs(shift) < MAX_SHIFT
     ) {
       return look.object;
     }
@@ -232,7 +450,7 @@ export class LineSession implements TextSession {
       look: look.object,
       matrix: multiply(
         multiply([scaleX, 0, 0, scaleY, origin, 0], look.matrix),
-        this.getScaling(size / ownStyle.size),
+        this.getChange(size / ownStyle.size, shift),
       ),
       positions: glyphs.map(({ position }) => (position - origin) / scaleX),
       size: look.size,
@@ -251,47 +469,50 @@ export class LineSession implements TextSession {
     return object;
   }
 
-  /** What replaces each object of the line. */
+  /** What replaces each object of the text. */
   private createObjects(
-    pieces: Piece[],
-    starts: number[],
+    rows: PieceRow[],
     style: TextStyle,
   ): Map<PageObjectHandle, PageObjectHandle[]> {
+    const { content, lookRows, looks } = this;
     const objects = new Map<PageObjectHandle, PageObjectHandle[]>(
-      this.looks.map(({ object }) => [object, []]),
+      looks.map(({ object }) => [object, []]),
     );
 
     // Nothing is left of a text made of spaces
-    if (!pieces.every(isBlank)) {
-      getRuns(pieces, starts).forEach((run) =>
-        objects.get(run.look.object)?.push(this.createObject(run, style)),
+    if (!rows.every(({ pieces }) => pieces.every(isBlank))) {
+      rows.forEach(({ index, pieces, starts }) =>
+        getRuns(pieces, starts).forEach((run) =>
+          objects
+            .get(run.look.object)
+            ?.push(this.createObject(run, style, index)),
+        ),
       );
     }
-    this.content.setReplacedId(
-      this.looks.map(({ object }) => object),
-      [...objects.values()].flat(),
-    );
+    this.rows.forEach((_, index) => {
+      const ownObjects = looks
+        .filter((look) => lookRows.get(look) === index)
+        .map(({ object }) => object);
+
+      content.setReplacedId(
+        ownObjects,
+        ownObjects.flatMap((object) => objects.get(object)!),
+      );
+    });
     return objects;
   }
 
   private async createPieces(
     letters: string[],
+    matches: (number | undefined)[],
     style: TextStyle,
   ): Promise<Piece[]> {
-    const { finder, looks, ownLetters, ownStyle } = this;
-    const isRestyled =
-      style.font !== ownStyle.font ||
-      style.isBold !== ownStyle.isBold ||
-      style.isItalic !== ownStyle.isItalic;
-    const matches = alignLetters(
-      ownLetters.map(({ text }) => text),
-      letters,
-    );
+    const { looks, ownLetters } = this;
+    const isRestyled = this.isRestyled(style);
     const pieces: Piece[] = [];
     let [look] = looks;
 
     for (let index = 0; index < letters.length; index++) {
-      const letter = letters[index];
       const match = matches[index];
       const own = match === undefined ? undefined : ownLetters[match];
 
@@ -305,64 +526,103 @@ export class LineSession implements TextSession {
         own?.unit.glyphs.at(0)?.look ??
         this.getReplacedLook(matches, index) ??
         look;
-
-      if (letter === ' ' && !isRestyled) {
-        const code = this.hasSpaceGlyphs()
-          ? finder.findOwnCode(look.font, letter)
-          : undefined;
-
-        pieces.push({
-          glyph: code === undefined ? undefined : { code },
-          letter,
-          look,
-          type: 'typed',
-          width: this.spaceWidth,
-        });
-        continue;
-      }
       // One at a time, as they mostly use the same fonts
-      const glyph = await (isRestyled
-        ? finder.findStyled(letter, style)
-        : finder.find(letter, look));
-      const { fallback } = glyph;
-      const font = fallback?.font ?? look.font;
-      const scale = fallback ? fallback.stretch * look.fallbackScale.x : 1;
-
       pieces.push({
-        glyph,
-        letter,
-        look,
-        type: 'typed',
-        width:
-          this.fonts.getWidth(font, glyph.code) *
-          scale *
-          look.size *
-          look.scale,
+        ...(await this.createTypedPiece(letters[index], look, style)),
+        replacedUnit: own?.unit,
       });
     }
     return pieces;
   }
 
-  private getFontSpaceWidth({
-    fallbackScale,
-    font,
-    scale,
-    size,
-  }: Look): number {
-    const code = this.finder.findOwnCode(font, ' ');
+  private createSpace(look: Look): TypedPiece {
+    const code = this.hasSpaceGlyphs()
+      ? this.finder.findOwnCode(look.font, ' ')
+      : undefined;
 
-    return (
-      (code === undefined
-        ? DEFAULT_SPACE * fallbackScale.x
-        : this.fonts.getWidth(font, code)) *
-      size *
-      scale
+    return {
+      glyph: code === undefined ? undefined : { code },
+      letter: ' ',
+      look,
+      type: 'typed',
+      width: this.spaceWidth,
+    };
+  }
+
+  private async createTypedPiece(
+    letter: string,
+    look: Look,
+    style: TextStyle,
+  ): Promise<TypedPiece> {
+    const { finder, fonts } = this;
+    const isRestyled = this.isRestyled(style);
+
+    if (letter === ' ' && !isRestyled) {
+      return this.createSpace(look);
+    }
+    const glyph = await (isRestyled
+      ? finder.findStyled(letter, style)
+      : finder.find(letter, look));
+    const { fallback } = glyph;
+    const font = fallback?.font ?? look.font;
+    const scale = fallback ? fallback.stretch * look.fallbackScale.x : 1;
+
+    return {
+      glyph,
+      letter,
+      look,
+      type: 'typed',
+      width: fonts.getWidth(font, glyph.code) * scale * look.size * look.scale,
+    };
+  }
+
+  /** The new places of what goes with the words. */
+  private follow(
+    followers: Follower[],
+    rows: PieceRow[],
+    { size }: TextStyle,
+  ): Box[][] {
+    return this.follower.follow(followers, rows, ({ x, y }, ownRow, row) =>
+      this.scalePlace(
+        { x, y: y + this.getBaseline(row) - this.getBaseline(ownRow) },
+        size / this.ownStyle.size,
+      ),
     );
+  }
+
+  /** Across the lines, for the one that takes the place of a line of the file or that comes after them. */
+  private getBaseline(rowIndex: number): number {
+    const { paragraph } = this;
+
+    return paragraph
+      ? this.getOwnRow(rowIndex)!.baseline +
+          Math.max(0, rowIndex - paragraph.rows.length + 1) * paragraph.spacing
+      : 0;
+  }
+
+  /** What makes the text larger, once moved across the lines. */
+  private getChange(scale: number, shift: number): Matrix {
+    const { matrix } = this.content.page;
+    const inverse = invert(matrix);
+    const [from, to, anchor] = [
+      { x: 0, y: 0 },
+      { x: 0, y: shift },
+      this.anchor,
+    ].map((place) => transformPoint(inverse, toPagePoint(this.line, place)));
+
+    return [
+      scale,
+      0,
+      0,
+      scale,
+      anchor.x + (to.x - from.x - anchor.x) * scale,
+      anchor.y + (to.y - from.y - anchor.y) * scale,
+    ];
   }
 
   /** Tells which letters had to be taken from another font. */
   private getNotice(
-    line: TextLine,
+    lines: TextLine[],
     pieces: Piece[],
     { font }: TextStyle,
   ): string | undefined {
@@ -372,14 +632,43 @@ export class LineSession implements TextSession {
       ),
     );
 
-    const { page } = this.content;
-
-    if (letters.size === 0 || font !== 'original') {
-      return isPastEdge(page, [line]) && !isPastEdge(page, [this.line])
-        ? 'The text goes past the edge of the page.'
-        : undefined;
+    if (letters.size > 0 && font === 'original') {
+      return `The font of this text does not have ${[...letters].join(' ')}, drawn with a similar one.`;
     }
-    return `The font of this text does not have ${[...letters].join(' ')}, drawn with a similar one.`;
+    const { page } = this.content;
+    const ownLines = this.paragraph?.rows.map(({ line }) => line) ?? [
+      this.line,
+    ];
+
+    if (isPastEdge(page, lines) && !isPastEdge(page, ownLines)) {
+      return 'The text goes past the edge of the page.';
+    }
+    return lines.some((_, index) => this.isCovered(index))
+      ? 'The paragraph has more lines, which go over what is under it.'
+      : undefined;
+  }
+
+  /** Those that the page draws without the text and what goes with it. */
+  private getOtherObjects(): PageObjectHandle[] {
+    const ownObjects = new Set(
+      [...this.looks, ...this.underlines.underlines].map(
+        ({ object }) => object,
+      ),
+    );
+    return this.separated.objects.filter((object) => !ownObjects.has(object));
+  }
+
+  private getOwnRow(rowIndex: number): Row | undefined {
+    return this.paragraph?.rows.at(rowIndex) ?? this.paragraph?.rows.at(-1);
+  }
+
+  /** Nothing if the font has no space. */
+  private getOwnSpaceWidth({ font, scale, size }: Look): number | undefined {
+    const code = this.finder.findOwnCode(font, ' ');
+
+    return code === undefined
+      ? undefined
+      : this.fonts.getWidth(font, code) * size * scale;
   }
 
   /** The look of what was where a letter is typed. */
@@ -396,12 +685,6 @@ export class LineSession implements TextSession {
       .slice(previous === undefined ? 0 : previous + 1, next)
       .flatMap(({ unit }) => unit.glyphs)
       .at(0)?.look;
-  }
-
-  private getScaling(scale: number): Matrix {
-    const { x, y } = this.anchor;
-
-    return [scale, 0, 0, scale, x * (1 - scale), y * (1 - scale)];
   }
 
   /** The font of the file has a single style. */
@@ -426,6 +709,48 @@ export class LineSession implements TextSession {
     );
   }
 
+  /** Whether a line that the paragraph does not have in the file goes over something. */
+  private isCovered(rowIndex: number): boolean {
+    const { content, coveredRows, line, paragraph } = this;
+
+    if (!paragraph || rowIndex < paragraph.rows.length) {
+      return false;
+    }
+    let isCovered = coveredRows.get(rowIndex);
+
+    if (isCovered === undefined) {
+      const { end, rows, start } = paragraph;
+      const { size } = rows[0];
+
+      isCovered = !withObjects(content, this.getOtherObjects(), () =>
+        isClear(
+          content,
+          getFrameBox({
+            ...line,
+            ...toPagePoint(line, {
+              x: start,
+              y: this.getBaseline(rowIndex) - ASCENT * size,
+            }),
+            height: (ASCENT + DESCENT) * size,
+            width: end - start,
+          }),
+        ),
+      );
+      coveredRows.set(rowIndex, isCovered);
+    }
+    return isCovered;
+  }
+
+  private isRestyled({ font, isBold, isItalic }: TextStyle): boolean {
+    const { ownStyle } = this;
+
+    return (
+      font !== ownStyle.font ||
+      isBold !== ownStyle.isBold ||
+      isItalic !== ownStyle.isItalic
+    );
+  }
+
   /** Whether all the letters that a glyph draws are kept, such as those of fi. */
   private isWhole(
     { index, unit }: OwnLetter,
@@ -440,5 +765,55 @@ export class LineSession implements TextSession {
         (_, order) => matches[nextIndex + order] === match + order,
       )
     );
+  }
+
+  /** Gives their places to the letters. */
+  private layOut(
+    pieces: Piece[],
+    { size }: TextStyle,
+    rowEnds: RowEnd[] | undefined,
+    rows = this.rows,
+  ): PieceRow[] {
+    const { anchor, line, lineSpaces, paragraph, spaceWidth } = this;
+
+    if (!paragraph) {
+      const starts = layoutLine(this.units, pieces, line.height, spaceWidth);
+      return [{ index: 0, pieces, start: 0, starts }];
+    }
+    const { alignment, end, hasMarker, start } = paragraph;
+    const scale = size / this.ownStyle.size;
+
+    return wrapPieces(pieces, {
+      alignment,
+      end: anchor.x + (end - anchor.x) / scale,
+      hasMarker,
+      isSameSize: scale === 1,
+      rowEnds,
+      rows,
+      spaceWidth,
+      start: anchor.x + (start - anchor.x) / scale,
+    }).map((row) => ({
+      ...row,
+      // Those that are no longer at the end of a line
+      pieces: row.pieces.map((piece, index) => {
+        const previous = row.pieces.slice(0, index).at(-1);
+
+        return piece.type === 'kept' &&
+          lineSpaces.has(piece.unit) &&
+          previous &&
+          index < row.pieces.length - 1
+          ? this.createSpace(getLook(previous) ?? this.looks[0])
+          : piece;
+      }),
+    }));
+  }
+
+  private scalePlace({ x, y }: Point, scale: number): Point {
+    const { anchor } = this;
+
+    return {
+      x: anchor.x + (x - anchor.x) * scale,
+      y: anchor.y + (y - anchor.y) * scale,
+    };
   }
 }

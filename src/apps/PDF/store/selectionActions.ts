@@ -162,7 +162,8 @@ function focusSelection(app: PDFApp): void {
 async function readTextLook(app: PDFApp, selection: Selection): Promise<void> {
   const { engine, getState, setState, typingField, typingStart } = app;
 
-  if (!canType(app) || typingStart.current) {
+  // The field is the one of the text being typed
+  if (!canType(app) || typingStart.current || getState().typing) {
     return;
   }
   const field = typingField.current;
@@ -184,7 +185,7 @@ async function readTextLook(app: PDFApp, selection: Selection): Promise<void> {
   }
   // Both at once, so that no other text is started in between
   const [look] = await Promise.allSettled([
-    engine.startTextEdit(selection.pageId, lineId),
+    engine.startTextEdit(selection.pageId, lineId, { isAlone: true }),
     engine.finishTextEdit(),
   ]);
 

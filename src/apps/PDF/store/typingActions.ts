@@ -1,20 +1,28 @@
 import { type Point } from '../types/Geometry';
 import { type PageId } from '../types/Page';
 import { type ObjectId } from '../types/PageObject';
-import { type TextEdit, type TextStyle } from '../types/Text';
+import { type TextEdit, type TextLine, type TextStyle } from '../types/Text';
 import {
   getCaretFrame,
+  getLineRange,
   getLinesText,
   getNearestOffset,
+  getText,
+  toTextPlace,
 } from '../utils/textPlaces';
 import { waitForContent } from './contentActions';
 import { finishFieldTyping } from './fieldActions';
 import { removeBreaks } from './helpers/removeBreaks';
+import { repeatTyping } from './helpers/repeatTyping';
 import { TypingHistory, type TypingState } from './helpers/TypingHistory';
 import { attempt, checkPermission, showError } from './messages';
 import { type PDFApp, type TextTyping } from './PDFApp';
 
 export type TypingStart = {
+  /** Without the rest of its paragraph. */
+  isAlone?: boolean;
+  /** An input method is still writing in the field. */
+  isComposing?: boolean;
   /** The field already has the new text. */
   isTyped?: boolean;
   /** Where to put the caret, at the end of the line by default. */
@@ -24,9 +32,15 @@ export type TypingStart = {
 type OpenedText = Pick<TextTyping, 'edit' | 'isNew' | 'pageId'> & {
   /** Of the caret. */
   offset: number;
+  /** Text of the line that was selected. The field has it with what was typed since then. */
+  selectedText?: string;
 };
 
-type TypingChanges = { style?: Partial<TextStyle>; text?: string };
+type TypingChanges = {
+  isWrapped?: boolean;
+  style?: Partial<TextStyle>;
+  text?: string;
+};
 
 /** Gives up what was typed. */
 export async function cancelTyping(app: PDFApp): Promise<void> {
@@ -129,27 +143,61 @@ export async function moveInTyping(
   return true;
 }
 
+/** Whether the words of a paragraph go from a line to the next, in this text and the next ones. */
+export async function setWrapping(
+  app: PDFApp,
+  isWrapping: boolean,
+): Promise<void> {
+  app.setState({ isWrapping });
+  app.typingField.current?.focus({ preventScroll: true });
+  await updateTyping(app, { isWrapped: isWrapping });
+}
+
 export async function startTyping(
   app: PDFApp,
   pageId: PageId,
   objectId: ObjectId,
-  { isTyped = false, point }: TypingStart = {},
+  { isAlone, isComposing, isTyped = false, point }: TypingStart = {},
 ): Promise<void> {
+  const field = app.typingField.current;
+  // Changing the field before would stop the input method
+  const composition =
+    isComposing &&
+    new Promise((resolve) => {
+      field?.addEventListener('compositionend', resolve, { once: true });
+    });
+
   await openText(
     app,
     async () => {
       await waitForContent(app, pageId);
-      const lineId = getLineId(app, pageId, objectId);
+      const line = getLine(app, pageId, objectId);
 
-      if (lineId === undefined) {
+      if (!line) {
         return undefined;
       }
-      const edit = await app.engine.startTextEdit(pageId, lineId);
-      const offset = point
-        ? getNearestOffset(edit.lines, point)
-        : getLinesText(edit.lines).length;
+      const edit = await app.engine.startTextEdit(pageId, line.id, {
+        isAlone,
+        isWrapped: app.getState().isWrapping,
+      });
+      const { lines } = edit;
+      const isParagraph = edit.isWrapped !== undefined;
+      const lineIndex = lines.findIndex(({ id }) => id === line.id);
 
-      return { edit, isNew: false, offset, pageId };
+      if (isParagraph) {
+        await composition;
+      }
+      return {
+        edit,
+        isNew: false,
+        offset: point
+          ? getNearestOffset(lines, point)
+          : isParagraph
+            ? getLineRange(lines, lineIndex).end
+            : getLinesText(lines).length,
+        pageId,
+        selectedText: isParagraph ? getText(line) : undefined,
+      };
     },
     isTyped,
   );
@@ -183,15 +231,17 @@ export async function updateTyping(
 }
 
 /** Of a text, for the current version of its page. */
-function getLineId(
+function getLine(
   { getState }: PDFApp,
   pageId: PageId,
   objectId: ObjectId,
-): number | undefined {
-  const object = getState().contents[pageId]?.objects.find(
-    ({ id }) => id === objectId,
-  );
-  return object?.type === 'text' ? object.lineIds[0] : undefined;
+): TextLine | undefined {
+  const content = getState().contents[pageId];
+  const object = content?.objects.find(({ id }) => id === objectId);
+
+  return object?.type === 'text'
+    ? content?.lines.find(({ id }) => id === object.lineIds[0])
+    : undefined;
 }
 
 function getRange({
@@ -231,7 +281,7 @@ async function openText(
       if (!opened || !isLast()) {
         return;
       }
-      const { edit, offset } = opened;
+      const { edit, offset, selectedText } = opened;
       const text = getLinesText(edit.lines);
       show(app, opened);
 
@@ -239,6 +289,16 @@ async function openText(
         const keys = field.value;
         field.value = text.slice(0, offset) + keys + text.slice(offset);
         moveCaret(app, offset + keys.length);
+      } else if (field && selectedText !== undefined) {
+        const { lineIndex } = toTextPlace(edit.lines, offset);
+        const typed = repeatTyping(
+          text,
+          getLineRange(edit.lines, lineIndex),
+          selectedText,
+          field.value,
+        );
+        field.value = typed.text;
+        moveCaret(app, typed.offset);
       }
       showCaret(app);
 
@@ -293,16 +353,21 @@ async function sendTyping(
   }
 }
 
-function show({ setState }: PDFApp, { offset, ...typing }: OpenedText): void {
+function show(
+  { setState }: PDFApp,
+  { edit, isNew, offset, pageId }: OpenedText,
+): void {
   const range = { end: offset, start: offset };
 
   setState({
     message: undefined,
     typing: {
-      ...typing,
       ...range,
+      edit,
       hasChanged: false,
-      history: new TypingHistory(toTypingState(typing.edit, range)),
+      history: new TypingHistory(toTypingState(edit, range)),
+      isNew,
+      pageId,
     },
   });
 }

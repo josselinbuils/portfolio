@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { type TextLine } from '../types/Text';
 import {
   getCaretFrame,
+  getLineRange,
+  getLinesText,
   getNearestLetterIndex,
   getNearestOffset,
   getNearestPlace,
@@ -110,5 +112,19 @@ describe('textPlaces', () => {
     expect(
       [0, 1, 3, 4, 5].map((offset) => toLetterIndex(SECOND, offset)),
     ).toEqual([0, 1, 1, 2, 3]);
+  });
+
+  it('counts the characters of a paragraph, whose lines are not separated', () => {
+    const lines = [
+      createLine(['a', 'b', ' '], { separator: '' }),
+      createLine(['c', '-'], { separator: '' }),
+      createLine(['d'], { y: 80 }),
+    ];
+
+    expect(getLinesText(lines)).toBe('ab c-d');
+    expect(getLineRange(lines, 0)).toEqual({ end: 2, start: 0 });
+    expect(getLineRange(lines, 1)).toEqual({ end: 5, start: 3 });
+    expect(toTextPlace(lines, 2)).toEqual({ letterIndex: 2, lineIndex: 0 });
+    expect(toTextPlace(lines, 3)).toEqual({ letterIndex: 0, lineIndex: 1 });
   });
 });

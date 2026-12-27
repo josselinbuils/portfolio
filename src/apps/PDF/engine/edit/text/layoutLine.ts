@@ -14,6 +14,8 @@ export type TypedPiece = {
   glyph?: TypedGlyph;
   letter: string;
   look: Look;
+  /** The one of the file that it writes in another style. */
+  replacedUnit?: Unit;
   type: 'typed';
   width: number;
 };
@@ -22,6 +24,19 @@ export type TypedPiece = {
 const MIN_COLUMN_GAP = 1;
 /** Same, compared to the usual spaces of the line. */
 const MIN_COLUMN_SPACES = 2.5;
+
+export function getLook(piece: Piece): Look | undefined {
+  return piece.type === 'typed' ? piece.look : piece.unit.glyphs.at(0)?.look;
+}
+
+/** The one of the file that the piece is, or that it writes in another style. */
+export function getOwnUnit(piece: Piece): undefined | Unit {
+  return piece.type === 'typed' ? piece.replacedUnit : piece.unit;
+}
+
+export function getPieceWidth(piece: Piece): number {
+  return piece.type === 'typed' ? piece.width : piece.unit.width;
+}
 
 /** The usual one of a line, or nothing if it has none. */
 export function getSpaceWidth(
@@ -38,6 +53,14 @@ export function getSpaceWidth(
         : [];
     }),
   );
+}
+
+/** What is added between two letters, along the line. */
+export function getSpacing(previous: Piece, piece: Piece): number {
+  if (isBlank(previous) || isBlank(piece)) {
+    return 0;
+  }
+  return getLook(previous)?.spacing ?? 0;
 }
 
 export function isBlank(piece: Piece): boolean {
@@ -120,16 +143,4 @@ export function layoutLine(
     }
   });
   return starts;
-}
-
-function getSpacing(previous: Piece, piece: Piece): number {
-  if (isBlank(previous) || isBlank(piece)) {
-    return 0;
-  }
-  const look =
-    previous.type === 'typed'
-      ? previous.look
-      : previous.unit.glyphs.at(0)?.look;
-
-  return look?.spacing ?? 0;
 }

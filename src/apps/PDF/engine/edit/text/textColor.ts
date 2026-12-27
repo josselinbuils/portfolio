@@ -15,6 +15,23 @@ export function getTextColor(pdfium: Pdfium, object: PageObjectHandle): string {
     .join('')}`;
 }
 
+/** Red, green, blue and alpha. */
+export function readColor(
+  pdfium: Pdfium,
+  object: PageObjectHandle,
+  isStroke: boolean,
+): number[] {
+  return pdfium.withMemory((allocator) => {
+    const color = allocator.ints([0, 0, 0, 255]);
+    const read = isStroke
+      ? pdfium.FPDFPageObj_GetStrokeColor
+      : pdfium.FPDFPageObj_GetFillColor;
+
+    read(object, color, color + 4, color + 8, color + 12);
+    return pdfium.readInts(color, 4);
+  });
+}
+
 /** Its transparency stays the same. */
 export function setTextColor(
   pdfium: Pdfium,
@@ -35,20 +52,4 @@ export function setTextColor(
     const [, , , alpha] = readColor(pdfium, object, true);
     pdfium.FPDFPageObj_SetStrokeColor(object, red, green, blue, alpha);
   }
-}
-
-function readColor(
-  pdfium: Pdfium,
-  object: PageObjectHandle,
-  isStroke: boolean,
-): number[] {
-  return pdfium.withMemory((allocator) => {
-    const color = allocator.ints([0, 0, 0, 255]);
-    const read = isStroke
-      ? pdfium.FPDFPageObj_GetStrokeColor
-      : pdfium.FPDFPageObj_GetFillColor;
-
-    read(object, color, color + 4, color + 8, color + 12);
-    return pdfium.readInts(color, 4);
-  });
 }

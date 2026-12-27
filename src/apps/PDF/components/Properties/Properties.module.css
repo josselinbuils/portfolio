@@ -63,6 +63,12 @@
   > span:first-child {
     color: var(--pdf-text-muted);
   }
+
+  [type='checkbox'] {
+    margin: 0;
+
+    accent-color: var(--pdf-accent);
+  }
 }
 
 .column {

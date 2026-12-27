@@ -27,7 +27,7 @@ export async function changeTextStyle(
       showMessage(app, 'The style is the one of the whole text.');
     }
   } else if (selection) {
-    if (await editSelectedText(app)) {
+    if (await editSelectedText(app, { isAlone: true })) {
       await updateTyping(app, { style });
       await finishTyping(app);
       select(app, selection);

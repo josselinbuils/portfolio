@@ -37,6 +37,8 @@ export type TextEdit = {
   canBreak: boolean;
   /** Name of the font of the file, to show. */
   fontName: string;
+  /** Whether the words go from a line to the next. Only for a paragraph of the file, whose lines are otherwise changed one by one. */
+  isWrapped?: boolean;
   /** Never empty: a line without letters still gives the place of the caret. */
   lines: TextLine[];
   /** Sentence to show, such as the letters that come from another font. */
@@ -52,8 +54,8 @@ export type TextLine = Frame & {
   /** Only for the current version of the page. */
   id: number;
   letters: Letter[];
-  /** What comes between this line and the next one when both are copied. */
-  separator: '\n' | '\t';
+  /** What comes between this line and the next one when both are copied. Nothing in a paragraph being typed, whose letters hold its spaces. */
+  separator: '' | '\n' | '\t';
 };
 
 export type TextMatch = {

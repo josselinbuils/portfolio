@@ -1,5 +1,5 @@
 /** Above, the letters in the middle of a change are all considered as new. */
-const MAX_COMPARISONS = 1_000_000;
+const MAX_COMPARISONS = 10_000_000;
 
 /**
  * For each letter of the new text, the index of the letter that it was in the

@@ -2,6 +2,7 @@ import { type NewAnnotation } from '../../../types/Annotation';
 
 export const SUBTYPE_FREE_TEXT = 3;
 export const SUBTYPE_LINE = 4;
+export const SUBTYPE_LINK = 2;
 export const SUBTYPE_STAMP = 13;
 
 /** The numbers that PDFium gives to the kinds of annotations. */
@@ -18,7 +19,6 @@ export const SUBTYPES: Record<NewAnnotation['type'], number> = {
   underline: 10,
 };
 
-const LINK = 2;
 const POPUP = 16;
 const WIDGET = 20;
 
@@ -47,5 +47,5 @@ export function isDrawnInRectangle(subtype: number): boolean {
 
 /** The links, the fields and the windows of the notes are shown in another way. */
 export function isListed(subtype: number): boolean {
-  return ![LINK, POPUP, WIDGET].includes(subtype);
+  return ![POPUP, SUBTYPE_LINK, WIDGET].includes(subtype);
 }
