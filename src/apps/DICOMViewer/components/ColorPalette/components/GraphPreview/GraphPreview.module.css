@@ -1,5 +1,6 @@
 .preview {
   display: block;
+  touch-action: none;
 }
 
 .withActiveComponent {

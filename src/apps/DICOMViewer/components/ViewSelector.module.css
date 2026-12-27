@@ -12,6 +12,11 @@
     padding: 0 1.2rem;
     border-radius: var(--dv-radius-sm);
 
+    @media (pointer: coarse) {
+      min-width: 3.8rem;
+      height: 3.8rem;
+    }
+
     &:hover {
       background: var(--dv-border);
     }

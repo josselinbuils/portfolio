@@ -10,5 +10,11 @@
     margin: 0;
     cursor: ew-resize;
     accent-color: var(--dv-accent);
+
+    /* Easier to grab, without moving what is around */
+    @media (pointer: coarse) {
+      height: 4rem;
+      margin: -1.2rem 0;
+    }
   }
 }

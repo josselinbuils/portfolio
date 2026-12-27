@@ -66,7 +66,7 @@ export const ColorPalette: FunctionComponent<ColorPaletteProps> = ({
   }
 
   function dragLUTComponent(
-    downEvent: MouseEvent,
+    downEvent: PointerEvent,
     previewWidth: number,
     componentId: string,
   ): void {
@@ -84,7 +84,7 @@ export const ColorPalette: FunctionComponent<ColorPaletteProps> = ({
     const baseEnd = targetLUTComponent.end;
     const lutComponentWidth = baseEnd - baseStart;
 
-    function mouseMoveListener(moveEvent: MouseEvent): void {
+    function pointerMoveListener(moveEvent: PointerEvent): void {
       const offset = Math.round(
         ((moveEvent.clientX - downEvent.clientX) / previewWidth) * 256,
       );
@@ -104,14 +104,16 @@ export const ColorPalette: FunctionComponent<ColorPaletteProps> = ({
       setLUTComponents(lutComponents.slice());
     }
 
-    function mouseUpListener(): void {
-      window.removeEventListener('mousemove', mouseMoveListener);
-      window.removeEventListener('mouseup', mouseUpListener);
+    function pointerUpListener(): void {
+      window.removeEventListener('pointermove', pointerMoveListener);
+      window.removeEventListener('pointerup', pointerUpListener);
+      window.removeEventListener('pointercancel', pointerUpListener);
       setActiveLUTComponentID(undefined);
     }
 
-    window.addEventListener('mousemove', mouseMoveListener);
-    window.addEventListener('mouseup', mouseUpListener);
+    window.addEventListener('pointermove', pointerMoveListener);
+    window.addEventListener('pointerup', pointerUpListener);
+    window.addEventListener('pointercancel', pointerUpListener);
   }
 
   function setLUTComponentColor(componentId: string, color: number[]): void {

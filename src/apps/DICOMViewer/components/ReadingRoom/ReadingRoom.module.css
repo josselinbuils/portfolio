@@ -177,7 +177,6 @@
     border: 0.25rem solid var(--plane-color);
     border-radius: 50%;
     background: var(--dv-bg);
-    touch-action: none;
 
     /* Easier to grab */
     &::before {
@@ -185,6 +184,10 @@
       content: '';
       border-radius: 50%;
       inset: -1.4rem;
+
+      @media (pointer: coarse) {
+        inset: -1.7rem;
+      }
     }
   }
 
@@ -215,6 +218,15 @@
       stroke: rgb(0 0 0 / 60%);
       stroke-width: 5;
     }
+
+    &.hitArea {
+      stroke: none;
+
+      @media (pointer: coarse) {
+        pointer-events: stroke;
+        stroke-width: 24;
+      }
+    }
   }
 
   span {
@@ -239,6 +251,11 @@
 
   button {
     padding: 0.3rem 0.8rem;
+
+    @media (pointer: coarse) {
+      min-width: 4rem;
+      height: 4rem;
+    }
   }
 
   button + button {
@@ -333,6 +350,11 @@
     cursor: ns-resize;
     opacity: 0;
     writing-mode: vertical-lr;
+
+    @media (pointer: coarse) {
+      left: -0.8rem;
+      width: calc(100% + 1.6rem);
+    }
   }
 
   &::after {
@@ -389,6 +411,10 @@
     text-align: left;
     border-radius: var(--dv-radius-sm);
     gap: 1.2rem;
+
+    @media (pointer: coarse) {
+      height: 4.4rem;
+    }
 
     &:hover {
       background: var(--dv-border);

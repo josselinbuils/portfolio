@@ -79,6 +79,7 @@ export const Measures: FunctionComponent<MeasuresProps> = ({
         <svg aria-hidden="true">
           <line x1={x1} x2={x2} y1={y1} y2={y2} />
           <line x1={x1} x2={x2} y1={y1} y2={y2} />
+          <line className={classes.hitArea} x1={x1} x2={x2} y1={y1} y2={y2} />
         </svg>
         {ends.map(([x, y], endIndex) => (
           <span

@@ -14,13 +14,15 @@ const LEFT_OFFSET = 5;
 const RIGHT_OFFSET = 5;
 const TOP_OFFSET = 5;
 const GRAPH_LINE_OFFSET = 10;
+const GRAB_DISTANCE = 10;
+const GRAB_DISTANCE_TOUCH = 25;
 
 export type GraphPreviewProps = {
   activeLUTComponentID: string | undefined;
   className?: string;
   lutComponents: LUTComponent[];
   onLUTComponentDrag: (
-    downEvent: MouseEvent,
+    downEvent: PointerEvent,
     previewWidth: number,
     componentId: string,
   ) => void;
@@ -147,10 +149,13 @@ export const GraphPreview: FunctionComponent<GraphPreviewProps> = ({
     previewWidth,
   ]);
 
-  function getCloseLUTComponent(
-    offsetX: number,
-    offsetY: number,
-  ): LUTComponent | undefined {
+  function getCloseLUTComponent({
+    offsetX,
+    offsetY,
+    pointerType,
+  }: PointerEvent): LUTComponent | undefined {
+    const distance =
+      pointerType === 'touch' ? GRAB_DISTANCE_TOUCH : GRAB_DISTANCE;
     const downX = offsetX - LEFT_OFFSET - 1;
     const downY = canvasHeight - offsetY - BOTTOM_OFFSET;
 
@@ -163,19 +168,20 @@ export const GraphPreview: FunctionComponent<GraphPreviewProps> = ({
           previewHeight,
           downX,
         );
-        return Math.abs(downY - y) < 10;
+        return Math.abs(downY - y) < distance;
       });
   }
 
-  function handleMouseDown(downEvent: MouseEvent): void {
-    if (hoveredLUTComponentID !== undefined) {
-      onLUTComponentDrag(downEvent, previewWidth, hoveredLUTComponentID);
+  function handlePointerDown(downEvent: PointerEvent): void {
+    const closeLUTComponent = getCloseLUTComponent(downEvent);
+
+    if (closeLUTComponent !== undefined) {
+      onLUTComponentDrag(downEvent, previewWidth, closeLUTComponent.id);
     }
   }
 
-  function handleMouseMove(moveEvent: MouseEvent): void {
-    const { offsetX, offsetY } = moveEvent;
-    const closeLUTComponent = getCloseLUTComponent(offsetX, offsetY);
+  function handlePointerMove(moveEvent: PointerEvent): void {
+    const closeLUTComponent = getCloseLUTComponent(moveEvent);
 
     if (closeLUTComponent !== undefined) {
       setHoveredLUTComponentID(closeLUTComponent.id);
@@ -195,9 +201,9 @@ export const GraphPreview: FunctionComponent<GraphPreviewProps> = ({
         className,
       )}
       height={Math.round(canvasHeight * pixelRatio)}
-      onMouseDown={handleMouseDown}
-      onMouseLeave={() => setHoveredLUTComponentID(undefined)}
-      onMouseMove={handleMouseMove}
+      onPointerDown={handlePointerDown}
+      onPointerLeave={() => setHoveredLUTComponentID(undefined)}
+      onPointerMove={handlePointerMove}
       ref={canvasElementRef}
       width={Math.round(canvasWidth * pixelRatio)}
     />

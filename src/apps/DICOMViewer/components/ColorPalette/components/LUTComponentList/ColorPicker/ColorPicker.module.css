@@ -19,4 +19,9 @@
     border: none;
     outline: none;
   }
+
+  @media (pointer: coarse) {
+    width: 2.8rem;
+    height: 2.8rem;
+  }
 }
