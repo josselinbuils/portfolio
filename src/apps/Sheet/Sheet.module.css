@@ -60,19 +60,23 @@
   font-family: var(--sheet-font);
   font-size: 1.5rem;
   position: relative;
-  display: flex;
+  display: grid;
   container-type: inline-size;
-  flex-direction: column;
   height: 100%;
   user-select: none;
   color: var(--sheet-text);
   background: var(--sheet-bg);
+  grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr) auto;
+
+  > :not(.workspace, aside) {
+    grid-column: 1 / -1;
+  }
 }
 
 .bottomBar {
   display: flex;
   align-items: center;
-  flex: none;
+  min-width: 0;
   border-top: 0.1rem solid var(--sheet-border);
 
   @container (max-width: 500px) {
@@ -84,8 +88,8 @@
 .workspace {
   position: relative;
   display: flex;
-  flex: 1;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
 }
 

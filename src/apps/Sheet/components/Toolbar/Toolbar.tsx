@@ -31,6 +31,7 @@ import { intersects } from '../../store/utils/ranges';
 import { type CellStyle } from '../../types/CellStyle';
 import { BorderButton } from './components/BorderButton';
 import { ColorButton } from './components/ColorButton';
+import { InsertButton } from './components/InsertButton/InsertButton';
 import { ToolArea } from './components/ToolArea';
 import { ToolButton } from './components/ToolButton';
 import { afterTyping } from './helpers/afterTyping';
@@ -244,6 +245,7 @@ export const Toolbar: FunctionComponent<ToolbarProps> = ({ onDone }) => {
           label="Freeze above and left of the cell"
           onClick={afterTyping(toggleFrozen)}
         />
+        <InsertButton />
       </div>
     </ToolArea>
   );

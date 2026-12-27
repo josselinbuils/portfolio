@@ -37,6 +37,8 @@ export type Editing = {
   text: string;
 };
 
+export type PanelName = 'chart' | 'list' | 'pivot' | 'rules';
+
 export type Pick = {
   anchor: Position;
   end: number;
@@ -76,6 +78,8 @@ export type SheetState = {
   history: History<SheetDocument>;
   isBusy: boolean;
   message?: string;
+  /** What is set beside the cells. */
+  panel?: PanelName;
   /** Last content opened or saved. */
   savedWorkbook?: Workbook;
   /** By sheet. */
