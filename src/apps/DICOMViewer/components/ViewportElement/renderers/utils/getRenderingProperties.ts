@@ -22,15 +22,8 @@ type BoundedViewportSpaceCoordinates = {
   imageY1: number;
 };
 
-/** Dimensions of the displayed part of the image, in image pixels. */
-type ImageSpaceCoordinates = {
-  displayHeight: number;
-  displayWidth: number;
-};
-
 type RenderingProperties = {
   boundedViewportSpace: BoundedViewportSpaceCoordinates;
-  imageSpace: ImageSpaceCoordinates;
   leftLimit: number;
   rightLimit: number;
   viewportSpace: ViewportSpaceCoordinates;
@@ -74,8 +67,6 @@ export function getRenderingProperties(
   const leftLimit = Math.floor(windowCenter - windowWidth / 2);
   const rightLimit = Math.floor(windowCenter + windowWidth / 2);
 
-  let imageWidth: number;
-  let imageHeight: number;
   let viewportSpaceImageWidth: number;
   let viewportSpaceImageHeight: number;
   let viewportSpaceImageX0: number;
@@ -96,8 +87,6 @@ export function getRenderingProperties(
     );
     const zoom = viewport.getImageZoom();
 
-    imageWidth = columns;
-    imageHeight = rows;
     viewportSpaceImageWidth =
       (columns * zoom * pixelSpacing[0]) / pixelSpacing[1];
     viewportSpaceImageHeight = rows * zoom;
@@ -118,8 +107,6 @@ export function getRenderingProperties(
       return undefined;
     }
 
-    imageWidth = imageDimensions.width;
-    imageHeight = imageDimensions.height;
     ({
       viewportSpaceImageHeight,
       viewportSpaceImageWidth,
@@ -152,11 +139,8 @@ export function getRenderingProperties(
   const boundedViewportSpace =
     computeBoundedViewportSpaceCoordinates(viewportSpace);
 
-  const imageSpace = computeImageSpace(imageWidth, imageHeight, viewportSpace);
-
   return {
     boundedViewportSpace,
-    imageSpace,
     leftLimit,
     rightLimit,
     viewportSpace,
@@ -176,39 +160,6 @@ function computeBoundedViewportSpaceCoordinates(
   const imageHeight = imageY1 - imageY0 + 1;
 
   return { imageHeight, imageWidth, imageX0, imageX1, imageY0, imageY1 };
-}
-
-function computeImageSpace(
-  imageWidth: number,
-  imageHeight: number,
-  viewportSpace: ViewportSpaceCoordinates,
-): ImageSpaceCoordinates {
-  const horizontalZoom = viewportSpace.imageWidth / imageWidth;
-  const verticalZoom = viewportSpace.imageHeight / imageHeight;
-
-  const displayX0 =
-    viewportSpace.imageX0 < 0 ? -viewportSpace.imageX0 / horizontalZoom : 0;
-  const displayY0 =
-    viewportSpace.imageY0 < 0 ? -viewportSpace.imageY0 / verticalZoom : 0;
-
-  const displayX1 =
-    viewportSpace.imageX1 > viewportSpace.lastPixelX
-      ? imageWidth -
-        (viewportSpace.imageX1 - viewportSpace.lastPixelX) / horizontalZoom -
-        1
-      : imageWidth - 1;
-
-  const displayY1 =
-    viewportSpace.imageY1 > viewportSpace.lastPixelY
-      ? imageHeight -
-        (viewportSpace.imageY1 - viewportSpace.lastPixelY) / verticalZoom -
-        1
-      : imageHeight - 1;
-
-  return {
-    displayHeight: displayY1 - displayY0 + 1,
-    displayWidth: displayX1 - displayX0 + 1,
-  };
 }
 
 function computeViewportSpaceCoordinates(
@@ -244,17 +195,12 @@ function computeViewportSpaceCoordinates(
 function getImageDimensions(viewport: Viewport):
   | undefined
   | {
-      height: number;
-      heightMm: number;
       viewportSpaceImageHeight: number;
       viewportSpaceImageWidth: number;
       viewportSpaceImageX0: number;
       viewportSpaceImageY0: number;
-      width: number;
     } {
-  // Compute volume limits in computer service
-  const { camera, dataset } = viewport;
-  const { voxelSpacing } = dataset;
+  const { dataset } = viewport;
   const viewportBasis = viewport.getWorldBasis();
   const viewportOrigin = viewport.getWorldOrigin();
   const plane = [
@@ -267,45 +213,6 @@ function getImageDimensions(viewport: Viewport):
     : dataset.volume!.getIntersections(plane);
 
   if (intersections.length === 0) {
-    return undefined;
-  }
-
-  const intersectionsCamera = intersections.map((i) =>
-    changePointSpace(i, dataset, camera),
-  );
-  const intersectionsCameraHorizontal = intersectionsCamera.map((i) => i[0]);
-  const intersectionsCameraVertical = intersectionsCamera.map((i) => i[1]);
-  const halfSpacing = V(dataset.voxelSpacing).scale(0.5);
-
-  const halfHorizontalSpacing = Math.abs(
-    halfSpacing.dot(V(viewportBasis[0]).normalize()),
-  );
-  const halfVerticalSpacing = Math.abs(
-    halfSpacing.dot(V(viewportBasis[1]).normalize()),
-  );
-
-  const maxHorizontalMm =
-    Math.max(...intersectionsCameraHorizontal) + halfHorizontalSpacing;
-
-  const minHorizontalMm =
-    Math.min(...intersectionsCameraHorizontal) - halfHorizontalSpacing;
-
-  const maxVerticalMm =
-    Math.max(...intersectionsCameraVertical) + halfVerticalSpacing;
-
-  const minVerticalMm =
-    Math.min(...intersectionsCameraVertical) - halfVerticalSpacing;
-
-  const widthMm = maxHorizontalMm - minHorizontalMm;
-  const heightMm = maxVerticalMm - minVerticalMm;
-
-  const width =
-    widthMm / Math.abs(V(voxelSpacing).dot(V(viewportBasis[0]).normalize()));
-
-  const height =
-    heightMm / Math.abs(V(voxelSpacing).dot(V(viewportBasis[1]).normalize()));
-
-  if (width === 0 || height === 0) {
     return undefined;
   }
 
@@ -326,12 +233,9 @@ function getImageDimensions(viewport: Viewport):
     viewportSpaceImageY1 - viewportSpaceImageY0 + 1;
 
   return {
-    height,
-    heightMm,
     viewportSpaceImageHeight,
     viewportSpaceImageWidth,
     viewportSpaceImageX0,
     viewportSpaceImageY0,
-    width,
   };
 }

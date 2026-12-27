@@ -4,7 +4,6 @@ import { type Viewport } from '@/apps/DICOMViewer/models/Viewport';
 import { V } from '@/apps/DICOMViewer/utils/math/Vector';
 
 import { type Renderer } from '../Renderer';
-import { getImageWorldBasis } from '../utils/getImageWorldBasis';
 import { getRenderingProperties } from '../utils/getRenderingProperties';
 import { getVOILUT } from '../utils/getVOILUT';
 import shaders from './planeShaders.wgsl?raw';
@@ -111,7 +110,8 @@ export class WebGPUPlaneRenderer implements Renderer {
       return;
     }
 
-    const { dataset, height, pixelRatio, width, windowWidth } = viewport;
+    const { camera, dataset, height, pixelRatio, width, windowWidth } =
+      viewport;
 
     this.resources.pixelDataTexture ??= this.createTexture(dataset);
 
@@ -126,19 +126,16 @@ export class WebGPUPlaneRenderer implements Renderer {
       return;
     }
 
-    const { boundedViewportSpace, imageSpace, leftLimit, rightLimit } =
-      renderingProperties;
+    const { boundedViewportSpace, leftLimit, rightLimit } = renderingProperties;
 
     const { imageHeight, imageWidth, imageX0, imageY0 } = boundedViewportSpace;
-
-    const { displayHeight, displayWidth } = imageSpace;
-    let [xAxis, yAxis] = getImageWorldBasis(viewport);
 
     const { firstVoxelCenter, orientation, voxelSpacing } = dataset.volume!;
 
     // For a pixel of the canvas
-    xAxis = V(xAxis).scale(displayWidth / imageWidth / pixelRatio);
-    yAxis = V(yAxis).scale(displayHeight / imageHeight / pixelRatio);
+    const [xAxis, yAxis] = camera
+      .getWorldBasis()
+      .map((axis) => V(axis).scale(camera.fieldOfView / height / pixelRatio));
 
     // Convert dst pixel coordinates to clip space coordinates
     const clipX = (imageX0 / width) * 2 - 1;
