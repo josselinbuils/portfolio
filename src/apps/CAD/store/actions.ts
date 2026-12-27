@@ -35,6 +35,8 @@ import {
   getBodyLook,
   getBodyName,
   getChosenLook,
+  getCreatorId,
+  haveSameImport,
   haveSameShapes,
   isVisible,
   toggleProfile,
@@ -376,26 +378,28 @@ export function confirmDraft(): void {
   });
 }
 
-export function deleteFeature(featureId: string): void {
+export function deleteFeature(...featureIds: string[]): void {
   const { history } = getState();
 
   setState({
     history: commit(
       history,
-      history.present.filter(({ id }) => id !== featureId),
+      history.present.filter(({ id }) => !featureIds.includes(id)),
     ),
     selectedFeatureId: undefined,
     selection: [],
   });
 }
 
-/** Deletes the selected feature, or what is selected in the edited sketch. */
+/** Deletes the selected feature, the selected files, or what is selected in the edited sketch. */
 export function deleteSelected(): void {
   const {
     draft,
+    history,
     selectedConstraintIndex,
     selectedEntities,
     selectedFeatureId,
+    selection,
   } = getState();
   const feature = draft?.present;
 
@@ -415,6 +419,18 @@ export function deleteSelected(): void {
     }
   } else if (!feature && selectedFeatureId !== undefined) {
     deleteFeature(selectedFeatureId);
+  } else if (!feature) {
+    // A body made here comes from several features, unlike the ones of a file
+    const importIds = selection.flatMap((item) =>
+      item.kind !== 'profile' &&
+      haveSameImport(history.present, item.bodyId, item.bodyId)
+        ? [getCreatorId(item.bodyId)]
+        : [],
+    );
+
+    if (importIds.length > 0) {
+      deleteFeature(...importIds);
+    }
   }
 }
 

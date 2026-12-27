@@ -1,5 +1,6 @@
 import { faEye } from '@fortawesome/free-regular-svg-icons/faEye';
 import { faEyeSlash } from '@fortawesome/free-regular-svg-icons/faEyeSlash';
+import { faTrashCan } from '@fortawesome/free-regular-svg-icons/faTrashCan';
 import { faChevronDown } from '@fortawesome/free-solid-svg-icons/faChevronDown';
 import { faChevronRight } from '@fortawesome/free-solid-svg-icons/faChevronRight';
 import cn from 'classnames';
@@ -12,12 +13,15 @@ import { toggleVisibility } from '../../../store/actions';
 import classes from '../Browser.module.css';
 import { BrowserItem, type BrowserItemProps } from './BrowserItem';
 
-export type ImportItemProps = { items: BrowserItemProps[]; name: string };
+export type ImportItemProps = Pick<BrowserItemProps, 'name' | 'onDelete'> & {
+  items: BrowserItemProps[];
+};
 
 /** Bodies of an imported file, folded to leave the place to the other ones. */
 export const ImportItem: FunctionComponent<ImportItemProps> = ({
   items,
   name,
+  onDelete,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const isVisible = items.some((item) => item.isVisible);
@@ -45,6 +49,17 @@ export const ImportItem: FunctionComponent<ImportItemProps> = ({
           <span className={classes.text}>{name}</span>
           <span className={classes.count}>{items.length}</span>
         </button>
+        {onDelete && (
+          <button
+            aria-label={`Delete ${name}`}
+            className={cn(classes.action, classes.secondary)}
+            onClick={onDelete}
+            title="Delete"
+            type="button"
+          >
+            <FontAwesomeIcon icon={faTrashCan} />
+          </button>
+        )}
         <button
           aria-label={`${label} ${name}`}
           className={classes.action}

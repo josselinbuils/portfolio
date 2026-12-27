@@ -1,5 +1,6 @@
 import { faEye } from '@fortawesome/free-regular-svg-icons/faEye';
 import { faEyeSlash } from '@fortawesome/free-regular-svg-icons/faEyeSlash';
+import { faTrashCan } from '@fortawesome/free-regular-svg-icons/faTrashCan';
 import { faDownload } from '@fortawesome/free-solid-svg-icons/faDownload';
 import { faPen } from '@fortawesome/free-solid-svg-icons/faPen';
 import cn from 'classnames';
@@ -25,6 +26,8 @@ export type BrowserItemProps = {
   isVisible: boolean;
   name: string;
   onClick: () => void;
+  /** Undefined for what cannot be deleted at once. */
+  onDelete?: () => void;
   title: string;
 };
 
@@ -36,6 +39,7 @@ export const BrowserItem: FunctionComponent<BrowserItemProps> = ({
   isVisible,
   name,
   onClick,
+  onDelete,
   title,
 }) => {
   const isPickingColor = useCADStore((state) => state.isPickingColor);
@@ -126,6 +130,17 @@ export const BrowserItem: FunctionComponent<BrowserItemProps> = ({
             >
               <FontAwesomeIcon icon={faDownload} />
             </ExportButton>
+          )}
+          {onDelete && (
+            <button
+              aria-label={`Delete ${name}`}
+              className={cn(classes.action, classes.secondary)}
+              onClick={onDelete}
+              title="Delete"
+              type="button"
+            >
+              <FontAwesomeIcon icon={faTrashCan} />
+            </button>
           )}
           <button
             aria-label={`${isVisible ? 'Hide' : 'Show'} ${name}`}

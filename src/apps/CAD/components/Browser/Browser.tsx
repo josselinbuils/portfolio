@@ -1,7 +1,7 @@
 import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 
-import { editFeature, selectItem } from '../../store/actions';
+import { deleteFeature, editFeature, selectItem } from '../../store/actions';
 import { getShownBodies } from '../../store/getShownBodies';
 import { useCADStore } from '../../store/useCADStore';
 import { type Feature } from '../../types/Feature';
@@ -31,6 +31,7 @@ export const Browser: FunctionComponent = () => {
   } = useCADStore();
   const bodies = useCADStore(getShownBodies) ?? [];
   const features = applyDraft(history.present, draft?.present);
+  const isEditing = draft !== undefined || isPickingPlane || isSectionOpen;
   const sketches = features.filter(({ type }) => type === 'sketch');
 
   const bodyItems = bodies
@@ -63,7 +64,7 @@ export const Browser: FunctionComponent = () => {
     <nav
       aria-label="Browser"
       className={cn(classes.browser, {
-        [classes.editing]: draft || isPickingPlane || isSectionOpen,
+        [classes.editing]: isEditing,
       })}
     >
       {[
@@ -82,9 +83,18 @@ export const Browser: FunctionComponent = () => {
                   items={group}
                   key={id}
                   name={features.find((feature) => feature.id === id)!.name}
+                  onDelete={isEditing ? undefined : () => deleteFeature(id)}
                 />
               ) : (
-                <BrowserItem key={id} {...group[0]} />
+                <BrowserItem
+                  key={id}
+                  {...group[0]}
+                  onDelete={
+                    isEditing || !haveSameImport(features, id, id)
+                      ? undefined
+                      : () => deleteFeature(id)
+                  }
+                />
               ),
             )}
           </ul>

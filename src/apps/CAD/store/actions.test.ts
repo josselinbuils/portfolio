@@ -10,6 +10,7 @@ import {
   cancelDraft,
   cleanUp,
   confirmDraft,
+  deleteSelected,
   editFeature,
   escape,
   importFile,
@@ -426,6 +427,38 @@ describe('actions', () => {
       });
       escape();
       expect(getState().paintedBodyId).toBeUndefined();
+    });
+
+    it('deletes the files whose bodies are selected, at once', () => {
+      const sketch: Feature = {
+        id: 'sketch',
+        name: 'Sketch',
+        offset: 0,
+        plane: 'XY',
+        shapes: [],
+        type: 'sketch',
+      };
+      const getIds = () =>
+        useCADStore.getState().history.present.map(({ id }) => id);
+
+      openDocument([file, sketch, { ...file, id: 'other' }]);
+      useCADStore.setState({
+        selection: [
+          { bodyId: 'file/2', index: 0, kind: 'face' },
+          { bodyId: 'other', kind: 'body' },
+        ],
+      });
+      deleteSelected();
+      expect(getIds()).toEqual(['sketch']);
+      expect(useCADStore.getState().selection).toEqual([]);
+
+      undoLast();
+      expect(getIds()).toEqual(['file', 'sketch', 'other']);
+
+      // Several features may make a body that does not come from a file
+      useCADStore.setState({ selection: [{ bodyId: 'sketch', kind: 'body' }] });
+      deleteSelected();
+      expect(getIds()).toEqual(['file', 'sketch', 'other']);
     });
 
     it('moves and assembles an imported file as a whole', () => {
