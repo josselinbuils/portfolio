@@ -16,7 +16,6 @@ import {
 } from './view';
 
 const BUTTON_SIZE = 18;
-const RADIUS = 5;
 
 /** The buttons of the filters, on the headers of their lists. */
 export function drawFilterButtons(
@@ -110,9 +109,7 @@ function drawFilterButton(
       ];
 
   context.fillStyle = isActive ? COLORS.accent : COLORS.button;
-  context.beginPath();
-  context.roundRect(x, y, width, height, RADIUS * unit);
-  context.fill();
+  context.fillRect(x, y, width, height);
   context.fillStyle = isActive ? COLORS.sheet : COLORS.accent;
   context.beginPath();
 
