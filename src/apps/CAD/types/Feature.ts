@@ -126,6 +126,7 @@ export type Feature = (
       type: 'mirror';
     }
   | { edges: EdgeRef[]; size: number; type: 'chamfer' | 'fillet' }
+  | { bodyIds: string[]; type: 'deleteBody' }
   | { faces: SeatRef[]; type: 'deleteFace' }
   | (SketchContent & {
       offset: number;

@@ -185,6 +185,15 @@ export async function applyFeature(
         ]),
       );
 
+    case 'deleteBody':
+      // Some of them may be gone with the feature that made them
+      return {
+        ...state,
+        bodies: new Map(
+          [...state.bodies].filter(([id]) => !feature.bodyIds.includes(id)),
+        ),
+      };
+
     case 'deleteFace': {
       const bodies = new Map(state.bodies);
 

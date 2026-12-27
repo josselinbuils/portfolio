@@ -41,6 +41,7 @@ export const FEATURE_LABELS: Record<FeatureType, string> = {
   chamfer: 'Chamfer',
   combine: 'Combine',
   cylinder: 'Cylinder',
+  deleteBody: 'Delete body',
   deleteFace: 'Delete face',
   extrude: 'Extrude',
   fillet: 'Fillet',

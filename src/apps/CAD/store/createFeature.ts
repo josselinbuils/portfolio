@@ -21,10 +21,10 @@ import {
 
 const POSITION = { x: 0, y: 0, z: 0 };
 
-/** The others come from a file or from older documents. */
+/** The others come from a file, from the list of bodies or from older documents. */
 export type StartableType = Exclude<
   FeatureType,
-  'box' | 'cylinder' | 'deleteFace' | 'import' | 'sphere'
+  'box' | 'cylinder' | 'deleteBody' | 'deleteFace' | 'import' | 'sphere'
 >;
 
 type Context = {

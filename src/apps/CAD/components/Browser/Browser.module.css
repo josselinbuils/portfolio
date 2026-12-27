@@ -10,7 +10,7 @@
   top: var(--spacing-12);
   left: var(--spacing-12);
   overflow-y: auto;
-  width: 20rem;
+  width: 22.4rem;
   max-height: calc(100% - 8rem);
   padding: var(--spacing-8);
   border: 0.1rem solid var(--cad-border);

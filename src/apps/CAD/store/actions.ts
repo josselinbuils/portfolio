@@ -26,7 +26,7 @@ import {
   type SketchShape,
 } from '../types/Feature';
 import { type MeasuredItem } from '../types/Measure';
-import { type Model } from '../types/Model';
+import { type Body, type Model } from '../types/Model';
 import { type Sample } from '../types/Project';
 import { type Selection } from '../types/Selection';
 import { getMissingPart } from '../utils/extrusion';
@@ -370,6 +370,11 @@ export function confirmDraft(): void {
     setState(IDLE);
     return;
   }
+  if (feature.type === 'deleteBody' && feature.bodyIds.length === 0) {
+    setState(IDLE);
+    deleteFeature(feature.id);
+    return;
+  }
   setState({
     ...IDLE,
     history: commit(history, applyDraft(history.present, feature)),
@@ -378,24 +383,57 @@ export function confirmDraft(): void {
   });
 }
 
-export function deleteFeature(...featureIds: string[]): void {
-  const { history } = getState();
+/** Adds a step that deletes them, as other steps may use them, or deletes the file they are the only bodies of. */
+export function deleteBodies(bodyIds: string[]): void {
+  const { history, model } = getState();
+  const bodies = model?.bodies ?? [];
+  const otherBodies = bodies.filter(({ id }) => !bodyIds.includes(id));
+  const importIds = bodyIds
+    .filter((id) => haveSameImport(history.present, id, id))
+    .map(getCreatorId)
+    .filter((importId) =>
+      otherBodies.every(({ id }) => getCreatorId(id) !== importId),
+    );
+  const stepIds = bodyIds.filter((id) => !importIds.includes(getCreatorId(id)));
+  const features = removeFeatures(history.present, importIds);
+  const last = features.at(-1);
+
+  if (stepIds.length > 0 && last?.type === 'deleteBody' && !last.suppressed) {
+    features[features.length - 1] = {
+      ...last,
+      bodyIds: [...last.bodyIds, ...stepIds],
+    };
+  } else if (stepIds.length > 0) {
+    features.push({
+      bodyIds: stepIds,
+      id: createGUID(),
+      name: getFeatureName('deleteBody', features),
+      type: 'deleteBody',
+    });
+  }
 
   setState({
-    history: commit(
-      history,
-      history.present.filter(({ id }) => !featureIds.includes(id)),
-    ),
+    history: commit(history, keepColors(features, bodies, otherBodies)),
+    paintedBodyId: undefined,
     selectedFeatureId: undefined,
     selection: [],
   });
 }
 
-/** Deletes the selected feature, the selected files, or what is selected in the edited sketch. */
+export function deleteFeature(featureId: string): void {
+  const { history } = getState();
+
+  setState({
+    history: commit(history, removeFeatures(history.present, [featureId])),
+    selectedFeatureId: undefined,
+    selection: [],
+  });
+}
+
+/** Deletes the selected feature, the selected bodies, or what is selected in the edited sketch. */
 export function deleteSelected(): void {
   const {
     draft,
-    history,
     selectedConstraintIndex,
     selectedEntities,
     selectedFeatureId,
@@ -420,16 +458,12 @@ export function deleteSelected(): void {
   } else if (!feature && selectedFeatureId !== undefined) {
     deleteFeature(selectedFeatureId);
   } else if (!feature) {
-    // A body made here comes from several features, unlike the ones of a file
-    const importIds = selection.flatMap((item) =>
-      item.kind !== 'profile' &&
-      haveSameImport(history.present, item.bodyId, item.bodyId)
-        ? [getCreatorId(item.bodyId)]
-        : [],
+    const bodyIds = selection.flatMap((item) =>
+      item.kind === 'body' || item.kind === 'face' ? [item.bodyId] : [],
     );
 
-    if (importIds.length > 0) {
-      deleteFeature(...importIds);
+    if (bodyIds.length > 0) {
+      deleteBodies([...new Set(bodyIds)]);
     }
   }
 }
@@ -682,6 +716,11 @@ export function redoLast(): void {
 }
 
 /** Renames a sketch or a body. */
+/** Its first body has the same identifier, and keeps its own name. */
+export function renameFile(id: string, name: string): void {
+  changeCreator(id, (feature) => ({ ...feature, name }));
+}
+
 export function renameItem(id: string, name: string): void {
   changeCreator(id, (feature) =>
     feature.type === 'sketch'
@@ -1379,6 +1418,32 @@ function isProject({ name }: File): boolean {
   return name.toLowerCase().endsWith(PROJECT_EXTENSION);
 }
 
+/** The default color of a body comes from its place among them. */
+function keepColors(
+  features: Feature[],
+  bodies: Body[],
+  otherBodies: Body[],
+): Feature[] {
+  return otherBodies.reduce((result, body, index) => {
+    const { id } = body;
+    const { color } = getBodyLook(features, id, bodies.indexOf(body));
+
+    return getBodyLook(features, id, index).color === color
+      ? result
+      : result.map((feature) =>
+          feature.id === getCreatorId(id)
+            ? {
+                ...feature,
+                bodyLooks: {
+                  ...feature.bodyLooks,
+                  [id]: { ...feature.bodyLooks?.[id], color },
+                },
+              }
+            : feature,
+        );
+  }, features);
+}
+
 /** The second item is measured from the first one, and a third one starts over. */
 function measureItem(item: MeasuredItem | undefined): void {
   const { items = [] } = getState().measurement ?? {};
@@ -1445,6 +1510,18 @@ async function readImport(file: File): Promise<FeatureOf<'import'>> {
     name: file.name,
     type: 'import',
   };
+}
+
+/** Also removes the steps that only delete bodies of these features. */
+function removeFeatures(features: Feature[], featureIds: string[]): Feature[] {
+  return features.filter(
+    (feature) =>
+      !featureIds.includes(feature.id) &&
+      !(
+        feature.type === 'deleteBody' &&
+        feature.bodyIds.every((id) => featureIds.includes(getCreatorId(id)))
+      ),
+  );
 }
 
 /** Also selects the fillet or the chamfer of the selected face or edge, to change or delete it. */

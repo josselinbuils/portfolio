@@ -63,6 +63,7 @@ const NUMBERS: Record<FeatureType, NumberConfig[]> = {
   chamfer: [{ key: 'size', label: 'Distance', min: MIN_LENGTH }],
   combine: [],
   cylinder: [DIAMETER, HEIGHT, ...POSITION],
+  deleteBody: [],
   deleteFace: [],
   extrude: [],
   fillet: [{ key: 'size', label: 'Radius', min: MIN_LENGTH }],
@@ -291,6 +292,23 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
           </span>
         </p>
       )}
+      {feature.type === 'deleteBody' &&
+        // The ones that are kept can still be deleted again
+        getDeletedIds(features, feature.id).map((id) => (
+          <CheckboxField
+            key={id}
+            label={getBodyName(features, id)}
+            onChange={(isDeleted) =>
+              updateDraft({
+                ...feature,
+                bodyIds: isDeleted
+                  ? [...feature.bodyIds, id]
+                  : feature.bodyIds.filter((other) => other !== id),
+              })
+            }
+            value={feature.bodyIds.includes(id)}
+          />
+        ))}
       {'bodyId' in feature && (
         <SelectField
           label="Body"
@@ -471,6 +489,12 @@ function getAxisName(
     'sketchId' in axis && features.find(({ id }) => id === axis.sketchId);
 
   return `Line of ${sketch ? sketch.name : 'the sketch'}`;
+}
+
+function getDeletedIds(features: Feature[], featureId: string): string[] {
+  const deletion = features.find(({ id }) => id === featureId);
+
+  return deletion?.type === 'deleteBody' ? deletion.bodyIds : [];
 }
 
 function getOperations({ type }: Feature): string[][] {

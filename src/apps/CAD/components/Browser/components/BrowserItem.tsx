@@ -17,6 +17,7 @@ import {
 import { useCADStore } from '../../../store/useCADStore';
 import { ExportButton } from '../../ExportButton/ExportButton';
 import classes from '../Browser.module.css';
+import { NameInput } from './NameInput';
 
 export type BrowserItemProps = {
   color: string;
@@ -26,7 +27,7 @@ export type BrowserItemProps = {
   isVisible: boolean;
   name: string;
   onClick: () => void;
-  /** Undefined for what cannot be deleted at once. */
+  /** Undefined for what cannot be deleted from the list, or while something is edited. */
   onDelete?: () => void;
   title: string;
 };
@@ -48,15 +49,6 @@ export const BrowserItem: FunctionComponent<BrowserItemProps> = ({
     <span className={classes.swatch} style={{ background: color }} />
   );
 
-  function rename(input: HTMLInputElement): void {
-    const newName = input.value.trim();
-
-    if (newName !== '' && newName !== name) {
-      renameItem(id, newName);
-    }
-    setIsRenaming(false);
-  }
-
   return (
     <li
       className={cn(classes.item, {
@@ -67,23 +59,14 @@ export const BrowserItem: FunctionComponent<BrowserItemProps> = ({
       {isRenaming ? (
         <label className={classes.name}>
           {swatch}
-          <input
-            aria-label={`New name of ${name}`}
-            className={classes.input}
-            defaultValue={name}
-            onBlur={({ currentTarget }) => rename(currentTarget)}
-            onKeyDown={(event) => {
-              // The keys are not shortcuts here
-              event.stopPropagation();
-
-              if (event.key === 'Escape') {
-                event.currentTarget.value = name;
+          <NameInput
+            name={name}
+            onClose={(newName) => {
+              if (newName !== undefined) {
+                renameItem(id, newName);
               }
-              if (['Enter', 'Escape'].includes(event.key)) {
-                event.currentTarget.blur();
-              }
+              setIsRenaming(false);
             }}
-            ref={selectText}
           />
         </label>
       ) : (
@@ -156,7 +139,3 @@ export const BrowserItem: FunctionComponent<BrowserItemProps> = ({
     </li>
   );
 };
-
-function selectText(input: HTMLInputElement | null): void {
-  input?.select();
-}

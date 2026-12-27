@@ -1,7 +1,12 @@
 import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 
-import { deleteFeature, editFeature, selectItem } from '../../store/actions';
+import {
+  deleteBodies,
+  deleteFeature,
+  editFeature,
+  selectItem,
+} from '../../store/actions';
 import { getShownBodies } from '../../store/getShownBodies';
 import { useCADStore } from '../../store/useCADStore';
 import { type Feature } from '../../types/Feature';
@@ -46,6 +51,7 @@ export const Browser: FunctionComponent = () => {
       isVisible: isVisible(features, toggledIds, id),
       name: getBodyName(features, id),
       onClick: () => selectItem({ bodyId: id, kind: 'body' }, false),
+      onDelete: isEditing ? undefined : () => deleteBodies([id]),
       title: 'Select the body',
     }))
     .filter(({ id }) => hasCreator(features, id));
@@ -80,21 +86,14 @@ export const Browser: FunctionComponent = () => {
             {groupImports(items, features).map(([id, group]) =>
               group.length > 1 ? (
                 <ImportItem
+                  id={id}
                   items={group}
                   key={id}
                   name={features.find((feature) => feature.id === id)!.name}
                   onDelete={isEditing ? undefined : () => deleteFeature(id)}
                 />
               ) : (
-                <BrowserItem
-                  key={id}
-                  {...group[0]}
-                  onDelete={
-                    isEditing || !haveSameImport(features, id, id)
-                      ? undefined
-                      : () => deleteFeature(id)
-                  }
-                />
+                <BrowserItem key={id} {...group[0]} />
               ),
             )}
           </ul>

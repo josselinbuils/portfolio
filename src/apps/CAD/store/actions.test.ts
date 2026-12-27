@@ -1,8 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MATERIALS } from '../constants';
-import { type Feature, type SketchShape } from '../types/Feature';
+import {
+  type Feature,
+  type FeatureOf,
+  type SketchShape,
+} from '../types/Feature';
 import { type Body, type Model } from '../types/Model';
+import { getBodyLook } from '../utils/features';
 import { serialiseDocument } from '../utils/savedDocument';
 import {
   addProjections,
@@ -10,6 +15,8 @@ import {
   cancelDraft,
   cleanUp,
   confirmDraft,
+  deleteBodies,
+  deleteFeature,
   deleteSelected,
   editFeature,
   escape,
@@ -17,6 +24,7 @@ import {
   openDocument,
   openFile,
   redoLast,
+  renameFile,
   renameItem,
   selectEntity,
   selectItem,
@@ -429,36 +437,118 @@ describe('actions', () => {
       expect(getState().paintedBodyId).toBeUndefined();
     });
 
-    it('deletes the files whose bodies are selected, at once', () => {
-      const sketch: Feature = {
-        id: 'sketch',
-        name: 'Sketch',
-        offset: 0,
-        plane: 'XY',
-        shapes: [],
-        type: 'sketch',
+    describe('deletion', () => {
+      const other: Feature = { ...file, id: 'other', name: 'Other' };
+      const getFeatures = () => useCADStore.getState().history.present;
+      const getIds = () => getFeatures().map(({ id }) => id);
+      const getDeletion = () => {
+        const last = getFeatures().at(-1);
+        return last?.type === 'deleteBody' ? last.bodyIds : undefined;
       };
-      const getIds = () =>
-        useCADStore.getState().history.present.map(({ id }) => id);
+      const setBodies = (...ids: string[]) =>
+        useCADStore.setState({
+          model: { bodies: ids.map((id) => ({ id })) } as Model,
+        });
 
-      openDocument([file, sketch, { ...file, id: 'other' }]);
-      useCADStore.setState({
-        selection: [
-          { bodyId: 'file/2', index: 0, kind: 'face' },
-          { bodyId: 'other', kind: 'body' },
-        ],
+      beforeEach(async () => {
+        openDocument([file, other]);
+        await vi.waitUntil(() => !useCADStore.getState().isBusy);
+        setBodies('file', 'file/2', 'file/3', 'other');
       });
-      deleteSelected();
-      expect(getIds()).toEqual(['sketch']);
-      expect(useCADStore.getState().selection).toEqual([]);
 
-      undoLast();
-      expect(getIds()).toEqual(['file', 'sketch', 'other']);
+      it('deletes the selected bodies with a step, then others with the same one', () => {
+        useCADStore.setState({
+          selection: [
+            { bodyId: 'file/2', index: 0, kind: 'face' },
+            { bodyId: 'file/2', index: 1, kind: 'face' },
+          ],
+        });
+        deleteSelected();
+        expect(getDeletion()).toEqual(['file/2']);
+        expect(getFeatures().at(-1)?.name).toBe('Delete body 1');
+        expect(useCADStore.getState().selection).toEqual([]);
 
-      // Several features may make a body that does not come from a file
-      useCADStore.setState({ selection: [{ bodyId: 'sketch', kind: 'body' }] });
-      deleteSelected();
-      expect(getIds()).toEqual(['file', 'sketch', 'other']);
+        setBodies('file', 'file/3', 'other');
+        deleteBodies(['file/3']);
+        expect(getFeatures()).toHaveLength(3);
+        expect(getDeletion()).toEqual(['file/2', 'file/3']);
+
+        undoLast();
+        expect(getDeletion()).toEqual(['file/2']);
+      });
+
+      it('deletes nothing for an edge', () => {
+        useCADStore.setState({
+          selection: [{ bodyId: 'file', index: 0, kind: 'edge' }],
+        });
+        deleteSelected();
+        expect(getIds()).toEqual(['file', 'other']);
+      });
+
+      it('deletes a file with the last of its bodies', () => {
+        deleteBodies(['file', 'other']);
+        expect(getIds()).toEqual(['file', expect.any(String)]);
+        expect(getDeletion()).toEqual(['file']);
+
+        setBodies('file/2', 'file/3');
+        deleteBodies(['file/2', 'file/3']);
+        expect(getIds()).toEqual([]);
+
+        undoLast();
+        undoLast();
+        expect(getIds()).toEqual(['file', 'other']);
+      });
+
+      it('forgets the deleted bodies of a deleted file', () => {
+        deleteBodies(['file/2']);
+        deleteFeature('file');
+        expect(getIds()).toEqual(['other']);
+      });
+
+      it('keeps the colors of the other bodies', () => {
+        const getColors = (...ids: string[]) =>
+          ids.map((id, index) => getBodyLook(getFeatures(), id, index).color);
+        const [first, , third, fourth] = getColors(
+          'file',
+          'file/2',
+          'file/3',
+          'other',
+        );
+
+        deleteBodies(['file/2']);
+        expect(getColors('file', 'file/3', 'other')).toEqual([
+          first,
+          third,
+          fourth,
+        ]);
+        expect(getFeatures()[0].bodyLooks).toEqual({
+          'file/3': { color: third },
+        });
+      });
+
+      it('keeps again some of the deleted bodies, or all of them', () => {
+        deleteBodies(['file/2', 'file/3']);
+        const deletion = getFeatures()[2] as FeatureOf<'deleteBody'>;
+
+        editFeature(deletion.id);
+        updateDraft({ ...deletion, bodyIds: ['file/3'] });
+        confirmDraft();
+        expect(getDeletion()).toEqual(['file/3']);
+
+        editFeature(deletion.id);
+        updateDraft({ ...deletion, bodyIds: [] });
+        confirmDraft();
+        expect(getIds()).toEqual(['file', 'other']);
+      });
+
+      it('renames a file, but not its first body', () => {
+        renameItem('file', 'Shaft');
+        renameFile('file', 'Motor');
+        expect(getFeatures()[0]).toMatchObject({
+          bodyNames: { file: 'Shaft' },
+          name: 'Motor',
+        });
+      });
     });
 
     it('moves and assembles an imported file as a whole', () => {

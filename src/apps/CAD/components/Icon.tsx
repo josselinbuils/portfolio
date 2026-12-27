@@ -120,6 +120,16 @@ const ICONS: Record<IconName, ComponentChildren> = {
       <ellipse cx="12" cy="6" rx="7" ry="3" {...ACCENT} />
     </>
   ),
+  deleteBody: (
+    <>
+      <path
+        d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"
+        strokeDasharray="2.4 2.4"
+        strokeOpacity="0.6"
+      />
+      <path d="M8.5 8.5l7 7M15.5 8.5l-7 7" {...ACCENT_LINE} strokeWidth="2.6" />
+    </>
+  ),
   deleteFace: (
     <>
       <path d="M4 20V9l6-5h10v11l-6 5z" />

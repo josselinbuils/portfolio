@@ -362,6 +362,44 @@ describe('applyFeature', () => {
     ]);
   });
 
+  it('deletes bodies, even the ones that no longer exist', async () => {
+    const [box, other] = ['box', 'other'].map((id): Feature => ({
+      depth: 10,
+      height: 10,
+      id,
+      name: 'Box',
+      operation: 'new',
+      targetId: '',
+      type: 'box',
+      width: 10,
+      x: 0,
+      y: 0,
+      z: 0,
+    }));
+    const deletion: Feature = {
+      bodyIds: ['box', 'missing'],
+      id: 'deletion',
+      name: 'Deletion',
+      type: 'deleteBody',
+    };
+    const mirror: Feature = {
+      bodyId: 'box',
+      id: 'mirror',
+      name: 'Mirror',
+      operation: 'new',
+      plane: 'YZ',
+      type: 'mirror',
+    };
+    const steps = await rebuild([box, other, deletion, mirror]);
+
+    expect([...steps[1].state.bodies.keys()]).toEqual(['box', 'other']);
+    expect([...steps[2].state.bodies.keys()]).toEqual(['other']);
+    // Only what needs a deleted body fails
+    expect(getErrors(steps)).toEqual([
+      'Mirror: The body it applies to no longer exists.',
+    ]);
+  });
+
   it('revolves a sketch once its axis is picked', async () => {
     const sketch: Feature = {
       id: 'sketch',
