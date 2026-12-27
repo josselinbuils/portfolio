@@ -58,7 +58,12 @@ export const ExportButton: FunctionComponent<ExportButtonProps> = ({
             icon={<Icon name={format} />}
             key={format}
             note={note}
-            onClick={() => void exportDocument(format, bodyId)}
+            onClick={() =>
+              void exportDocument(format, {
+                bodyId,
+                projectName: getCurrentProject()?.name,
+              })
+            }
           >
             {format.toUpperCase()}
           </PopoverItem>

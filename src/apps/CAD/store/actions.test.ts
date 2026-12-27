@@ -20,6 +20,7 @@ import {
   deleteSelected,
   editFeature,
   escape,
+  exportDocument,
   importFile,
   openDocument,
   openFile,
@@ -52,10 +53,17 @@ const cleanUpFeatures = vi.hoisted(() =>
 );
 const stopKernel = vi.hoisted(() => vi.fn<() => void>());
 
+const download = vi.hoisted(() => vi.fn<(filename: string) => void>());
+
 vi.mock('../kernel/kernelClient', () => ({
-  kernelClient: { cleanUp: cleanUpFeatures, rebuild },
+  kernelClient: {
+    cleanUp: cleanUpFeatures,
+    exportFile: () => Promise.resolve(new Blob()),
+    rebuild,
+  },
   stopKernel,
 }));
+vi.mock('@/platform/utils/download', () => ({ download }));
 
 describe('actions', () => {
   function drawSketch(): void {
@@ -111,6 +119,38 @@ describe('actions', () => {
       message: undefined,
     });
     expect(useCADStore.getState().history.present[0].name).toBe('Renamed');
+  });
+
+  it('names an exported file after the project, or after its bodies', async () => {
+    const box: Feature = {
+      depth: 10,
+      height: 10,
+      id: 'box',
+      name: 'Box',
+      operation: 'new',
+      targetId: '',
+      type: 'box',
+      width: 10,
+      x: 0,
+      y: 0,
+      z: 0,
+    };
+    openDocument([box, { ...box, id: 'lid', name: 'Lid' }]);
+    await vi.waitUntil(() => !useCADStore.getState().isBusy);
+    useCADStore.setState({
+      model: { bodies: [{ id: 'box' }, { id: 'lid' }] } as Model,
+    });
+    download.mockClear();
+
+    await exportDocument('stl', { projectName: 'Screen case' });
+    await exportDocument('step');
+    await exportDocument('3mf', { bodyId: 'lid', projectName: 'Screen case' });
+
+    expect(download.mock.calls.map(([filename]) => filename)).toEqual([
+      'Screen case.stl',
+      'Box + Lid.step',
+      'Lid.3mf',
+    ]);
   });
 
   describe('with files', () => {

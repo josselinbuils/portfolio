@@ -531,10 +531,10 @@ export function escape(): void {
   }
 }
 
-/** Exports the visible bodies together, or a single one. */
+/** Exports the visible bodies together, under the name of the project if it has one, or a single body. */
 export async function exportDocument(
   format: FileFormat,
-  bodyId?: string,
+  { bodyId, projectName }: { bodyId?: string; projectName?: string } = {},
 ): Promise<void> {
   const { history, model, toggledIds } = getState();
   const features = history.present;
@@ -556,7 +556,8 @@ export async function exportDocument(
 
   try {
     const file = await kernelClient.exportFile(format, bodies);
-    download(`${getFileName(bodies)}.${format}`, file);
+    const name = bodyId ? undefined : projectName;
+    download(`${name ?? getFileName(bodies)}.${format}`, file);
   } catch (error) {
     showError(error);
   }
