@@ -64,6 +64,11 @@
 
   @media (pointer: coarse) {
     height: 4rem;
+
+    @container (max-width: 700px) {
+      height: 4.4rem;
+      padding: 0 1rem;
+    }
   }
 }
 

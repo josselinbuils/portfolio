@@ -8,12 +8,15 @@ import { useElementSize } from '@/platform/hooks/useElementSize';
 import { useEventListener } from '@/platform/hooks/useEventListener';
 import { useFileDrop } from '@/platform/hooks/useFileDrop';
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
+import { useMediaQuery } from '@/platform/hooks/useMediaQuery';
 import { download } from '@/platform/utils/download';
 import { isTyping } from '@/platform/utils/isTyping';
 import { throttle } from '@/platform/utils/throttle';
 
 import { BrushCursor } from './components/BrushCursor/BrushCursor';
 import { SelectionOutline } from './components/SelectionOutline/SelectionOutline';
+import { CompactToolbar } from './components/Toolbar/CompactToolbar';
+import { PaletteTools } from './components/Toolbar/PaletteTools';
 import { Toolbar } from './components/Toolbar/Toolbar';
 import {
   CANVAS_HEIGHT,
@@ -67,6 +70,9 @@ import {
 } from './utils/getPositionInCanvas';
 
 const INITIAL_VIEW: View = { x: 0, y: 0, zoom: 1 };
+/** In both directions. */
+const PHONE_QUERY =
+  '(pointer: coarse) and ((max-width: 580px) or (max-height: 500px))';
 
 type UndoRedoState = { redoStack: ImageData[]; undoStack: ImageData[] };
 
@@ -106,6 +112,8 @@ export const Paint: WindowComponent = ({
   const moveViewRef = useDynamicRef(moveView);
   const resetToolRef = useDynamicRef(resetTool);
   const viewportSize = useElementSize(viewportRef);
+  const isPhone = useMediaQuery(PHONE_QUERY);
+  const CurrentToolbar = isPhone ? CompactToolbar : Toolbar;
   const toolDescriptor = tools.find(
     ({ name }) => name === currentTool,
   ) as ToolDescriptor;
@@ -383,6 +391,10 @@ export const Paint: WindowComponent = ({
     pendingImageRef.current = image;
     setCanvasSize({ height, width });
     setStatus(`${width} × ${height}`);
+    fitView(height, width);
+  }
+
+  function fitView(height: number, width: number) {
     setView({
       ...INITIAL_VIEW,
       zoom: computeFitZoom(viewportRef.current!, width, height),
@@ -695,14 +707,18 @@ export const Paint: WindowComponent = ({
       {...injectedWindowProps}
     >
       <div className={classes.paint} {...dropProps}>
-        <Toolbar
+        <CurrentToolbar
           canRedo={undoRedoState.redoStack.length > 0}
           canUndo={undoRedoState.undoStack.length > 0}
           onClear={clearCanvas}
           onEnlarge={enlarge}
           onOpenImage={openImage}
           onRedo={redo}
-          onResetZoom={() => setView(INITIAL_VIEW)}
+          onResetZoom={() =>
+            isPhone
+              ? fitView(canvasSize.height, canvasSize.width)
+              : setView(INITIAL_VIEW)
+          }
           onSaveImage={saveImage}
           onSetTool={setTool}
           onUndo={undo}
@@ -749,7 +765,12 @@ export const Paint: WindowComponent = ({
             <BrushCursor zoom={view.zoom} />
           )}
         </div>
-        <Palette status={status}>
+        <Palette
+          status={status}
+          tools={
+            isPhone && <PaletteTools onSetTool={setTool} tool={currentTool} />
+          }
+        >
           {(isSelecting || isUsingModels) && (
             <ObjectPanel
               isSelecting={isSelecting}

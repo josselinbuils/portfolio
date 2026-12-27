@@ -1,3 +1,4 @@
+import cn from 'classnames';
 import { type ComponentChildren, type FunctionComponent } from 'preact';
 import { useRef } from 'preact/hooks';
 
@@ -29,11 +30,13 @@ const PRESET_PALETTE = [
 export type PaletteProps = {
   children?: ComponentChildren; // replace the colors
   status: string;
+  tools?: ComponentChildren; // on phones, instead of the status
 };
 
 export const Palette: FunctionComponent<PaletteProps> = ({
   children,
   status,
+  tools,
 }) => {
   const fillColor = usePaletteStore((state) => state.fillColor);
   const strokeColor = usePaletteStore((state) => state.strokeColor);
@@ -60,7 +63,7 @@ export const Palette: FunctionComponent<PaletteProps> = ({
   }
 
   return (
-    <div className={classes.palette}>
+    <div className={cn(classes.palette, { [classes.compact]: tools })}>
       {children || (
         <>
           <div className={classes.strokeFill}>
@@ -79,6 +82,7 @@ export const Palette: FunctionComponent<PaletteProps> = ({
               type="button"
             />
           </div>
+          {tools}
           <div
             aria-label="Color palette"
             className={classes.swatches}
@@ -131,9 +135,11 @@ export const Palette: FunctionComponent<PaletteProps> = ({
           </div>
         </>
       )}
-      <div aria-label="status" className={classes.status}>
-        {status}
-      </div>
+      {!tools && (
+        <div aria-label="status" className={classes.status}>
+          {status}
+        </div>
+      )}
       <input
         ref={hiddenColorRef}
         style="position:absolute;width:0;height:0;opacity:0;pointer-events:none"

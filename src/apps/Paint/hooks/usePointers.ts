@@ -37,6 +37,14 @@ export function usePointers(
         if (event.button === MIDDLE_BUTTON) {
           return;
         }
+        const popover =
+          viewport.parentElement!.querySelector<HTMLElement>(':popover-open');
+
+        // The browser would only close it with a tap, once lifted
+        if (popover) {
+          popover.hidePopover();
+          return;
+        }
         const isOnImage =
           canvas.parentElement!.contains(event.target as Node) &&
           !isTyping(event);
