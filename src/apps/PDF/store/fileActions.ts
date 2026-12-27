@@ -110,9 +110,10 @@ export async function openSample(app: PDFApp): Promise<void> {
     if (!(await confirmLeaving(app))) {
       return;
     }
-    const response = await fetch(sampleUrl);
+    // Refused without network
+    const response = await fetch(sampleUrl).catch(() => undefined);
 
-    if (!response.ok) {
+    if (!response?.ok) {
       cancelOpening(app);
       throw new Error('The sample could not be loaded.');
     }
