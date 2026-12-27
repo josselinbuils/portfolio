@@ -1,6 +1,7 @@
 import { COLUMNS_MAX, ROWS_MAX } from '../formulas/addresses';
 import { type Position, type Range, type Sheet } from '../types/Workbook';
 import { getActiveSheet, getSelection } from './documentActions';
+import { getGridSize } from './getGridSize';
 import { type Selection, useSheetStore } from './useSheetStore';
 import { getCell, getRegion, getUsedRange, isFilled } from './utils/cells';
 import {
@@ -91,11 +92,13 @@ export function getJumpTarget(
   while (isInRange(WHOLE_SHEET, position) && !isFilledAt(position)) {
     // Nothing is filled beyond
     if (position.row > bottom || position.column > right) {
+      const size = getGridSize(sheet);
+
       if (rows > 0) {
-        return { ...from, row: ROWS_MAX - 1 };
+        return { ...from, row: Math.max(size.rows - 1, from.row) };
       }
       if (columns > 0) {
-        return { ...from, column: COLUMNS_MAX - 1 };
+        return { ...from, column: Math.max(size.columns - 1, from.column) };
       }
     }
     position = getNext(position);

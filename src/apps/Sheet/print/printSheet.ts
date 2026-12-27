@@ -51,6 +51,7 @@ export async function printSheet(
   const urls: string[] = [];
   const view = {
     ...geometry,
+    bottom: 0,
     frozen: { columns: 0, rows: 0 },
     frozenBottom: 0,
     frozenRight: 0,
@@ -58,9 +59,11 @@ export async function printSheet(
     height,
     line: 1,
     pixel: 1,
+    right: 0,
     scrollLeft: 0,
     scrollTop: 0,
     sheet: { ...sheet, hasGridLines: settings.hasGridLines },
+    size: { columns: 0, rows: 0 },
     width,
     workbook,
     zoom: 1,

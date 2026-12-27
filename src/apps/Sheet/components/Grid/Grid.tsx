@@ -10,7 +10,7 @@ import {
 import { useZoomGestures } from '@/apps/shared/hooks/useZoomGestures';
 import { useMenu } from '@/platform/components/Menu/useMenu';
 
-import { COLUMNS_MAX, getAddress, ROWS_MAX } from '../../formulas/addresses';
+import { getAddress } from '../../formulas/addresses';
 import { createSheetMenu } from '../../helpers/createSheetMenu';
 import { getCellMenuItems } from '../../helpers/getCellMenuItems';
 import { getObjectMenuItems } from '../../helpers/getObjectMenuItems';
@@ -19,13 +19,14 @@ import { copySelection, paste } from '../../store/clipboardActions';
 import { getActiveSheet, getSelection } from '../../store/documentActions';
 import { setEditing, startEditing } from '../../store/editingActions';
 import { getDisplay } from '../../store/getDisplay';
+import { getGridSize, type GridSize } from '../../store/getGridSize';
 import {
   getSelectedObject,
   openObject,
   selectObject,
 } from '../../store/objectActions';
 import { type SheetState, useSheetStore } from '../../store/useSheetStore';
-import { getStyleIndex, getUsedRange } from '../../store/utils/cells';
+import { getStyleIndex } from '../../store/utils/cells';
 import {
   createRange,
   findMerge,
@@ -38,7 +39,7 @@ import {
   getLineHeight,
 } from '../../store/utils/text';
 import { getZoom, setZoom } from '../../store/zoomActions';
-import { type Position, type SheetObject } from '../../types/Workbook';
+import { type SheetObject } from '../../types/Workbook';
 import { FormulaField } from '../FormulaField/FormulaField';
 import { CellNote } from './components/CellNote';
 import classes from './Grid.module.css';
@@ -66,9 +67,8 @@ export type GridProps = {
   onDone: () => void;
 };
 
-/** Empty cells that can be scrolled to after the last filled ones. */
-const EXTRA_COLUMNS = 8;
-const EXTRA_ROWS = 40;
+/** After the last cells. */
+const END_ROOM = 24;
 
 export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -77,13 +77,12 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
   const dragRef = useRef<Drag>({});
   const editorRef = useRef<HTMLDivElement>(null);
   const effectRef = useRef<RecalculationEffect>(null);
-  /** Lines that can be scrolled to. */
-  const extentRef = useRef({ columns: 0, rows: 0 });
   const frameRef = useRef(0);
   const handleRef = useRef<HTMLDivElement>(null);
   const noteRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const shownSheetIdRef = useRef<string>(undefined);
+  const sizeRef = useRef<GridSize>({ columns: 0, rows: 0 });
   /** As it was last drawn. */
   const viewRef = useRef<GridView>(undefined);
   /** Point of the page around which a gesture zooms. */
@@ -131,6 +130,7 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
       { height, scrollLeft, scrollTop, width },
       getZoom(state),
       window.devicePixelRatio,
+      sizeRef.current,
     );
   }, []);
 
@@ -145,24 +145,28 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
     [],
   );
 
-  /** Leaves room after a cell, and never removes any so that the scroll bars are steady. */
-  const extendTo = useCallback(
-    ({ columns, rows, zoom }: GridView, { column, row }: Position) => {
-      const extent = extentRef.current;
-
-      extent.columns = Math.min(
-        Math.max(extent.columns, column + EXTRA_COLUMNS),
-        COLUMNS_MAX,
-      );
-      extent.rows = Math.min(Math.max(extent.rows, row + EXTRA_ROWS), ROWS_MAX);
+  const resizeContent = useCallback(
+    ({ columns, headerWidth, rows, size, zoom }: GridView) => {
       if (contentRef.current) {
         const { style: contentStyle } = contentRef.current;
 
-        contentStyle.height = `${(HEADER_HEIGHT + rows.getOffset(extent.rows)) * zoom}px`;
-        contentStyle.width = `${(80 + columns.getOffset(extent.columns)) * zoom}px`;
+        contentStyle.height = `${(HEADER_HEIGHT + rows.getOffset(size.rows) + END_ROOM) * zoom}px`;
+        contentStyle.width = `${(headerWidth + columns.getOffset(size.columns) + END_ROOM) * zoom}px`;
       }
     },
     [],
+  );
+
+  /** Shows more lines, and never removes any so that the scroll bars are steady. */
+  const extendTo = useCallback(
+    ({ columns, rows }: GridSize) => {
+      sizeRef.current = {
+        columns: Math.max(sizeRef.current.columns, columns),
+        rows: Math.max(sizeRef.current.rows, rows),
+      };
+      resizeContent(getView());
+    },
+    [getView, resizeContent],
   );
 
   /** Scrolls to the same place when the zoom has changed since the last drawing. */
@@ -187,10 +191,7 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
           zoomPointRef.current,
         );
 
-        extendTo(view, {
-          column: view.columns.getIndex(scroll.left + view.width),
-          row: view.rows.getIndex(scroll.top + view.height),
-        });
+        resizeContent(view);
         scrollTo(view, scroll);
         view = getView();
       }
@@ -199,7 +200,7 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
 
       return view;
     },
-    [extendTo, getView, scrollTo],
+    [getView, resizeContent, scrollTo],
   );
 
   const draw = useCallback(
@@ -211,14 +212,10 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
         return;
       }
       const view = followZoom(state);
-      const { columns, height, rows, scrollLeft, scrollTop, width, zoom } =
-        view;
+      const { width, zoom } = view;
 
       canvas.parentElement?.style.setProperty('--sheet-zoom', String(zoom));
-      extendTo(view, {
-        column: columns.getIndex(scrollLeft + width),
-        row: rows.getIndex(scrollTop + height),
-      });
+      resizeContent(view);
       effectRef.current ??= new RecalculationEffect();
       const isMoving = effectRef.current.follow(view);
 
@@ -310,7 +307,7 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
         }
       }
     },
-    [extendTo, followZoom],
+    [followZoom, resizeContent],
   );
 
   const requestDraw = useCallback(
@@ -376,22 +373,18 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
 
   // Each sheet keeps its own scroll position
   useLayoutEffect(() => {
-    const view = getView();
-    const { bottom, right } = getUsedRange(view.sheet);
-    const scroll = scrolls.get(sheet.id);
+    const state = useSheetStore.getState();
+    const { column, row } = getSelection(state).focus;
 
-    extentRef.current = { columns: 0, rows: 0 };
-    extendTo(view, { column: right, row: bottom });
-
-    if (scroll) {
-      extendTo(view, {
-        column: view.columns.getIndex(scroll.left + view.width),
-        row: view.rows.getIndex(scroll.top + view.height),
-      });
-    }
-    scrollTo(view, scroll ?? { left: 0, top: 0 });
+    sizeRef.current = getGridSize(getActiveSheet(state));
+    extendTo({ columns: column + 1, rows: row + 1 });
+    scrollTo(getView(), scrolls.get(sheet.id) ?? { left: 0, top: 0 });
     requestDraw();
   }, [extendTo, getView, requestDraw, scrolls, scrollTo, sheet.id]);
+
+  useLayoutEffect(() => {
+    extendTo(getGridSize(getActiveSheet(useSheetStore.getState())));
+  }, [extendTo, workbook]);
 
   // What is typed replaces it
   useLayoutEffect(() => {
@@ -411,8 +404,8 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
     if (!isSameSheet || dragRef.current.fill) {
       return;
     }
+    extendTo({ columns: target.column + 1, rows: target.row + 1 });
     const view = getView();
-    extendTo(view, target);
     const { left, top } = getScrollTo(view, target);
 
     scrollTo(view, {
@@ -439,12 +432,10 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
       row: view.rows.getIndex(y + height),
     };
 
-    extendTo(view, end);
-
     for (const position of [end, start]) {
       scrollTo(getView(), getScrollTo(getView(), position));
     }
-  }, [extendTo, getView, objectSelection, scrollTo]);
+  }, [getView, objectSelection, scrollTo]);
 
   function showObjectMenu(object: SheetObject, x: number, y: number) {
     showMenu(createSheetMenu(getObjectMenuItems(object), { x, y }));

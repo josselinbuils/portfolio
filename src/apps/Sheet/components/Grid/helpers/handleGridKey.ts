@@ -1,7 +1,7 @@
-import { COLUMNS_MAX, ROWS_MAX } from '../../../formulas/addresses';
 import { clearSelection, fillSelection } from '../../../store/cellActions';
 import { getActiveSheet, getSelection } from '../../../store/documentActions';
 import { editActiveCell } from '../../../store/editingActions';
+import { getGridSize } from '../../../store/getGridSize';
 import {
   advance,
   getLastCell,
@@ -105,17 +105,24 @@ export function handleGridKey(
       return true;
     case 'PageDown':
     case 'PageUp': {
+      const size = getGridSize(sheet);
       const step = key === 'PageDown' ? 1 : -1;
 
       select(
         altKey
           ? {
-              column: bound(from.column + step * page.columns, COLUMNS_MAX),
+              column: bound(
+                from.column + step * page.columns,
+                Math.max(size.columns, from.column + 1),
+              ),
               row: from.row,
             }
           : {
               column: from.column,
-              row: bound(from.row + step * page.rows, ROWS_MAX),
+              row: bound(
+                from.row + step * page.rows,
+                Math.max(size.rows, from.row + 1),
+              ),
             },
         { isExtending },
       );

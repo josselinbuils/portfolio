@@ -33,7 +33,7 @@ export function drawGrid(
   effect: RecalculationEffect,
   onImageLoad: () => void,
 ): void {
-  const { headerWidth, height, line, pixel, width, zoom } = view;
+  const { bottom, headerWidth, height, line, pixel, right, width, zoom } = view;
   const context = canvas.getContext('2d', { alpha: false });
   const pixelHeight = Math.round(height / pixel);
   const pixelWidth = Math.round(width / pixel);
@@ -97,10 +97,20 @@ export function drawGrid(
   context.fillStyle = COLORS.frozenLine;
 
   if (view.frozen.columns > 0) {
-    context.fillRect(view.frozenRight - line, HEADER_HEIGHT, line, height);
+    context.fillRect(
+      view.frozenRight - line,
+      HEADER_HEIGHT,
+      line,
+      bottom - HEADER_HEIGHT,
+    );
   }
   if (view.frozen.rows > 0) {
-    context.fillRect(headerWidth, view.frozenBottom - line, width, line);
+    context.fillRect(
+      headerWidth,
+      view.frozenBottom - line,
+      right - headerWidth,
+      line,
+    );
   }
   if (drag.resize) {
     const { axis, offset } = drag.resize;

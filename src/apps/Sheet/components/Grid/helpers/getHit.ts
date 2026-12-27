@@ -75,7 +75,7 @@ function getBoundary(
   const start = axis.getOffset(index);
   const end = start + axis.getSize(index);
 
-  if (end - offset <= margin) {
+  if (Math.abs(end - offset) <= margin) {
     return { index, offset: end };
   }
   return index > 0 && offset - start < margin

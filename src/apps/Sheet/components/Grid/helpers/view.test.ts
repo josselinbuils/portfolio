@@ -40,6 +40,23 @@ describe('view', () => {
     ]);
   });
 
+  it('stops at the last cells', () => {
+    const shortView = createView(
+      {} as Workbook,
+      sheet,
+      { height: 432, scrollLeft: 0, scrollTop: 0, width: 848 },
+      1,
+      1,
+      { columns: 5, rows: 10 },
+    );
+
+    expect(getCellAt(shortView, 800, 400)).toEqual({ column: 4, row: 9 });
+    expect(getPanes(shortView).at(-1)).toMatchObject({
+      range: { bottom: 9, left: 1, right: 4, top: 1 },
+      rect: { height: 180, width: 500, x: 148, y: 52 },
+    });
+  });
+
   it('places a range', () => {
     expect(
       getRangeRect(view, { bottom: 60, left: 2, right: 3, top: 60 }),

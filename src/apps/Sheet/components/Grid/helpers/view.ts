@@ -1,6 +1,7 @@
 import { getObjectSpan } from '../../../file/helpers/changes';
 import { COLUMNS_MAX, ROWS_MAX } from '../../../formulas/addresses';
 import { getGeometry, roundUp } from '../../../store/geometry';
+import { type GridSize } from '../../../store/getGridSize';
 import { type Axis } from '../../../store/utils/axis';
 import {
   type Position,
@@ -20,6 +21,8 @@ const HEADER_PADDING = 24;
 
 /** What the grid shows of a sheet, in pixels of the sheet from its top left corner. */
 export type GridView = GridViewport & {
+  /** Where the cells end, or the grid if it is before. */
+  bottom: number;
   columns: Axis;
   frozen: { columns: number; rows: number };
   frozenBottom: number;
@@ -30,8 +33,10 @@ export type GridView = GridViewport & {
   line: number;
   /** Size of a pixel of the screen. */
   pixel: number;
+  right: number;
   rows: Axis;
   sheet: Sheet;
+  size: GridSize;
   workbook: Workbook;
   /** Pixels of the page for one of the sheet. */
   zoom: number;
@@ -61,6 +66,7 @@ export function createView(
   viewport: GridViewport,
   zoom = 1,
   pixelRatio = 1,
+  size: GridSize = { columns: COLUMNS_MAX, rows: ROWS_MAX },
 ): GridView {
   const scale = zoom * pixelRatio;
   const pixel = 1 / scale;
@@ -69,7 +75,7 @@ export function createView(
   const scrollLeft = Math.round(viewport.scrollLeft * pixelRatio) * pixel;
   const scrollTop = Math.round(viewport.scrollTop * pixelRatio) * pixel;
   const width = viewport.width / zoom;
-  const lastRow = Math.min(rows.getIndex(scrollTop + height), ROWS_MAX - 1);
+  const lastRow = Math.min(rows.getIndex(scrollTop + height), size.rows - 1);
   const headerWidth = roundUp(
     Math.max(
       String(lastRow + 1).length * DIGIT_WIDTH + HEADER_PADDING,
@@ -83,6 +89,10 @@ export function createView(
   };
 
   return {
+    bottom: Math.min(
+      HEADER_HEIGHT + rows.getOffset(size.rows) - scrollTop,
+      height,
+    ),
     columns,
     frozen,
     frozenBottom: HEADER_HEIGHT + rows.getOffset(frozen.rows),
@@ -91,10 +101,15 @@ export function createView(
     height,
     line: Math.max(Math.floor(scale + 0.001), 1) * pixel,
     pixel,
+    right: Math.min(
+      headerWidth + columns.getOffset(size.columns) - scrollLeft,
+      width,
+    ),
     rows,
     scrollLeft,
     scrollTop,
     sheet,
+    size,
     width,
     workbook,
     zoom,
@@ -139,12 +154,14 @@ export function getObjectRect(
 
 export function getPanes(view: GridView): Pane[] {
   const {
+    bottom,
     columns,
     frozen,
     frozenBottom,
     frozenRight,
     headerWidth,
     height,
+    right,
     rows,
     scrollLeft,
     scrollTop,
@@ -159,7 +176,7 @@ export function getPanes(view: GridView): Pane[] {
       start: headerWidth,
     },
     {
-      end: width,
+      end: right,
       first: getColumnAt(view, frozenRight),
       last: getColumnAt(view, width - 1),
       shift: headerWidth - scrollLeft,
@@ -175,7 +192,7 @@ export function getPanes(view: GridView): Pane[] {
       start: HEADER_HEIGHT,
     },
     {
-      end: height,
+      end: bottom,
       first: getRowAt(view, frozenBottom),
       last: getRowAt(view, height - 1),
       shift: HEADER_HEIGHT - scrollTop,
@@ -285,21 +302,21 @@ function fit(axis: Axis, count: number, space: number): number {
 }
 
 function getColumnAt(
-  { columns, frozenRight, headerWidth, scrollLeft }: GridView,
+  { columns, frozenRight, headerWidth, scrollLeft, size }: GridView,
   x: number,
 ): number {
   const offset = x - headerWidth + (x < frozenRight ? 0 : scrollLeft);
 
-  return Math.min(columns.getIndex(Math.max(offset, 0)), COLUMNS_MAX - 1);
+  return Math.min(columns.getIndex(Math.max(offset, 0)), size.columns - 1);
 }
 
 function getRowAt(
-  { frozenBottom, rows, scrollTop }: GridView,
+  { frozenBottom, rows, scrollTop, size }: GridView,
   y: number,
 ): number {
   const offset = y - HEADER_HEIGHT + (y < frozenBottom ? 0 : scrollTop);
 
-  return Math.min(rows.getIndex(Math.max(offset, 0)), ROWS_MAX - 1);
+  return Math.min(rows.getIndex(Math.max(offset, 0)), size.rows - 1);
 }
 
 function getScrollOffset(
