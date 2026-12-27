@@ -46,6 +46,76 @@ describe('applyFeature', () => {
     setOC(await initOpenCascade({ print: () => {} }));
   });
 
+  it('leaves nothing where a slanted face is cut', async () => {
+    const wedge: Feature[] = [
+      {
+        id: 'side',
+        name: 'Side',
+        offset: 0,
+        plane: 'YZ',
+        shapes: [
+          {
+            points: [
+              [0, 0],
+              [100, 0],
+              [100, 76.2],
+              [0, 45],
+            ],
+            type: 'polyline',
+          },
+        ],
+        type: 'sketch',
+      },
+      {
+        distance: 100,
+        id: 'wedge',
+        name: 'Wedge',
+        operation: 'new',
+        sketchId: 'side',
+        targetId: '',
+        throughAll: false,
+        type: 'extrude',
+      },
+    ];
+    const { faces } = meshShape(
+      (await rebuild(wedge)).at(-1)!.state.bodies.get('wedge')!,
+    );
+    const index = faces.findIndex(({ normal }) => normal && normal[2] > 0.5);
+    const { center, normal } = faces[index];
+    const steps = await rebuild([
+      ...wedge,
+      {
+        id: 'top',
+        name: 'Top',
+        offset: 0,
+        plane: {
+          bodyId: 'wedge',
+          center,
+          count: faces.length,
+          index,
+          normal: normal!,
+        },
+        shapes: [{ height: 60, type: 'rectangle', width: 60, x: 50, y: 80 }],
+        type: 'sketch',
+      },
+      {
+        distance: -10,
+        id: 'cut',
+        name: 'Cut',
+        operation: 'cut',
+        sketchId: 'top',
+        targetId: 'wedge',
+        throughAll: false,
+        type: 'extrude',
+      },
+    ]);
+    const body = steps.at(-1)!.state.bodies.get('wedge')!;
+
+    expect(getErrors(steps)).toEqual([]);
+    // The ones of the wedge, and of the pocket
+    expect(meshShape(body).faces).toHaveLength(11);
+  });
+
   it('extrudes the lines that close a shape', async () => {
     const corners: Point2[] = [
       [0, 0],

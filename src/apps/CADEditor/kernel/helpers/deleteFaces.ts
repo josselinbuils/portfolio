@@ -16,7 +16,7 @@ import {
 import { type Point3 } from '../../types/Feature';
 import { FeatureError } from './FeatureError';
 import { getHashCode } from './getHashCode';
-import { isValid, runBoolean } from './runBoolean';
+import { combineShapes, isValid, runBoolean } from './runBoolean';
 
 const FULL_TURN = 2 * Math.PI;
 /** How far the faces around are extended, compared with what is deleted. */
@@ -97,7 +97,9 @@ function closeGap(body: Shape3D, faces: Face[], group: Face[]): Cell[] {
     .flatMap(({ deleted: touched, solid }): Cell[] => {
       const volume = measureVolume(solid);
       const share =
-        measureVolume(body.intersect(solid, { simplify: false })) / volume;
+        measureVolume(
+          combineShapes(body, solid, 'intersect', { simplify: false }),
+        ) / volume;
       const isFilled = share > 0.5;
 
       // Something else of the body is in between
@@ -231,6 +233,7 @@ function split(
       [...group, ...neighbours].map(({ wrapped }) => wrapped),
     ),
   );
+  splitter.SetNonDestructive(true);
   splitter.SetToFillHistory(true);
   splitter.Build();
   // The deleted face that each face of the result comes from

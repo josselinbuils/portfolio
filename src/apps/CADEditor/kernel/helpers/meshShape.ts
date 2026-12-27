@@ -4,10 +4,11 @@ import { type AnyShape, getOC } from 'replicad';
 
 import { type Point3 } from '../../types/Feature';
 import { type BodyMesh } from '../../types/Model';
-import { dot } from '../../utils/plane';
+import { add, dot, subtract } from '../../utils/plane';
 import { explore } from './explore';
 import { getKnots } from './getExactEdge';
 import { getHashCode } from './getHashCode';
+import { getPlane } from './getPlane';
 import { meshFaces } from './meshFaces';
 
 const ANGULAR_TOLERANCE = 0.12;
@@ -56,7 +57,12 @@ export function meshShape(shape: AnyShape): BodyMesh {
   const mesh: BodyMesh = {
     edges,
     faces: faceGroups.map(({ count, faceId, start }) => ({
-      ...getFacePlane(vertices, normals, triangles.slice(start, start + count)),
+      ...getFacePlane(
+        faces.get(faceId)!,
+        vertices,
+        normals,
+        triangles.slice(start, start + count),
+      ),
       count,
       edges: [...explore(faces.get(faceId)!, 'TopAbs_EDGE')].flatMap(
         (edge) => edgeIndices.get(getHashCode(edge)) ?? [],
@@ -74,8 +80,12 @@ export function meshShape(shape: AnyShape): BodyMesh {
   return mesh;
 }
 
-/** The normal is left out when the face is not planar. */
+/**
+ * The normal is left out when the face is not planar. The mesh is not precise
+ * enough for what is drawn on the face to start exactly on it.
+ */
 function getFacePlane(
+  face: TopoDS_Shape,
   vertices: number[],
   normals: number[],
   indices: number[],
@@ -92,7 +102,21 @@ function getFacePlane(
   const isPlanar = indices.every(
     (index) => dot(getPoint(normals, index), normal) > 1 - 1e-6,
   );
-  return isPlanar ? { center, normal } : { center };
+  if (!isPlanar) {
+    return { center };
+  }
+  const plane = getPlane(face);
+
+  if (!plane) {
+    return { center, normal };
+  }
+  const direction = Math.sign(dot(plane.normal, normal));
+  const distance = dot(subtract(plane.origin, center), plane.normal);
+
+  return {
+    center: add(center, plane.normal, distance),
+    normal: plane.normal.map((value) => value * direction) as Point3,
+  };
 }
 
 function getLineCenter(lines: number[], start: number, count: number): Point3 {

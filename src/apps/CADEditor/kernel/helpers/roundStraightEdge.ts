@@ -21,7 +21,7 @@ import { add, dot, normalise, subtract } from '../../utils/plane';
 import { getCylinder } from './getCylinder';
 import { getDistanceTo, getEdgeSides } from './getEdgeSides';
 import { type Rounding } from './roundings';
-import { runBoolean } from './runBoolean';
+import { combineShapes, runBoolean } from './runBoolean';
 
 /** Part of an end that may be against nothing when the rest is against the body. */
 const MAX_LEFTOVER = 1e-2;
@@ -70,7 +70,9 @@ export function roundStraightEdge(
     rounding,
   );
   // What is beyond the ends is only removed where there is something
-  const part = isConvex ? body.intersect(tool, { simplify: false }) : tool;
+  const part = isConvex
+    ? combineShapes(body, tool, 'intersect', { simplify: false })
+    : tool;
   // Going on through the rest of the body would not be a rounding
   const isLimited = ends.every(
     (end, index) =>
@@ -238,7 +240,7 @@ function getEnd(
     { ...corner, ends: index === 0 ? [next, flip(end)] : [flip(end), next] },
     rounding,
   );
-  const common = body.intersect(slab, { simplify: false });
+  const common = combineShapes(body, slab, 'intersect', { simplify: false });
   const share = measureVolume(common) / measureVolume(slab);
   const leftover = Math.min(share, 1 - share);
   common.delete();
