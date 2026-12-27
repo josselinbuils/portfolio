@@ -53,6 +53,15 @@ export function parseName(name: unknown): string {
   return trimmedName;
 }
 
+export function parseOrder(body: unknown): string[] {
+  const { ids } = toRecord(body);
+
+  if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string')) {
+    throw new HttpError(HTTP_BAD_REQUEST, 'Invalid order');
+  }
+  return ids as string[];
+}
+
 export function parseVersion(version: unknown): number {
   const number = typeof version === 'string' ? Number(version) : version;
 

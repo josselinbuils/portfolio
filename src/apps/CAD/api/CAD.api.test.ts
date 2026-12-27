@@ -285,13 +285,14 @@ describe('CAD.api', () => {
         request('/projects', { cookie: '__Secure-cad-session=invented' }),
         request('/projects', { body: createContent() }),
         request(url, { body: { name: 'Mine' }, method: 'PATCH' }),
+        request('/projects/order', { body: { ids: [] }, method: 'PUT' }),
         request(`${url}/versions`),
         request(`${url}/versions`, { body: createContent() }),
         request(`${url}/versions/1/document`),
         request(`${url}/versions/1/picture`),
       ]).then((responses) => responses.map(({ status }) => status));
 
-      expect(statuses).toEqual(Array(8).fill(401));
+      expect(statuses).toEqual(Array(9).fill(401));
       expect((await request(`/samples/${project.id}/document`)).status).toBe(
         404,
       );
@@ -458,6 +459,34 @@ describe('CAD.api', () => {
       expect((await change({ sampleVersion: null })).status).toBe(200);
       expect(await getVisitorsVersion()).toBeUndefined();
       expect((await request(`/samples/${id}/document`)).status).toBe(404);
+    });
+
+    it('keeps the order chosen by the owner, for the samples too', async () => {
+      const [a, b, c] = [
+        await createProject({ isSample: true }),
+        await createProject({ isSample: true }),
+        await createProject({ isSample: true }),
+      ].map(({ id }) => id);
+      const order = async (ids: unknown) =>
+        request('/projects/order', { body: { ids }, cookie, method: 'PUT' });
+      const getIds = async (url: string) =>
+        (await read<{ id: string }[]>(url, { cookie })).map(({ id }) => id);
+
+      expect((await getIds('/projects')).slice(-3)).toEqual([a, b, c]);
+
+      const response = await order([c, a, c, 'unknown', b]);
+      const projects = (await response.json()) as Project[];
+      expect(projects.slice(0, 3).map(({ id }) => id)).toEqual([c, a, b]);
+      expect((await getIds('/projects')).slice(0, 3)).toEqual([c, a, b]);
+      expect((await getIds('/samples')).slice(0, 3)).toEqual([c, a, b]);
+
+      // A new sample does not take the place of the first one
+      const { id: newId } = await createProject({ isSample: true });
+      expect((await getIds('/samples')).at(-1)).toBe(newId);
+
+      expect((await order('a')).status).toBe(400);
+      expect((await order([1])).status).toBe(400);
+      expect((await getIds('/samples'))[0]).toBe(c);
     });
 
     it('takes a project out of the trash, or deletes it after a while', async () => {

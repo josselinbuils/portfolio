@@ -8,6 +8,7 @@ import {
   getPicture,
   getProjects,
   hasSession,
+  orderProjects,
   RequestError,
   signIn as requestSignIn,
   signOut as requestSignOut,
@@ -149,6 +150,26 @@ export async function loadSession(): Promise<void> {
   } catch (error) {
     // The app also works offline
     console.error(error);
+  }
+}
+
+/** Without a next project, it becomes the last one. */
+export async function moveProject(
+  projectId: string,
+  nextProjectId: string | undefined,
+): Promise<void> {
+  const ids = getState().projects.map(({ id }) => id);
+  const newIds = ids.filter((id) => id !== projectId);
+  const index = newIds.findIndex((id) => id === nextProjectId);
+
+  newIds.splice(index === -1 ? newIds.length : index, 0, projectId);
+  sortProjects(newIds);
+
+  try {
+    setState({ projects: await orderProjects(newIds) });
+  } catch (error) {
+    sortProjects(ids);
+    throw error;
   }
 }
 
@@ -332,12 +353,12 @@ function handleSendError(error: unknown, version: UnsentVersion): void {
   }
 }
 
-/** Adds a project to the list, or replaces it. */
+/** Adds a project at the end of the list, as the server does, or replaces it. */
 function keepProject(project: Project): void {
   setState(({ projects }) => ({
-    projects: [project, ...projects.filter(({ id }) => id !== project.id)].sort(
-      (a, b) => b.savedAt.localeCompare(a.savedAt),
-    ),
+    projects: projects.some(({ id }) => id === project.id)
+      ? projects.map((other) => (other.id === project.id ? project : other))
+      : [...projects, project],
   }));
 }
 
@@ -435,6 +456,15 @@ async function sendVersions(): Promise<void> {
     setState({ saving: undefined });
   }
   isSending = false;
+}
+
+/** Before the server does it. */
+function sortProjects(ids: string[]): void {
+  setState(({ projects }) => ({
+    projects: projects.toSorted(
+      (a, b) => ids.indexOf(a.id) - ids.indexOf(b.id),
+    ),
+  }));
 }
 
 async function takePicture(): Promise<string | undefined> {

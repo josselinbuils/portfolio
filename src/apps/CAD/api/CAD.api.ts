@@ -22,6 +22,7 @@ import {
   parseChange,
   parseContent,
   parseName,
+  parseOrder,
   parseVersion,
   toRecord,
 } from './projects/parseBody';
@@ -34,9 +35,11 @@ import {
   getVersions,
   listProjects,
   listSamples,
+  orderProjects,
   updateProject,
 } from './projects/projectStore';
 
+const MAX_ORDER_SIZE = '100kb';
 /** A project can hold imported STEP, STL or 3MF files. */
 const MAX_PROJECT_SIZE = '40mb';
 const MAX_SMALL_SIZE = '4kb';
@@ -86,6 +89,15 @@ export default async (router: Router) => {
         ),
       );
     });
+
+  router.put(
+    '/projects/order',
+    express.json({ limit: MAX_ORDER_SIZE }),
+    async ({ body }, res) => {
+      await orderProjects(parseOrder(body));
+      res.json(await listProjects());
+    },
+  );
 
   router.patch(
     '/projects/:id',

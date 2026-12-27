@@ -9,7 +9,6 @@ import { download } from '@/platform/utils/download';
 
 import {
   changeProject,
-  getCurrentProject,
   refreshProjects,
   signOut,
   zipProjects,
@@ -20,7 +19,7 @@ import { getPictureUrl } from '../../../utils/projectClient';
 import { Modal } from '../../Modal/Modal';
 import modalClasses from '../../Modal/Modal.module.css';
 import { useTask } from '../useTask';
-import { ProjectCard } from './ProjectCard';
+import { ProjectList } from './ProjectList';
 import { ProjectPicture } from './ProjectPicture';
 import classes from './ProjectsDialog.module.css';
 
@@ -40,7 +39,6 @@ export const ProjectsDialog: FunctionComponent<ProjectsDialogProps> = ({
     refreshProjects().catch(console.error);
   }, []);
 
-  const currentId = getCurrentProject()?.id;
   const [shownProjects, trashedProjects] = [false, true].map((isTrashed) =>
     projects.filter(({ trashedAt }) => (trashedAt !== undefined) === isTrashed),
   );
@@ -90,22 +88,12 @@ export const ProjectsDialog: FunctionComponent<ProjectsDialogProps> = ({
         </>
       ) : (
         <>
-          {shownProjects.length === 0 && (
-            <p className={modalClasses.note}>
-              Save the open document to start a project.
-            </p>
-          )}
-          <ul className={classes.projects}>
-            {shownProjects.map((project) => (
-              <ProjectCard
-                isCurrent={project.id === currentId}
-                key={project.id}
-                onClose={onClose}
-                project={project}
-                task={task}
-              />
-            ))}
-          </ul>
+          <p className={modalClasses.note}>
+            {shownProjects.length > 0
+              ? 'Drag them to change their order. New visitors start with the first sample.'
+              : 'Save the open document to start a project.'}
+          </p>
+          <ProjectList onClose={onClose} projects={shownProjects} task={task} />
         </>
       )}
       <footer className={classes.footer}>

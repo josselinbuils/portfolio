@@ -9,6 +9,31 @@
   color: var(--cad-text-muted);
 }
 
+.default {
+  font-size: 1.1rem;
+  font-weight: 600;
+  line-height: 1;
+  position: absolute;
+  top: -0.4rem;
+  left: -0.4rem;
+  padding: 0.4rem 0.6rem;
+  color: #1b2027;
+  border-radius: 0.4rem;
+  background: var(--cad-accent);
+}
+
+.dragged.dragged {
+  z-index: 1;
+  border-color: var(--cad-accent);
+  background: var(--cad-bg);
+  box-shadow: 0 0.6rem 1.8rem rgb(0 0 0 / 45%);
+  cursor: grabbing;
+
+  button {
+    pointer-events: none;
+  }
+}
+
 .footer {
   display: flex;
   flex-wrap: wrap;
@@ -47,6 +72,7 @@
 }
 
 .open {
+  position: relative;
   flex-direction: column;
   gap: var(--spacing-4);
 }
@@ -57,12 +83,14 @@
   gap: 0.2rem;
   min-width: 0;
   padding: var(--spacing-8);
+  user-select: none;
   border: 0.1rem solid var(--cad-border);
   border-radius: 0.6rem;
   background: rgb(255 255 255 / 3%);
 }
 
 .projects {
+  position: relative;
   display: grid;
   gap: var(--spacing-8);
   margin: 0;

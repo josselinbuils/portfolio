@@ -11,7 +11,8 @@ const API_URL = '/api/CAD';
 
 type RequestOptions = {
   body?: unknown;
-  method?: 'DELETE' | 'GET' | 'PATCH' | 'POST';
+  method?: 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT';
+  signal?: AbortSignal;
 };
 
 export class RequestError extends Error {
@@ -68,8 +69,11 @@ export async function getProjects(): Promise<Project[]> {
   return requestJSON('/projects');
 }
 
-export async function getSampleDocument({ id }: Sample): Promise<string> {
-  return (await request(`/samples/${id}/document`)).text();
+export async function getSampleDocument(
+  { id }: Sample,
+  signal?: AbortSignal,
+): Promise<string> {
+  return (await request(`/samples/${id}/document`, { signal })).text();
 }
 
 /** The version is only there to ask for the new picture when it changes. */
@@ -77,8 +81,8 @@ export function getSamplePictureUrl({ id, version }: Sample): string {
   return `${API_URL}/samples/${id}/picture?version=${version}`;
 }
 
-export async function getSamples(): Promise<Sample[]> {
-  return requestJSON('/samples');
+export async function getSamples(signal?: AbortSignal): Promise<Sample[]> {
+  return requestJSON('/samples', { signal });
 }
 
 export async function getVersions(
@@ -90,6 +94,14 @@ export async function getVersions(
 export async function hasSession(): Promise<boolean> {
   const { isSignedIn } = await requestJSON<{ isSignedIn: boolean }>('/session');
   return isSignedIn;
+}
+
+/** Gives them back in this order. */
+export async function orderProjects(projectIds: string[]): Promise<Project[]> {
+  return requestJSON('/projects/order', {
+    body: { ids: projectIds },
+    method: 'PUT',
+  });
 }
 
 export async function signIn(
@@ -129,7 +141,7 @@ async function getMessage(response: Response): Promise<string> {
 
 async function request(
   path: string,
-  { body, method = 'GET' }: RequestOptions = {},
+  { body, method = 'GET', signal }: RequestOptions = {},
 ): Promise<Response> {
   const response = await fetch(`${API_URL}${path}`, {
     ...(body !== undefined && {
@@ -137,6 +149,7 @@ async function request(
       headers: { 'Content-Type': 'application/json' },
     }),
     method,
+    signal,
   });
 
   if (!response.ok) {

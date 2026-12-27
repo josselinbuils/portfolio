@@ -7,6 +7,7 @@ import {
   createCurrentProject,
   getCurrentProject,
   isCurrentProjectSaved,
+  moveProject,
   openProject,
   saveAnyway,
   saveProject,
@@ -244,6 +245,51 @@ describe('projectActions', () => {
     await saveProject();
     expect(server.versions).toHaveLength(4);
     expect(server.versions[3]).toBe(otherDocument);
+  });
+
+  it('shows the new order at once, and the previous one when the server refuses it', async () => {
+    const projects = ['a', 'b', 'c'].map((id): Project => ({
+      id,
+      latestVersion: 1,
+      name: id,
+      savedAt: '2026-12-27T12:00:00.000Z',
+    }));
+    const getIds = () =>
+      useProjectStore.getState().projects.map(({ id }) => id);
+    const sentIds: string[][] = [];
+
+    useProjectStore.setState({ projects });
+    vi.stubGlobal('fetch', async (_: string, { body }: RequestInit) => {
+      const { ids } = JSON.parse(body as string) as { ids: string[] };
+      sentIds.push(ids);
+
+      if (sentIds.length === 3) {
+        throw new TypeError('Failed to fetch');
+      }
+      return Promise.resolve(
+        Response.json(
+          ids.map((id) => projects.find((other) => other.id === id)),
+        ),
+      );
+    });
+
+    const move = moveProject('c', 'a');
+    expect(getIds()).toEqual(['c', 'a', 'b']);
+    await move;
+    expect(getIds()).toEqual(['c', 'a', 'b']);
+
+    await moveProject('a', undefined);
+    expect(getIds()).toEqual(['c', 'b', 'a']);
+
+    const failedMove = moveProject('c', 'a');
+    expect(getIds()).toEqual(['b', 'c', 'a']);
+    await expect(failedMove).rejects.toThrow('Failed to fetch');
+    expect(getIds()).toEqual(['c', 'b', 'a']);
+    expect(sentIds).toEqual([
+      ['c', 'a', 'b'],
+      ['c', 'b', 'a'],
+      ['b', 'c', 'a'],
+    ]);
   });
 
   it('forgets the projects when signing out, but not the document', async () => {

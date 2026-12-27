@@ -43,6 +43,9 @@ export const TRASH_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const ID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/;
 
+/** Ids of the projects. */
+const ORDER_PATH = path.join(DATA_PATH, 'order.json');
+
 const compress = promisify(gzip);
 /** The changes wait for each other, as each one starts from the last file. */
 const enqueue = createQueue();
@@ -130,23 +133,29 @@ export async function getVersions(id: string): Promise<ProjectVersion[]> {
     .reverse();
 }
 
-/** The last saved one comes first. The ones that were in the trash for too long are deleted. */
+/** The ones that were in the trash for too long are deleted. */
 export async function listProjects(): Promise<Project[]> {
-  const projects = await enqueue(deleteOldTrash);
-
-  return projects
-    .map(toProject)
-    .sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+  return (await sortProjects(await enqueue(deleteOldTrash))).map(toProject);
 }
 
-/** In the order they were created. */
+/** The new visitors start with the first one. */
 export async function listSamples(): Promise<Sample[]> {
-  return (await readProjects())
+  return (await sortProjects(await readProjects()))
     .filter(({ trashedAt }) => trashedAt === undefined)
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
     .flatMap(({ id, name, sampleVersion }) =>
       sampleVersion === undefined ? [] : [{ id, name, version: sampleVersion }],
     );
+}
+
+export async function orderProjects(ids: string[]): Promise<void> {
+  await enqueue(async () => {
+    const knownIds = (await readProjects()).map(({ id }) => id);
+
+    await writeFile(
+      ORDER_PATH,
+      JSON.stringify([...new Set(ids)].filter((id) => knownIds.includes(id))),
+    );
+  });
 }
 
 export async function updateProject(
@@ -259,6 +268,20 @@ async function readProjects(): Promise<StoredProject[]> {
       ),
   );
   return projects.filter((project) => project !== undefined);
+}
+
+/** The new ones come last, so that they do not take the place of the first sample. */
+async function sortProjects(
+  projects: StoredProject[],
+): Promise<StoredProject[]> {
+  const ids = (await readJSON<string[]>(ORDER_PATH)) ?? [];
+  const getPosition = ({ id }: StoredProject) =>
+    ids.includes(id) ? ids.indexOf(id) : ids.length;
+
+  return projects.toSorted(
+    (a, b) =>
+      getPosition(a) - getPosition(b) || a.createdAt.localeCompare(b.createdAt),
+  );
 }
 
 function toProject(project: StoredProject): Project {

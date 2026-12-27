@@ -15,6 +15,8 @@ import { type Model } from '../types/Model';
 import { type Selection } from '../types/Selection';
 import { loadDocument, type SavedDocument } from '../utils/savedDocument';
 import { type ConstraintType } from '../utils/sketchConstraints';
+import { type TracedPicture } from '../utils/tracePicture/tracePicture';
+import { loadFirstSample } from './loadFirstSample';
 import { SAMPLE_FEATURES } from './sampleFeatures';
 
 /** Only the sample still has a polyline, the sketches are drawn with lines. */
@@ -71,12 +73,12 @@ type CADState = {
   /** Undefined while there is no 3D view. */
   takePicture?: () => Promise<Blob | undefined>;
   toggledIds: string[];
+  /** What the picture tool draws. */
+  tracedPicture?: TracedPicture;
 };
 
-const savedDocument: SavedDocument = (await loadDocument()) ?? {
-  features: SAMPLE_FEATURES,
-  toggledIds: [],
-};
+const savedDocument: SavedDocument = (await loadDocument()) ??
+  (await loadFirstSample()) ?? { features: SAMPLE_FEATURES, toggledIds: [] };
 
 export const useCADStore = create<CADState>(() => ({
   draft: savedDocument.draft && createHistory(savedDocument.draft),
