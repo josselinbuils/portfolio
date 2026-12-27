@@ -106,8 +106,6 @@
   }
 
   h2 {
-    /* Its padding would make the desktop wider than a phone */
-    box-sizing: border-box;
     color: transparent;
   }
 }
