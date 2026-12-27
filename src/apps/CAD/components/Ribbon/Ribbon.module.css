@@ -10,7 +10,7 @@
 
 .compact .tool {
   /* Only the icons, so that all the tools fit on one line in the smallest window */
-  @container (max-width: 128rem) {
+  @container (max-width: 125rem) {
     font-size: 0;
     min-width: 2.8rem;
   }
@@ -28,7 +28,7 @@
   }
 }
 
-.constraints.constraints {
+.constraints {
   display: grid;
   gap: 0.2rem;
 
@@ -64,12 +64,12 @@
 
 .optional {
   /* The tools of a sketch need its room in a narrow window */
-  @container (max-width: 128rem) {
+  @container (max-width: 125rem) {
     display: none;
   }
 
   .tool {
-    @container (max-width: 148rem) {
+    @container (max-width: 151rem) {
       font-size: 0;
       min-width: 2.8rem;
     }
@@ -107,7 +107,7 @@
 
 .tight .tool {
   /* The sketches have more tools */
-  @container (max-width: 133rem) {
+  @container (max-width: 138rem) {
     font-size: 0;
     min-width: 2.8rem;
   }
@@ -121,8 +121,8 @@
   height: 4.8rem;
   padding: 0 var(--spacing-4);
 
-  /* The tools of a sketch then fit in the smallest window */
-  @container (max-width: 120rem) {
+  /* Closer together, before the names of the files are hidden */
+  @container (max-width: 133rem) {
     min-width: 4.4rem;
   }
 

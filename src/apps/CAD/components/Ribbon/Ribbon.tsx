@@ -53,6 +53,8 @@ type FeatureTool = {
   type: StartableType;
 };
 
+type SketchToolItem = { key: string; label: string; tool: SketchTool };
+
 const CREATION_TOOLS: FeatureTool[] = [
   { key: 'S', type: 'sketch' },
   { key: 'E', type: 'extrude' },
@@ -62,22 +64,21 @@ const MODIFICATION_TOOLS: FeatureTool[] = [
   { key: 'F', type: 'fillet' },
   { type: 'chamfer' },
   { type: 'combine' },
-  { key: 'M', type: 'move' },
-  { key: 'J', type: 'assemble' },
+];
+const REPETITION_TOOLS: FeatureTool[] = [
   { type: 'mirror' },
   { type: 'pattern' },
 ];
-const SKETCH_TOOLS: { key: string; label: string; tool: SketchTool }[] = [
-  { key: 'V', label: 'Select', tool: 'select' },
+const ASSEMBLY_TOOLS: FeatureTool[] = [
+  { key: 'M', type: 'move' },
+  { key: 'J', type: 'assemble' },
+];
+const DRAWING_TOOLS: SketchToolItem[] = [
+  { key: 'L', label: 'Line', tool: 'line' },
   { key: 'R', label: 'Rectangle', tool: 'rectangle' },
   { key: 'C', label: 'Circle', tool: 'circle' },
-  { key: 'L', label: 'Line', tool: 'line' },
   { key: 'U', label: 'Curve', tool: 'arc' },
   { key: 'S', label: 'Spline', tool: 'spline' },
-  { key: 'P', label: 'Project', tool: 'project' },
-  { key: 'F', label: 'Fillet', tool: 'fillet' },
-  { key: 'T', label: 'Trim', tool: 'trim' },
-  { key: 'D', label: 'Dimension', tool: 'size' },
 ];
 const CONSTRAINTS: ConstraintType[] = [
   'horizontal',
@@ -130,25 +131,37 @@ export const Ribbon: FunctionComponent = () => {
     ));
   }
 
+  function renderSketchTool({ key, label, tool }: SketchToolItem) {
+    return (
+      <button
+        aria-pressed={sketchTool === tool}
+        className={classes.tool}
+        key={tool}
+        onClick={() => selectSketchTool(tool)}
+        title={`${label} (${key})`}
+        type="button"
+      >
+        <Icon name={tool} />
+        {label}
+      </button>
+    );
+  }
+
   return (
     <div aria-label="CAD tools" className={classes.ribbon} role="toolbar">
       <div className={classes.tools}>
         {isSketching ? (
           <>
-            <Group label="Draw">
-              {SKETCH_TOOLS.map(({ key, label, tool }) => (
-                <button
-                  aria-pressed={sketchTool === tool}
-                  className={classes.tool}
-                  key={tool}
-                  onClick={() => selectSketchTool(tool)}
-                  title={`${label} (${key})`}
-                  type="button"
-                >
-                  <Icon name={tool} />
-                  {label}
-                </button>
-              ))}
+            <Group label="Select">
+              {renderSketchTool({ key: 'V', label: 'Select', tool: 'select' })}
+            </Group>
+            <Group label="Draw">{DRAWING_TOOLS.map(renderSketchTool)}</Group>
+            <Group label="Reuse">
+              {renderSketchTool({
+                key: 'P',
+                label: 'Project',
+                tool: 'project',
+              })}
               <button
                 aria-pressed={sketchTool === 'picture'}
                 className={classes.tool}
@@ -159,6 +172,10 @@ export const Ribbon: FunctionComponent = () => {
                 <Icon name="picture" />
                 Picture
               </button>
+            </Group>
+            <Group label="Modify">
+              {renderSketchTool({ key: 'F', label: 'Fillet', tool: 'fillet' })}
+              {renderSketchTool({ key: 'T', label: 'Trim', tool: 'trim' })}
               <button
                 aria-pressed={
                   selectedShapes.length > 0 && !selectedShapes.some(isUsed)
@@ -172,30 +189,41 @@ export const Ribbon: FunctionComponent = () => {
                 Construction
               </button>
             </Group>
-            <Group className={classes.constraints} label="Constrain">
-              {CONSTRAINTS.map((type) => {
-                const { label, needs } = CONSTRAINT_RULES[type];
-
-                return (
-                  <button
-                    aria-label={label}
-                    aria-pressed={sketchTool === type}
-                    className={classes.constraint}
-                    key={type}
-                    onClick={() => addConstraint(type)}
-                    title={`${label}: select ${needs}`}
-                    type="button"
-                  >
-                    <Icon name={type} />
-                  </button>
-                );
+            <Group label="Constrain">
+              {renderSketchTool({
+                key: 'D',
+                label: 'Dimension',
+                tool: 'size',
               })}
+              <div className={classes.constraints}>
+                {CONSTRAINTS.map((type) => {
+                  const { label, needs } = CONSTRAINT_RULES[type];
+
+                  return (
+                    <button
+                      aria-label={label}
+                      aria-pressed={sketchTool === type}
+                      className={classes.constraint}
+                      key={type}
+                      onClick={() => addConstraint(type)}
+                      title={`${label}: select ${needs}`}
+                      type="button"
+                    >
+                      <Icon name={type} />
+                    </button>
+                  );
+                })}
+              </div>
             </Group>
           </>
         ) : (
           <>
-            <Group label="Create">
-              {renderFeatureTools(CREATION_TOOLS)}
+            <Group label="Create">{renderFeatureTools(CREATION_TOOLS)}</Group>
+            <Group label="Modify">
+              {renderFeatureTools(MODIFICATION_TOOLS)}
+            </Group>
+            <Group label="Repeat">{renderFeatureTools(REPETITION_TOOLS)}</Group>
+            <Group label="Assemble">
               <button
                 className={classes.tool}
                 onClick={() => void insertFiles()}
@@ -205,9 +233,7 @@ export const Ribbon: FunctionComponent = () => {
                 <Icon name="import" />
                 Insert
               </button>
-            </Group>
-            <Group label="Modify">
-              {renderFeatureTools(MODIFICATION_TOOLS)}
+              {renderFeatureTools(ASSEMBLY_TOOLS)}
             </Group>
             <Group label="Inspect">
               <button
@@ -298,6 +324,15 @@ export const Ribbon: FunctionComponent = () => {
           <FontAwesomeIcon icon={faFile} />
           New
         </button>
+        <button
+          className={classes.tool}
+          onClick={() => void pickDocument()}
+          title="Open a project, or a STEP, STL or 3MF file as a new one"
+          type="button"
+        >
+          <FontAwesomeIcon icon={faFolderOpen} />
+          Open
+        </button>
         {isSignedIn ? (
           <button
             className={classes.tool}
@@ -323,15 +358,6 @@ export const Ribbon: FunctionComponent = () => {
         )}
         <button
           className={classes.tool}
-          onClick={() => void pickDocument()}
-          title="Open a project, or a STEP, STL or 3MF file as a new one"
-          type="button"
-        >
-          <FontAwesomeIcon icon={faFolderOpen} />
-          Open
-        </button>
-        <button
-          className={classes.tool}
           onClick={() => void saveProject()}
           title={isSignedIn ? 'Save online (⌘S)' : 'Save the project (⌘S)'}
           type="button"
@@ -346,16 +372,20 @@ export const Ribbon: FunctionComponent = () => {
           <FontAwesomeIcon icon={faDownload} />
           Export
         </ExportButton>
-        <button
-          className={classes.tool}
-          onClick={() => setIsAboutOpen(true)}
-          title="About, and licenses"
-          type="button"
-        >
-          <FontAwesomeIcon icon={faCircleInfo} />
-          About
-        </button>
       </Group>
+      {!isSketching && (
+        <Group className={classes.compact} label="Help">
+          <button
+            className={classes.tool}
+            onClick={() => setIsAboutOpen(true)}
+            title="About, and licenses"
+            type="button"
+          >
+            <FontAwesomeIcon icon={faCircleInfo} />
+            About
+          </button>
+        </Group>
+      )}
       {isAboutOpen && <AboutDialog onClose={() => setIsAboutOpen(false)} />}
       {areSamplesOpen && (
         <SamplesDialog onClose={() => setAreSamplesOpen(false)} />
