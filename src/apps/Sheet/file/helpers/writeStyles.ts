@@ -16,6 +16,8 @@ import {
 export type StyleWriter = {
   /** Index in the file of the style of a conditional format. */
   addConditional: (style: Partial<CellStyle>) => number;
+  /** Id in the file of a number format. */
+  getFormatId: (format: string) => number;
   /**
    * Index in the file of a style given to a cell that had another one, whose
    * details that the app does not know are kept.
@@ -98,6 +100,8 @@ export function createStyleWriter(
         ] as const,
     ),
   ]);
+
+  const fileFormatCount = formats.size;
 
   const getFormatId = (format: string): number => {
     const id =
@@ -210,6 +214,7 @@ export function createStyleWriter(
         ),
       );
     },
+    getFormatId,
     getIndex: (styleIndex, previousIndex) => {
       if (styleIndex < fileStyleCount) {
         return styleIndex;
@@ -222,7 +227,9 @@ export function createStyleWriter(
       return index;
     },
     getSource: () => {
-      return indexes.size > 0 || hasConditional
+      return indexes.size > 0 ||
+        hasConditional ||
+        formats.size > fileFormatCount
         ? editXml(
             root.source,
             Object.values(lists).flatMap(({ getEdits }) => getEdits()),

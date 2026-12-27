@@ -48,7 +48,6 @@ export function addSheet(): void {
   const { history, sheetId } = getState();
   const { workbook } = history.present;
   const { sheets } = workbook;
-  const { defaultColumnWidth, defaultRowHeight } = getSheet(workbook, sheetId);
   let number = sheets.length;
   let name: string;
 
@@ -58,24 +57,8 @@ export function addSheet(): void {
 
   const index = sheets.findIndex(({ id }) => id === sheetId) + 1;
   const id = createGUID();
+  const sheet = createEmptySheet(getSheet(workbook, sheetId), id, name);
 
-  const sheet: Sheet = {
-    columns: new Map(),
-    comments: new Map(),
-    conditionalFormats: [],
-    defaultColumnWidth,
-    defaultRowHeight,
-    frozen: { columns: 0, rows: 0 },
-    hasGridLines: true,
-    id,
-    isHidden: false,
-    links: new Map(),
-    merges: [],
-    name,
-    objects: [],
-    rows: new Map(),
-    validations: [],
-  };
   commitWorkbook(
     { ...workbook, sheets: sheets.toSpliced(index, 0, sheet) },
     undefined,
@@ -120,6 +103,31 @@ export function changeLines(
           },
     ),
   );
+}
+
+/** With the default sizes of another one. */
+export function createEmptySheet(
+  { defaultColumnWidth, defaultRowHeight }: Sheet,
+  id: string,
+  name: string,
+): Sheet {
+  return {
+    columns: new Map(),
+    comments: new Map(),
+    conditionalFormats: [],
+    defaultColumnWidth,
+    defaultRowHeight,
+    frozen: { columns: 0, rows: 0 },
+    hasGridLines: true,
+    id,
+    isHidden: false,
+    links: new Map(),
+    merges: [],
+    name,
+    objects: [],
+    rows: new Map(),
+    validations: [],
+  };
 }
 
 export function deleteSheet(sheetId: string): void {
@@ -231,6 +239,12 @@ export function goTo(text: string): boolean {
   activateSheet(sheetId);
   selectRange(expandToMerges(range, getSheet({ sheets }, sheetId).merges));
   return true;
+}
+
+export function isNameUsed({ sheets }: Workbook, name: string): boolean {
+  return sheets.some(
+    (sheet) => sheet.name.toLowerCase() === name.toLowerCase(),
+  );
 }
 
 export function moveSheet(sheetId: string, step: -1 | 1): void {
@@ -408,12 +422,6 @@ function getSelectedLines(axis: LineAxis): { first: number; last: number } {
   const [first, last] = getLines(axis, ranges[ranges.length - 1]);
 
   return { first, last };
-}
-
-function isNameUsed({ sheets }: Workbook, name: string): boolean {
-  return sheets.some(
-    (sheet) => sheet.name.toLowerCase() === name.toLowerCase(),
-  );
 }
 
 function updateColumns(

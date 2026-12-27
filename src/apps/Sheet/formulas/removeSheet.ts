@@ -54,6 +54,7 @@ export function removeSheet(workbook: Workbook, sheetId: string): Workbook {
     names: names
       .filter((item) => item.sheetId !== sheetId)
       .map((item) => ({ ...item, formula: update(item.formula) })),
+    pivots: workbook.pivots?.filter((pivot) => pivot.sheetId !== sheetId),
     sheets: sheets
       .filter(({ id }) => id !== sheetId)
       .map((sheet) =>

@@ -13,7 +13,7 @@ export function copySheet(
   sheet: Sheet,
   { id, name }: Pick<Sheet, 'id' | 'name'>,
 ): Workbook {
-  const { names, sheets, tables } = workbook;
+  const { names, pivots = [], sheets, tables } = workbook;
   const usedNames = new Set(
     [...names, ...tables].map((item) => item.name.toLowerCase()),
   );
@@ -50,6 +50,12 @@ export function copySheet(
           formula: update(item.formula),
           sheetId: id,
         })),
+    ],
+    pivots: [
+      ...pivots,
+      ...pivots
+        .filter(({ sheetId }) => sheetId === sheet.id)
+        .map((pivot) => ({ ...pivot, sheetId: id })),
     ],
     sheets: sheets.toSpliced(sheets.indexOf(sheet) + 1, 0, {
       ...updateFormulas(sheet, update),

@@ -17,6 +17,7 @@ import { FindPanel } from './components/FindPanel/FindPanel';
 import { FormulaBar } from './components/FormulaBar/FormulaBar';
 import { Grid } from './components/Grid/Grid';
 import { ListPanel } from './components/ListPanel/ListPanel';
+import { PivotPanel } from './components/PivotPanel/PivotPanel';
 import { RulesPanel } from './components/RulesPanel/RulesPanel';
 import { SheetTabs } from './components/SheetTabs/SheetTabs';
 import { StatusBar } from './components/StatusBar/StatusBar';
@@ -25,6 +26,7 @@ import { TitleTools } from './components/Toolbar/TitleTools';
 import { Toolbar } from './components/Toolbar/Toolbar';
 import { focusNextArea } from './helpers/focusNextArea';
 import { useFileOpener } from './hooks/useFileOpener';
+import { useShownPivot } from './hooks/useShownPivot';
 import classes from './Sheet.module.css';
 import { SheetDescriptor } from './SheetDescriptor';
 import { toggleStyle } from './store/cellActions';
@@ -52,6 +54,7 @@ const Sheet: WindowComponent = ({
   const isBusy = useSheetStore((state) => state.isBusy);
   const message = useSheetStore((state) => state.message);
   const panel = useSheetStore((state) => state.panel);
+  const pivot = useShownPivot();
   const mark = useSheetStore(isDirty) ? ' •' : '';
   const [isFinding, setIsFinding] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -113,10 +116,14 @@ const Sheet: WindowComponent = ({
     }
   }, [id]);
 
-  /** Only for the keys typed over the cells, or out of any field. */
+  /** Only for the keys typed over the cells, or out of any field with a text. */
   function onCells(action: () => void) {
     return (event: KeyboardEvent) => {
-      if (isTyping(event) && event.target !== gridInputRef.current) {
+      if (
+        isTyping(event) &&
+        event.target !== gridInputRef.current &&
+        !(event.target as HTMLElement).matches('[type="checkbox"], select')
+      ) {
         return false;
       }
       action();
@@ -216,6 +223,7 @@ const Sheet: WindowComponent = ({
         </div>
         {panel === 'list' && <ListPanel onDone={focusGrid} />}
         {panel === 'rules' && <RulesPanel onDone={focusGrid} />}
+        {pivot && <PivotPanel onDone={focusGrid} pivot={pivot} />}
         <div className={classes.bottomBar}>
           <SheetTabs onDone={focusGrid} />
           <StatusBar onDone={focusGrid} title={title} />

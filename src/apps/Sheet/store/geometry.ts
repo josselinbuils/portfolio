@@ -1,3 +1,4 @@
+import { getPivotChange } from '../pivots/getPivotChange';
 import { type CellStyle } from '../types/CellStyle';
 import {
   type Column,
@@ -35,7 +36,10 @@ export function getContentWidth(
   sheet: Sheet,
   position: Position,
 ): number {
-  const style = workbook.styles[getStyleIndex(sheet, position)];
+  const style = {
+    ...getPivotChange(workbook, sheet.id, position),
+    ...workbook.styles[getStyleIndex(sheet, position)],
+  };
   const { text } = getDisplay(workbook, sheet, position);
 
   return text === ''

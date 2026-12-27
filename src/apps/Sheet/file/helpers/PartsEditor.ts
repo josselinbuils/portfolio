@@ -23,7 +23,12 @@ import {
 import { createPart, readPart } from './zip';
 
 /** Relations whose parts are not copied, as several ones can use them. */
-const SHARED_RELATIONS = new Set(['image', 'media', 'theme']);
+const SHARED_RELATIONS = new Set([
+  'image',
+  'media',
+  'pivotCacheDefinition',
+  'theme',
+]);
 
 /** Parts of a file, where only the ones that changed are written again. */
 export class PartsEditor {

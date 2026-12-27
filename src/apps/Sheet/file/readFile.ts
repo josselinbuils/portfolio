@@ -1,9 +1,16 @@
+import { DEFAULT_PIVOT_STYLE } from '../pivots/createPivotStyle';
+import { readPivots } from '../pivots/file/readPivots';
 import {
   type FilePart,
   type OpenedFile,
   type SheetLimits,
 } from '../types/OpenedFile';
-import { type DefinedName, type Sheet, type Table } from '../types/Workbook';
+import {
+  type DefinedName,
+  type Sheet,
+  type Table,
+  type Workbook,
+} from '../types/Workbook';
 import { readFormula } from './helpers/fileFormulas';
 import { readSheet, type SheetContext } from './helpers/readSheet';
 import { readStyles } from './helpers/readStyles';
@@ -186,20 +193,22 @@ async function readWorkbook(fileParts: Parts): Promise<OpenedFile> {
   });
 
   const calculation = findChild(root, 'calcPr')?.attributes;
+  const workbook: Workbook = {
+    hasOldValues: isTrue(calculation?.get('fullCalcOnLoad')),
+    isIterative: isTrue(calculation?.get('iterate')),
+    names,
+    sheets,
+    styles: styles.cells,
+    tables,
+    usesDates1904,
+  };
 
   return {
     hasMacros: mainType.includes('macroEnabled'),
     limits,
+    newPivotStyle: styles.readTableStyle(DEFAULT_PIVOT_STYLE),
     parts,
-    workbook: {
-      hasOldValues: isTrue(calculation?.get('fullCalcOnLoad')),
-      isIterative: isTrue(calculation?.get('iterate')),
-      names,
-      sheets,
-      styles: styles.cells,
-      tables,
-      usesDates1904,
-    },
+    workbook: { ...workbook, pivots: await readPivots(workbook, context) },
   };
 }
 

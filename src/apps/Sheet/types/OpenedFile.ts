@@ -1,3 +1,4 @@
+import { type TableStyle } from './TableStyle';
 import { type Workbook } from './Workbook';
 
 export type FilePart = {
@@ -13,6 +14,8 @@ export type OpenedFile = {
   hasMacros?: boolean;
   /** By sheet, only for the ones that have limits. */
   limits?: ReadonlyMap<string, SheetLimits>;
+  /** Of the pivot tables that are added. */
+  newPivotStyle?: TableStyle;
   /** Parts of the xlsx file by path, still compressed as they were. */
   parts: ReadonlyMap<string, FilePart>;
   /** Content of the parts when the file was opened. */

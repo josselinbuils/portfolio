@@ -1,3 +1,4 @@
+import { writePivots } from '../pivots/file/writePivots';
 import { isInRange } from '../store/utils/ranges';
 import { type OpenedFile } from '../types/OpenedFile';
 import {
@@ -166,6 +167,12 @@ export async function writeFile(
     );
   }
   await writeReferences(editor, updates, copyUpdates);
+  await writePivots(editor, workbookPath, {
+    getFormatId: styles.getFormatId,
+    getValue,
+    workbook,
+    writings,
+  });
   const stylesSource = styles.getSource();
 
   if (stylesSource !== undefined && editor.has(stylesPath)) {

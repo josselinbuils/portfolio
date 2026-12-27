@@ -1,3 +1,4 @@
+import { getPivotChange } from '../pivots/getPivotChange';
 import { type CellStyle } from '../types/CellStyle';
 import {
   type Position,
@@ -23,12 +24,15 @@ export function getLook(
     ({ range, sheetId }) => sheetId === sheet.id && isInRange(range, position),
   );
 
+  const pivotChange = getPivotChange(workbook, sheet.id, position);
+
   return {
     ...look,
     style:
-      table?.style || look.style
+      table?.style || look.style || pivotChange
         ? {
             ...(table && getTableChange(table, position)),
+            ...pivotChange,
             ...style,
             ...look.style,
           }

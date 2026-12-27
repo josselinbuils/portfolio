@@ -1,6 +1,7 @@
 import { getNewIndex, getOldIndex, moveRange } from '../file/helpers/changes';
 import { moveAddresses } from '../file/helpers/moveXml';
 import { updateFormula } from '../file/helpers/updateFormula';
+import { movePivots } from '../pivots/movePivots';
 import { getArrayRanges, getUsedRange } from '../store/utils/cells';
 import { isInRange, isSingleCell } from '../store/utils/ranges';
 import { type FilterColumns } from '../types/Filter';
@@ -73,6 +74,7 @@ export function changeStructure(
   return {
     ...workbook,
     names: names.map((name) => ({ ...name, formula: update(name.formula) })),
+    pivots: movePivots(workbook.pivots ?? [], changedSheet.id, changes),
     sheets: sheets.map((sheet) => {
       const isChanged = sheet === changedSheet;
       const newSheet = updateFormulas(

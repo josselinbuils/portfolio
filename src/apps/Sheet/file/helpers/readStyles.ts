@@ -1,3 +1,4 @@
+import { createPivotStyle } from '../../pivots/createPivotStyle';
 import { type Border, type CellStyle } from '../../types/CellStyle';
 import { type TableStyle } from '../../types/TableStyle';
 import { createBuiltInTableStyle } from './builtInTableStyles';
@@ -9,6 +10,8 @@ export type StyleSheet = {
   cells: CellStyle[];
   /** Of the conditional formats, by their index. */
   conditional: Partial<CellStyle>[];
+  /** Codes of the number formats, by their id. */
+  formats: ReadonlyMap<number, string>;
   readColor: ColorReader;
   /** Of a conditional format that has its own style instead of an index. */
   readConditional: (node: XmlNode) => Partial<CellStyle>;
@@ -124,6 +127,7 @@ export function readStyles(
   return {
     cells: cells.length > 0 ? cells : [DEFAULT_STYLE],
     conditional,
+    formats,
     readColor,
     readConditional,
     readTableStyle: (name) => {
@@ -138,7 +142,8 @@ export function readStyles(
               conditional[Number(attributes.get('dxfId'))],
             ]),
           ) as TableStyle)
-        : createBuiltInTableStyle(name, readColor);
+        : (createBuiltInTableStyle(name, readColor) ??
+            createPivotStyle(name, readColor));
     },
   };
 }

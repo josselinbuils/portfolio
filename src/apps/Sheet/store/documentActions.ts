@@ -15,6 +15,7 @@ import { canBeText } from './helpers/canBeText';
 import { createDocument, TEXT_FILE } from './helpers/createDocument';
 import { getFileText } from './helpers/getFileText';
 import { storeDocument } from './helpers/storedDocuments';
+import { rememberPivotSources, updatePivots } from './helpers/updatePivots';
 import {
   getFirstSheetId,
   type Selection,
@@ -47,6 +48,8 @@ let keepTimeout: ReturnType<typeof setTimeout> | undefined;
 let keptWorkbook = getState().history.present.workbook;
 let lastRequest = 0;
 
+rememberPivotSources(getState().history.present.workbook);
+
 useSheetStore.subscribe((state, { history, savedWorkbook, zooms }) => {
   if (
     state.history !== history ||
@@ -77,16 +80,25 @@ window.addEventListener('beforeunload', (event) => {
   }
 });
 
-/** Makes a new step in the history, unless nothing changed. */
+/** Makes a new step in the history, unless nothing changed. Returns false if it is refused. */
 export function commitWorkbook(
   workbook: Workbook,
   newSelection?: Selection,
   sheetId: string = getState().sheetId,
-): void {
+): boolean {
   const { history, selections } = getState();
+  const { file, workbook: previousWorkbook } = history.present;
+  let result: ReturnType<typeof updatePivots>;
 
-  if (workbook === history.present.workbook) {
-    return;
+  if (workbook === previousWorkbook) {
+    return true;
+  }
+  try {
+    result = updatePivots(file, previousWorkbook, workbook);
+  } catch (error) {
+    calculate(history.present);
+    showError(error);
+    return false;
   }
   const selection =
     newSelection ??
@@ -97,10 +109,15 @@ export function commitWorkbook(
     commit(history, {
       ...history.present,
       place: { selection, sheetId },
-      workbook,
+      workbook: result.workbook,
     }),
-    { selections: new Map(selections).set(sheetId, selection), sheetId },
+    {
+      message: result.message,
+      selections: new Map(selections).set(sheetId, selection),
+      sheetId,
+    },
   );
+  return true;
 }
 
 /** Changes the workbook, or tells why it cannot be changed. */
@@ -112,8 +129,7 @@ export function edit(
   const { workbook } = state.history.present;
 
   try {
-    commitWorkbook(change(workbook, getActiveSheet(state)), selection);
-    return true;
+    return commitWorkbook(change(workbook, getActiveSheet(state)), selection);
   } catch (error) {
     showError(error);
     return false;
@@ -384,6 +400,7 @@ function showHistory(
   const isSameFile = history.present.file === lastHistory.present.file;
 
   calculate(history.present);
+  rememberPivotSources(history.present.workbook);
   setState({
     // What was cut may no longer be there
     clipboard: clipboard?.isCut ? undefined : clipboard,

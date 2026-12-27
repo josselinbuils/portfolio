@@ -1,6 +1,7 @@
 import { type CellStyle } from './CellStyle';
 import { type ConditionalFormat } from './ConditionalFormat';
 import { type FilterColumns } from './Filter';
+import { type PivotTable } from './PivotTable';
 import { type PrintSettings } from './PrintSettings';
 import { type TableStyle } from './TableStyle';
 import { type Validation } from './Validation';
@@ -170,6 +171,7 @@ export type Workbook = {
   /** Whether the formulas can use their own result, step by step. */
   isIterative?: boolean;
   names: readonly DefinedName[];
+  pivots?: readonly PivotTable[];
   sheets: readonly Sheet[];
   /** New ones are added at the end. */
   styles: readonly CellStyle[];

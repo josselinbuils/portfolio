@@ -15,6 +15,8 @@ import {
 } from './documentActions';
 import { createTypedCell } from './helpers/createTypedCell';
 import { editCells } from './helpers/editCells';
+import { getActivePivot } from './helpers/getActivePivot';
+import { getPivotRefusal } from './helpers/updatePivots';
 import { widenColumn } from './helpers/widenColumn';
 import { writeListItem } from './helpers/writeListItem';
 import { type Editing, useSheetStore } from './useSheetStore';
@@ -92,12 +94,11 @@ export function commitEditing(): boolean {
       calculate({ file, workbook });
       throw new Error(mistake);
     }
-    commitWorkbook(
+    return commitWorkbook(
       widenColumn(newWorkbook, sheetId, position),
       selections.get(sheetId),
       sheetId,
     );
-    return true;
   } catch (error) {
     showError(error);
     return false;
@@ -114,8 +115,12 @@ export function cycleTypedReference(caret: number): void {
   }
 }
 
-/** Starts at the end of the content of the active cell. */
+/** Starts at the end of the content of the active cell. A pivot table is set in its panel. */
 export function editActiveCell(): void {
+  if (getActivePivot(getState())) {
+    setState({ panel: 'pivot' });
+    return;
+  }
   startEditing();
   setEditing({ caret: getActiveText().length });
 }
@@ -200,6 +205,14 @@ export function startEditing(
 ): void {
   const state = getState();
   const initialText = getActiveText(state);
+  const pivot = getActivePivot(state);
+
+  if (pivot) {
+    if (text !== undefined) {
+      showError(getPivotRefusal(pivot.limit));
+    }
+    return;
+  }
 
   setState({
     editing: {

@@ -1,0 +1,179 @@
+.note {
+  margin: 0;
+  color: var(--sheet-text-muted);
+}
+
+.delete {
+  align-self: flex-start;
+  flex: none;
+}
+
+.source {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+
+  section {
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    > button {
+      width: 3rem;
+      padding: 0;
+      background: none;
+
+      &:disabled {
+        opacity: 0.4;
+      }
+    }
+  }
+
+  h4 {
+    font-size: inherit;
+    font-weight: 650;
+    margin: 0;
+  }
+
+  ul {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    grid-column: 1 / -1;
+    gap: 0.4rem;
+  }
+
+  li {
+    position: relative;
+    border-radius: 1.5rem;
+    background: var(--sheet-surface);
+
+    &[data-moving='true'] {
+      opacity: 0.5;
+    }
+  }
+
+  /* Where the dragged field goes */
+  li[data-target='true']::before,
+  ul[data-target='true']::after {
+    position: absolute;
+    right: 0;
+    left: 0;
+    height: 0.2rem;
+    content: '';
+    border-radius: 0.1rem;
+    background: var(--sheet-accent);
+  }
+
+  li[data-target='true']::before {
+    top: -0.3rem;
+  }
+
+  ul[data-target='true']::after {
+    bottom: -0.3rem;
+  }
+}
+
+.field {
+  display: flex;
+  align-items: center;
+
+  button {
+    background: none;
+  }
+
+  .grip,
+  .remove {
+    flex: none;
+    width: 3rem;
+    padding: 0;
+    color: var(--sheet-text-muted);
+  }
+
+  .grip {
+    cursor: grab;
+    touch-action: none;
+
+    &:active {
+      cursor: grabbing;
+    }
+  }
+
+  .name {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+    padding: 0 0.4rem;
+    text-align: left;
+    gap: 0.6rem;
+
+    svg {
+      flex: none;
+      width: 1.1rem;
+      color: var(--sheet-accent);
+    }
+
+    span {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+  }
+}
+
+.calculation {
+  --select-bg: transparent;
+}
+
+.details {
+  --select-bg: var(--sheet-bg);
+  --sheet-surface: var(--sheet-bg);
+
+  display: flex;
+  flex-direction: column;
+  padding: 0.2rem 1.2rem 1.2rem;
+  gap: 0.6rem;
+}
+
+.values {
+  display: flex;
+  overflow-y: auto;
+  flex-direction: column;
+  max-height: 22rem;
+  scrollbar-width: thin;
+
+  label {
+    display: flex;
+    align-items: center;
+    flex: none;
+    min-height: 2.6rem;
+    gap: var(--spacing-8);
+  }
+
+  input {
+    flex: none;
+    margin: 0;
+    accent-color: var(--sheet-accent);
+  }
+
+  p {
+    margin: 0.4rem 0 0;
+    color: var(--sheet-text-muted);
+  }
+
+  span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}

@@ -654,13 +654,15 @@ describe('xlsx', () => {
     it('refuses to damage what it cannot move', async () => {
       const file = await openParts({
         [SHEET_RELATIONS]: createRelations(
-          'pivotTable',
-          '../pivotTables/pivotTable1.xml',
+          'queryTable',
+          '../queryTables/queryTable1.xml',
         ),
       });
       const [sheet] = file.workbook.sheets;
 
-      expect(getStructureLimit(file, SHEET)).toContain('a pivot table');
+      expect(getStructureLimit(file, SHEET)).toContain(
+        'a table linked to a data source',
+      );
       await expect(
         save(file, {
           ...file.workbook,

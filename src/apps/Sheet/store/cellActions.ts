@@ -1,3 +1,4 @@
+import { removePivots } from '../pivots/removePivots';
 import { type Border, type CellStyle } from '../types/CellStyle';
 import {
   type Cell,
@@ -19,6 +20,7 @@ import {
   forEachCell,
   getCell,
   getRegion,
+  getSheet,
   getStyleIndex,
   getUsedRange,
   isFilled,
@@ -66,9 +68,16 @@ export function changeDecimals(change: -1 | 1): void {
   });
 }
 
-/** The rows hidden by a filter are kept. */
+/** With the pivot tables that are whole in it. The rows hidden by a filter are kept. */
 export function clearSelection(): void {
-  edit((workbook, sheet) => {
+  edit((initialWorkbook, initialSheet) => {
+    const workbook = removePivots(
+      initialWorkbook,
+      ({ range, sheetId }) =>
+        sheetId === initialSheet.id &&
+        getRanges().some((selected) => containsRange(selected, range)),
+    );
+    const sheet = getSheet(workbook, initialSheet.id);
     const changes: CellChange[] = [];
     const isFiltered = createFilterTest(sheet, workbook.tables);
 

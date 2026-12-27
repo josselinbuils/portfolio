@@ -92,6 +92,13 @@ export const FormulaField: FunctionComponent<FormulaFieldProps> = ({
         onInput={({ currentTarget }) => {
           const { selectionStart, value } = currentTarget;
           onType(value);
+
+          if (!useSheetStore.getState().editing) {
+            // This cell cannot be typed over
+            currentTarget.value = text;
+            currentTarget.select();
+            return;
+          }
           complete(value, selectionStart);
           updateHint(currentTarget);
         }}
