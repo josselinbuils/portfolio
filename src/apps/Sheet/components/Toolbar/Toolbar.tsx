@@ -30,6 +30,7 @@ import { getActiveFilter, toggleFilter } from '../../store/filterActions';
 import { toggleFrozen } from '../../store/sheetActions';
 import { useSheetStore } from '../../store/useSheetStore';
 import { intersects } from '../../store/utils/ranges';
+import { getFontFamily } from '../../store/utils/text';
 import { type CellStyle } from '../../types/CellStyle';
 import { BorderButton } from './components/BorderButton';
 import { ColorButton } from './components/ColorButton';
@@ -110,6 +111,7 @@ export const Toolbar: FunctionComponent<ToolbarProps> = ({ onDone }) => {
         <Select
           acceptsOthers
           className={cn(classes.select, classes.font)}
+          getFontFamily={(fontFamily) => getFontFamily({ fontFamily })}
           label="Font"
           onChange={(fontFamily) => changeStyle({ fontFamily })}
           options={FONTS}

@@ -10,6 +10,8 @@ export type SelectProps = {
   acceptsOthers?: boolean;
   /** Can set the variables that start with --select. */
   className?: string;
+  /** Font of each option, the one of the app if missing. */
+  getFontFamily?: (value: string) => string;
   label: string;
   onChange: (value: string) => void;
   options: readonly SelectOption[];
@@ -19,6 +21,7 @@ export type SelectProps = {
 export const Select: FunctionComponent<SelectProps> = ({
   acceptsOthers = false,
   className,
+  getFontFamily,
   label,
   onChange,
   options,
@@ -50,7 +53,12 @@ export const Select: FunctionComponent<SelectProps> = ({
         ? [{ label: value, value }, ...options]
         : options
       ).map((option) => (
-        <option key={option.value} title="" value={option.value}>
+        <option
+          key={option.value}
+          style={{ fontFamily: getFontFamily?.(option.value) }}
+          title=""
+          value={option.value}
+        >
           {option.label}
         </option>
       ))}

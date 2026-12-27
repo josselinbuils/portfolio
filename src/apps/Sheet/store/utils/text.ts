@@ -41,7 +41,9 @@ export function getFont(style: FontStyle): string {
   return font;
 }
 
-export function getFontFamily({ fontFamily }: FontStyle): string {
+export function getFontFamily({
+  fontFamily,
+}: Pick<FontStyle, 'fontFamily'>): string {
   const name = `"${fontFamily.replaceAll(/["\\]/g, '')}"`;
 
   return NARROW_FONTS.test(fontFamily)
