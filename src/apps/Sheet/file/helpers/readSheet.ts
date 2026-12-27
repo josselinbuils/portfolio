@@ -35,6 +35,7 @@ import {
   scanRows,
 } from './sheetData';
 import { getDigitWidth, toColumnPixels, toPixels } from './units';
+import { readZoom } from './viewZoom';
 import { getLinkAddresses } from './writeLinks';
 import {
   decodeText,
@@ -121,6 +122,7 @@ export async function readSheet(
     print: readPrintSettings(root),
     rows,
     validations: readValidations(root),
+    zoom: readZoom(view),
   };
 
   return {

@@ -1,5 +1,5 @@
 import { COLUMNS_MAX, ROWS_MAX } from '../../../formulas/addresses';
-import { getGeometry } from '../../../store/geometry';
+import { getGeometry, roundUp } from '../../../store/geometry';
 import { type Axis } from '../../../store/utils/axis';
 import {
   type Position,
@@ -16,7 +16,7 @@ const FROZEN_PART_MAX = 0.7;
 const HEADER_MIN_WIDTH = 48;
 const HEADER_PADDING = 24;
 
-/** What the grid shows of a sheet, in pixels from its top left corner. */
+/** What the grid shows of a sheet, in pixels of the sheet from its top left corner. */
 export type GridView = GridViewport & {
   columns: Axis;
   frozen: { columns: number; rows: number };
@@ -24,9 +24,15 @@ export type GridView = GridViewport & {
   /** Where the cells that scroll start. */
   frozenRight: number;
   headerWidth: number;
+  /** Thickness of the lines between the cells. */
+  line: number;
+  /** Size of a pixel of the screen. */
+  pixel: number;
   rows: Axis;
   sheet: Sheet;
   workbook: Workbook;
+  /** Pixels of the page for one of the sheet. */
+  zoom: number;
 };
 
 export type GridViewport = {
@@ -46,17 +52,28 @@ export type Pane = {
 
 export type Rect = { height: number; width: number; x: number; y: number };
 
+/** The viewport is in pixels of the page. */
 export function createView(
   workbook: Workbook,
   sheet: Sheet,
   viewport: GridViewport,
+  zoom = 1,
+  pixelRatio = 1,
 ): GridView {
-  const { columns, rows } = getGeometry(workbook, sheet);
-  const { height, scrollTop, width } = viewport;
+  const scale = zoom * pixelRatio;
+  const pixel = 1 / scale;
+  const { columns, rows } = getGeometry(workbook, sheet, pixel);
+  const height = viewport.height / zoom;
+  const scrollLeft = Math.round(viewport.scrollLeft * pixelRatio) * pixel;
+  const scrollTop = Math.round(viewport.scrollTop * pixelRatio) * pixel;
+  const width = viewport.width / zoom;
   const lastRow = Math.min(rows.getIndex(scrollTop + height), ROWS_MAX - 1);
-  const headerWidth = Math.max(
-    String(lastRow + 1).length * DIGIT_WIDTH + HEADER_PADDING,
-    HEADER_MIN_WIDTH,
+  const headerWidth = roundUp(
+    Math.max(
+      String(lastRow + 1).length * DIGIT_WIDTH + HEADER_PADDING,
+      HEADER_MIN_WIDTH,
+    ),
+    pixel,
   );
   const frozen = {
     columns: fit(columns, sheet.frozen.columns, width - headerWidth),
@@ -64,15 +81,21 @@ export function createView(
   };
 
   return {
-    ...viewport,
     columns,
     frozen,
     frozenBottom: HEADER_HEIGHT + rows.getOffset(frozen.rows),
     frozenRight: headerWidth + columns.getOffset(frozen.columns),
     headerWidth,
+    height,
+    line: Math.max(Math.floor(scale + 0.001), 1) * pixel,
+    pixel,
     rows,
+    scrollLeft,
+    scrollTop,
     sheet,
+    width,
     workbook,
+    zoom,
   };
 }
 

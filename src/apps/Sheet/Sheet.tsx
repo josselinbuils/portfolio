@@ -39,6 +39,7 @@ import {
 import { commitEditing } from './store/editingActions';
 import { print } from './store/printActions';
 import { useSheetStore } from './store/useSheetStore';
+import { setZoom, stepZoom } from './store/zoomActions';
 
 const Sheet: WindowComponent = ({
   active,
@@ -140,6 +141,9 @@ const Sheet: WindowComponent = ({
 
   useKeyMap(
     {
+      'CtrlCmd+0': () => setZoom(1),
+      'CtrlCmd+-': () => stepZoom(-1),
+      'CtrlCmd+=,CtrlCmd++,CtrlCmd+Shift++': () => stepZoom(1),
       'CtrlCmd+B': onCells(() => toggleStyle('isBold')),
       'CtrlCmd+F': () => setIsFinding(true),
       'CtrlCmd+I': onCells(() => toggleStyle('isItalic')),
@@ -214,7 +218,7 @@ const Sheet: WindowComponent = ({
         {panel === 'rules' && <RulesPanel onDone={focusGrid} />}
         <div className={classes.bottomBar}>
           <SheetTabs onDone={focusGrid} />
-          <StatusBar title={title} />
+          <StatusBar onDone={focusGrid} title={title} />
         </div>
         {fileInput}
         {isBusy && <CursorDelayedLoader />}

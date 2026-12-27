@@ -56,11 +56,14 @@ export async function printSheet(
     frozenRight: 0,
     headerWidth: 0,
     height,
+    line: 1,
+    pixel: 1,
     scrollLeft: 0,
     scrollTop: 0,
     sheet: { ...sheet, hasGridLines: settings.hasGridLines },
     width,
     workbook,
+    zoom: 1,
   };
 
   await loadImages(sheet);

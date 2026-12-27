@@ -8,6 +8,7 @@ import {
   useState,
 } from 'preact/hooks';
 
+import { useZoomGestures } from '@/apps/shared/hooks/useZoomGestures';
 import { useDynamicRef } from '@/platform/hooks/useDynamicRef';
 import { useElementSize } from '@/platform/hooks/useElementSize';
 
@@ -31,7 +32,6 @@ import {
   PAGE_GAP,
 } from './helpers/getLayout';
 import { getVisiblePart } from './helpers/getVisiblePart';
-import { useZoomGestures } from './hooks/useZoomGestures';
 import classes from './Viewer.module.css';
 
 /** 150% of the real size. */
@@ -274,7 +274,11 @@ export const Viewer: FunctionComponent = () => {
   const keepPlaceRef = useDynamicRef(keepPlace);
   const revealSelectionRef = useDynamicRef(revealSelection);
 
-  useZoomGestures(app, scrollerRef);
+  useZoomGestures(scrollerRef, {
+    getScale: () => app.getState().scale,
+    setScale: (newScale, point) =>
+      app.viewer.current?.setScale(newScale, point),
+  });
 
   useImperativeHandle(app.viewer, () => ({
     element: areaRef.current as HTMLElement,

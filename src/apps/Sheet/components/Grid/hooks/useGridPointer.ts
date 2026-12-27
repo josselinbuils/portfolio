@@ -64,8 +64,9 @@ export function useGridPointer({
 
   function getPoint({ clientX, clientY }: MouseEvent, element: Element) {
     const { left, top } = element.getBoundingClientRect();
+    const { zoom } = getView();
 
-    return { x: clientX - left, y: clientY - top };
+    return { x: (clientX - left) / zoom, y: (clientY - top) / zoom };
   }
 
   function drag(
@@ -142,7 +143,9 @@ export function useGridPointer({
     const key = axis === 'column' ? 'x' : 'y';
     const start = getPoint(event, canvas)[key];
     const view = getView();
-    const size = (axis === 'column' ? view.columns : view.rows).getSize(index);
+    const size = Math.round(
+      (axis === 'column' ? view.columns : view.rows).getSize(index),
+    );
     let newSize = size;
 
     followPointer(

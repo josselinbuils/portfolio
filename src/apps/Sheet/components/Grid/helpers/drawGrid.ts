@@ -25,11 +25,10 @@ export function drawGrid(
   effect: RecalculationEffect,
   onImageLoad: () => void,
 ): void {
-  const { devicePixelRatio: ratio } = window;
-  const { height, width } = view;
+  const { height, line, pixel, width, zoom } = view;
   const context = canvas.getContext('2d', { alpha: false });
-  const pixelHeight = Math.round(height * ratio);
-  const pixelWidth = Math.round(width * ratio);
+  const pixelHeight = Math.round(height / pixel);
+  const pixelWidth = Math.round(width / pixel);
 
   if (!context) {
     return;
@@ -37,15 +36,20 @@ export function drawGrid(
   if (canvas.height !== pixelHeight || canvas.width !== pixelWidth) {
     canvas.height = pixelHeight;
     canvas.width = pixelWidth;
-    canvas.style.height = `${height}px`;
-    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height * zoom}px`;
+    canvas.style.width = `${width * zoom}px`;
   }
   // Also forgets the areas left by a drawing that would have failed
   context.reset();
-  context.scale(ratio, ratio);
+  context.scale(1 / pixel, 1 / pixel);
   context.textBaseline = 'alphabetic';
   context.fillStyle = COLORS.sheet;
   context.fillRect(0, 0, width, height);
+  // The cells start on a whole pixel, as their sizes are whole ones
+  context.translate(
+    0,
+    Math.round(HEADER_HEIGHT / pixel) * pixel - HEADER_HEIGHT,
+  );
 
   for (const pane of getPanes(view)) {
     const { rect } = pane;
@@ -65,10 +69,10 @@ export function drawGrid(
   context.fillStyle = COLORS.frozenLine;
 
   if (view.frozen.columns > 0) {
-    context.fillRect(view.frozenRight - 1, HEADER_HEIGHT, 1, height);
+    context.fillRect(view.frozenRight - line, HEADER_HEIGHT, line, height);
   }
   if (view.frozen.rows > 0) {
-    context.fillRect(view.headerWidth, view.frozenBottom - 1, width, 1);
+    context.fillRect(view.headerWidth, view.frozenBottom - line, width, line);
   }
   if (drag.resize) {
     const { axis, offset } = drag.resize;

@@ -1,8 +1,16 @@
 import { type RefObject } from 'preact';
 import { useEffect } from 'preact/hooks';
 
-import { type PDFApp } from '../../../store/PDFApp';
-import { type Point } from '../../../types/Geometry';
+import { useDynamicRef } from '@/platform/hooks/useDynamicRef';
+
+/** In the window. */
+type Point = { x: number; y: number };
+
+type Zoom = {
+  getScale: () => number;
+  /** The point stays where it is. */
+  setScale: (scale: number, point: Point) => void;
+};
 
 /** A notch of a wheel is a lot more than a step of a pinch. */
 const DELTA_MAX = 30;
@@ -12,9 +20,11 @@ type GestureEvent = MouseEvent & { scale: number };
 
 /** Zooms with a pinch, or with Ctrl and the wheel. Two fingers also scroll, whatever the tool. */
 export function useZoomGestures(
-  app: PDFApp,
   scrollerRef: RefObject<HTMLElement | null>,
+  zoom: Zoom,
 ): void {
+  const zoomRef = useDynamicRef(zoom);
+
   useEffect(() => {
     const scroller = scrollerRef.current;
 
@@ -23,7 +33,6 @@ export function useZoomGestures(
     }
     const controller = new AbortController();
     const options = { passive: false, signal: controller.signal };
-    const { getState, viewer } = app;
     let lastTouch: undefined | { center: Point; distance: number };
     let startScale = 1;
 
@@ -34,10 +43,13 @@ export function useZoomGestures(
           const delta = Math.min(Math.max(event.deltaY, -DELTA_MAX), DELTA_MAX);
 
           event.preventDefault();
-          viewer.current?.setScale(getState().scale * Math.exp(-delta / 100), {
-            x: event.clientX,
-            y: event.clientY,
-          });
+          zoomRef.current.setScale(
+            zoomRef.current.getScale() * Math.exp(-delta / 100),
+            {
+              x: event.clientX,
+              y: event.clientY,
+            },
+          );
         }
       },
       options,
@@ -68,8 +80,8 @@ export function useZoomGestures(
           lastTouch.center.x - touch.center.x,
           lastTouch.center.y - touch.center.y,
         );
-        viewer.current?.setScale(
-          (getState().scale * touch.distance) / lastTouch.distance,
+        zoomRef.current.setScale(
+          (zoomRef.current.getScale() * touch.distance) / lastTouch.distance,
           touch.center,
         );
         lastTouch = touch;
@@ -88,7 +100,7 @@ export function useZoomGestures(
       'gesturestart',
       (event) => {
         event.preventDefault();
-        startScale = getState().scale;
+        startScale = zoomRef.current.getScale();
       },
       options,
     );
@@ -101,7 +113,7 @@ export function useZoomGestures(
 
         // The touches already do it on a phone
         if (!lastTouch) {
-          viewer.current?.setScale(startScale * scale, {
+          zoomRef.current.setScale(startScale * scale, {
             x: clientX,
             y: clientY,
           });
@@ -111,7 +123,7 @@ export function useZoomGestures(
     );
 
     return () => controller.abort();
-  }, [app, scrollerRef]);
+  }, [scrollerRef, zoomRef]);
 }
 
 function readTouches([first, second]: TouchList): {

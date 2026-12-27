@@ -253,7 +253,7 @@ function drawTurnedText(
 /** The ones between the cells that a text covers. */
 function eraseGridLines(
   context: CanvasRenderingContext2D,
-  { columns, sheet, workbook }: GridView,
+  { columns, line, sheet, workbook }: GridView,
   { shift }: Pane,
   { column, row }: Position,
   rect: Rect,
@@ -271,9 +271,9 @@ function eraseGridLines(
       index >= 0 && index < COLUMNS_MAX;
       index += step
     ) {
-      const x = columns.getOffset(index + 1) + shift.x - 1;
+      const x = columns.getOffset(index + 1) + shift.x - line;
 
-      if (x <= start || x >= end - 1) {
+      if (x <= start || x >= end - line) {
         break;
       }
       const isFilled = [index, index + 1].some(
@@ -284,7 +284,7 @@ function eraseGridLines(
 
       if (!isFilled) {
         context.fillStyle = getBackground({ column: index, row });
-        context.fillRect(x, rect.y, 1, rect.height - 1);
+        context.fillRect(x, rect.y, line, rect.height - line);
       }
     }
   }

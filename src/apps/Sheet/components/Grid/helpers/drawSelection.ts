@@ -94,7 +94,10 @@ export function drawSelection(
     }
   }
 
-  /** Cut around the pane, as the canvas is not precise with the sizes of whole columns. */
+  /**
+   * Cut around the pane, as the canvas is not precise with the sizes of whole columns.
+   * Without any size when it is out of it.
+   */
   function getRangeRect(range: Range): Rect {
     const { height, width, x, y } = getRect(columns, rows, range, pane.shift);
     const left = Math.max(x, pane.rect.x - MARGIN);
@@ -115,10 +118,11 @@ export function drawSelection(
     lineWidth: number,
     dash: number[] = [],
   ) {
-    if (!intersects(range, expandRange(pane.range))) {
+    const { height, width, x, y } = getRangeRect(range);
+
+    if (height <= 0 || width <= 0) {
       return;
     }
-    const { height, width, x, y } = getRangeRect(range);
     const inset = (lineWidth % 2) / 2;
     // The headers would hide a part of the line
     const left = range.left === 0 ? x + lineWidth / 2 : x - inset;
@@ -135,9 +139,4 @@ export function drawSelection(
     );
     context.setLineDash([]);
   }
-}
-
-/** With the cells around it, whose lines are partly over it. */
-function expandRange({ bottom, left, right, top }: Range): Range {
-  return { bottom: bottom + 1, left: left - 1, right: right + 1, top: top - 1 };
 }

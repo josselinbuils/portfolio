@@ -86,6 +86,8 @@ export type SheetState = {
   selections: ReadonlyMap<string, Selection>;
   /** Sheet shown. */
   sheetId: string;
+  /** By sheet, only the ones that were changed. */
+  zooms: ReadonlyMap<string, number>;
 };
 
 const initialDocuments = await loadInitialDocuments();
@@ -103,6 +105,7 @@ export const useSheetStore = create<SheetState>(() => ({
   savedWorkbook: isSaved ? initialDocument.workbook : undefined,
   selections: new Map(),
   sheetId: getFirstSheetId(initialDocument.workbook),
+  zooms: new Map(),
 }));
 
 export function getFirstSheetId({ sheets }: Workbook): string {

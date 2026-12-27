@@ -29,6 +29,9 @@ export const Hint: FunctionComponent<HintProps> = ({
     const input = inputRef.current;
 
     if (hint && input) {
+      // Over all the rest, and free from the zoom of the cells
+      hint.showPopover();
+
       const { bottom, left } = input.getBoundingClientRect();
 
       hint.style.left = `${Math.max(Math.min(left, window.innerWidth - hint.offsetWidth - 8), 8)}px`;
@@ -37,7 +40,7 @@ export const Hint: FunctionComponent<HintProps> = ({
   });
 
   return (
-    <div className={classes.hint} ref={hintRef}>
+    <div className={classes.hint} popover="manual" ref={hintRef}>
       {name}(
       {parameters.map((parameter, parameterIndex) => (
         <span key={parameter}>

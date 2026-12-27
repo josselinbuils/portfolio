@@ -4,6 +4,7 @@ import { getOldIndex } from './changes';
 import { setChild, WORKSHEET_ELEMENTS } from './elements';
 import { getRangeAddress, parseRanges } from './ranges';
 import { toColumnWidth, toRowHeight } from './units';
+import { getZoomAttributes } from './viewZoom';
 import { writeFilter } from './writeFilter';
 import { type RowsWriting, writeRows } from './writeRows';
 import { writeRules } from './writeRules';
@@ -54,7 +55,8 @@ export function writeSheet(
   if (
     sheet.frozen.columns !== oldSheet.frozen.columns ||
     sheet.frozen.rows !== oldSheet.frozen.rows ||
-    sheet.hasGridLines !== oldSheet.hasGridLines
+    sheet.hasGridLines !== oldSheet.hasGridLines ||
+    sheet.zoom !== oldSheet.zoom
   ) {
     edits.push(...writeView(root, sheet, oldSheet));
   }
@@ -228,6 +230,7 @@ function writeView(root: XmlNode, sheet: Sheet, oldSheet: Sheet): XmlEdit[] {
       [
         ['showGridLines', showGridLines],
         ['workbookViewId', 0],
+        ...getZoomAttributes(new Map(), sheet.zoom),
       ],
       writePane(root, sheet),
     );
@@ -250,6 +253,11 @@ function writeView(root: XmlNode, sheet: Sheet, oldSheet: Sheet): XmlEdit[] {
 
   if (sheet.hasGridLines !== oldSheet.hasGridLines) {
     attributes.set('showGridLines', showGridLines);
+  }
+  if (sheet.zoom !== oldSheet.zoom) {
+    getZoomAttributes(view.attributes, sheet.zoom).forEach(([name, value]) =>
+      attributes.set(name, value),
+    );
   }
   if (isSameFrozen) {
     return [updateTag(view, attributes)];

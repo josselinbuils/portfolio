@@ -113,6 +113,8 @@ export type Sheet = {
   rows: ReadonlyMap<number, Row>;
   /** Only the first one of a cell counts. */
   validations: readonly Validation[];
+  /** In the file, 1 if missing. */
+  zoom?: number;
 };
 
 export type SheetFilter = {

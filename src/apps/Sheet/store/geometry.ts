@@ -25,7 +25,7 @@ export type Geometry = { columns: Axis; rows: Axis };
 
 const MIN_COLUMN_WIDTH = 20;
 
-const geometries = new WeakMap<Sheet, Geometry>();
+const geometries = new WeakMap<Sheet, Geometry & { pixel: number }>();
 /** Of the rows without a height of their own, which depends on the widths of the columns. */
 const autoHeights = new WeakMap<Sheet['columns'], WeakMap<Row, number>>();
 
@@ -71,21 +71,29 @@ export function getFitWidth(
     : Math.max(width, MIN_COLUMN_WIDTH);
 }
 
-export function getGeometry(workbook: Workbook, sheet: Sheet): Geometry {
+/** The sizes are whole numbers of pixels of the screen, given in the ones of the sheet. */
+export function getGeometry(
+  workbook: Workbook,
+  sheet: Sheet,
+  pixel = 1,
+): Geometry {
   let geometry = geometries.get(sheet);
 
-  if (!geometry) {
-    const { columns, defaultColumnWidth, defaultRowHeight, rows } = sheet;
+  if (geometry?.pixel !== pixel) {
+    const { columns, defaultColumnWidth, rows } = sheet;
+    const defaultRowHeight = roundUp(sheet.defaultRowHeight, pixel);
 
     geometry = {
       columns: createAxis(
-        defaultColumnWidth,
-        getSizes(columns, ({ width = defaultColumnWidth }) => width),
+        roundUp(defaultColumnWidth, pixel),
+        getSizes(columns, pixel, ({ width = defaultColumnWidth }) => width),
       ),
+      pixel,
       rows: createAxis(
         defaultRowHeight,
         getSizes(
           rows,
+          pixel,
           (row, index) =>
             row.height ?? getAutoHeight(workbook, sheet, row, index),
         ).filter(([, size]) => size !== defaultRowHeight),
@@ -94,6 +102,11 @@ export function getGeometry(workbook: Workbook, sheet: Sheet): Geometry {
     geometries.set(sheet, geometry);
   }
   return geometry;
+}
+
+/** To a whole number of pixels, unless it only differs by the precision of the numbers. */
+export function roundUp(size: number, pixel: number): number {
+  return Math.ceil(size / pixel - 0.001) * pixel;
 }
 
 function getAutoHeight(
@@ -161,11 +174,12 @@ function getCellHeight(
 
 function getSizes<T extends Column | Row>(
   items: ReadonlyMap<number, T>,
+  pixel: number,
   getSize: (item: T, index: number) => number,
 ): [index: number, size: number][] {
   return Array.from(items, ([index, item]) => [
     index,
-    item.isHidden ? 0 : getSize(item, index),
+    item.isHidden ? 0 : roundUp(getSize(item, index), pixel),
   ]);
 }
 

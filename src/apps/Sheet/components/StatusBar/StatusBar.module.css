@@ -32,3 +32,28 @@
     text-overflow: ellipsis;
   }
 }
+
+.zoom {
+  --select-accent: var(--sheet-accent);
+  --select-bg: var(--sheet-surface);
+  --select-height: 2.6rem;
+  --select-list-color: var(--sheet-text);
+  --select-list-hover: var(--sheet-surface);
+  --select-list-shadow: var(--sheet-shadow);
+  --select-radius: 1.3rem;
+
+  width: 7.4rem;
+  font-variant-numeric: tabular-nums;
+
+  /* Another level than the ones to choose, only shown when the list is closed */
+  option:checked:has(+ [value='50%']) {
+    display: none;
+  }
+
+  @media (pointer: coarse) {
+    --select-height: 3.2rem;
+    --select-radius: 1.6rem;
+
+    width: 8.4rem;
+  }
+}

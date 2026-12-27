@@ -28,6 +28,8 @@
   min-height: 0;
   background: var(--sheet-bg);
   overscroll-behavior: contain;
+  /* Two fingers zoom on the cells only */
+  touch-action: pan-x pan-y;
 }
 
 .content {
@@ -48,9 +50,15 @@
   display: block;
 }
 
+/* Placed in the pixels of the sheet, as what is drawn */
 .overlay {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
+  width: calc(100% / var(--sheet-zoom));
+  height: calc(100% / var(--sheet-zoom));
+  transform: scale(var(--sheet-zoom));
+  transform-origin: 0 0;
   overflow: clip;
   pointer-events: none;
 
@@ -90,6 +98,7 @@
   width: 1rem;
   height: 1rem;
   margin: -0.5rem;
+  transform: scale(calc(1 / var(--sheet-zoom)));
   cursor: crosshair;
   touch-action: none;
   border: 0.2rem solid var(--sheet-bg);
@@ -143,9 +152,11 @@
   line-height: 1.7rem;
   position: absolute;
   overflow: auto;
-  max-width: min(28rem, 70%);
+  max-width: min(28rem, 70% * var(--sheet-zoom));
   max-height: 16rem;
   padding: 0.8rem 1.2rem;
+  transform: scale(calc(1 / var(--sheet-zoom)));
+  transform-origin: 0 0;
   user-select: text;
   white-space: pre-wrap;
   color: var(--sheet-text);

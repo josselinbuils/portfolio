@@ -39,10 +39,12 @@
   font-size: 1.3rem;
   line-height: 1.7rem;
   position: fixed;
-  z-index: 1;
+  inset: auto;
+  margin: 0;
   padding: 0.6rem 1.2rem;
   pointer-events: none;
   color: var(--sheet-text-muted);
+  border: none;
   border-radius: 1.2rem;
   background: var(--sheet-bg);
   box-shadow: var(--sheet-shadow);

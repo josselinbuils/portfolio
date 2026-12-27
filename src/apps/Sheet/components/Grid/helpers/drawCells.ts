@@ -47,7 +47,7 @@ export function drawCells(
   state?: SheetState,
   effect?: RecalculationEffect,
 ): void {
-  const { sheet } = view;
+  const { line, sheet } = view;
   const contents: CellContent[] = [];
   const merges = sheet.merges.filter((merge) => intersects(merge, pane.range));
   const coveredCells = getCoveredCells(merges, pane.range);
@@ -83,7 +83,7 @@ export function drawCells(
     const rect = getRect(view.columns, view.rows, merge, pane.shift);
 
     context.fillStyle = getBackground(getTopLeft(merge));
-    context.fillRect(rect.x, rect.y, rect.width - 1, rect.height - 1);
+    context.fillRect(rect.x, rect.y, rect.width - line, rect.height - line);
     addContent(getTopLeft(merge), rect);
   }
   addOverflowingTexts();
@@ -106,8 +106,8 @@ export function drawCells(
 
     if (style.fill !== undefined) {
       // Also covers the lines of the cells before
-      const left = position.column === 0 ? rect.x : rect.x - 1;
-      const top = position.row === 0 ? rect.y : rect.y - 1;
+      const left = position.column === 0 ? rect.x : rect.x - line;
+      const top = position.row === 0 ? rect.y : rect.y - line;
 
       context.fillStyle = style.fill;
       context.fillRect(
@@ -213,15 +213,18 @@ export function drawCells(
 
 function drawBorder(
   context: CanvasRenderingContext2D,
-  { color, kind, width }: Border,
+  { line }: GridView,
+  { color, kind, width: lineCount }: Border,
   x: number,
   y: number,
   length: number,
   isHorizontal: boolean,
 ): void {
-  // Over the grid line, which is the last pixel of the cell before
-  const start = (isHorizontal ? y : x) - 1 - Math.floor((width - 1) / 2);
-  const offsets = kind === 'double' ? [-1, 1] : [0];
+  const width = lineCount * line;
+  // Over the grid line, which is at the end of the cell before
+  const start =
+    (isHorizontal ? y : x) - line * (1 + Math.floor((lineCount - 1) / 2));
+  const offsets = kind === 'double' ? [-line, line] : [0];
 
   for (const offset of offsets) {
     if (kind === 'dashed' || kind === 'dotted') {
@@ -234,8 +237,8 @@ function drawBorder(
         kind === 'dashed' ? [3 * width + 1, 2 * width] : [width, width],
       );
       context.moveTo(
-        isHorizontal ? x - 1 : middle,
-        isHorizontal ? middle : y - 1,
+        isHorizontal ? x - line : middle,
+        isHorizontal ? middle : y - line,
       );
       context.lineTo(
         isHorizontal ? x + length : middle,
@@ -244,14 +247,14 @@ function drawBorder(
       context.stroke();
       context.setLineDash([]);
     } else {
-      const thickness = kind === 'double' ? 1 : width;
+      const thickness = kind === 'double' ? line : width;
 
       context.fillStyle = color;
       context.fillRect(
-        isHorizontal ? x - 1 : start + offset,
-        isHorizontal ? start + offset : y - 1,
-        isHorizontal ? length + 1 : thickness,
-        isHorizontal ? thickness : length + 1,
+        isHorizontal ? x - line : start + offset,
+        isHorizontal ? start + offset : y - line,
+        isHorizontal ? length + line : thickness,
+        isHorizontal ? thickness : length + line,
       );
     }
   }
@@ -284,35 +287,35 @@ function drawBorders(
 
     // Nothing is drawn inside a merge
     if (borderTop && (!merge || merge.top === row)) {
-      drawBorder(context, borderTop, x, y, width, true);
+      drawBorder(context, view, borderTop, x, y, width, true);
     }
     if (borderLeft && (!merge || merge.left === column)) {
-      drawBorder(context, borderLeft, x, y, height, false);
+      drawBorder(context, view, borderLeft, x, y, height, false);
     }
     if (borderBottom && (!merge || merge.bottom === row)) {
-      drawBorder(context, borderBottom, x, y + height, width, true);
+      drawBorder(context, view, borderBottom, x, y + height, width, true);
     }
     if (borderRight && (!merge || merge.right === column)) {
-      drawBorder(context, borderRight, x + width, y, height, false);
+      drawBorder(context, view, borderRight, x + width, y, height, false);
     }
   });
 }
 
 function drawGridLines(
   context: CanvasRenderingContext2D,
-  { columns, rows }: GridView,
+  { columns, line, rows }: GridView,
   { range, rect, shift }: Pane,
   color: string,
 ): void {
   context.fillStyle = color;
 
   for (let column = range.left; column <= range.right; column++) {
-    const x = columns.getOffset(column + 1) + shift.x - 1;
-    context.fillRect(x, rect.y, 1, rect.height);
+    const x = columns.getOffset(column + 1) + shift.x - line;
+    context.fillRect(x, rect.y, line, rect.height);
   }
   for (let row = range.top; row <= range.bottom; row++) {
-    const y = rows.getOffset(row + 1) + shift.y - 1;
-    context.fillRect(rect.x, y, rect.width, 1);
+    const y = rows.getOffset(row + 1) + shift.y - line;
+    context.fillRect(rect.x, y, rect.width, line);
   }
 }
 

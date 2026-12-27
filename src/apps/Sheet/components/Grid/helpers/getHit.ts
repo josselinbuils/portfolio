@@ -13,10 +13,12 @@ export type Hit = {
   position: Position;
 };
 
+/** In pixels of the page. */
 const BOUNDARY_SIZE = 4;
 
 export function getHit(view: GridView, x: number, y: number): Hit {
-  const { columns, frozen, headerWidth, rows, scrollLeft, scrollTop } = view;
+  const { columns, frozen, headerWidth, rows, scrollLeft, scrollTop, zoom } =
+    view;
   const position = getCellAt(view, x, y);
 
   if (x < headerWidth && y < HEADER_HEIGHT) {
@@ -25,7 +27,12 @@ export function getHit(view: GridView, x: number, y: number): Hit {
   if (y < HEADER_HEIGHT) {
     const shift =
       headerWidth - (position.column < frozen.columns ? 0 : scrollLeft);
-    const boundary = getBoundary(columns, position.column, x - shift);
+    const boundary = getBoundary(
+      columns,
+      position.column,
+      x - shift,
+      BOUNDARY_SIZE / zoom,
+    );
 
     return {
       area: 'column',
@@ -39,7 +46,12 @@ export function getHit(view: GridView, x: number, y: number): Hit {
   }
   if (x < headerWidth) {
     const shift = HEADER_HEIGHT - (position.row < frozen.rows ? 0 : scrollTop);
-    const boundary = getBoundary(rows, position.row, y - shift);
+    const boundary = getBoundary(
+      rows,
+      position.row,
+      y - shift,
+      BOUNDARY_SIZE / zoom,
+    );
 
     return {
       area: 'row',
@@ -58,14 +70,15 @@ function getBoundary(
   axis: Axis,
   index: number,
   offset: number,
+  margin: number,
 ): { index: number; offset: number } | undefined {
   const start = axis.getOffset(index);
   const end = start + axis.getSize(index);
 
-  if (end - offset <= BOUNDARY_SIZE) {
+  if (end - offset <= margin) {
     return { index, offset: end };
   }
-  return index > 0 && offset - start < BOUNDARY_SIZE
+  return index > 0 && offset - start < margin
     ? { index: index - 1, offset: start }
     : undefined;
 }

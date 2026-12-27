@@ -626,6 +626,31 @@ describe('xlsx', () => {
       ids.forEach((item) => expect(sources.join('')).toContain(`>tc=${item}<`));
     });
 
+    it('reads and writes the zoom of the normal view', async () => {
+      const file = await openParts({
+        [SHEET]: createSheet(
+          '<sheetViews><sheetView view="pageBreakPreview" zoomScale="60" zoomScaleNormal="85" workbookViewId="0"/></sheetViews><sheetData/>',
+        ),
+      });
+      const { workbook } = file;
+      const [sheet] = workbook.sheets;
+      const newFile = await save(file, {
+        ...workbook,
+        sheets: [
+          { ...sheet, zoom: 1.5 },
+          { ...sheet, id: 'new', name: 'New', objects: [], zoom: 0.75 },
+        ],
+      });
+
+      expect(sheet.zoom).toBe(0.85);
+      expect(newFile.workbook.sheets.map(({ zoom }) => zoom)).toEqual([
+        1.5, 0.75,
+      ]);
+      expect(await readSource(newFile, SHEET)).toContain(
+        '<sheetView view="pageBreakPreview" zoomScale="60" zoomScaleNormal="150" workbookViewId="0"/>',
+      );
+    });
+
     it('refuses to damage what it cannot move', async () => {
       const file = await openParts({
         [SHEET_RELATIONS]: createRelations(

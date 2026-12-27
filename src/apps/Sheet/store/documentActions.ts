@@ -10,6 +10,7 @@ import { calculate, getCalculator, getValue } from './calculator';
 import { commitEditing } from './editingActions';
 import { getDisplay } from './getDisplay';
 import { getShownRange } from './getShownRange';
+import { applyZooms } from './helpers/applyZooms';
 import { canBeText } from './helpers/canBeText';
 import { createDocument, TEXT_FILE } from './helpers/createDocument';
 import { getFileText } from './helpers/getFileText';
@@ -46,8 +47,12 @@ let keepTimeout: ReturnType<typeof setTimeout> | undefined;
 let keptWorkbook = getState().history.present.workbook;
 let lastRequest = 0;
 
-useSheetStore.subscribe((state, { history, savedWorkbook }) => {
-  if (state.history !== history || state.savedWorkbook !== savedWorkbook) {
+useSheetStore.subscribe((state, { history, savedWorkbook, zooms }) => {
+  if (
+    state.history !== history ||
+    state.savedWorkbook !== savedWorkbook ||
+    state.zooms !== zooms
+  ) {
     changeDate ??= Date.now();
     clearTimeout(keepTimeout);
     keepTimeout = setTimeout(
@@ -257,7 +262,7 @@ function createXlsx({ file, workbook }: SheetDocument) {
 
   return writeFile(
     file,
-    workbook,
+    applyZooms(workbook, getState().zooms),
     calculator.getValue,
     calculator.isOutdated,
     calculator.getFilledRange,
@@ -375,7 +380,8 @@ function showHistory(
   history: History<SheetDocument>,
   state: Partial<SheetState>,
 ): void {
-  const { clipboard } = getState();
+  const { clipboard, history: lastHistory, zooms } = getState();
+  const isSameFile = history.present.file === lastHistory.present.file;
 
   calculate(history.present);
   setState({
@@ -385,5 +391,7 @@ function showHistory(
     message: undefined,
     ...state,
     history,
+    // The sheets of two files can have the same id
+    zooms: isSameFile ? zooms : new Map(),
   });
 }
