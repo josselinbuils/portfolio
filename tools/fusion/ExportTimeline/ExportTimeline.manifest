@@ -1,0 +1,10 @@
+{
+  "autodeskProduct": "Fusion",
+  "type": "script",
+  "author": "",
+  "description": {
+    "": "Exports the timeline of the design, with its sketches, as JSON, and its bodies as STEP."
+  },
+  "supportedOS": "windows|mac",
+  "editEnabled": true
+}
