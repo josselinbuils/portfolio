@@ -11,6 +11,7 @@ import { isMarkTool } from '../../../store/toolActions';
 import { ColorField } from '../../ColorField/ColorField';
 import { COLORS, MARK_COLORS } from '../colors';
 import { DrawingProperties } from './DrawingProperties';
+import { NewFieldProperties } from './FieldProperties/NewFieldProperties';
 import { TextProperties } from './TextProperties';
 
 export type ToolPropertiesProps = { tool: Exclude<Tool, 'redact' | 'select'> };
@@ -26,6 +27,9 @@ export const ToolProperties: FunctionComponent<ToolPropertiesProps> = ({
     app.setState((state) => ({ styles: { ...state.styles, ...styles } }));
   }
 
+  if (tool === 'field') {
+    return <NewFieldProperties />;
+  }
   if (tool === 'text') {
     return (
       <TextProperties

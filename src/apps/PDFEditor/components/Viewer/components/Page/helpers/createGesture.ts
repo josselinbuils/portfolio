@@ -1,3 +1,4 @@
+import { addField, getNewFieldBox } from '../../../../../store/formActions';
 import { createMove } from '../../../../../store/helpers/createMove';
 import {
   addAnnotation,
@@ -20,6 +21,7 @@ import {
 } from '../../../../../utils/nativeSelection';
 import {
   canMove,
+  findField,
   findItem,
   isSelected,
   type Item,
@@ -45,6 +47,8 @@ type GestureOptions = {
 
 /** A picture larger than this is rather the background of the page. */
 const PICTURE_PART_MAX = 0.5;
+/** The border of the new fields. */
+const FIELD_LOOK = { color: '#808080', lineWidth: 1 };
 /** In points. */
 const SHAPE_SIZE_MIN = 3;
 
@@ -73,14 +77,16 @@ export function createGesture(
   if (isMarkTool(tool)) {
     return createTextSelection(app, event, () => void markText(app, tool));
   }
-  const item = content && findItem(content, start, margin);
+  const item =
+    content &&
+    (tool === 'field' ? findField : findItem)(content, start, margin);
 
   if (tool === 'redact') {
     return item?.type === 'objects' && item.object.type === 'text'
       ? createTextSelection(app, event, () => void markText(app, tool))
       : createArea(options, start);
   }
-  if (tool !== 'select') {
+  if (tool !== 'field' && tool !== 'select') {
     return createDrawing(options, tool, start);
   }
   const isOnSelection =
@@ -89,6 +95,13 @@ export function createGesture(
 
   if (isOnSelection && getSelection(app).some(canMove)) {
     return createSelectionMove(app, start);
+  }
+  if (tool === 'field') {
+    return item
+      ? createSelectionMove(app, start, () =>
+          select(app, toSelection(page.id, item)),
+        )
+      : createFieldDrawing(options, start);
   }
   // A finger scrolls, and selects the text with a long press
   if (event.pointerType === 'touch') {
@@ -177,6 +190,44 @@ function createDrawing(
   };
 }
 
+function createFieldDrawing(
+  { app, page, setDraft }: GestureOptions,
+  start: Point,
+): Gesture {
+  let draft: Draft | undefined;
+
+  return {
+    cancel: () => setDraft(undefined),
+    end: () => {
+      if (draft && 'box' in draft) {
+        const { height, width } = draft.box;
+        const isLarge = Math.min(height, width) >= SHAPE_SIZE_MIN;
+
+        setDraft(
+          draft,
+          addField(
+            app,
+            page,
+            isLarge ? draft.box : getNewFieldBox(app, page, start),
+          ),
+        );
+      }
+    },
+    move: (points, { shiftKey }) => {
+      const { type } = app.getState().styles.field;
+      const isSquare = type === 'checkbox' || type === 'radio' || shiftKey;
+
+      draft = createDraft(
+        'rectangle',
+        FIELD_LOOK,
+        [start, points[points.length - 1]],
+        isSquare,
+      );
+      setDraft(draft);
+    },
+  };
+}
+
 function createSelectionMove(
   app: PDFApp,
   start: Point,
@@ -236,7 +287,7 @@ function createTextSelection(
 }
 
 function isMovedAtOnce(item: Item, page: PageInfo): boolean {
-  if (item.type === 'annotations') {
+  if (item.type !== 'objects') {
     return canMove(item);
   }
   const { frame, object } = item;

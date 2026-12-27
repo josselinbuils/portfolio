@@ -47,6 +47,7 @@ export type DocumentFunctions = {
     box: Pointer,
   ) => DocumentHandle;
   EPDFAnnot_GenerateAppearance: (annotation: AnnotationHandle) => number;
+  EPDFAnnot_GenerateFormFieldAP: (annotation: AnnotationHandle) => number;
   EPDFAnnot_GetBorderStyle: (
     annotation: AnnotationHandle,
     width: Pointer,
@@ -71,6 +72,20 @@ export type DocumentFunctions = {
     start: Pointer,
     end: Pointer,
   ) => number;
+  EPDFAnnot_GetMKColor: (
+    annotation: AnnotationHandle,
+    type: number,
+    red: Pointer,
+    green: Pointer,
+    blue: Pointer,
+  ) => number;
+  EPDFAnnot_GetMKRotation: (annotation: AnnotationHandle) => number;
+  EPDFAnnot_GetMKText: (
+    annotation: AnnotationHandle,
+    type: number,
+    buffer: Pointer,
+    size: number,
+  ) => number;
   EPDFAnnot_GetObjectNumber: (annotation: AnnotationHandle) => number;
   EPDFAnnot_GetRect: (
     annotation: AnnotationHandle,
@@ -88,6 +103,7 @@ export type DocumentFunctions = {
     buffer: Pointer,
     count: number,
   ) => number;
+  EPDFAnnot_GetTextAlignment: (annotation: AnnotationHandle) => number;
   EPDFAnnot_HasAppearanceStream: (
     annotation: AnnotationHandle,
     mode: number,
@@ -115,6 +131,14 @@ export type DocumentFunctions = {
     green: number,
     blue: number,
   ) => number;
+  EPDFAnnot_SetDefaultAppearance: (
+    annotation: AnnotationHandle,
+    font: number,
+    size: number,
+    red: number,
+    green: number,
+    blue: number,
+  ) => number;
   EPDFAnnot_SetLine: (
     annotation: AnnotationHandle,
     start: Pointer,
@@ -125,10 +149,30 @@ export type DocumentFunctions = {
     start: number,
     end: number,
   ) => number;
+  EPDFAnnot_SetMKColor: (
+    annotation: AnnotationHandle,
+    type: number,
+    red: number,
+    green: number,
+    blue: number,
+  ) => number;
+  EPDFAnnot_SetMKRotation: (
+    annotation: AnnotationHandle,
+    degrees: number,
+  ) => number;
+  EPDFAnnot_SetMKText: (
+    annotation: AnnotationHandle,
+    type: number,
+    text: Pointer,
+  ) => number;
   EPDFAnnot_SetName: (annotation: AnnotationHandle, name: Pointer) => number;
   EPDFAnnot_SetRect: (
     annotation: AnnotationHandle,
     rectangle: Pointer,
+  ) => number;
+  EPDFAnnot_SetTextAlignment: (
+    annotation: AnnotationHandle,
+    alignment: number,
   ) => number;
   EPDFAnnot_SetVertices: (
     annotation: AnnotationHandle,
@@ -221,19 +265,49 @@ export type DocumentFunctions = {
     data: Pointer,
     size: number,
   ) => number;
+  EPDFForm_AttachWidget: (
+    document: DocumentHandle,
+    fieldNumber: number,
+    widgetNumber: number,
+    state: Pointer,
+    value: Pointer,
+    splitNumber: number,
+  ) => number;
   EPDFForm_CloseModel: (form: FormHandle) => void;
+  EPDFForm_CountFieldDefaultValues: (form: FormHandle, field: number) => number;
   EPDFForm_CountFieldOptions: (form: FormHandle, field: number) => number;
   EPDFForm_CountFields: (form: FormHandle) => number;
   EPDFForm_CountFieldValues: (form: FormHandle, field: number) => number;
   EPDFForm_CountFieldWidgets: (form: FormHandle, field: number) => number;
+  EPDFForm_CreateField: (
+    document: DocumentHandle,
+    family: number,
+    name: Pointer,
+    objectNumber: number,
+  ) => number;
   EPDFForm_GetFieldAlternateName: (
     form: FormHandle,
     field: number,
     buffer: Pointer,
     size: number,
   ) => number;
+  EPDFForm_GetFieldDefaultValueAt: (
+    form: FormHandle,
+    field: number,
+    value: number,
+    buffer: Pointer,
+    size: number,
+  ) => number;
+  EPDFForm_GetFieldDefaultValueKind: (
+    form: FormHandle,
+    field: number,
+  ) => number;
   EPDFForm_GetFieldFamily: (form: FormHandle, field: number) => number;
   EPDFForm_GetFieldFlags: (form: FormHandle, field: number) => number;
+  EPDFForm_GetFieldIndexByObjNum: (
+    form: FormHandle,
+    objectNumber: number,
+  ) => number;
   EPDFForm_GetFieldMaxLen: (form: FormHandle, field: number) => number;
   EPDFForm_GetFieldName: (
     form: FormHandle,
@@ -305,17 +379,35 @@ export type DocumentFunctions = {
     widget: number,
   ) => number;
   EPDFForm_LoadModel: (document: DocumentHandle) => FormHandle;
-  EPDFForm_RedrawFieldWidgets: (
+  EPDFForm_SetFieldDefaultValue: (
     document: DocumentHandle,
     objectNumber: number,
-    widgets: Pointer,
-    size: number,
-    count: Pointer,
+    kind: number,
+    values: Pointer,
+    count: number,
+  ) => number;
+  EPDFForm_SetFieldFlags: (
+    document: DocumentHandle,
+    objectNumber: number,
+    addedFlags: number,
+    removedFlags: number,
+  ) => number;
+  EPDFForm_SetFieldMaxLen: (
+    document: DocumentHandle,
+    objectNumber: number,
+    length: number,
   ) => number;
   EPDFForm_SetFieldName: (
     document: DocumentHandle,
     objectNumber: number,
     name: Pointer,
+  ) => number;
+  EPDFForm_SetFieldOptions: (
+    document: DocumentHandle,
+    objectNumber: number,
+    labels: Pointer,
+    values: Pointer,
+    count: number,
   ) => number;
   EPDFForm_SetFieldSelectedIndices: (
     document: DocumentHandle,
@@ -384,6 +476,13 @@ export type DocumentFunctions = {
     width: number,
     height: number,
     objectNumber: number,
+  ) => number;
+  EPDFPage_MoveAnnotsRaw: (
+    document: DocumentHandle,
+    page: number,
+    indexes: Pointer,
+    count: number,
+    index: number,
   ) => number;
   EPDFPage_PromoteInlineAnnotsRaw: (
     document: DocumentHandle,

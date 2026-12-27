@@ -32,7 +32,7 @@ const Field: FunctionComponent<{ field: FormField }> = ({ field }) => {
   const stepIdRef = useRef<StepId>(undefined);
   /** What is typed, until the page has it. */
   const [draft, setDraft] = useState<string>();
-  const { box, id, isReadOnly, isRequired, label } = field;
+  const { box, id, isReadOnly, isRequired, label, widgetId } = field;
 
   const getStepId = () => (stepIdRef.current ??= createStepId());
   const setValue = async (value: string | string[]) =>
@@ -41,6 +41,7 @@ const Field: FunctionComponent<{ field: FormField }> = ({ field }) => {
   const fieldProps = {
     'aria-label': label,
     className: classes.field,
+    'data-widget': widgetId,
     disabled: isReadOnly,
     onBlur: async ({ currentTarget }: { currentTarget: EventTarget }) => {
       stepIdRef.current = undefined;
@@ -49,6 +50,11 @@ const Field: FunctionComponent<{ field: FormField }> = ({ field }) => {
       // It may have the focus again
       if (document.activeElement !== currentTarget) {
         setDraft(undefined);
+      }
+    },
+    onFocus: () => {
+      if (app.getState().selection?.type === 'fields') {
+        app.setState({ move: undefined, selection: undefined });
       }
     },
     onKeyDown: (event: KeyboardEvent) => {
@@ -155,6 +161,7 @@ const Field: FunctionComponent<{ field: FormField }> = ({ field }) => {
   return field.type === 'signature' ? (
     <button
       className={classes.field}
+      data-widget={widgetId}
       disabled={isReadOnly}
       onClick={() => app.setState({ isSigning: true })}
       style={getFrameStyle(box)}

@@ -6,6 +6,7 @@ import { changeTextStyle } from '../../store/textStyleActions';
 import { getRedactions } from '../../utils/getRedactions';
 import { getSelectedItems } from '../../utils/selection';
 import { AnnotationProperties } from './components/AnnotationProperties';
+import { FieldProperties } from './components/FieldProperties/FieldProperties';
 import { ObjectProperties } from './components/ObjectProperties';
 import { RedactionProperties } from './components/RedactionProperties';
 import { TextProperties } from './components/TextProperties';
@@ -16,6 +17,10 @@ import classes from './Properties.module.css';
 export const Properties: FunctionComponent = () => {
   const app = usePDFApp();
   const content = usePDFState(getSelectedContent);
+  const hasFields = usePDFState(
+    ({ contents, currentIndex, pages }) =>
+      (contents[pages[currentIndex]?.id]?.fields.length ?? 0) > 0,
+  );
   const hasRedactions = usePDFState((state) => getRedactions(state).length > 0);
   const selection = usePDFState((state) => state.selection);
   const tool = usePDFState((state) => state.tool);
@@ -23,6 +28,9 @@ export const Properties: FunctionComponent = () => {
   const items = getSelectedItems(content, selection);
   const annotations = items.flatMap((item) =>
     item.type === 'annotations' ? [item.annotation] : [],
+  );
+  const fields = items.flatMap((item) =>
+    item.type === 'fields' ? [item.field] : [],
   );
 
   function getContent(): ComponentChildren {
@@ -38,6 +46,14 @@ export const Properties: FunctionComponent = () => {
     if (annotations.length > 0) {
       return <AnnotationProperties annotations={annotations} />;
     }
+    if (fields.length > 0) {
+      return (
+        <FieldProperties
+          fields={fields}
+          key={fields.map(({ widgetId }) => widgetId).join()}
+        />
+      );
+    }
     if (items.length > 0) {
       return <ObjectProperties items={items} />;
     }
@@ -45,10 +61,15 @@ export const Properties: FunctionComponent = () => {
       return <RedactionProperties />;
     }
     return tool === 'select' ? (
-      <p>
-        Click a text or a picture to change it. Double-click a text to type in
-        it.
-      </p>
+      <>
+        <p>
+          Click a text or a picture to change it. Double-click a text to type in
+          it.
+        </p>
+        {hasFields && (
+          <p>Use the Form field tool to move or change the form fields.</p>
+        )}
+      </>
     ) : (
       <ToolProperties tool={tool} />
     );
@@ -64,7 +85,10 @@ export const Properties: FunctionComponent = () => {
       })}
       // The text being edited keeps the focus
       onMouseDown={(event) => {
-        if ((event.target as Element).closest('button')) {
+        if (
+          fields.length === 0 &&
+          (event.target as Element).closest('button')
+        ) {
           event.preventDefault();
         }
       }}

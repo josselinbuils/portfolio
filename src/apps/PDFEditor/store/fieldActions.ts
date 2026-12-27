@@ -12,6 +12,14 @@ export async function finishFieldTyping({
   await fieldTyping.send?.();
 }
 
+/** What `finishFieldTyping` sends, for the fields that wait until their text is complete. */
+export function setFieldSending(
+  { fieldTyping }: PDFApp,
+  send?: () => Promise<void>,
+): void {
+  fieldTyping.send = send;
+}
+
 export async function setFieldValue(
   app: PDFApp,
   id: FieldId,

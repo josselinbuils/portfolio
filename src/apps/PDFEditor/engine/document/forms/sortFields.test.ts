@@ -12,12 +12,16 @@ describe('sortFields', () => {
   ) => ({
     field: {
       box: { height: 20, width: 80, x, y },
+      defaultValue: '',
+      hasBorder: false,
       id: 1,
       isReadOnly: false,
       isRequired: false,
       label,
+      name: label,
       pageId: 0,
       type: 'button',
+      widgetId: 1,
     } satisfies FormField,
     structurePosition,
   });

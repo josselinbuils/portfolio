@@ -13,7 +13,11 @@ import {
   type DocumentState,
   type StepId,
 } from '../types/Document';
-import { type FormField } from '../types/FormField';
+import {
+  type FormField,
+  type NewField,
+  type WidgetId,
+} from '../types/FormField';
 import { type Box, type Frame, type Point } from '../types/Geometry';
 import { type PageLink } from '../types/Outline';
 import { type PageId, type PageInfo } from '../types/Page';
@@ -125,6 +129,8 @@ export type PDFState = DocumentState & {
   status: 'empty' | 'loading' | 'locked' | 'open';
   styles: {
     drawing: { color: string; fillColor?: string; lineWidth: number };
+    /** The last ones that were added. */
+    field: Pick<NewField, 'group' | 'type'>;
     marks: Record<MarkTool, string>;
     note: string;
     text: TextStyle;
@@ -153,7 +159,8 @@ export type Redaction = {
 
 export type Selection =
   | { ids: AnnotationId[]; pageId: PageId; type: 'annotations' }
-  | { ids: ObjectId[]; pageId: PageId; type: 'objects' };
+  | { ids: ObjectId[]; pageId: PageId; type: 'objects' }
+  | { ids: WidgetId[]; pageId: PageId; type: 'fields' };
 
 export type TextTyping = {
   edit: TextEdit;
@@ -166,9 +173,9 @@ export type TextTyping = {
   start: number;
 };
 
-/** `redact` marks what `applyRedactions` removes. */
+/** `field` adds and arranges the fields that `select` fills in, and `redact` marks what `applyRedactions` removes. */
 export type Tool =
-  'note' | 'redact' | 'select' | 'text' | DrawingTool | MarkTool;
+  'field' | 'note' | 'redact' | 'select' | 'text' | DrawingTool | MarkTool;
 
 /** To go to a height of a page, or to show a part of it if it is not on screen. Each request is another object. */
 type ScrollRequest = {
@@ -243,6 +250,7 @@ export function createPDFApp(): PDFApp {
     stepCount: 0,
     styles: {
       drawing: { color: '#d3302a', lineWidth: 2 },
+      field: { type: 'text' },
       marks: {
         highlight: '#ffe04a',
         strikeout: '#d3302a',

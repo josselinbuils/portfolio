@@ -10,7 +10,15 @@ import {
   type SaveResult,
   type StepId,
 } from '../../types/Document';
-import { type FieldId, type FormField } from '../../types/FormField';
+import {
+  type FieldChanges,
+  type FieldId,
+  type FieldPlaceChanges,
+  type FormField,
+  type NewField,
+  type WidgetId,
+} from '../../types/FormField';
+import { type Point } from '../../types/Geometry';
 import { type OutlineItem, type PageLink } from '../../types/Outline';
 import { type PageId } from '../../types/Page';
 import { checkPermission } from '../core/checkPermission';
@@ -20,7 +28,13 @@ import { changeAnnotation } from './annotations/changeAnnotation';
 import { deleteAnnotations } from './annotations/deleteAnnotations';
 import { readAnnotations } from './annotations/readAnnotations';
 import { exportPage } from './exportPage';
+import { addField } from './forms/addField';
+import { changeField } from './forms/changeField';
+import { deleteFields } from './forms/deleteFields';
+import { duplicateFields } from './forms/duplicateFields';
 import { readFields } from './forms/readFields';
+import { readForm } from './forms/readForm';
+import { replaceField } from './forms/replaceField';
 import { setFieldValue } from './forms/setFieldValue';
 import { readLinks } from './links/readLinks';
 import { readOutline } from './links/readOutline';
@@ -39,6 +53,8 @@ export type DocumentMethods = {
     annotation: NewAnnotation,
   ) => Promise<AnnotationId>;
 
+  addField: (pageId: PageId, field: NewField) => Promise<WidgetId>;
+
   changeAnnotation: (
     pageId: PageId,
     annotationId: AnnotationId,
@@ -46,7 +62,23 @@ export type DocumentMethods = {
     stepId?: StepId,
   ) => void;
 
+  changeField: (
+    pageId: PageId,
+    widgetId: WidgetId,
+    changes: FieldChanges,
+    stepId?: StepId,
+  ) => Promise<void>;
+
   deleteAnnotations: (pageId: PageId, annotationIds: AnnotationId[]) => void;
+
+  deleteFields: (pageId: PageId, widgetIds: WidgetId[]) => void;
+
+  /** Gives the copies, that are at this distance. */
+  duplicateFields: (
+    pageId: PageId,
+    widgetIds: WidgetId[],
+    distance: Point,
+  ) => Promise<WidgetId[]>;
 
   /** The copies come after the last of these pages. */
   duplicatePages: (pageIds: PageId[]) => void;
@@ -62,6 +94,9 @@ export type DocumentMethods = {
 
   /** In the order of the tab key. */
   getFields: (pageId: PageId) => FormField[];
+
+  /** The names of the groups of choice buttons. */
+  getGroups: () => string[];
 
   getLinks: (pageId: PageId) => PageLink[];
 
@@ -85,6 +120,14 @@ export type DocumentMethods = {
 
   /** Throws when no page would be left. */
   removePages: (pageIds: PageId[]) => void;
+
+  /** Gives the new identifier of the place. */
+  replaceField: (
+    pageId: PageId,
+    widgetId: WidgetId,
+    changes: FieldPlaceChanges,
+    stepId?: StepId,
+  ) => Promise<WidgetId>;
 
   /** By this number of clockwise quarter turns, that can be negative. */
   rotatePages: (pageIds: PageId[], turns: number) => void;
@@ -117,8 +160,12 @@ export function createDocumentMethods(engine: Engine): DocumentMethods {
 
   return {
     addAnnotation: withPermission('canAnnotate', addAnnotation),
+    addField: withPermission('canEdit', addField),
     changeAnnotation: withPermission('canAnnotate', changeAnnotation),
+    changeField: withPermission('canEdit', changeField),
     deleteAnnotations: withPermission('canAnnotate', deleteAnnotations),
+    deleteFields: withPermission('canEdit', deleteFields),
+    duplicateFields: withPermission('canEdit', duplicateFields),
     duplicatePages: withPermission('canAssemble', duplicatePages),
     exportPage: withPermission('canCopy', exportPage),
     extractPages: withPermission('canCopy', saveFile),
@@ -127,6 +174,10 @@ export function createDocumentMethods(engine: Engine): DocumentMethods {
         (id) => readAnnotations(engine, id),
       ),
     getFields: (pageId) => readFields(engine, pageId),
+    getGroups: () =>
+      readForm(engine)
+        .filter(({ type, widgets }) => type === 'radio' && widgets.length > 0)
+        .map(({ name }) => name),
     getLinks: (pageId) => readLinks(engine, pageId),
     getOutline: () => readOutline(engine),
     getPrintFile: withPermission('canPrint', getPrintFile),
@@ -134,6 +185,7 @@ export function createDocumentMethods(engine: Engine): DocumentMethods {
     insertFile: withPermission('canAssemble', insertFile),
     movePages: withPermission('canAssemble', movePages),
     removePages: withPermission('canAssemble', removePages),
+    replaceField: withPermission('canEdit', replaceField),
     rotatePages: withPermission('canAssemble', rotatePages),
     saveFile: () => saveFile(engine),
     setFieldValue: withPermission('canFillForms', setFieldValue),

@@ -1,22 +1,19 @@
 import { type FunctionComponent } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
 
-import { createStepId } from '../../../store/createStepId';
 import {
   changeAnnotations,
   deleteSelected,
 } from '../../../store/objectActions';
 import { usePDFApp } from '../../../store/PDFApp';
 import { type Annotation } from '../../../types/Annotation';
-import { type StepId } from '../../../types/Document';
 import { toFrame } from '../../../utils/frames';
 import buttonClasses from '../../button.module.css';
 import { ColorField } from '../../ColorField/ColorField';
-import fieldClasses from '../../field.module.css';
 import { COLORS, MARK_COLORS } from '../colors';
 import classes from '../Properties.module.css';
 import { DrawingProperties } from './DrawingProperties';
 import { FrameProperties } from './FrameProperties';
+import { LinesField } from './LinesField';
 
 export type AnnotationPropertiesProps = { annotations: Annotation[] };
 
@@ -57,7 +54,15 @@ export const AnnotationProperties: FunctionComponent<
         />
       )}
       {annotations.length === 1 && annotation.type !== 'signature' && (
-        <NoteField annotation={annotation} key={annotation.id} />
+        <LinesField
+          isFocused={annotation.type === 'note' && annotation.text === ''}
+          key={annotation.id}
+          label={annotation.author ? `Note by ${annotation.author}` : 'Note'}
+          onChange={(text, stepId) =>
+            void changeAnnotations(app, { text }, stepId)
+          }
+          value={annotation.text}
+        />
       )}
       <FrameProperties
         items={annotations.map((item) => ({
@@ -76,46 +81,5 @@ export const AnnotationProperties: FunctionComponent<
         </button>
       </div>
     </>
-  );
-};
-
-const NoteField: FunctionComponent<{ annotation: Annotation }> = ({
-  annotation: { author, text, type },
-}) => {
-  const app = usePDFApp();
-  const fieldRef = useRef<HTMLTextAreaElement>(null);
-  const isNew = type === 'note' && text === '';
-  const stepIdRef = useRef<StepId>(undefined);
-  /** What is typed, until the page has it. */
-  const [draft, setDraft] = useState<string>();
-
-  useEffect(() => {
-    if (isNew) {
-      fieldRef.current?.focus();
-    }
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- Only when it appears
-  }, []);
-
-  return (
-    <label className={`${classes.field} ${classes.column}`}>
-      <span>{author ? `Note by ${author}` : 'Note'}</span>
-      <textarea
-        className={fieldClasses.field}
-        onBlur={() => {
-          setDraft(undefined);
-          stepIdRef.current = undefined;
-        }}
-        onInput={({ currentTarget }) => {
-          setDraft(currentTarget.value);
-          void changeAnnotations(
-            app,
-            { text: currentTarget.value },
-            (stepIdRef.current ??= createStepId()),
-          );
-        }}
-        ref={fieldRef}
-        value={draft ?? text}
-      />
-    </label>
   );
 };

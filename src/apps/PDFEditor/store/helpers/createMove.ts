@@ -41,10 +41,22 @@ export function createMove(app: PDFApp): SelectionMove | undefined {
       current = to;
       return;
     }
-    checkPermission(app, 'canAnnotate');
+    checkPermission(
+      app,
+      selection?.type === 'fields' ? 'canEdit' : 'canAnnotate',
+    );
 
     for (const item of items) {
-      if (item.type === 'annotations' && from) {
+      if (item.type === 'fields' && from) {
+        const { box, widgetId } = item.field;
+
+        await engine.changeField(
+          pageId,
+          widgetId,
+          { box: transformBox(box, from, to) },
+          stepId,
+        );
+      } else if (item.type === 'annotations' && from) {
         const { box, id } = item.annotation;
 
         await engine.changeAnnotation(

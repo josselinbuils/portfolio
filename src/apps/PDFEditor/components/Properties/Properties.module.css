@@ -75,6 +75,35 @@
   }
 }
 
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+
+  input {
+    width: 1.6rem;
+    height: 1.6rem;
+    margin: 0;
+
+    accent-color: var(--pdf-accent);
+  }
+
+  @media (pointer: coarse) {
+    min-height: 3.6rem;
+  }
+}
+
+.checkboxes {
+  display: grid;
+  gap: 0.6rem;
+
+  @container (max-width: 800px) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--spacing-20);
+  }
+}
+
 .grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

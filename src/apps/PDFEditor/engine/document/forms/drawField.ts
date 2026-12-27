@@ -12,8 +12,8 @@ type Result = {
 };
 
 /**
- * Draws what a text or a choice holds, in all its places. Each time, PDFium
- * takes memory that it only gives back with the document.
+ * Draws what a text or a choice holds, in its places. Each time, PDFium takes
+ * memory that it only gives back with the document.
  */
 export function drawField(engine: Engine, field: Field): Result {
   const {
@@ -29,19 +29,17 @@ export function drawField(engine: Engine, field: Field): Result {
   mapWidgets(engine, field, (annotation) => keepAppearance(engine, annotation));
   pdfium.EPDFDoc_ClearMissingCharacters(handle);
 
-  const isWritten = pdfium.withMemory((allocator) => {
-    const count = allocator.empty(4);
-
-    return withFallbackFont(engine, () =>
-      pdfium.EPDFForm_RedrawFieldWidgets(handle, field.id, 0, 0, count),
-    );
-  });
+  const isWritten = !withFallbackFont(engine, () =>
+    mapWidgets(engine, field, (annotation) =>
+      pdfium.EPDFAnnot_GenerateFormFieldAP(annotation),
+    ),
+  ).includes(0);
   const missingLetter = pdfium.readText('utf-16le', (buffer, size) =>
     pdfium.EPDFDoc_GetMissingCharacter(handle, 0, buffer, size),
   );
 
   return {
-    isDrawn: hasFont && isWritten !== 0 && !missingLetter,
+    isDrawn: hasFont && isWritten && !missingLetter,
     missingLetter,
   };
 }

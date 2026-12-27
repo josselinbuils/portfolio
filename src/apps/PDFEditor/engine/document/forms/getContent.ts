@@ -7,11 +7,12 @@ import {
 } from './fieldFlags';
 import { type Field, type FieldContent } from './readForm';
 
+/** What a field to check holds when nothing is checked. */
+export const OFF = 'Off';
+
 const KIND_NONE = 0;
 const KIND_SINGLE = 1;
 const KIND_LIST = 2;
-/** What a field to check holds when nothing is checked. */
-const OFF = 'Off';
 
 /** What to write in the field to give it these values. Throws when it does not accept them. */
 export function getContent(
@@ -73,4 +74,9 @@ export function getContent(
     default:
       throw new Error('This field cannot be filled in.');
   }
+}
+
+/** The text of a field with the line breaks of the app. */
+export function readLines(text: string): string {
+  return text.replace(/\r\n?/g, '\n');
 }

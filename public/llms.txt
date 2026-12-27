@@ -22,8 +22,8 @@ Each app opens on its own URL, `https://josselinbuils.dev/app/<name>`. They need
   Google Sheets or OneDrive, with formulas, formats, conditional formats, sorting and several sheets, which keeps in the
   files what it cannot show
 - [PDFEditor](https://josselinbuils.dev/app/PDFEditor): a PDF editor that runs in the browser, without sending the
-  files anywhere: it changes the text and the pictures of the pages, highlights, draws, signs, fills in forms, redacts
-  for good, and moves, turns, merges and extracts pages
+  files anywhere: it changes the text and the pictures of the pages, highlights, draws, signs, creates and fills in
+  forms, recognizes the text of the scans, redacts for good, and moves, turns, merges and extracts pages
 - [CodeEditor](https://josselinbuils.dev/app/CodeEditor): a collaborative code editor with TypeScript type info,
   Prettier formatting, a console, and two games, Tic Tac Toe and Battleship, where the code of the visitor plays the
   computer on several levels, one move at a time or at full speed

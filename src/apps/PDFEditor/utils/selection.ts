@@ -1,19 +1,23 @@
 import { type PageContent, type Selection } from '../store/PDFApp';
 import { type Annotation } from '../types/Annotation';
+import { type FormField } from '../types/FormField';
 import { type Frame, type Point } from '../types/Geometry';
 import { type PageObject } from '../types/PageObject';
 import { getDistance, mergeFrames, toFrame } from './frames';
 
 export type Item =
   | { annotation: Annotation; frame: Frame; type: 'annotations' }
+  | { field: FormField; frame: Frame; type: 'fields' }
   | { frame: Frame; object: PageObject; type: 'objects' };
+
+type FieldItem = Extract<Item, { type: 'fields' }>;
 
 const MARKS = new Set(['highlight', 'strikeout', 'underline']);
 
 /** They stay on the text that they were put on. */
 export function canMove(item: Item): boolean {
   return (
-    item.type === 'objects' ||
+    item.type !== 'annotations' ||
     (!item.annotation.isLocked && !MARKS.has(item.annotation.type))
   );
 }
@@ -21,9 +25,26 @@ export function canMove(item: Item): boolean {
 export function canResize(item: Item): boolean {
   return (
     canMove(item) &&
-    (item.type === 'objects' ||
+    (item.type !== 'annotations' ||
       !['note', 'other'].includes(item.annotation.type))
   );
+}
+
+/** The nearest one first, then the smallest one. */
+export function findField(
+  { fields }: PageContent,
+  point: Point,
+  margin: number,
+): FieldItem | undefined {
+  return fields
+    .map(toFieldItem)
+    .filter(({ frame }) => getDistance(frame, point) <= margin)
+    .toSorted(
+      ({ frame: a }, { frame: b }) =>
+        getDistance(a, point) - getDistance(b, point) ||
+        a.height * a.width - b.height * b.width,
+    )
+    .at(0);
 }
 
 /** What is under a point: the annotations first unless a text is wanted, then the texts, then the smallest thing. */
@@ -60,6 +81,18 @@ export function findItem(
   );
 }
 
+/** In the page, among what is of the same type. */
+export function getId(item: Item): number | string {
+  switch (item.type) {
+    case 'annotations':
+      return item.annotation.id;
+    case 'fields':
+      return item.field.widgetId;
+    default:
+      return item.object.id;
+  }
+}
+
 export function getSelectedItems(
   content: PageContent | undefined,
   selection: Selection | undefined,
@@ -67,13 +100,14 @@ export function getSelectedItems(
   if (!content || !selection) {
     return [];
   }
-  return selection.type === 'annotations'
-    ? content.annotations
-        .filter(({ id }) => selection.ids.includes(id))
-        .map(toItem)
-    : content.objects
-        .filter(({ id }) => selection.ids.includes(id))
-        .map(toObjectItem);
+  const items: Record<Selection['type'], () => Item[]> = {
+    annotations: () => content.annotations.map(toItem),
+    fields: () => content.fields.map(toFieldItem),
+    objects: () => content.objects.map(toObjectItem),
+  };
+  const ids: (number | string)[] = selection.ids;
+
+  return items[selection.type]().filter((item) => ids.includes(getId(item)));
 }
 
 /** Around all that is selected on the page. */
@@ -85,9 +119,14 @@ export function getSelectionFrame(items: Item[]): Frame | undefined {
 
 /** Would be deformed if its width and height did not change together. */
 export function hasRatio(item: Item): boolean {
-  return item.type === 'objects'
-    ? item.object.type === 'text'
-    : item.annotation.type === 'signature';
+  switch (item.type) {
+    case 'annotations':
+      return item.annotation.type === 'signature';
+    case 'fields':
+      return 'isChecked' in item.field;
+    default:
+      return item.object.type === 'text';
+  }
 }
 
 export function isSelected(
@@ -95,13 +134,11 @@ export function isSelected(
   pageId: number,
   item: Item,
 ): boolean {
-  if (selection?.pageId !== pageId) {
-    return false;
-  }
-  return item.type === 'annotations'
-    ? selection.type === 'annotations' &&
-        selection.ids.includes(item.annotation.id)
-    : selection.type === 'objects' && selection.ids.includes(item.object.id);
+  return (
+    selection?.pageId === pageId &&
+    selection.type === item.type &&
+    (selection.ids as (number | string)[]).includes(getId(item))
+  );
 }
 
 /** To the line of a rectangle or of an ellipse, from both sides. */
@@ -132,6 +169,10 @@ function isEmptyShape(
     ['ellipse', 'rectangle'].includes(item.annotation.type) &&
     item.annotation.fillColor === undefined
   );
+}
+
+function toFieldItem(field: FormField): FieldItem {
+  return { field, frame: toFrame(field.box), type: 'fields' };
 }
 
 function toItem(annotation: Annotation): Item {

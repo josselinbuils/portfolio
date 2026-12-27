@@ -37,6 +37,12 @@
   }
 }
 
+/* Also those without a border */
+:global([data-tool='field']) .field {
+  outline: calc(1px / var(--scale)) dashed
+    hsl(from var(--pdf-accent) h s l / 60%);
+}
+
 /* What the pointer does is then for the page */
 :global([data-tool]):not([data-tool='select']) .fieldLayer {
   pointer-events: none;

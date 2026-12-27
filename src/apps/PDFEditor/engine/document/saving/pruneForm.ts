@@ -35,10 +35,16 @@ export function pruneForm(
     }
     visitedFields.add(field);
     const kids = file.getArray(field.get('Kids')) ?? [];
-    const hadKids = kids.length > 0;
-    keepItems(kids, (kid) => !isRemoved(kid, depth + 1));
+    const areKept = kids.map((kid) => !isRemoved(kid, depth + 1));
+    const isKept = (_: PDFValue, index: number) => areKept[index] ?? true;
 
-    if (hadKids && kids.length === 0) {
+    if (field.get('FT') === '/Btn') {
+      // The value of each box to check, at the same place as the box
+      keepItems(file.getArray(field.get('Opt')) ?? [], isKept);
+    }
+    keepItems(kids, isKept);
+
+    if (areKept.length > 0 && kids.length === 0) {
       removedFields.add(value.number);
       return true;
     }

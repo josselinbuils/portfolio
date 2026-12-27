@@ -6,16 +6,19 @@ import { type FormHandle } from '../../core/handles';
 import { type Pdfium } from '../../core/loadPdfium';
 import { readAnnotationText } from '../annotations/annotationProperties';
 import { openAnnotation } from '../annotations/openAnnotation';
+import { getPendingChanges } from '../getPendingChanges';
 import { FLAG_READ_ONLY } from './fieldFlags';
 import { withForm } from './withForm';
 
 /** The places of a field are its widgets. */
 export type Field = FieldContent & {
+  defaultContent: Pick<FieldContent, 'valueKind' | 'values'>;
   flags: number;
   id: FieldId;
   label: string;
   /** 0 for no limit. */
   maxLength: number;
+  name: string;
   options: { label: string; value: string }[];
   type: FormField['type'];
   widgets: Widget[];
@@ -80,6 +83,7 @@ export function readForm(engine: Engine): Field[] {
     return fields;
   }
   const { handle, state } = document;
+  const { deletedAnnotations } = getPendingChanges(document);
   const pageIds = new Map(
     Array.from({ length: pdfium.FPDF_GetPageCount(handle) }, (_, id) => {
       // The widgets are known by the number of their object, that some do not have
@@ -92,13 +96,32 @@ export function readForm(engine: Engine): Field[] {
       readField(pdfium, form, index, pageIds),
     )
       .filter((field) => field !== undefined && field.id !== 0)
-      .map((field) => readLongText(engine, field as Field)),
+      .map((field) =>
+        removeWidgets(readLongText(engine, field as Field), ({ number }) =>
+          deletedAnnotations.has(number),
+        ),
+      ),
   );
 
   if (newFields) {
     forms.set(state, newFields);
   }
   return newFields ?? [];
+}
+
+/** The field without some of its places. */
+export function removeWidgets(
+  field: Field,
+  isRemoved: (widget: Widget) => boolean,
+): Field {
+  const isKept = (_: unknown, index: number) =>
+    !isRemoved(field.widgets[index]);
+
+  return {
+    ...field,
+    checked: field.checked.filter(isKept),
+    widgets: field.widgets.filter(isKept),
+  };
 }
 
 function readField(
@@ -137,22 +160,40 @@ function readField(
     }),
   );
 
+  const name = pdfium.readText('utf-16le', (buffer, size) =>
+    pdfium.EPDFForm_GetFieldName(form, field, buffer, size),
+  );
+
   return (
     type && {
       checked: widgets.map(
         (_, index) =>
           pdfium.EPDFForm_IsFieldWidgetChecked(form, field, index) !== 0,
       ),
+      defaultContent: {
+        valueKind: pdfium.EPDFForm_GetFieldDefaultValueKind(form, field),
+        values: map(
+          pdfium.EPDFForm_CountFieldDefaultValues(form, field),
+          (index) =>
+            pdfium.readText('utf-16le', (buffer, size) =>
+              pdfium.EPDFForm_GetFieldDefaultValueAt(
+                form,
+                field,
+                index,
+                buffer,
+                size,
+              ),
+            ),
+        ),
+      },
       flags: pdfium.EPDFForm_GetFieldFlags(form, field),
       id: pdfium.EPDFForm_GetFieldObjNum(form, field),
       label:
         pdfium.readText('utf-16le', (buffer, size) =>
           pdfium.EPDFForm_GetFieldAlternateName(form, field, buffer, size),
-        ) ||
-        pdfium.readText('utf-16le', (buffer, size) =>
-          pdfium.EPDFForm_GetFieldName(form, field, buffer, size),
-        ),
+        ) || name,
       maxLength: pdfium.EPDFForm_GetFieldMaxLen(form, field),
+      name,
       options,
       selectedIndexes: [...options.keys()].filter((index) =>
         pdfium.EPDFForm_IsFieldOptionSelected(form, field, index),

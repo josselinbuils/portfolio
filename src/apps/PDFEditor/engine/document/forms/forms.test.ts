@@ -152,7 +152,7 @@ describe('forms', () => {
 
   it('draws a field once, which takes memory for good', async () => {
     const { engine, getField, methods } = await openTestFile();
-    const redraw = vi.spyOn(engine.pdfium, 'EPDFForm_RedrawFieldWidgets');
+    const redraw = vi.spyOn(engine.pdfium, 'EPDFAnnot_GenerateFormFieldAP');
 
     await methods.setFieldValue(getField('Your name').id, 'Lucy');
     methods.undo();

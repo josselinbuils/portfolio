@@ -1,6 +1,6 @@
 import { type PageId } from '../types/Page';
 import { type TextLine } from '../types/Text';
-import { getSelectedItems, type Item } from '../utils/selection';
+import { getId, getSelectedItems, type Item } from '../utils/selection';
 import { getLinesText } from '../utils/textPlaces';
 import { waitForContent } from './contentActions';
 import { type PDFApp, type Selection } from './PDFApp';
@@ -14,16 +14,17 @@ export function clearSelection({ getState, setState, viewer }: PDFApp): void {
   }
 }
 
-/** Selects the next or the previous thing of the page, or the first one. */
+/** Selects the next or the previous thing of the page, or the first one. The fields are apart, as they are filled in. */
 export function cycleSelection(app: PDFApp, step: number): void {
-  const { contents, currentIndex, pages, selection } = app.getState();
+  const { contents, currentIndex, pages, selection, tool } = app.getState();
   const pageId = selection?.pageId ?? pages[currentIndex].id;
   const content = contents[pageId];
 
   if (!content) {
     return;
   }
-  const items: Selection[] = [
+  const isOnFields = tool === 'field' || selection?.type === 'fields';
+  const contentItems: Selection[] = [
     ...content.objects.map(({ id }) => ({
       ids: [id],
       pageId,
@@ -35,6 +36,13 @@ export function cycleSelection(app: PDFApp, step: number): void {
       type: 'annotations' as const,
     })),
   ];
+  const items: Selection[] = isOnFields
+    ? content.fields.map(({ widgetId }) => ({
+        ids: [widgetId],
+        pageId,
+        type: 'fields',
+      }))
+    : contentItems;
   const index = items.findIndex(({ ids }) => ids[0] === selection?.ids[0]);
 
   if (items.length > 0) {
@@ -118,9 +126,7 @@ export function toggleSelection(
 }
 
 export function toSelection(pageId: PageId, item: Item): Selection {
-  return item.type === 'annotations'
-    ? { ids: [item.annotation.id], pageId, type: 'annotations' }
-    : { ids: [item.object.id], pageId, type: 'objects' };
+  return { ids: [getId(item)], pageId, type: item.type } as Selection;
 }
 
 /** Once the page of the selected text has changed. */

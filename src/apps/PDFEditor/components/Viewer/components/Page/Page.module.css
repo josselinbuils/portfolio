@@ -27,6 +27,7 @@
   &:is(
     [data-tool='arrow'],
     [data-tool='ellipse'],
+    [data-tool='field'],
     [data-tool='ink'],
     [data-tool='line'],
     [data-tool='note'],
@@ -34,6 +35,10 @@
     [data-tool='redact']
   ) {
     cursor: crosshair;
+  }
+
+  &[data-tool='field'][data-hovered='fields'] {
+    cursor: move;
   }
 
   /* A finger draws, and two of them scroll and zoom */
@@ -139,7 +144,7 @@
   background: #ffffff;
   touch-action: none;
 
-  /* Large enough for a finger */
+  /* Large enough for a finger, out of the frame, that a finger moves */
   @media (pointer: coarse) {
     width: calc(12px / var(--scale));
     height: calc(12px / var(--scale));
@@ -147,7 +152,10 @@
     &::after {
       position: absolute;
       content: '';
-      inset: calc(-14px / var(--scale));
+      inset: calc((var(--y) - 1) * 28px / var(--scale))
+        calc(var(--x) * -28px / var(--scale))
+        calc(var(--y) * -28px / var(--scale))
+        calc((var(--x) - 1) * 28px / var(--scale));
     }
   }
 }

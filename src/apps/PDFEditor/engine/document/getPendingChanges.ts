@@ -18,6 +18,8 @@ export type PendingChanges = {
   fieldChangeCount: number;
   /** The words that each redaction removes, as phrases. */
   redactions: Set<string[][]>;
+  /** The place of each field that was one object with it, once other places were added. */
+  splitFields: Map<number, number>;
 };
 
 type Appearance = {
@@ -40,6 +42,7 @@ export function getPendingChanges(document: PDFDocument): PendingChanges {
     deletedAnnotations: new Set(),
     fieldChangeCount: 0,
     redactions: new Set(),
+    splitFields: new Map(),
   };
 
   pendingChanges.set(document, changes);

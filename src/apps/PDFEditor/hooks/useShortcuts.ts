@@ -5,6 +5,11 @@ import { useKeyMap } from '@/platform/hooks/useKeyMap';
 import { isTyping } from '@/platform/utils/isTyping';
 
 import { openPickedFile, print, save, saveAs } from '../store/fileActions';
+import {
+  addFieldOnScreen,
+  duplicateFields,
+  fillField,
+} from '../store/formActions';
 import { deleteSelected, nudgeSelected } from '../store/objectActions';
 import { type PDFApp, type Tool } from '../store/PDFApp';
 import { moveInSearch } from '../store/searchActions';
@@ -12,6 +17,7 @@ import {
   clearSelection,
   cycleSelection,
   editSelectedText,
+  getSelection,
 } from '../store/selectionActions';
 import { escape, moveInHistory, selectTool } from '../store/toolActions';
 import { zoom } from '../store/viewActions';
@@ -20,6 +26,7 @@ import { selectPageText } from '../utils/nativeSelection';
 export const TOOL_KEYS: Record<Tool, string> = {
   arrow: 'A',
   ellipse: 'E',
+  field: 'F',
   highlight: 'H',
   ink: 'P',
   line: 'L',
@@ -72,18 +79,37 @@ export function useShortcuts(app: PDFApp, active: boolean): void {
     return ({ target }: KeyboardEvent) => {
       const { selection, typing } = app.getState();
 
+      if (!selection || typing || isOnControl(target)) {
+        return false;
+      }
+      action();
+    };
+  }
+
+  /** While the tool of the fields has none to arrange. */
+  function onFieldTool(action: () => void) {
+    return ({ target }: KeyboardEvent) => {
+      const { selection, status, tool } = app.getState();
+
       if (
-        !selection ||
-        typing ||
-        (target !== app.typingField.current &&
-          (target as Element).closest(
-            'a, button, input, select, textarea, [role=listbox], [role=tree]',
-          ))
+        tool !== 'field' ||
+        selection ||
+        status !== 'open' ||
+        isOnControl(target)
       ) {
         return false;
       }
       action();
     };
+  }
+
+  function isOnControl(target: EventTarget | null): boolean {
+    return (
+      target !== app.typingField.current &&
+      (target as Element).closest(
+        'a, button, input, select, textarea, [role=listbox], [role=tree]',
+      ) !== null
+    );
   }
 
   useKeyMap(
@@ -127,6 +153,9 @@ export function useShortcuts(app: PDFApp, active: boolean): void {
         clearSelection(app);
         selectPageText(app, pages[currentIndex].id);
       },
+      'CtrlCmd+D': (event) =>
+        app.getState().selection?.type === 'fields' &&
+        onSelection(() => void duplicateFields(app))(event),
       'CtrlCmd+F': () => {
         if (app.getState().status !== 'open') {
           return false;
@@ -146,16 +175,31 @@ export function useShortcuts(app: PDFApp, active: boolean): void {
       'CtrlCmd+Shift+S': () => void saveAs(app),
       'CtrlCmd+Y,CtrlCmd+Shift+Z': onHistory('redo'),
       'CtrlCmd+Z': onHistory('undo'),
-      Enter: onSelection(() => void editSelectedText(app)),
+      Enter: (event) =>
+        onSelection(startEditing)(event) !== false ||
+        onFieldTool(() => addFieldOnScreen(app))(event),
       // Otherwise it is for the input method
       Escape: ({ isComposing }) => !isComposing && void escape(app),
       PageDown: onPage(() => app.viewer.current?.scrollPage(1)),
       PageUp: onPage(() => app.viewer.current?.scrollPage(-1)),
       'Shift+Tab': onSelection(() => cycleSelection(app, -1)),
-      Tab: onSelection(() => cycleSelection(app, 1)),
+      Tab: (event) =>
+        onSelection(() => cycleSelection(app, 1))(event) !== false ||
+        onFieldTool(() => cycleSelection(app, 1))(event),
     },
     active,
   );
+
+  /** Types in the selected text, or fills in the selected field. */
+  function startEditing(): void {
+    const item = getSelection(app).at(0);
+
+    if (item?.type === 'fields') {
+      fillField(app, item.field);
+    } else {
+      void editSelectedText(app);
+    }
+  }
 
   /** A field has its own history while something is typed in it. */
   function onHistory(direction: 'redo' | 'undo') {

@@ -30,6 +30,7 @@ import { moveInHistory, selectTool } from '../../store/toolActions';
 import { getRedactions } from '../../utils/getRedactions';
 import { ToolButton } from '../ToolButton';
 import { AboutDialog } from './components/AboutDialog';
+import { FieldButton } from './components/FieldButton';
 import { PageField } from './components/PageField';
 import { ZoomField } from './components/ZoomField';
 import { getMenuItems } from './helpers/getMenuItems';
@@ -177,6 +178,7 @@ export const Toolbar: FunctionComponent = () => {
             label="Sign"
             onClick={() => app.setState({ isSigning: true })}
           />
+          <FieldButton isOpen={isOpen} />
           <ToolButton
             disabled={!isOpen}
             icon={REDACT_ICON}

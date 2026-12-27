@@ -148,6 +148,8 @@ export const SelectionLayer: FunctionComponent<SelectionLayerProps> = ({
             }}
             onPointerMove={handleMove}
             style={{
+              '--x': handle.x,
+              '--y': handle.y,
               cursor: getCursor(handle, frame.angle),
               left: handle.x * frame.width,
               top: handle.y * frame.height,

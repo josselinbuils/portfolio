@@ -1,6 +1,11 @@
 import { type RefObject } from 'preact';
 import { useCallback, useRef, useState } from 'preact/hooks';
 
+import {
+  addField,
+  fillField,
+  getNewFieldBox,
+} from '../../../../../store/formActions';
 import { addNote } from '../../../../../store/objectActions';
 import { usePDFApp } from '../../../../../store/PDFApp';
 import {
@@ -14,7 +19,12 @@ import { setGesture } from '../../../../../store/toolActions';
 import { createText, moveCaret } from '../../../../../store/typingActions';
 import { type Box, type Point } from '../../../../../types/Geometry';
 import { type PageInfo } from '../../../../../types/Page';
-import { findItem, type Item } from '../../../../../utils/selection';
+import {
+  findField,
+  findItem,
+  getId,
+  type Item,
+} from '../../../../../utils/selection';
 import {
   getLinesText,
   getNearestOffset,
@@ -81,10 +91,12 @@ export function usePagePointer(
   function getItem(event: MouseEvent, isTextFirst = false): Item | undefined {
     const content = app.getState().contents[page.id];
 
-    return (
-      content &&
-      findItem(content, toPoint(event), getMargin(event), isTextFirst)
-    );
+    if (!content) {
+      return undefined;
+    }
+    return app.getState().tool === 'field'
+      ? findField(content, toPoint(event), getMargin(event))
+      : findItem(content, toPoint(event), getMargin(event), isTextFirst);
   }
 
   function setDraft(
@@ -154,8 +166,9 @@ export function usePagePointer(
 
     if (!press) {
       if (!isTouch(event) && event.buttons === 0) {
-        const item =
-          app.getState().tool === 'select' ? getItem(event) : undefined;
+        const item = ['field', 'select'].includes(app.getState().tool)
+          ? getItem(event)
+          : undefined;
 
         if (getKey(item) !== getKey(hovered)) {
           setHovered(item);
@@ -209,7 +222,7 @@ export function usePagePointer(
   }
 
   function handleClick(event: MouseEvent): void {
-    const { tool, typing } = app.getState();
+    const { selection, tool, typing } = app.getState();
     const point = toPoint(event);
     const last = lastClickRef.current;
     const isDouble =
@@ -228,7 +241,13 @@ export function usePagePointer(
       }
     } else if (tool === 'note') {
       void addNote(app, page.id, point);
-    } else if (tool === 'text' || tool === 'select') {
+    } else if (
+      tool === 'select' &&
+      selection?.type === 'fields' &&
+      (event.target as Element).closest('[data-selection]')
+    ) {
+      fillFieldAt(point);
+    } else if (['field', 'select', 'text'].includes(tool)) {
       clickContent(event, point, isDouble);
     }
   }
@@ -244,6 +263,8 @@ export function usePagePointer(
 
     if (tool === 'text' && !isText) {
       void createText(app, page.id, point);
+    } else if (tool === 'field' && !item && !selection) {
+      void addField(app, page, getNewFieldBox(app, page, point));
     } else if (!item) {
       clearSelection(app);
     } else if (event.shiftKey) {
@@ -263,6 +284,16 @@ export function usePagePointer(
         app.setState({ tool: 'select' });
         void editSelectedText(app, { point });
       }
+    }
+  }
+
+  /** What was just added or moved is in front of the field. */
+  function fillFieldAt(point: Point): void {
+    const content = app.getState().contents[page.id];
+    const item = content && findField(content, point, 0);
+
+    if (item) {
+      fillField(app, item.field);
     }
   }
 
@@ -302,9 +333,7 @@ export function usePagePointer(
 }
 
 function getKey(item: Item | undefined): string {
-  return item
-    ? `${item.type} ${item.type === 'objects' ? item.object.id : item.annotation.id}`
-    : '';
+  return item ? `${item.type} ${getId(item)}` : '';
 }
 
 /** They are over the page, and have the pointer for themselves. */

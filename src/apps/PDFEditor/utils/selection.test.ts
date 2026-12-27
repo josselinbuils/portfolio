@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { type PageContent } from '../store/PDFApp';
 import { type Annotation } from '../types/Annotation';
 import { type PageObject } from '../types/PageObject';
-import { findItem } from './selection';
+import { findItem, getId } from './selection';
 
 describe('findItem', () => {
   const createObject = (
@@ -38,9 +38,7 @@ describe('findItem', () => {
   });
   const findId = (content: PageContent, x: number, isTextFirst = false) => {
     const item = findItem(content, { x, y: 25 }, 2, isTextFirst);
-    return (
-      item && (item.type === 'objects' ? item.object.id : item.annotation.id)
-    );
+    return item && getId(item);
   };
 
   it('takes the text rather than the drawing in front of it', () => {

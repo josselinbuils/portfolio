@@ -111,6 +111,9 @@ export async function deleteSelected(app: PDFApp): Promise<void> {
     if (selection.type === 'objects') {
       checkPermission(app, 'canEdit');
       await app.engine.deleteObjects(selection.pageId, selection.ids);
+    } else if (selection.type === 'fields') {
+      checkPermission(app, 'canEdit');
+      await app.engine.deleteFields(selection.pageId, selection.ids);
     } else {
       checkPermission(app, 'canAnnotate');
       await app.engine.deleteAnnotations(selection.pageId, selection.ids);

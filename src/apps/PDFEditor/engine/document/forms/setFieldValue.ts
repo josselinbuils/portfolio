@@ -2,22 +2,18 @@ import { type StepId } from '../../../types/Document';
 import { type FieldId } from '../../../types/FormField';
 import { type Engine } from '../../core/Engine';
 import { writeAnnotationText } from '../annotations/annotationProperties';
-import {
-  hasOriginalAppearance,
-  restoreAppearance,
-} from '../annotations/appearances';
 import { getPendingChanges } from '../getPendingChanges';
-import { drawField } from './drawField';
-import { addFallbackFont } from './fallbackFont';
+import { applyFieldChange, isToggle } from './applyFieldChange';
 import { FLAG_READ_ONLY } from './fieldFlags';
 import { getContent } from './getContent';
-import { mapWidgets } from './mapWidgets';
+import { getFieldPages, mapWidgets } from './mapWidgets';
 import {
   type Field,
   type FieldContent,
   readFieldText,
   readForm,
 } from './readForm';
+import { withForm } from './withForm';
 
 const WRITING_ERROR = 'This field could not be filled in.';
 
@@ -27,7 +23,6 @@ export async function setFieldValue(
   value: string | string[],
   stepId?: StepId,
 ): Promise<void> {
-  const { document, pdfium } = engine;
   const field = readForm(engine).find((item) => item.id === id);
 
   if (!field) {
@@ -36,98 +31,49 @@ export async function setFieldValue(
   if (field.flags & FLAG_READ_ONLY) {
     throw new Error('This field can only be read.');
   }
-  const changes = getPendingChanges(document);
   const content = getContent(field, [value].flat());
-  const isOriginal = !mapWidgets(engine, field, (annotation) =>
-    hasOriginalAppearance(engine, annotation),
-  ).includes(false);
 
   // PDFium removes the text with its styles when it writes another one
   const richText = readFieldText(engine, field, 'RV');
 
-  const undo = () => {
-    writeContent(engine, field, field);
-    changes.fieldChangeCount--;
+  await applyFieldChange(
+    engine,
+    field,
+    {
+      error: WRITING_ERROR,
+      pages: getFieldPages([field]),
+      redo: () => writeContent(engine, field, content),
+      undo: () => {
+        writeContent(engine, field, field);
 
-    if (richText) {
-      mapWidgets(engine, field, (annotation) =>
-        writeAnnotationText(pdfium, annotation, 'RV', richText),
-      );
-    }
-
-    if (isOriginal && !isToggle(field)) {
-      mapWidgets(engine, field, (annotation) =>
-        restoreAppearance(engine, annotation),
-      );
-    } else if (!isToggle(field)) {
-      drawField(engine, field);
-    }
-  };
-  let missingLetter = '';
-  const redo = () => {
-    changes.fieldChangeCount++;
-    writeContent(engine, field, content);
-
-    if (isToggle(field)) {
-      return;
-    }
-    const result = drawField(engine, field);
-    ({ missingLetter } = result);
-
-    if (!result.isDrawn) {
-      undo();
-      throw new Error(
-        missingLetter
-          ? `The app has no font to write “${missingLetter}” in this field.`
-          : WRITING_ERROR,
-      );
-    }
-  };
-  const apply = () =>
-    document.journal.apply(
-      {
-        pages: [
-          ...new Set(
-            field.widgets.flatMap(({ pageId }) =>
-              pageId === undefined ? [] : [pageId],
-            ),
-          ),
-        ],
-        redo,
-        undo,
+        if (richText) {
+          mapWidgets(engine, field, (annotation) =>
+            writeAnnotationText(engine.pdfium, annotation, 'RV', richText),
+          );
+        }
       },
-      stepId,
-    );
-
-  try {
-    apply();
-  } catch (error) {
-    if (!missingLetter) {
-      throw error;
-    }
-    await addFallbackFont(pdfium);
-    apply();
-  }
+    },
+    stepId,
+  );
 }
 
-/** Its states are all drawn in the file. */
-function isToggle({ type }: Field): boolean {
-  return type === 'checkbox' || type === 'radio';
-}
-
-function writeContent(
+/** The places that were added to the field since then show what it holds. */
+export function writeContent(
   engine: Engine,
-  field: Field,
-  { checked, selectedIndexes, valueKind, values }: FieldContent,
+  field: Pick<Field, 'id' | 'type' | 'widgets'>,
+  content: FieldContent,
 ): void {
   const {
     document: { handle },
     pdfium,
   } = engine;
   const { id, type } = field;
+  const { selectedIndexes, valueKind, values } = content;
 
-  const isWritten = pdfium.withMemory(
-    (allocator) =>
+  const isWritten = pdfium.withMemory((allocator) => {
+    const states = isToggle(field) ? getStates(engine, field, content) : [];
+
+    return (
       pdfium.EPDFForm_SetFieldValue(
         handle,
         id,
@@ -142,19 +88,60 @@ function writeContent(
           allocator.ints(selectedIndexes),
           selectedIndexes.length,
         )) &&
-      (!isToggle(field) ||
+      (states.length === 0 ||
         pdfium.EPDFForm_SetFieldWidgetsChecked(
           handle,
           id,
-          allocator.ints(checked.map(Number)),
-          checked.length,
+          allocator.ints(states),
+          states.length,
           0,
           0,
           allocator.empty(4),
-        )),
-  );
+        ))
+    );
+  });
 
   if (!isWritten) {
     throw new Error(WRITING_ERROR);
   }
+}
+
+/** For each place of the field in PDFium, even deleted. */
+function getStates(
+  { document, pdfium }: Engine,
+  { id, widgets }: Pick<Field, 'id' | 'widgets'>,
+  { checked, values: [value] }: FieldContent,
+): number[] {
+  const { splitFields } = getPendingChanges(document);
+  const states = new Map(
+    widgets.map(({ number }, index) => [
+      splitFields.get(number) ?? number,
+      checked[index],
+    ]),
+  );
+
+  return (
+    withForm(pdfium, document.handle, (form) => {
+      const field = pdfium.EPDFForm_GetFieldIndexByObjNum(form, id);
+
+      return Array.from(
+        { length: pdfium.EPDFForm_CountFieldWidgets(form, field) },
+        (_, index) =>
+          Number(
+            states.get(
+              pdfium.EPDFForm_GetFieldWidgetObjNum(form, field, index),
+            ) ??
+              pdfium.readText('utf-8', (buffer, size) =>
+                pdfium.EPDFForm_GetFieldWidgetOnState(
+                  form,
+                  field,
+                  index,
+                  buffer,
+                  size,
+                ),
+              ) === value,
+          ),
+      );
+    }) ?? []
+  );
 }

@@ -23,11 +23,9 @@ export function setAnnotationsDeleted(
         annotation,
         areDeleted ? flags | FLAG_HIDDEN : flags & ~FLAG_HIDDEN,
       );
+      deletedAnnotations[areDeleted ? 'add' : 'delete'](
+        pdfium.EPDFAnnot_GetObjectNumber(annotation),
+      );
     });
-    if (areDeleted) {
-      deletedAnnotations.add(id);
-    } else {
-      deletedAnnotations.delete(id);
-    }
   }
 }

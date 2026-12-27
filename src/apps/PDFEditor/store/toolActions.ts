@@ -16,6 +16,7 @@ import { cancelTyping, finishTyping, moveInTyping } from './typingActions';
 const PERMISSIONS: Record<Exclude<Tool, 'select'>, keyof Permissions> = {
   arrow: 'canAnnotate',
   ellipse: 'canAnnotate',
+  field: 'canEdit',
   highlight: 'canAnnotate',
   ink: 'canAnnotate',
   line: 'canAnnotate',

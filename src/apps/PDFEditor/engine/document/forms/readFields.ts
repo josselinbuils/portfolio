@@ -6,6 +6,8 @@ import { type Pdfium } from '../../core/loadPdfium';
 import { FLAG_HIDDEN, FLAG_NO_VIEW } from '../annotations/flags';
 import { mapAnnotations } from '../annotations/mapAnnotations';
 import { readAnnotationBox } from '../annotations/readAnnotationBox';
+import { isToggle } from './applyFieldChange';
+import { readFontSize } from './defaultAppearance';
 import {
   FLAG_COMBO_BOX,
   FLAG_EDITABLE,
@@ -15,8 +17,10 @@ import {
   FLAG_READ_ONLY,
   FLAG_REQUIRED,
 } from './fieldFlags';
+import { OFF, readLines } from './getContent';
 import { type Field, readForm } from './readForm';
 import { sortFields } from './sortFields';
+import { hasBorder } from './widgetStyle';
 
 type WithoutCommonKeys<Type> = Type extends unknown
   ? Omit<Type, Exclude<keyof FormField, 'type'>>
@@ -41,11 +45,15 @@ export function readFields(engine: Engine, pageId: PageId): FormField[] {
               field: {
                 ...readState(pdfium, annotation, widget),
                 box: readAnnotationBox(engine, pageId, annotation),
+                defaultValue: readDefaultValue(widget.field),
+                hasBorder: hasBorder(pdfium, annotation),
                 id: widget.field.id,
                 isReadOnly: (widget.field.flags & FLAG_READ_ONLY) !== 0,
                 isRequired: (widget.field.flags & FLAG_REQUIRED) !== 0,
                 label: widget.field.label,
+                name: widget.field.name,
                 pageId,
+                widgetId: pdfium.EPDFAnnot_GetObjectNumber(annotation),
               },
               structurePosition: readStructurePosition(pdfium, annotation),
             },
@@ -58,20 +66,10 @@ export function readFields(engine: Engine, pageId: PageId): FormField[] {
   );
 }
 
-function readFontSize(pdfium: Pdfium, annotation: AnnotationHandle): number {
-  return pdfium.withMemory((allocator) => {
-    const values = allocator.empty(20);
+function readDefaultValue({ defaultContent, type }: Field): string {
+  const [value = ''] = defaultContent.values;
 
-    pdfium.EPDFAnnot_GetDefaultAppearance(
-      annotation,
-      values,
-      values + 4,
-      values + 8,
-      values + 12,
-      values + 16,
-    );
-    return pdfium.readFloats(values + 4, 1)[0];
-  });
+  return isToggle({ type }) && value === OFF ? '' : readLines(value);
 }
 
 function readState(
@@ -112,7 +110,7 @@ function readState(
         isPassword: hasFlag(FLAG_PASSWORD),
         maxLength: maxLength || undefined,
         type,
-        value: (values[0] ?? '').replace(/\r\n?/g, '\n'),
+        value: readLines(values[0] ?? ''),
       };
     default:
       return { type };
