@@ -16,7 +16,7 @@ taskbar, and a set of apps written from scratch.
 | ----------- | ------------------------------------------------------------------------------------------------ |
 | Terminal    | A command line that introduces me, opens the other apps and drives build-manager (builds, logs)  |
 | CAD         | A parametric 3D CAD editor: constrained sketches, extrusions, fillets, timeline, STEP, STL, 3MF  |
-| Sheet       | A spreadsheet editor with formulas, for Excel files, csv and links to Google Sheets or OneDrive  |
+| Sheet       | A spreadsheet editor for Excel files and csv: formulas, charts, pivot tables, filters, printing  |
 | PDF         | A PDF editor: text, pictures, notes, forms, signatures, redaction, pages to move and merge       |
 | Code        | A collaborative editor with TypeScript type info, and games where your code plays the computer   |
 | DICOMViewer | A medical image viewer: slices, a tilted cut linked to 3 planes, 3D views from skin to bones     |

@@ -19,8 +19,8 @@ Each app opens on its own URL, `https://josselinbuils.dev/app/<name>`. They need
 - [CAD](https://josselinbuils.dev/app/CAD): a parametric 3D CAD editor with sketches held by dimensions
   and constraints, an editable timeline of features, and STEP and STL import and export
 - [Sheet](https://josselinbuils.dev/app/Sheet): a spreadsheet editor for Excel files, csv and links to
-  Google Sheets or OneDrive, with formulas, formats, conditional formats, sorting and several sheets, which keeps in the
-  files what it cannot show
+  Google Sheets or OneDrive, with formulas, formats, conditional formats, charts, pivot tables, filters, dropdown lists,
+  notes, printing and several sheets, which keeps in the files what it cannot show
 - [PDF](https://josselinbuils.dev/app/PDF): a PDF editor that runs in the browser, without sending the
   files anywhere: it changes the text and the pictures of the pages, highlights, draws, signs, creates and fills in
   forms, recognizes the text of the scans, redacts for good, and moves, turns, merges and extracts pages
