@@ -17,6 +17,11 @@
 }
 
 .scroller {
+  /* The cells are drawn as the system does */
+  font-weight: normal;
+  -moz-osx-font-smoothing: auto;
+  -webkit-font-smoothing: auto;
+
   position: relative;
   overflow: auto;
   flex: 1 1 0;
@@ -60,7 +65,6 @@
   box-sizing: border-box;
   color: var(--sheet-text);
   border: 0.3rem solid var(--sheet-accent);
-  border-radius: 0.8rem;
   background: var(--sheet-bg);
 
   /* Still receives the keys, as the ones of an input method */
@@ -89,7 +93,6 @@
   cursor: crosshair;
   touch-action: none;
   border: 0.2rem solid var(--sheet-bg);
-  border-radius: 50%;
   background: var(--sheet-accent);
 
   @media (pointer: coarse) {

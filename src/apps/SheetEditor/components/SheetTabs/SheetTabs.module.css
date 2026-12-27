@@ -24,6 +24,12 @@
   }
 }
 
+.addButton,
+.menuButton {
+  display: grid;
+  place-items: center;
+}
+
 .addButton {
   flex: none;
   width: 2.8rem;
@@ -83,7 +89,7 @@
 }
 
 .active {
-  font-weight: 600;
+  font-weight: 650;
   color: var(--sheet-bg);
   background: var(--sheet-accent);
 

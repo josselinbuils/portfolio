@@ -14,7 +14,6 @@ import { type Drag } from './drawGrid';
 import { getRect, type GridView, type Pane, type Rect } from './view';
 
 const MARGIN = 12;
-const RADIUS = 7;
 
 export function drawSelection(
   context: CanvasRenderingContext2D,
@@ -128,15 +127,12 @@ export function drawSelection(
     context.strokeStyle = color;
     context.lineWidth = lineWidth;
     context.setLineDash(dash);
-    context.beginPath();
-    context.roundRect(
+    context.strokeRect(
       left,
       top,
       x + width - 1 + inset - left,
       y + height - 1 + inset - top,
-      Math.min(RADIUS, height / 2, width / 2),
     );
-    context.stroke();
     context.setLineDash([]);
   }
 }

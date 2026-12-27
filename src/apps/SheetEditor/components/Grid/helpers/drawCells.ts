@@ -18,7 +18,7 @@ import {
   getFontSize,
   getLineHeight,
 } from '../../../store/utils/text';
-import { type Border, type CellStyle } from '../../../types/CellStyle';
+import { type Border } from '../../../types/CellStyle';
 import { type Position, type Range } from '../../../types/Workbook';
 import { COLORS } from './colors';
 import { drawIcon } from './drawIcon';
@@ -36,7 +36,6 @@ import {
 const OVERFLOW_COLUMNS = 30;
 
 const MARK_SIZE = 6;
-const RADIUS = 8;
 /** Where the texts that slide come from. */
 const SLIDE = 9;
 
@@ -52,7 +51,6 @@ export function drawCells(
   const merges = sheet.merges.filter((merge) => intersects(merge, pane.range));
   const coveredCells = getCoveredCells(merges, pane.range);
   const bands = getBands(view, state);
-  const isFilled = createFillFinder(view);
 
   context.fillStyle = COLORS.band;
 
@@ -106,40 +104,32 @@ export function drawCells(
       const top = position.row === 0 ? rect.y : rect.y - 1;
 
       context.fillStyle = style.fill;
-      context.beginPath();
-      context.roundRect(
+      context.fillRect(
         left,
         top,
         rect.x + rect.width - left,
         rect.y + rect.height - top,
-        getCorners(position, rect, style),
       );
-      context.fill();
     }
     if (light > 0) {
       context.globalAlpha = light;
-      fillPill(COLORS.recalculated, 1, rect.width - 3);
+      fillBar(COLORS.recalculated, 1, rect.width - 3);
       context.globalAlpha = 1;
     }
     if (bar) {
       context.globalAlpha = 0.45;
-      fillPill(bar.color, 3, (rect.width - 7) * bar.length);
+      fillBar(bar.color, 3, (rect.width - 7) * bar.length);
       context.globalAlpha = 1;
     }
 
-    function fillPill(color: string, margin: number, width: number) {
-      const height = Math.max(rect.height - 1 - 2 * margin, 1);
-
+    function fillBar(color: string, margin: number, width: number) {
       context.fillStyle = color;
-      context.beginPath();
-      context.roundRect(
+      context.fillRect(
         rect.x + margin,
         rect.y + margin,
         width,
-        height,
-        Math.min(RADIUS, height / 2, width / 2),
+        Math.max(rect.height - 1 - 2 * margin, 1),
       );
-      context.fill();
     }
     if (icon) {
       const size = Math.min(getFontSize(style) + 1, rect.height - 3);
@@ -163,30 +153,6 @@ export function drawCells(
     return bands.some((band) => isInRange(band, position))
       ? COLORS.band
       : COLORS.sheet;
-  }
-
-  /** Rounds the corners of the areas that are filled, but not the ones of a border. */
-  function getCorners(
-    { column, row }: Position,
-    { height, width }: Rect,
-    { borderBottom, borderLeft, borderRight, borderTop }: CellStyle,
-  ): number[] {
-    const radius = Math.min(RADIUS, height / 2, width / 2);
-    const { bottom, left, right, top } = findMerge(merges, {
-      column,
-      row,
-    }) ?? { bottom: row, left: column, right: column, top: row };
-    const isBottomFree = !isFilled(column, bottom + 1);
-    const isLeftFree = !isFilled(left - 1, row);
-    const isRightFree = !isFilled(right + 1, row);
-    const isTopFree = !isFilled(column, top - 1);
-
-    return [
-      isTopFree && isLeftFree && !(borderTop && borderLeft),
-      isTopFree && isRightFree && !(borderTop && borderRight),
-      isBottomFree && isRightFree && !(borderBottom && borderRight),
-      isBottomFree && isLeftFree && !(borderBottom && borderLeft),
-    ].map((isRound) => (isRound ? radius : 0));
   }
 
   function addText(
@@ -235,29 +201,6 @@ export function drawCells(
       }
     }
   }
-}
-
-/** Remembers which cells have a color, as their neighbours also ask for it. */
-function createFillFinder({
-  sheet,
-  workbook,
-}: GridView): (column: number, row: number) => boolean {
-  const results = new Map<number, boolean>();
-
-  return (column, row) => {
-    if (column < 0 || row < 0) {
-      return false;
-    }
-    const position = { column, row };
-    const key = getCellKey(position);
-    let result = results.get(key);
-
-    if (result === undefined) {
-      result = getLook(workbook, sheet, position).style.fill !== undefined;
-      results.set(key, result);
-    }
-    return result;
-  };
 }
 
 function drawBorder(

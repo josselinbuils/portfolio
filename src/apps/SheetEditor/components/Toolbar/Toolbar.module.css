@@ -118,10 +118,6 @@
   }
 }
 
-.sum {
-  font-size: 1.7rem;
-}
-
 .select {
   --select-accent: var(--sheet-accent);
   --select-bg: rgb(255 255 255 / 80%);

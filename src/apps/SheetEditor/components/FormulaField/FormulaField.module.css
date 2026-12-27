@@ -58,7 +58,7 @@
   --menu-width: min(42rem, calc(100vw - 1.6rem));
 
   strong {
-    font-weight: 600;
+    font-weight: 650;
     margin-right: var(--spacing-8);
   }
 }

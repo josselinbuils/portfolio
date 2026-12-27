@@ -7,6 +7,9 @@ export const MENU_STYLE = {
   '--menu-shadow': 'var(--sheet-shadow)',
   fontFamily: 'var(--sheet-font)',
   fontSize: '1.4rem',
+  fontWeight: 450,
+  MozOsxFontSmoothing: 'grayscale',
+  WebkitFontSmoothing: 'antialiased',
 };
 
 export function createSheetMenu(

@@ -21,6 +21,10 @@ export const faMerge = createIcon(
   'merge',
   'M32 96h448v320H32zM76 140v232h360V140zM116 256l76-64v42h48v44h-48v42zM396 256l-76-64v42h-48v44h48v42z',
 );
+export const faSum = createIcon(
+  'sum',
+  'M80 48h352v72H200l136 136-136 136h232v72H80v-60l152-148L80 108z',
+);
 export const faWrap = createIcon(
   'wrap',
   'M48 72h416v48H48zM48 392h144v48H48zM48 232h312a80 80 0 0 1 0 208h-24v56l-104-80 104-80v56h24a32 32 0 0 0 0-112H48z',

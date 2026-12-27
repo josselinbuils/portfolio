@@ -10,6 +10,11 @@
   --title-bar-content-left: 10rem;
   --title-bar-height: 4.2rem;
 
+  /* As thick on every system: macOS makes the letters bolder by default */
+  font-weight: 450;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-font-smoothing: antialiased;
+
   border-color: var(--sheet-border-strong);
   background: var(--sheet-bg);
 
@@ -24,7 +29,7 @@
     h2 {
       font-family: inherit;
       font-size: 1.7rem;
-      font-weight: 600;
+      font-weight: 650;
       overflow: hidden;
       box-sizing: border-box;
       padding: 0 31rem;

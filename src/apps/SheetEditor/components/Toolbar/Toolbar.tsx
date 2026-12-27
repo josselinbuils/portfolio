@@ -40,6 +40,7 @@ import {
   faAlignTop,
   faFreeze,
   faMerge,
+  faSum,
   faWrap,
 } from './helpers/icons';
 import { getNumberFormats } from './helpers/numberFormats';
@@ -226,13 +227,7 @@ export const Toolbar: FunctionComponent<ToolbarProps> = ({ onDone }) => {
         </ToolButton>
       </div>
       <div className={cn(classes.group, classes.peach)}>
-        <ToolButton
-          className={classes.sum}
-          label="Sum"
-          onClick={afterTyping(insertSum)}
-        >
-          Σ
-        </ToolButton>
+        <ToolButton icon={faSum} label="Sum" onClick={afterTyping(insertSum)} />
         <ToolButton
           icon={faArrowDownAZ}
           label="Sort A to Z"
