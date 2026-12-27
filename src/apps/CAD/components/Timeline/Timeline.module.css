@@ -22,6 +22,7 @@
   align-items: center;
   flex-shrink: 0;
   gap: var(--spacing-4);
+  max-width: calc(100% - var(--spacing-12));
 
   button {
     width: 3rem;
@@ -90,6 +91,13 @@
 
 .note {
   color: var(--cad-text-muted);
+
+  /* Leaves the room to the button after it */
+  @media (max-width: 599px) {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
 }
 
 .sketch {

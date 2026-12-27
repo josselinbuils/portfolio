@@ -20,6 +20,13 @@
   scrollbar-width: thin;
 }
 
+/* Leaves the view to what is being drawn or changed */
+.editing {
+  @media (max-width: 599px), (max-height: 500px) {
+    display: none;
+  }
+}
+
 .hidden :is(.name, .paint) {
   opacity: 0.45;
 }

@@ -107,6 +107,7 @@ export const Ribbon: FunctionComponent = () => {
   const [isAboutOpen, setIsAboutOpen] = useState(false);
 
   const activeType = isPickingPlane ? 'sketch' : draft?.present.type;
+  const isSketching = draft?.present.type === 'sketch';
   const { future, past } = draft ?? history;
   const selectedShapes =
     draft?.present.type === 'sketch'
@@ -138,102 +139,108 @@ export const Ribbon: FunctionComponent = () => {
 
   return (
     <div aria-label="CAD tools" className={classes.ribbon} role="toolbar">
-      {draft?.present.type === 'sketch' ? (
-        <>
-          <Group label="Draw">
-            {SKETCH_TOOLS.map(({ key, label, tool }) => (
-              <button
-                aria-pressed={sketchTool === tool}
-                className={classes.tool}
-                key={tool}
-                onClick={() => selectSketchTool(tool)}
-                title={`${label} (${key})`}
-                type="button"
-              >
-                <Icon name={tool} />
-                {label}
-              </button>
-            ))}
-            <button
-              aria-pressed={
-                selectedShapes.length > 0 && !selectedShapes.some(isUsed)
-              }
-              className={classes.tool}
-              onClick={toggleConstruction}
-              title="Construction (X)"
-              type="button"
-            >
-              <Icon name="construction" />
-              Construction
-            </button>
-          </Group>
-          <Group className={classes.constraints} label="Constrain">
-            {CONSTRAINTS.map((type) => {
-              const { label, needs } = CONSTRAINT_RULES[type];
-
-              return (
+      <div className={classes.tools}>
+        {isSketching ? (
+          <>
+            <Group label="Draw">
+              {SKETCH_TOOLS.map(({ key, label, tool }) => (
                 <button
-                  aria-label={label}
-                  aria-pressed={sketchTool === type}
-                  className={classes.constraint}
-                  key={type}
-                  onClick={() => addConstraint(type)}
-                  title={`${label}: select ${needs}`}
+                  aria-pressed={sketchTool === tool}
+                  className={classes.tool}
+                  key={tool}
+                  onClick={() => selectSketchTool(tool)}
+                  title={`${label} (${key})`}
                   type="button"
                 >
-                  <Icon name={type} />
+                  <Icon name={tool} />
+                  {label}
                 </button>
-              );
-            })}
-          </Group>
-          <Group label="Sketch">
-            <button
-              className={cn(classes.tool, classes.finish)}
-              onClick={confirmDraft}
-              title="Finish the sketch (Enter)"
-              type="button"
-            >
-              <FontAwesomeIcon icon={faCheck} />
-              Finish
-            </button>
-            <button
-              className={classes.tool}
-              onClick={cancelDraft}
-              title="Cancel (Esc)"
-              type="button"
-            >
-              <FontAwesomeIcon icon={faXmark} />
-              Cancel
-            </button>
-          </Group>
-        </>
-      ) : (
-        <>
-          <Group label="Create">{renderFeatureTools(CREATION_TOOLS)}</Group>
-          <Group label="Modify">{renderFeatureTools(MODIFICATION_TOOLS)}</Group>
-          <Group label="Inspect">
-            <button
-              aria-pressed={measurement !== undefined}
-              className={classes.tool}
-              onClick={toggleMeasuring}
-              title="Measure (I)"
-              type="button"
-            >
-              <Icon name="measure" />
-              Measure
-            </button>
-            <button
-              aria-pressed={section !== undefined}
-              className={classes.tool}
-              onClick={toggleSection}
-              title="Section: see inside the bodies (K)"
-              type="button"
-            >
-              <Icon name="section" />
-              Section
-            </button>
-          </Group>
-        </>
+              ))}
+              <button
+                aria-pressed={
+                  selectedShapes.length > 0 && !selectedShapes.some(isUsed)
+                }
+                className={classes.tool}
+                onClick={toggleConstruction}
+                title="Construction (X)"
+                type="button"
+              >
+                <Icon name="construction" />
+                Construction
+              </button>
+            </Group>
+            <Group className={classes.constraints} label="Constrain">
+              {CONSTRAINTS.map((type) => {
+                const { label, needs } = CONSTRAINT_RULES[type];
+
+                return (
+                  <button
+                    aria-label={label}
+                    aria-pressed={sketchTool === type}
+                    className={classes.constraint}
+                    key={type}
+                    onClick={() => addConstraint(type)}
+                    title={`${label}: select ${needs}`}
+                    type="button"
+                  >
+                    <Icon name={type} />
+                  </button>
+                );
+              })}
+            </Group>
+          </>
+        ) : (
+          <>
+            <Group label="Create">{renderFeatureTools(CREATION_TOOLS)}</Group>
+            <Group label="Modify">
+              {renderFeatureTools(MODIFICATION_TOOLS)}
+            </Group>
+            <Group label="Inspect">
+              <button
+                aria-pressed={measurement !== undefined}
+                className={classes.tool}
+                onClick={toggleMeasuring}
+                title="Measure (I)"
+                type="button"
+              >
+                <Icon name="measure" />
+                Measure
+              </button>
+              <button
+                aria-pressed={section !== undefined}
+                className={classes.tool}
+                onClick={toggleSection}
+                title="Section: see inside the bodies (K)"
+                type="button"
+              >
+                <Icon name="section" />
+                Section
+              </button>
+            </Group>
+          </>
+        )}
+      </div>
+      {isSketching && (
+        <Group label="Sketch">
+          <button
+            className={cn(classes.tool, classes.finish)}
+            onClick={confirmDraft}
+            title="Finish the sketch (Enter)"
+            type="button"
+          >
+            <FontAwesomeIcon icon={faCheck} />
+            Finish
+          </button>
+          <button
+            className={classes.tool}
+            onClick={cancelDraft}
+            title="Cancel (Esc)"
+            type="button"
+          >
+            <FontAwesomeIcon icon={faXmark} />
+            Cancel
+          </button>
+        </Group>
       )}
       <Group className={cn(classes.compact, classes.end)} label="History">
         <button
@@ -259,7 +266,7 @@ export const Ribbon: FunctionComponent = () => {
       </Group>
       <Group
         className={cn(classes.compact, {
-          [classes.optional]: draft?.present.type === 'sketch',
+          [classes.optional]: isSketching,
         })}
         label="File"
       >

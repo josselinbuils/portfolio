@@ -46,6 +46,13 @@
   }
 }
 
+/* Safari zooms on the fields that have a smaller text */
+@media (pointer: coarse) {
+  .cad.cad :is(input, select) {
+    font-size: 1.6rem;
+  }
+}
+
 .cadTitleBar {
   color: var(--cad-text);
 }
@@ -104,4 +111,8 @@
   display: flex;
   flex: 1 1 auto;
   min-height: 0;
+
+  @media (max-width: 599px) {
+    flex-direction: column;
+  }
 }

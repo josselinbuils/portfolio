@@ -1,3 +1,13 @@
+@keyframes hide {
+  95% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
 .compact .tool {
   /* Only the icons, so that all the tools fit on one line in the smallest window */
   @container (max-width: 130rem) {
@@ -10,6 +20,12 @@
   font-size: 1.8rem;
   width: 2.8rem;
   height: 2.3rem;
+
+  @media (max-width: 599px) {
+    font-size: 2.2rem;
+    width: 4.4rem;
+    height: 4.8rem;
+  }
 }
 
 .constraints.constraints {
@@ -17,10 +33,16 @@
   gap: 0.2rem;
 
   grid-template-columns: repeat(5, auto);
+
+  @media (max-width: 599px) {
+    grid-template-columns: repeat(10, auto);
+  }
 }
 
 .end {
-  margin-left: auto;
+  @media (min-width: 600px) {
+    margin-left: auto;
+  }
 }
 
 .fileInput {
@@ -41,7 +63,8 @@
   gap: 0.2rem;
   padding: 0 var(--spacing-8);
 
-  & + & {
+  & + &,
+  .tools + & {
     /* Unlike a border, out of sight at the start of a line */
     box-shadow: -0.1rem 0 var(--cad-border);
   }
@@ -65,17 +88,28 @@
   position: relative;
   container-type: inline-size;
   display: flex;
-  overflow-x: auto;
   flex-shrink: 0;
+  flex-wrap: wrap;
   row-gap: var(--spacing-4);
   padding: var(--spacing-8) 0;
   border-bottom: 0.1rem solid black;
   background: var(--cad-bg);
 
-  scrollbar-width: none;
+  /* What is under the tools on a phone, for a finger */
+  @media (max-width: 599px) {
+    justify-content: space-between;
 
-  @media (min-width: 600px) {
-    flex-wrap: wrap;
+    > .group {
+      gap: 0;
+      padding: 0 var(--spacing-4);
+    }
+
+    > .group .tool {
+      flex-direction: row;
+      gap: var(--spacing-8);
+      min-width: 4.2rem;
+      height: 4.4rem;
+    }
   }
 }
 
@@ -100,5 +134,37 @@
   svg[class] {
     font-size: 1.6rem;
     margin: 0.3rem 0;
+  }
+}
+
+.tools {
+  display: contents;
+
+  /* The only part that scrolls */
+  @media (max-width: 599px) {
+    display: flex;
+    overflow-x: auto;
+    flex: 0 0 100%;
+
+    scrollbar-width: none;
+
+    /* Shows that there are more of them, until the last one */
+    &::after {
+      font-size: 2.4rem;
+      line-height: 4.4rem;
+      position: sticky;
+      right: 0;
+      flex: 0 0 2.4rem;
+      content: '›';
+      text-align: center;
+      pointer-events: none;
+      color: var(--cad-text-muted);
+      background: var(--cad-bg);
+
+      @supports (animation-timeline: scroll(inline)) {
+        animation: hide linear both;
+        animation-timeline: scroll(inline);
+      }
+    }
   }
 }

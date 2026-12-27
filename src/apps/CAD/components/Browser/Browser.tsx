@@ -1,3 +1,4 @@
+import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 
 import { editFeature, selectItem } from '../../store/actions';
@@ -14,8 +15,15 @@ import { BrowserItem } from './components/BrowserItem';
 
 /** Lists the bodies and the sketches of the document. */
 export const Browser: FunctionComponent = () => {
-  const { draft, history, paintedBodyId, selection, toggledIds } =
-    useCADStore();
+  const {
+    draft,
+    history,
+    isPickingPlane,
+    isSectionOpen,
+    paintedBodyId,
+    selection,
+    toggledIds,
+  } = useCADStore();
   const bodies = useCADStore(getShownBodies) ?? [];
   const features = applyDraft(history.present, draft?.present);
   const sketches = features.filter(({ type }) => type === 'sketch');
@@ -43,7 +51,12 @@ export const Browser: FunctionComponent = () => {
   }));
 
   return (
-    <nav aria-label="Browser" className={classes.browser}>
+    <nav
+      aria-label="Browser"
+      className={cn(classes.browser, {
+        [classes.editing]: draft || isPickingPlane || isSectionOpen,
+      })}
+    >
       {[
         { items: bodyItems, title: 'Bodies' },
         { items: sketchItems, title: 'Sketches' },

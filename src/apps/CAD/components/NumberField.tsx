@@ -33,7 +33,8 @@ export const NumberField: FunctionComponent<NumberFieldProps> = ({
     text !== undefined && (!isValid(text) || Number(text) === value);
 
   useEffect(() => {
-    if (isFocused) {
+    // The keyboard of a phone would hide what is being changed
+    if (isFocused && !matchMedia('(pointer: coarse)').matches) {
       inputRef.current?.select();
     }
   }, [isFocused]);

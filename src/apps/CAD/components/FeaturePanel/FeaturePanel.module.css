@@ -20,6 +20,20 @@
       background: hsl(from var(--cad-accent) h s calc(l + 8));
     }
   }
+
+  /* On the screen whatever the length of the panel, for a finger */
+  @media (max-width: 599px), (max-height: 500px) {
+    position: sticky;
+    bottom: calc(-1 * var(--spacing-12));
+    margin-bottom: calc(-1 * var(--spacing-12));
+    padding: var(--spacing-8) 0 var(--spacing-12);
+    background: inherit;
+
+    button {
+      min-width: 9rem;
+      height: 4.4rem;
+    }
+  }
 }
 
 .choice {
@@ -78,6 +92,21 @@
   box-shadow: 0 0.6rem 2.4rem rgb(0 0 0 / 40%);
 
   scrollbar-width: thin;
+
+  /* Next to the view instead of over it, as both are small on a phone */
+  @media (max-width: 599px), (max-height: 500px) {
+    position: static;
+    flex-shrink: 0;
+    max-height: none;
+    border-radius: 0;
+    background: var(--cad-bg);
+    box-shadow: none;
+  }
+
+  @media (max-width: 599px) {
+    width: auto;
+    max-height: 45%;
+  }
 }
 
 .pick {
