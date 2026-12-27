@@ -16,7 +16,7 @@ const DESCRIPTION =
   '3D CAD editor, a spreadsheet editor, a PDF editor, a collaborative code editor, a 3D medical image viewer, a ' +
   'music player, a paint app, a Minitel and a game.';
 // The sites that show the pictures keep them by address: new ones need a new version
-const IMAGES_VERSION = 5;
+const IMAGES_VERSION = 6;
 const PERSON_ID = `${PROD_BASE_URL}/#person`;
 
 const STRUCTURED_DATA = {
