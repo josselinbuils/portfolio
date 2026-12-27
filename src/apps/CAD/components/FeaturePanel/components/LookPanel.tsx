@@ -1,11 +1,15 @@
+import { faEyeDropper } from '@fortawesome/free-solid-svg-icons/faEyeDropper';
 import { type FunctionComponent } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 
-import { MATERIALS } from '../../../constants';
+import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
+
+import { COLORS, MATERIALS } from '../../../constants';
 import {
   cancelDraft,
   setBodyLook,
   togglePainting,
+  togglePickingColor,
 } from '../../../store/actions';
 import { useCADStore } from '../../../store/useCADStore';
 import { type MaterialId } from '../../../types/Feature';
@@ -26,6 +30,7 @@ export type LookPanelProps = { bodyId: string };
 export const LookPanel: FunctionComponent<LookPanelProps> = ({ bodyId }) => {
   const features = useCADStore(({ history }) => history.present);
   const bodies = useCADStore(({ model }) => model?.bodies) ?? [];
+  const isPickingColor = useCADStore((state) => state.isPickingColor);
   const formRef = useRef<HTMLFormElement>(null);
   const index = bodies.findIndex(({ id }) => id === bodyId);
 
@@ -79,7 +84,36 @@ export const LookPanel: FunctionComponent<LookPanelProps> = ({ bodyId }) => {
           setBodyLook(bodyId, { ...chosenLook, color: value }, isMoving)
         }
         value={color}
-      />
+      >
+        {bodies.length > 1 && (
+          <button
+            aria-label="Take the color of another body"
+            aria-pressed={isPickingColor}
+            className={classes.dropper}
+            onClick={togglePickingColor}
+            title="Take the color of another body"
+            type="button"
+          >
+            <FontAwesomeIcon icon={faEyeDropper} />
+          </button>
+        )}
+      </ColorField>
+      <div aria-label="Colors" className={classes.swatches} role="group">
+        {COLORS.map((item) => (
+          <button
+            aria-label={item.label}
+            aria-pressed={item.color === color}
+            className={classes.swatch}
+            key={item.color}
+            onClick={() =>
+              setBodyLook(bodyId, { ...chosenLook, color: item.color })
+            }
+            style={{ background: item.color }}
+            title={item.label}
+            type="button"
+          />
+        ))}
+      </div>
       <div className={classes.actions}>
         <button
           disabled={!chosenLook.color && !chosenLook.material}

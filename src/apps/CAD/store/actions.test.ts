@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { MATERIALS } from '../constants';
 import { type Feature, type SketchShape } from '../types/Feature';
 import { type Body, type Model } from '../types/Model';
 import { serialiseDocument } from '../utils/savedDocument';
@@ -10,6 +11,7 @@ import {
   cleanUp,
   confirmDraft,
   editFeature,
+  escape,
   importDocument,
   openDocument,
   redoLast,
@@ -22,6 +24,7 @@ import {
   startSketch,
   toggleConstruction,
   togglePainting,
+  togglePickingColor,
   trimEdge,
   undoLast,
   updateDraft,
@@ -294,6 +297,40 @@ describe('actions', () => {
 
       togglePainting('file');
       expect(useCADStore.getState().paintedBodyId).toBeUndefined();
+    });
+
+    it('takes the color of the body that is clicked, without its material', () => {
+      const getState = () => useCADStore.getState();
+      openDocument([
+        { ...file, bodyLooks: { file: { material: 'matte' } } },
+        { ...file, bodyLooks: { other: { material: 'brass' } }, id: 'other' },
+      ]);
+      useCADStore.setState({
+        model: { bodies: [{ id: 'file' }, { id: 'other' }] } as Model,
+      });
+      togglePainting('file');
+      togglePickingColor();
+      selectItem(undefined, false);
+      expect(getState().isPickingColor).toBe(true);
+
+      selectItem({ bodyId: 'other', kind: 'body' }, false);
+      expect(getFile().bodyLooks).toEqual({
+        file: { color: MATERIALS.brass.color, material: 'matte' },
+      });
+      expect(getState()).toMatchObject({
+        isPickingColor: false,
+        paintedBodyId: 'file',
+      });
+
+      // One step at a time
+      togglePickingColor();
+      escape();
+      expect(getState()).toMatchObject({
+        isPickingColor: false,
+        paintedBodyId: 'file',
+      });
+      escape();
+      expect(getState().paintedBodyId).toBeUndefined();
     });
 
     it('takes the names and the looks of an imported file once', async () => {

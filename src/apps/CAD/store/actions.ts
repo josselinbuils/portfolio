@@ -30,6 +30,7 @@ import {
   applyDraft,
   getBodyLook,
   getBodyName,
+  getChosenLook,
   haveSameShapes,
   isVisible,
   toggleProfile,
@@ -94,6 +95,7 @@ const MAX_FILE_NAME_LENGTH = 100;
 const IDLE = {
   ...NOTHING_SELECTED,
   draft: undefined,
+  isPickingColor: false,
   isPickingPlane: false,
   isSectionOpen: false,
   measurement: undefined,
@@ -403,6 +405,7 @@ export function escape(): void {
     draft,
     editedSize,
     isCleaningUp,
+    isPickingColor,
     isPickingPlane,
     isSectionOpen,
     measurement,
@@ -426,6 +429,8 @@ export function escape(): void {
     }
   } else if (measurement && measurement.items.length > 0) {
     void measureItems([]);
+  } else if (isPickingColor) {
+    togglePickingColor();
   } else if (
     draft ||
     isPickingPlane ||
@@ -672,6 +677,7 @@ export function selectItem(
   const {
     draft,
     history,
+    isPickingColor,
     isSectionOpen,
     measurement,
     model,
@@ -682,7 +688,11 @@ export function selectItem(
 
   if (paintedBodyId !== undefined) {
     if (item && 'bodyId' in item) {
-      setState({ paintedBodyId: item.bodyId });
+      if (isPickingColor) {
+        copyColor(item.bodyId, paintedBodyId);
+      } else {
+        setState({ paintedBodyId: item.bodyId });
+      }
     }
     return;
   }
@@ -861,6 +871,7 @@ export function setBodyLook(
   look: BodyLook,
   isMoving = false,
 ): void {
+  setState({ isPickingColor: false });
   changeCreator(
     bodyId,
     (feature) => ({
@@ -1037,6 +1048,10 @@ export function togglePainting(bodyId: string): void {
   });
 }
 
+export function togglePickingColor(): void {
+  setState(({ isPickingColor }) => ({ isPickingColor: !isPickingColor }));
+}
+
 /** The bodies stay cut once the panel is closed. */
 export function toggleSection(): void {
   const { isSectionOpen, model, section, selection } = getState();
@@ -1184,6 +1199,21 @@ function changeCreator(
     history: isMoving
       ? { ...history, present: features }
       : commit(history, features),
+  });
+}
+
+/** Leaves the material as it is. */
+function copyColor(fromId: string, toId: string): void {
+  const { history, model } = getState();
+  const index = model?.bodies.findIndex(({ id }) => id === fromId) ?? -1;
+
+  if (fromId === toId || index < 0) {
+    setState({ isPickingColor: false });
+    return;
+  }
+  setBodyLook(toId, {
+    ...getChosenLook(history.present, toId),
+    color: getBodyLook(history.present, fromId, index).color,
   });
 }
 

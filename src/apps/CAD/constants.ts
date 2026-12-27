@@ -9,6 +9,26 @@ export const BODY_COLORS = [
   '#b0c184',
 ];
 
+/** Proposed for the bodies, the default ones first. */
+export const COLORS: { color: string; label: string }[] = [
+  { color: BODY_COLORS[0], label: 'Blue gray' },
+  { color: BODY_COLORS[1], label: 'Sand' },
+  { color: BODY_COLORS[2], label: 'Sea green' },
+  { color: BODY_COLORS[3], label: 'Mauve' },
+  { color: BODY_COLORS[4], label: 'Sage' },
+  { color: '#f2f3f5', label: 'White' },
+  { color: '#8b929b', label: 'Gray' },
+  { color: '#2f343b', label: 'Black' },
+  { color: '#d64541', label: 'Red' },
+  { color: '#ee8434', label: 'Orange' },
+  { color: '#f2c53d', label: 'Yellow' },
+  { color: '#4fa65b', label: 'Green' },
+  { color: '#2a9d9a', label: 'Teal' },
+  { color: '#3b7dd8', label: 'Blue' },
+  { color: '#7d5bc4', label: 'Purple' },
+  { color: '#e27fb0', label: 'Pink' },
+];
+
 export const DISTANCE_LABELS: Record<MeasuredDistance['kind'], string> = {
   axes: 'Between axes',
   axis: 'From the axis',

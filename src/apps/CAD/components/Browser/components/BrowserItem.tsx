@@ -13,6 +13,7 @@ import {
   togglePainting,
   toggleVisibility,
 } from '../../../store/actions';
+import { useCADStore } from '../../../store/useCADStore';
 import { ExportButton } from '../../ExportButton/ExportButton';
 import classes from '../Browser.module.css';
 
@@ -37,6 +38,7 @@ export const BrowserItem: FunctionComponent<BrowserItemProps> = ({
   onClick,
   title,
 }) => {
+  const isPickingColor = useCADStore((state) => state.isPickingColor);
   const [isRenaming, setIsRenaming] = useState(false);
   const swatch = (
     <span className={classes.swatch} style={{ background: color }} />
@@ -86,8 +88,12 @@ export const BrowserItem: FunctionComponent<BrowserItemProps> = ({
             <button
               aria-label={`Color and material of ${name}`}
               className={classes.paint}
-              onClick={() => togglePainting(id)}
-              title="Change the color and the material"
+              onClick={isPickingColor ? onClick : () => togglePainting(id)}
+              title={
+                isPickingColor
+                  ? 'Take its color'
+                  : 'Change the color and the material'
+              }
               type="button"
             >
               {swatch}

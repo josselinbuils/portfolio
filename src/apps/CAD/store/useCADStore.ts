@@ -44,6 +44,8 @@ type CADState = {
   isBusy: boolean;
   /** While the kernel looks for a shorter timeline. */
   isCleaningUp: boolean;
+  /** The next body that is clicked gives its color to the painted one. */
+  isPickingColor: boolean;
   isPickingPlane: boolean;
   isSectionOpen: boolean;
   isSelectingBodies: boolean;
@@ -81,6 +83,7 @@ export const useCADStore = create<CADState>(() => ({
   history: createHistory(savedDocument.features),
   isBusy: false,
   isCleaningUp: false,
+  isPickingColor: false,
   isPickingPlane: false,
   isSectionOpen: false,
   isSelectingBodies: false,

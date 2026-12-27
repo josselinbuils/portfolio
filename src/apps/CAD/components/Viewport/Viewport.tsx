@@ -96,6 +96,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     draft,
     history,
     isBusy,
+    isPickingColor,
     isPickingPlane,
     isSectionOpen,
     isSelectingBodies,
@@ -476,6 +477,9 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
         ? 'Click a body, then another one to measure between them'
         : 'Click a face, an edge or a corner, then another one to measure between them';
     }
+    if (isPickingColor) {
+      return 'Click the body to take the color of';
+    }
     if (paintedBodyId !== undefined) {
       return 'Click a body to change its color and its material';
     }
@@ -587,7 +591,8 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     <div className={classes.viewport}>
       <div
         className={cn(classes.canvas, {
-          [classes.drawing]: sketchPlane && isDrawingTool(sketchTool),
+          [classes.drawing]:
+            isPickingColor || (sketchPlane && isDrawingTool(sketchTool)),
         })}
         onContextMenu={(event) => event.preventDefault()}
         onPointerDown={(event) => {

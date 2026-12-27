@@ -29,6 +29,11 @@
   border: 0.1rem solid var(--cad-border);
 }
 
+.dropper {
+  width: 2.6rem;
+  height: 2.6rem;
+}
+
 .error {
   margin: 0;
   padding: var(--spacing-8);
@@ -84,6 +89,30 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   border: 0.1rem solid var(--cad-border-strong);
+}
+
+.swatch {
+  height: 2.2rem;
+  border-radius: var(--radius-4);
+  box-shadow: inset 0 0 0 0.1rem rgb(255 255 255 / 25%);
+
+  &:hover {
+    outline: 0.1rem solid var(--cad-text);
+    outline-offset: 0.1rem;
+  }
+
+  &[aria-pressed='true'] {
+    outline: 0.2rem solid var(--cad-accent);
+    outline-offset: 0.1rem;
+  }
+}
+
+.swatches {
+  display: grid;
+  gap: 0.6rem;
+  margin: var(--spacing-4) 0;
+
+  grid-template-columns: repeat(8, 1fr);
 }
 
 .title {
