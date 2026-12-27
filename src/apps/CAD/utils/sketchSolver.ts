@@ -33,6 +33,9 @@ export type Equation = {
   shapes: number[];
 };
 
+/** Values of the row of a matrix that are not zero, with their columns. */
+type SparseRow = [column: number, value: number][];
+
 /** Sum of the squared errors below which there is nothing left to improve. */
 const COST_MIN = 1e-18;
 const DAMPING_MAX = 1e8;
@@ -56,12 +59,18 @@ export function analyseSketch(
   shapes: SketchShape[],
   constraints: SketchConstraint[],
 ): { freedom: number; isDefined: (entity: SketchEntity) => boolean } {
-  const { jacobian, starts } = linearise(
+  const { count, jacobian, starts } = linearise(
     shapes,
     constraints.map((constraint) => createEquation(constraint, shapes)),
   );
-  const count = shapes.flatMap(toParameters).length;
-  const { pivots, rows } = reduce(jacobian, count);
+  const { pivots, rows } = reduce(
+    jacobian.map((sparseRow) => {
+      const row = Array<number>(count).fill(0);
+      sparseRow.forEach(([column, value]) => (row[column] = value));
+      return row;
+    }),
+    count,
+  );
   const isFree = (column: number) => !pivots.includes(column);
   // A parameter is held when it does not depend on any free one
   const heldParameters = new Set(
@@ -539,44 +548,58 @@ function isValid(shape: SketchShape): boolean {
 function linearise(
   shapes: SketchShape[],
   equations: Equation[],
-): { errors: number[]; jacobian: number[][]; starts: number[] } {
-  const parameters = shapes.map(toParameters);
-  const starts = parameters.map(
-    (_, index) => parameters.slice(0, index).flat().length,
-  );
-  const count = parameters.flat().length;
-  const blocks = equations.map((equation) => {
-    const errors = equation.getErrors(shapes);
-    const rows = errors.map(() => Array<number>(count).fill(0));
+): {
+  /** Number of parameters. */
+  count: number;
+  errors: number[];
+  jacobian: SparseRow[];
+  /** Index of the first parameter of each shape. */
+  starts: number[];
+} {
+  let count = 0;
+  const starts: number[] = [];
+  // Each shape with one of its parameters a little smaller, then a little larger
+  const moves = shapes.map((shape) => {
+    const parameters = toParameters(shape);
+    starts.push(count);
+    count += parameters.length;
+
+    return parameters.map((value, index) =>
+      [-DERIVATIVE_STEP, DERIVATIVE_STEP].map((step) =>
+        fromParameters(shape, parameters.with(index, value + step)),
+      ),
+    );
+  });
+  const movedShapes = [...shapes];
+  const errors: number[] = [];
+  const jacobian: SparseRow[] = [];
+
+  for (const equation of equations) {
+    const rows = equation.getErrors(shapes).map((error): SparseRow => {
+      errors.push(error);
+      return [];
+    });
+    jacobian.push(...rows);
 
     for (const shape of new Set(equation.shapes)) {
-      parameters[shape].forEach((value, index) => {
-        const [before, after] = [-DERIVATIVE_STEP, DERIVATIVE_STEP].map(
-          (step) =>
-            equation.getErrors(
-              shapes.with(
-                shape,
-                fromParameters(
-                  shapes[shape],
-                  parameters[shape].with(index, value + step),
-                ),
-              ),
-            ),
-        );
+      moves[shape].forEach((move, index) => {
+        const [before, after] = move.map((movedShape) => {
+          movedShapes[shape] = movedShape;
+          return equation.getErrors(movedShapes);
+        });
         rows.forEach((row, position) => {
-          row[starts[shape] + index] =
+          const value =
             (after[position] - before[position]) / (2 * DERIVATIVE_STEP);
+
+          if (value !== 0) {
+            row.push([starts[shape] + index, value]);
+          }
         });
       });
+      movedShapes[shape] = shapes[shape];
     }
-    return { errors, rows };
-  });
-
-  return {
-    errors: blocks.flatMap(({ errors }) => errors),
-    jacobian: blocks.flatMap(({ rows }) => rows),
-    starts,
-  };
+  }
+  return { count, errors, jacobian, starts };
 }
 
 /** Levenberg-Marquardt: the damping also picks the smallest move among the possible ones. */
@@ -596,30 +619,30 @@ function minimise(shapes: SketchShape[], equations: Equation[]): SketchShape[] {
     iteration < ITERATIONS_MAX && cost > COST_MIN;
     iteration++
   ) {
-    const { errors, jacobian } = linearise(current, equations);
+    const { count, errors, jacobian, starts } = linearise(current, equations);
     const parameters = current.map(toParameters);
-    const count = parameters.flat().length;
-    const system = Array.from({ length: count }, (_, row) => [
-      ...Array.from({ length: count }, (__, column) =>
-        jacobian.reduce((sum, line) => sum + line[row] * line[column], 0),
-      ),
-      -jacobian.reduce(
-        (sum, line, index) => sum + line[row] * errors[index],
-        0,
-      ),
-    ]);
+    const matrix = Array.from({ length: count }, () => new Float64Array(count));
+    const vector = new Float64Array(count);
+
+    jacobian.forEach((line, index) => {
+      for (const [row, value] of line) {
+        vector[row] -= value * errors[index];
+
+        for (const [column, other] of line) {
+          matrix[row][column] += value * other;
+        }
+      }
+    });
     const previousCost = cost;
 
     while (cost === previousCost && damping < DAMPING_MAX) {
-      const { rows } = reduce(
-        system.map((row, index) => row.with(index, row[index] + damping)),
-        count,
-      );
-      let position = 0;
+      const moves = solveDamped(matrix, vector, damping);
       const candidate = current.map((shape, index) =>
         fromParameters(
           shape,
-          parameters[index].map((value) => value + rows[position++][count]),
+          parameters[index].map(
+            (value, position) => value + moves[starts[index] + position],
+          ),
         ),
       );
       const candidateCost = getCost(candidate);
@@ -681,6 +704,51 @@ function reduce(
     pivots.push(column);
   }
   return { pivots, rows };
+}
+
+/**
+ * Solves the system of a symmetric matrix whose diagonal is increased, which
+ * makes it positive definite: it is split into L D Lt. Most of the shapes are
+ * not linked to each other, so most of the values are zeros, that are skipped.
+ */
+function solveDamped(
+  matrix: Float64Array[],
+  vector: Float64Array,
+  damping: number,
+): Float64Array {
+  const rows = matrix.map((row) => row.slice());
+  const solution = vector.slice();
+  /** Rows below each pivot that depend on it. */
+  const links: number[][] = [];
+
+  rows.forEach((row, pivot) => {
+    row[pivot] += damping;
+    const linked: number[] = [];
+
+    for (let index = pivot + 1; index < rows.length; index++) {
+      if (rows[index][pivot] !== 0) {
+        linked.push(index);
+      }
+    }
+    links.push(linked);
+
+    linked.forEach((index, position) => {
+      const factor = rows[index][pivot] / row[pivot];
+
+      // Only the lower half is used
+      for (let other = 0; other <= position; other++) {
+        rows[index][linked[other]] -= factor * rows[linked[other]][pivot];
+      }
+      solution[index] -= factor * solution[pivot];
+    });
+  });
+  for (let pivot = rows.length - 1; pivot >= 0; pivot--) {
+    for (const index of links[pivot]) {
+      solution[pivot] -= rows[index][pivot] * solution[index];
+    }
+    solution[pivot] /= rows[pivot][pivot];
+  }
+  return solution;
 }
 
 function subtract(a: number[], b: number[]): number[] {

@@ -312,12 +312,12 @@ export function useSketchEditor(
     const wishes = [
       createDragEquation(drag.shapes, drag.entity, drag.position, position),
     ];
+    const anchors = createAnchorEquations(drag.shapes, drag.entity);
     const newShapes =
-      solveSketch(
-        drag.shapes,
-        [...constraints, ...createAnchorEquations(drag.shapes, drag.entity)],
-        wishes,
-      ) ?? solveSketch(drag.shapes, constraints, wishes);
+      solveSketch(drag.shapes, [...constraints, ...anchors], wishes) ??
+      (anchors.length > 0
+        ? solveSketch(drag.shapes, constraints, wishes)
+        : undefined);
 
     if (newShapes) {
       setLastDrag({ ...drag, hasMoved: true, position, shapes: newShapes });
