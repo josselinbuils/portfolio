@@ -38,6 +38,10 @@
     --select-hover: var(--dv-border);
     --select-list-bg: var(--dv-surface);
     --select-list-color: var(--dv-color);
+    --select-list-hover: var(--dv-border);
+    --select-list-shadow:
+      0 0 0 0.1rem var(--dv-border), 0 1.6rem 4rem rgb(0 0 0 / 70%);
+    --select-radius: var(--dv-radius-sm);
 
     width: 15rem;
     margin-right: 0.8rem;

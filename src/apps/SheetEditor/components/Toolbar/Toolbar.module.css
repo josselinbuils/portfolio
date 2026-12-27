@@ -127,6 +127,8 @@
   --select-bg: rgb(255 255 255 / 80%);
   --select-hover: #ffffff;
   --select-list-color: var(--sheet-text);
+  --select-list-hover: var(--sheet-surface);
+  --select-list-shadow: var(--sheet-shadow);
   --select-radius: 1.3rem;
 
   font-size: 1.4rem;
@@ -168,7 +170,12 @@
     flip-inline,
     flip-block,
     flip-block flip-inline,
-    bottom span-all;
+    --whole-width;
+}
+
+@position-try --whole-width {
+  margin: 0.4rem 0.8rem;
+  position-area: bottom span-all;
 }
 
 .textButton {
@@ -293,6 +300,8 @@
   --select-accent: var(--sheet-accent);
   --select-bg: var(--sheet-surface);
   --select-list-color: var(--sheet-text);
+  --select-list-hover: var(--sheet-surface);
+  --select-list-shadow: var(--sheet-shadow);
 
   flex: 1;
 }

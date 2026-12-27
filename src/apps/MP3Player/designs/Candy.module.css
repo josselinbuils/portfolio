@@ -142,6 +142,8 @@
     --select-height: 3rem;
     --select-list-bg: #ffffff;
     --select-list-color: var(--ink);
+    --select-list-hover: var(--mist);
+    --select-list-shadow: var(--jelly-shadow);
     --select-radius: 1.5rem;
 
     width: 14.4rem;

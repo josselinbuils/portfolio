@@ -28,6 +28,7 @@
       --select-bg,
       color-mix(in srgb, currentcolor 8%, transparent)
     );
+    box-shadow: var(--select-shadow, none);
     appearance: none;
 
     &:hover {
@@ -38,7 +39,7 @@
     }
 
     &:focus-visible {
-      box-shadow: 0 0 0 0.2rem var(--select-accent, currentcolor);
+      outline: 0.2rem solid var(--select-accent, currentcolor);
     }
   }
 
@@ -93,11 +94,13 @@
         opacity: 0;
         color: var(--select-list-color, #1b1f22);
         border: none;
-        border-radius: 1.2rem;
+        border-radius: calc(var(--select-radius, 0.8rem) * 1.5);
         background: var(--select-list-bg, #ffffff);
-        box-shadow:
+        box-shadow: var(
+          --select-list-shadow,
           0 0 0 0.1rem color-mix(in srgb, currentcolor 15%, transparent),
-          0 0.8rem 2.4rem rgb(0 0 0 / 22%);
+          0 0.8rem 2.4rem rgb(0 0 0 / 22%)
+        );
         appearance: base-select;
         scrollbar-width: thin;
         translate: 0 -0.4rem;
@@ -121,14 +124,17 @@
       padding: 0 1rem;
       cursor: pointer;
       white-space: nowrap;
-      border-radius: 0.8rem;
+      border-radius: var(--select-radius, 0.8rem);
       outline: none;
       background: none;
       gap: 1.2rem;
 
       &:hover,
       &:focus-visible {
-        background: color-mix(in srgb, currentcolor 9%, transparent);
+        background: var(
+          --select-list-hover,
+          color-mix(in srgb, currentcolor 9%, transparent)
+        );
       }
 
       &:checked {

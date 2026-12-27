@@ -236,6 +236,8 @@
 
 .selectInput {
   --select-accent: var(--primary-color);
+  --select-bg: #f7f7f7;
+  --select-shadow: inset 0 0 0 0.1rem rgb(0 0 0 / 12%);
 
   width: 11rem;
   color: #1a1a1a;

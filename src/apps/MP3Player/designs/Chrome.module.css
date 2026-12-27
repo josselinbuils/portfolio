@@ -215,6 +215,8 @@
     --select-height: 2.8rem;
     --select-list-bg: var(--glass-bottom);
     --select-list-color: #ffffff;
+    --select-list-shadow:
+      inset 0 5rem 4rem -3rem var(--glass-top), var(--glass-shadow);
     --select-radius: 1.4rem;
 
     width: 14.8rem;

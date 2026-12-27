@@ -187,10 +187,15 @@
     --select-bg: none;
     --select-height: 2.4rem;
     --select-list-bg: var(--screen);
-    --select-list-color: var(--ink);
+    --select-list-color: var(--lcd);
+    --select-list-shadow: var(--glass-shadow), 0 0.8rem 2rem rgb(0 0 0 / 60%);
     --select-radius: 0.5rem;
 
     width: 12.4rem;
+
+    option {
+      --select-accent: var(--lcd);
+    }
   }
 }
 

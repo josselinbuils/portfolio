@@ -207,8 +207,10 @@
     --select-accent: var(--line);
     --select-bg: none;
     --select-height: 2.4rem;
-    --select-list-bg: var(--lo);
-    --select-list-color: var(--hi);
+    --select-list-bg: var(--lcd-bg);
+    --select-list-color: var(--lcd);
+    --select-list-hover: var(--selection);
+    --select-list-shadow: var(--inset), 0 0.6rem 1.4rem rgb(0 0 0 / 60%);
     --select-radius: 0.2rem;
 
     width: 15rem;
