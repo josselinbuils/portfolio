@@ -1,10 +1,14 @@
 .teraviaTitleBar {
-  color: #508a94;
+  color: var(--teravia-title);
 }
 
 .teraviaWindow {
-  border-color: hsl(from #1a1d1e h s calc(l - 5));
-  background: #1a1d1e;
+  /* Until the game sends the ones of its level */
+  --teravia-background: #1a1d1e;
+  --teravia-title: #508a94;
+
+  border-color: hsl(from var(--teravia-background) h s calc(l - 5));
+  background: var(--teravia-background);
 }
 
 .iframe {

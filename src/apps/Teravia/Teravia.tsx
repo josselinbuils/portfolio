@@ -5,6 +5,7 @@ import { type WindowComponent } from '@/platform/components/Window/WindowCompone
 import { PROD_BASE_URL } from '@/platform/constants';
 
 import { useFrameFocus } from './hooks/useFrameFocus';
+import { useWindowColors } from './hooks/useWindowColors';
 import classes from './Teravia.module.css';
 
 const Teravia: WindowComponent = ({
@@ -14,6 +15,8 @@ const Teravia: WindowComponent = ({
 }) => {
   // The game is paused as long as it does not have the focus
   const iframeRef = useFrameFocus(active);
+
+  useWindowColors(iframeRef);
 
   return (
     <Window
