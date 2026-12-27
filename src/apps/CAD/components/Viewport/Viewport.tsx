@@ -12,6 +12,7 @@ import {
   useState,
 } from 'preact/hooks';
 
+import { useTouchpadPinch } from '@/apps/shared/hooks/useTouchpadPinch';
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
 import { Spinner } from '@/platform/components/Spinner/Spinner';
 import { MouseButton } from '@/platform/constants';
@@ -69,6 +70,8 @@ import { useSketchEditor } from './hooks/useSketchEditor';
 import classes from './Viewport.module.css';
 
 const CLICK_TOLERANCE_PX = 4;
+/** Of the controls of three.js, for a wheel of 100 pixels. */
+const WHEEL_ZOOM = 0.95;
 
 const PART_HINTS: Record<MissingPart, string> = {
   axis: 'Click the axis: a line of a sketch, an edge, or a round face',
@@ -120,6 +123,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   /** Document that was last framed, with its features at that time. */
   const framedRef = useRef<{ ids: string[]; link: DocumentLink }>(undefined);
   const pressRef = useRef({ x: 0, y: 0 });
+  const viewportRef = useRef<HTMLDivElement>(null);
 
   const feature = draft?.present;
   const features = useMemo(
@@ -169,6 +173,16 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   const editor = useSketchEditor(scene, sketchPlane, sketch, active);
   const { cursor, getLook, pendingShapes, shapes } = editor;
   const fingers = useFingers(editor);
+
+  useTouchpadPinch(viewportRef, (factor, { x, y }) =>
+    viewportRef.current?.querySelector('canvas')?.dispatchEvent(
+      new WheelEvent('wheel', {
+        clientX: x,
+        clientY: y,
+        deltaY: (100 * Math.log(factor)) / Math.log(WHEEL_ZOOM),
+      }),
+    ),
+  );
 
   const attachScene = useCallback((container: HTMLDivElement | null) => {
     if (!container) {
@@ -612,6 +626,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     <div
       className={classes.viewport}
       onWheel={handleWheel}
+      ref={viewportRef}
       {...fingers.handlers}
     >
       <div

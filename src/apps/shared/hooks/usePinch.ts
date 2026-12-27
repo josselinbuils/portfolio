@@ -4,6 +4,8 @@ import { useEffect } from 'preact/hooks';
 import { useDynamicRef } from '@/platform/hooks/useDynamicRef';
 import { type Position } from '@/platform/interfaces/Position';
 
+import { useTouchpadPinch } from './useTouchpadPinch';
+
 /** Since the last one, in the window. */
 export type PinchStep = {
   factor: number;
@@ -11,15 +13,16 @@ export type PinchStep = {
   to: Position<number>;
 };
 
-/** Of Safari, for the pinch of a touchpad. */
-type GestureEvent = MouseEvent & { scale: number };
-
 /** Follows two fingers on the screen, and the pinch of a touchpad in Safari. */
 export function usePinch(
   elementRef: RefObject<HTMLElement | null>,
   onPinch: (step: PinchStep) => void,
 ): void {
   const onPinchRef = useDynamicRef(onPinch);
+
+  useTouchpadPinch(elementRef, (factor, center) =>
+    onPinch({ factor, from: center, to: center }),
+  );
 
   useEffect(() => {
     const element = elementRef.current;
@@ -30,7 +33,6 @@ export function usePinch(
     const controller = new AbortController();
     const options = { passive: false, signal: controller.signal };
     let lastTouches: ReturnType<typeof readTouches>;
-    let lastScale = 1;
 
     const updateTouches = (event: TouchEvent) => {
       lastTouches = readTouches(event.touches);
@@ -61,36 +63,6 @@ export function usePinch(
           to: touches.center,
         });
         lastTouches = touches;
-      },
-      options,
-    );
-
-    element.addEventListener(
-      'gesturestart',
-      (event) => {
-        event.preventDefault();
-        lastScale = 1;
-      },
-      options,
-    );
-    element.addEventListener(
-      'gesturechange',
-      (event) => {
-        const { clientX, clientY, scale } = event as GestureEvent;
-
-        event.preventDefault();
-
-        // The touches already do it on a phone
-        if (!lastTouches) {
-          const center = { x: clientX, y: clientY };
-
-          onPinchRef.current({
-            factor: scale / lastScale,
-            from: center,
-            to: center,
-          });
-        }
-        lastScale = scale;
       },
       options,
     );
