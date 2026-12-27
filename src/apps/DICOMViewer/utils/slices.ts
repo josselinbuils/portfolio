@@ -40,7 +40,11 @@ export function getSlices(viewport: Viewport): Slices {
 
   return {
     count,
-    index: count > 1 ? Math.round((position / length) * (count - 1)) : 0,
+    // Always the same one between two slices, whatever the rounding errors
+    index:
+      count > 1
+        ? Math.round(Number(((position / length) * (count - 1)).toFixed(6)))
+        : 0,
     spacing: count > 1 ? length / (count - 1) : Infinity,
   };
 }

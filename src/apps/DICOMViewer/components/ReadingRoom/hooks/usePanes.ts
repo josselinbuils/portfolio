@@ -21,8 +21,8 @@ export function usePanes(viewport: Viewport): Viewport[] {
 
   if (
     !panes.includes(viewport) ||
-    // Once turned
-    (viewport.viewType === 'oblique' && panes.length === 1)
+    // Once turned, or straight again
+    (panes[0].viewType === 'oblique') !== panes.length > 1
   ) {
     setPanes(createPanes(viewport));
   }

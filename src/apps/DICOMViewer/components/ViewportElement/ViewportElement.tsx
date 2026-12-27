@@ -1,21 +1,25 @@
 import cn from 'classnames';
-import { type FunctionComponent } from 'preact';
+import { type FunctionComponent, type TargetedWheelEvent } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 
 import { MouseButton } from '@/platform/constants';
 import { useElementSize } from '@/platform/hooks/useElementSize';
 
-import { ZOOM_MAX, ZOOM_MIN } from '../../constants';
 import { type MouseTool } from '../../interfaces/MouseTool';
 import { type ViewportStats } from '../../interfaces/ViewportStats';
 import { type Viewport } from '../../models/Viewport';
 import { getSlices, moveToSlice } from '../../utils/slices';
 import { startTool, type ToolStarter } from '../../utils/startTool';
 import { ProgressRing } from '../ProgressRing';
+import { zoomImage } from './helpers/zoomImage';
+import { usePinch } from './hooks/usePinch';
 import { type Renderer } from './renderers/Renderer';
 import { onDeviceLost } from './renderers/webgpu/utils/sharedResources';
 import classes from './ViewportElement.module.css';
 
+/** A notch of a wheel is a lot more than a step of a pinch. */
+const PINCH_DELTA_MAX = 30;
+const PINCH_ZOOM_SENSIBILITY = 0.01;
 const PIXELS_PER_WHEEL_LINE = 20;
 const STATS_REFRESH_DELAY = 500;
 const WHEEL_PIXELS_PER_SLICE = 50;
@@ -23,6 +27,8 @@ const WHEEL_ZOOM_SENSIBILITY = 0.002;
 
 export type ViewportElementProps = {
   className?: string;
+  /** All those that the tools change, the viewport by default. */
+  linkedViewports?: Viewport[];
   onError: (message: string) => void;
   onStatsUpdate?: (stats: ViewportStats) => void;
   tools?: (MouseTool | ToolStarter)[]; // Indexed by mouse button
@@ -34,12 +40,14 @@ type RendererClass = new (canvas: HTMLCanvasElement) => Renderer;
 export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
   children,
   className,
+  linkedViewports,
   onError,
   onStatsUpdate,
   tools,
   viewport,
 }) => {
   const canvasElementRef = useRef<HTMLCanvasElement>(null);
+  const elementRef = useRef<HTMLDivElement>(null);
   const wheelDeltaRef = useRef(0);
   const [deviceLossCount, setDeviceLossCount] = useState(0);
   const [pixelRatio, setPixelRatio] = useState(window.devicePixelRatio);
@@ -47,6 +55,8 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
   // The renderer is kept while the window is minimized
   const [isStarted, setIsStarted] = useState(false);
   const [progress, setProgress] = useState<number>();
+
+  usePinch(elementRef, viewport);
 
   if (!isStarted && viewportHeight > 0 && viewportWidth > 0) {
     setIsStarted(true);
@@ -220,28 +230,35 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
       window.addEventListener('contextmenu', contextMenuListener);
     }
 
-    startTool(downEvent, viewport, tool);
+    startTool(downEvent, viewport, tool, linkedViewports);
   };
 
-  const wheelListener = (event: WheelEvent) => {
+  const wheelListener = (event: TargetedWheelEvent<HTMLElement>) => {
     event.preventDefault();
 
-    const { deltaMode, deltaY } = event;
+    const { clientX, clientY, currentTarget, deltaMode, deltaY } = event;
     const isLineMode = deltaMode === WheelEvent.DOM_DELTA_LINE;
     const delta = deltaY * (isLineMode ? PIXELS_PER_WHEEL_LINE : 1);
 
-    if (viewport.is3D()) {
-      const { camera } = viewport;
-      const { baseFieldOfView, fieldOfView } = camera;
-
-      // oxlint-disable-next-line react-hooks/immutability
-      camera.fieldOfView = Math.min(
-        Math.max(
-          fieldOfView * Math.exp(delta * WHEEL_ZOOM_SENSIBILITY),
-          baseFieldOfView / ZOOM_MAX,
-        ),
-        baseFieldOfView / ZOOM_MIN,
+    // Also what the browsers send for the pinch of a touchpad
+    if (event.ctrlKey || event.metaKey) {
+      const { left, top } = currentTarget.getBoundingClientRect();
+      const pinchDelta = Math.min(
+        Math.max(delta, -PINCH_DELTA_MAX),
+        PINCH_DELTA_MAX,
       );
+      zoomImage(viewport, Math.exp(-pinchDelta * PINCH_ZOOM_SENSIBILITY), [
+        clientX - left,
+        clientY - top,
+      ]);
+      return;
+    }
+
+    if (viewport.is3D()) {
+      zoomImage(viewport, Math.exp(-delta * WHEEL_ZOOM_SENSIBILITY), [
+        viewport.width / 2,
+        viewport.height / 2,
+      ]);
       return;
     }
 
@@ -258,10 +275,11 @@ export const ViewportElement: FunctionComponent<ViewportElementProps> = ({
     <div
       className={cn(classes.viewport, className)}
       onWheel={tools && wheelListener}
+      ref={elementRef}
     >
       <canvas
         height={Math.round(viewportHeight * pixelRatio)}
-        onContextMenu={() => false}
+        onContextMenu={(event) => event.preventDefault()}
         onPointerDown={pointerDownListener}
         ref={canvasElementRef}
         width={Math.round(viewportWidth * pixelRatio)}

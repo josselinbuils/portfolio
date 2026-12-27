@@ -63,7 +63,7 @@ export const PlaneLines: FunctionComponent<PlaneLinesProps> = ({
             key={index === 0 ? 'left' : 'right'}
             onPointerDown={(event) => {
               if (event.button === MouseButton.Left) {
-                startTool(event, viewport, createTurnTool(panes));
+                startTool(event, viewport, createTurnTool(panes), panes);
               }
             }}
             style={{ left: `${x}px`, top: `${y}px` }}

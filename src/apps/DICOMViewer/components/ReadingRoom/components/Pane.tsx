@@ -56,36 +56,37 @@ export const Pane: FunctionComponent<PaneProps> = ({
       })}
     >
       <ViewportElement
+        linkedViewports={panes}
         onError={onError}
         onStatsUpdate={onStatsUpdate}
         tools={isPlane ? tools.map((tool) => planeTools[tool] ?? tool) : tools}
         viewport={viewport}
       >
         {!viewport.is3D() && <Measures active={active} viewport={viewport} />}
+        {isPlane && <PlaneLines panes={panes} viewport={viewport} />}
+        {isMain && !viewport.is3D() && (
+          <SliceOverlay hasLetters={!isLinked} viewport={viewport} />
+        )}
+        {isLinked && (
+          <header>
+            <h2>{label}</h2>
+            <span>
+              {isMain && !isPlane
+                ? getTilt(viewport.camera)
+                : `slice ${getSlices(viewport).index + 1}`}
+            </span>
+            {onEnlarge && (
+              <button
+                aria-label={`Enlarge ${label}`}
+                onClick={onEnlarge}
+                type="button"
+              >
+                <FontAwesomeIcon icon={faExpandAlt} />
+              </button>
+            )}
+          </header>
+        )}
       </ViewportElement>
-      {isPlane && <PlaneLines panes={panes} viewport={viewport} />}
-      {isMain && !viewport.is3D() && (
-        <SliceOverlay hasLetters={!isLinked} viewport={viewport} />
-      )}
-      {isLinked && (
-        <header>
-          <h2>{label}</h2>
-          <span>
-            {isMain && !isPlane
-              ? getTilt(viewport.camera)
-              : `slice ${getSlices(viewport).index + 1}`}
-          </span>
-          {onEnlarge && (
-            <button
-              aria-label={`Enlarge ${label}`}
-              onClick={onEnlarge}
-              type="button"
-            >
-              <FontAwesomeIcon icon={faExpandAlt} />
-            </button>
-          )}
-        </header>
-      )}
     </section>
   );
 };
