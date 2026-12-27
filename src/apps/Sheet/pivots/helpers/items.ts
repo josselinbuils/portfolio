@@ -6,6 +6,8 @@ import { type CellValue } from '../../types/Workbook';
 export type PivotItems = ReadonlyMap<string, CellValue | undefined>;
 
 const DAY_SECONDS = 86_400;
+/** Before the first of March 1900, a day that never existed moves the dates. */
+export const FIRST_SAFE_DATE = 61;
 
 /** The values that have the same key are the same item: the case of the texts does not count. */
 export function getItemKey(value: CellValue | undefined): string {

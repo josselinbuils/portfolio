@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type KnownPivot } from '../pivots/areas';
-import { type PivotDefinition } from '../types/PivotTable';
+import { setDateUnits } from '../pivots/setDateUnits';
+import { type DateUnit, type PivotDefinition } from '../types/PivotTable';
 
 describe('pivotActions', () => {
   let app: Awaited<ReturnType<typeof loadApp>>;
@@ -47,6 +48,25 @@ describe('pivotActions', () => {
     return getDocument().workbook.pivots?.at(0) as KnownPivot;
   }
 
+  /** What its file has to give back. */
+  function getSavedPivot() {
+    const { definition, filterCount, lines, name, range } = getPivot();
+
+    return {
+      definition: {
+        ...definition,
+        dateGroups: definition.dateGroups.map(
+          (group) => expect.objectContaining({ ...group }) as unknown,
+        ),
+        source: { range: expect.anything() as unknown },
+      },
+      filterCount,
+      lines,
+      name,
+      range,
+    };
+  }
+
   /** Texts of the pivot table, a row by line. */
   function getTable(): string[] {
     const { workbook } = getDocument();
@@ -63,6 +83,20 @@ describe('pivotActions', () => {
           : '',
       ).join('|'),
     );
+  }
+
+  /** Gathers the days, in rows. */
+  function groupDays(units: readonly DateUnit[]): void {
+    change({ rows: [{ name: 'Day' }] });
+    change(setDateUnits(getPivot().definition, 'Day', units));
+  }
+
+  /** Opens the saved file again. */
+  async function reopen(): Promise<KnownPivot> {
+    const { file, workbook } = getDocument();
+    const data = await app.writeFile(file, workbook, app.getValue);
+
+    return (await app.readFile(data)).workbook.pivots?.at(0) as KnownPivot;
   }
 
   function type(address: string, text: string): boolean {
@@ -163,6 +197,99 @@ describe('pivotActions', () => {
     ]);
   });
 
+  it('groups dates, as long as their column has nothing else', () => {
+    type('Sheet1!D2', '2023-05-31');
+    groupDays(['months', 'years']);
+    expect(getTable()).toEqual([
+      'Row Labels|Sum of Price',
+      '2023|10',
+      'May|10',
+      '2024|17',
+      'May|17',
+      'Grand Total|27',
+    ]);
+
+    type('Sheet1!D3', '2025-01-01');
+    expect(getTable().slice(-3)).toEqual(['2025|4', 'Jan|4', 'Grand Total|27']);
+
+    type('Sheet1!D1', 'Years');
+    expect(getPivot().definition).toMatchObject({
+      dateGroups: [{ name: 'Years' }, { column: 'Years', name: 'Years2' }],
+      rows: [{ name: 'Years2' }, { name: 'Years' }],
+    });
+
+    type('Sheet1!D3', 'soon');
+    expect(getMessage()).toContain('some of its cells are not dates');
+    expect(getPivot().definition).toMatchObject({
+      dateGroups: [],
+      rows: [{ name: 'Years' }],
+    });
+    app.undoLast();
+    expect(getTable()[1]).toBe('2023|10');
+    app.redoLast();
+    expect(getTable()).toContain('soon|4');
+  });
+
+  it('gives its labels the look of their new place', () => {
+    const getLabelStyles = () => {
+      const { workbook } = getDocument();
+      const { range, sheetId } = getPivot();
+      const sheet = workbook.sheets.find(({ id }) => id === sheetId);
+
+      return [1, 2].map((row) => {
+        const { styleIndex = 0 } =
+          sheet?.rows.get(range.top + row)?.cells.get(range.left) ?? {};
+        return workbook.styles[styleIndex].indent;
+      });
+    };
+
+    groupDays(['months']);
+    expect(getTable()[1]).toBe('May|27');
+    groupDays([]);
+    expect(getTable()[1]).toMatch(/^5.1.*10$/);
+
+    change({ rows: [{ name: 'Day' }, { name: 'Tea' }] });
+    expect(getLabelStyles()).toEqual([undefined, 1]);
+    change({ layout: 'tabular' });
+    expect(getTable()[1]).toMatch(/^5.1.*Oolong/);
+    expect(getLabelStyles()).toEqual([undefined, undefined]);
+
+    change({ filters: [{ name: 'Day' }], rows: [{ name: 'Tea' }] });
+    change({ filters: [{ name: 'Day', shown: ['n45413'] }] });
+    const { workbook } = getDocument();
+    const { range, sheetId } = getPivot();
+    const sheet = workbook.sheets.find(({ id }) => id === sheetId);
+    expect(
+      sheet &&
+        app.getDisplay(workbook, sheet, {
+          column: range.left + 1,
+          row: range.top - 2,
+        }).text,
+    ).toMatch(/^5.1/);
+  });
+
+  it('takes the names that are typed over its own ones', () => {
+    expect(type("'Pivot table'!A3", 'Teas')).toBe(true);
+    expect(type("'Pivot table'!B3", 'Total price')).toBe(true);
+    expect(getTable()[0]).toBe('Teas|Total price');
+    expect(getPivot().definition.values[0].caption).toBe('Total price');
+
+    expect(type("'Pivot table'!B3", 'size')).toBe(false);
+    expect(getMessage()).toContain('already the name of another field');
+    app.cancelEditing();
+
+    app.goTo("'Pivot table'!B3");
+    app.startEditing('');
+    app.commitEditing();
+    expect(getTable()[0]).toBe('Teas|Sum of Price');
+    app.undoLast();
+    expect(getTable()[0]).toBe('Teas|Total price');
+
+    // A new column takes its name back
+    type('Sheet1!B1', 'Total price');
+    expect(getTable()[0]).toBe('Teas|Sum of Price');
+  });
+
   it('protects its cells and its source', () => {
     expect(type("'Pivot table'!B4", '1')).toBe(true);
     expect(getMessage()).toContain('calculated from its source');
@@ -211,16 +338,37 @@ describe('pivotActions', () => {
       filters: [{ name: 'Day' }, { name: 'Price', shown: ['n4', 'n6'] }],
       rows: [{ isDescending: true, name: 'Tea' }],
     });
-    const { file, workbook } = getDocument();
-    const { definition, filterCount, lines, name, range } = getPivot();
-    const data = await app.writeFile(file, workbook, app.getValue);
-    const { pivots = [] } = (await app.readFile(data)).workbook;
-
-    expect(pivots).toHaveLength(1);
-    expect(pivots[0]).toMatchObject({ filterCount, lines, name, range });
-    expect(pivots[0].definition).toMatchObject({
-      ...definition,
-      source: { range: expect.anything() as unknown },
-    });
+    expect(await reopen()).toMatchObject(getSavedPivot());
   });
+
+  it.each(['compact', 'outline', 'tabular'] as const)(
+    'keeps its %s layout, its names, its totals and its groups in the file',
+    async (layout) => {
+      type('Sheet1!D2', '');
+      groupDays(['years', 'quarters', 'days']);
+      const [years, quarters, days] = getPivot().definition.rows;
+      change({
+        columns: [{ caption: 'Pot', name: 'Size' }],
+        hasGrandColumn: false,
+        hasGrandRow: false,
+        layout,
+        rows: [
+          { ...years, caption: 'Year' },
+          { ...quarters, hasNoSubtotals: true, isDescending: true },
+          { ...days, shown: ['n0', 'n122'] },
+        ],
+        values: [
+          { calculation: 'max', caption: 'Best', format: '0.0', name: 'Price' },
+          { calculation: 'count', format: 'General', name: 'Day' },
+        ],
+      });
+      app.rename(getPivot(), { text: 'rows' }, 'Sold');
+      expect(getMessage()).toBeUndefined();
+      expect(await reopen()).toMatchObject(getSavedPivot());
+
+      // Without a group in the table, the file still has it
+      change({ rows: [{ name: 'Tea' }] });
+      expect(await reopen()).toMatchObject(getSavedPivot());
+    },
+  );
 });

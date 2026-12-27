@@ -5,40 +5,66 @@ import { getDate } from '../../../formats/helpers/dateSerial';
 import { getSheet } from '../../../store/utils/cells';
 import { type PivotDefinition } from '../../../types/PivotTable';
 import { type CellValue, type Workbook } from '../../../types/Workbook';
+import { getSpan } from '../../dateGroups';
+import { FIRST_SAFE_DATE } from '../../helpers/items';
 import { type OpenedSource, type SourceColumn } from '../../openSource';
 
 type Attributes = [string, number | string | undefined][];
 
-/** Before the first of March 1900, a day that never existed moves the dates. */
-const FIRST_SAFE_DATE = 61;
 const DAY_SECONDS = 86_400;
 const LONG_TEXT_LENGTH = 255;
 
 /** Source of a pivot table, with the values of its groups. The app that opens the file reads the rest there. */
 export function writeCache(
-  { columns, filters, rows, source: pivotSource }: PivotDefinition,
+  { columns, dateGroups, filters, rows, source: pivotSource }: PivotDefinition,
   source: OpenedSource,
   workbook: Workbook,
   getFormatId: (format: string) => number,
 ): string {
   const { usesDates1904 } = workbook;
-  const groupNames = [...columns, ...filters, ...rows].map(({ name }) => name);
+  const usedNames = new Set([
+    ...[...columns, ...filters, ...rows].map(({ name }) => name),
+    ...dateGroups.flatMap(({ column, name }) => [column, name]),
+  ]);
   const fields = source.names.map((name) => {
-    const column = groupNames.includes(name)
-      ? source.readColumn(name)
-      : undefined;
+    const column = usedNames.has(name) ? source.readColumn(name) : undefined;
+    const isAdded = !!column?.group && column.group.dates.name !== name;
 
     return serialize(
       'cacheField',
       [
         ['name', encodeCharacters(name)],
-        ['numFmtId', column ? getFormatId(column.format) : 0],
+        ['numFmtId', column && !isAdded ? getFormatId(column.format) : 0],
+        ['databaseField', isAdded ? 0 : undefined],
       ],
-      column
-        ? writeItems(column, usesDates1904)
-        : serialize('sharedItems', [], ''),
+      (isAdded
+        ? ''
+        : column
+          ? writeItems(column.group?.dates ?? column, usesDates1904)
+          : serialize('sharedItems', [], '')) + writeGroup(name, column),
     );
   });
+
+  /** The dates know their largest unit, and each unit knows its dates. */
+  function writeGroup(name: string, column?: SourceColumn): string {
+    const { group } = column ?? {};
+    const parent = source.names.findLastIndex(
+      (other) =>
+        other !== name &&
+        dateGroups.some((item) => item.name === other && item.column === name),
+    );
+
+    return group || parent !== -1
+      ? serialize(
+          'fieldGroup',
+          [
+            ['par', parent === -1 ? undefined : parent],
+            ['base', group && source.names.indexOf(group.dates.name)],
+          ],
+          group ? writeGroupItems(group, usesDates1904) : '',
+        )
+      : '';
+  }
 
   return serialize(
     'pivotCacheDefinition',
@@ -95,14 +121,7 @@ function getTypes(
   const hasBlank = values.includes(undefined);
   const hasText = texts.length + others.length > 0;
   const hasNumber = numbers.length > 0;
-  const min = numbers.reduce(
-    (first, second) => Math.min(first, second),
-    Infinity,
-  );
-  const max = numbers.reduce(
-    (first, second) => Math.max(first, second),
-    -Infinity,
-  );
+  const { end, last, start } = getSpan(numbers);
 
   return [
     [
@@ -117,15 +136,8 @@ function getTypes(
     ...(hasNumber
       ? isDate
         ? ([
-            ['minDate', getIsoDate(min, usesDates1904)],
-            // Excel takes the next day when there is no time
-            [
-              'maxDate',
-              getIsoDate(
-                max + (numbers.every(Number.isInteger) ? 1 : 0),
-                usesDates1904,
-              ),
-            ],
+            ['minDate', getIsoDate(start, usesDates1904)],
+            ['maxDate', getIsoDate(end, usesDates1904)],
           ] satisfies Attributes)
         : ([
             ['containsNumber', 1],
@@ -133,8 +145,8 @@ function getTypes(
               'containsInteger',
               numbers.every(Number.isInteger) ? 1 : undefined,
             ],
-            ['minValue', min],
-            ['maxValue', max],
+            ['minValue', start],
+            ['maxValue', last],
           ] satisfies Attributes)
       : []),
     ['count', values.length],
@@ -143,6 +155,30 @@ function getTypes(
       texts.some((text) => text.length > LONG_TEXT_LENGTH) ? 1 : undefined,
     ],
   ];
+}
+
+function writeGroupItems(
+  { end, labels, start, unit }: NonNullable<SourceColumn['group']>,
+  usesDates1904: boolean,
+): string {
+  return (
+    serialize(
+      'rangePr',
+      [
+        ['groupBy', unit],
+        ['startDate', getIsoDate(start, usesDates1904)],
+        ['endDate', getIsoDate(end, usesDates1904)],
+      ],
+      '',
+    ) +
+    serialize(
+      'groupItems',
+      [['count', labels.size]],
+      [...labels.values()]
+        .map((label) => serialize('s', [['v', encodeCharacters(label)]], ''))
+        .join(''),
+    )
+  );
 }
 
 function writeItems(

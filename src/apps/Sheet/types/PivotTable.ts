@@ -1,6 +1,18 @@
 import { type TableStyle } from './TableStyle';
 import { type CellValue, type Range } from './Workbook';
 
+/** Field that gathers the dates of a column. */
+export type DateGroup = {
+  column: string;
+  /** Texts of its values, when the file has its own ones. */
+  labels?: readonly string[];
+  /** Same as the one of the column when it takes the place of its dates. */
+  name: string;
+  unit: DateUnit;
+};
+
+export type DateUnit = 'days' | 'months' | 'quarters' | 'years';
+
 export type PivotCalculation = 'average' | 'count' | 'max' | 'min' | 'sum';
 
 /** Texts of its cells, which each app writes in the language of its user. */
@@ -26,6 +38,8 @@ export type PivotDefinition = {
   /** All the names of the source, when it was last read. */
   columnNames: readonly string[];
   columns: readonly PivotField[];
+  /** From the finest one, for each column. */
+  dateGroups: readonly DateGroup[];
   /** Shown where there is no record. */
   emptyValue?: CellValue;
   filters: readonly PivotField[];
@@ -35,6 +49,8 @@ export type PivotDefinition = {
   hasValuesRow?: boolean;
   /** How the groups of rows are shown: in a single column, in one column each, or beside their first row. */
   layout: 'compact' | 'outline' | 'tabular';
+  /** Captions that were typed, unlike the ones that depend on the language. */
+  ownCaptions?: Partial<Pick<PivotCaptions, TypedCaption>>;
   rows: readonly PivotField[];
   source: PivotSource;
   values: readonly PivotValue[];
@@ -95,3 +111,6 @@ export type PivotValue = {
   format: string;
   name: string;
 };
+
+/** Caption that can have another text. */
+export type TypedCaption = 'columns' | 'grandTotal' | 'rows';

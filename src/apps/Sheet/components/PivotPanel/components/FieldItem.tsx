@@ -15,14 +15,14 @@ export type FieldItemProps = {
   /** Whether only some of its values are kept. */
   isFiltered?: boolean;
   isMoving: boolean;
-  isOpen?: boolean;
+  isOpen: boolean;
   /** Whether what is dropped goes above it. */
   isTarget: boolean;
   name: string;
   onDrag: (event: PointerEvent) => void;
   onMove: (step: -1 | 1) => void;
   onRemove: () => void;
-  onToggle?: () => void;
+  onToggle: () => void;
 };
 
 export const FieldItem: FunctionComponent<FieldItemProps> = ({
@@ -55,20 +55,16 @@ export const FieldItem: FunctionComponent<FieldItemProps> = ({
       >
         <FontAwesomeIcon icon={faGripVertical} />
       </button>
-      {onToggle ? (
-        <button
-          aria-expanded={isOpen}
-          className={classes.name}
-          onClick={onToggle}
-          title={`Order and values of ${name}`}
-          type="button"
-        >
-          <span>{name}</span>
-          {isFiltered && <FontAwesomeIcon icon={faFilter} />}
-        </button>
-      ) : (
-        <span className={classes.name}>{name}</span>
-      )}
+      <button
+        aria-expanded={isOpen}
+        className={classes.name}
+        onClick={onToggle}
+        title={`Settings of ${name}`}
+        type="button"
+      >
+        <span>{name}</span>
+        {isFiltered && <FontAwesomeIcon icon={faFilter} />}
+      </button>
       {control}
       <button
         aria-label={`Remove ${name}`}

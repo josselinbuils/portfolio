@@ -9,6 +9,7 @@ import { type SourceColumn } from '../../../pivots/openSource';
 import { useSheetStore } from '../../../store/useSheetStore';
 import { type PivotField } from '../../../types/PivotTable';
 import classes from '../PivotPanel.module.css';
+import { CheckOption } from './CheckOption';
 
 export type FieldValuesProps = {
   blankCaption: string;
@@ -30,7 +31,7 @@ const SEARCHED_VALUES_MIN = 10;
 /** Order of a field, and the values that it keeps. */
 export const FieldValues: FunctionComponent<FieldValuesProps> = ({
   blankCaption,
-  column: { format, items },
+  column: { format, group, items, keys: recordKeys },
   field,
   hasOrder,
   onChange,
@@ -41,16 +42,18 @@ export const FieldValues: FunctionComponent<FieldValuesProps> = ({
   /** Nothing is kept, until a first value is chosen. */
   const [isCleared, setIsCleared] = useState(false);
   const [search, setSearch] = useState('');
-  const keys = sortKeys(items.keys(), items, field);
+  // A group has items that no record uses
+  const keys = sortKeys(new Set(recordKeys), items, field);
   const shownKeys = isCleared
     ? new Set<string>()
     : (getShownKeys(field, items) ?? new Set(keys));
-  const isWhole = shownKeys.size === keys.length;
+  const isWhole = keys.every((key) => shownKeys.has(key));
   const texts = new Map(
     keys.map((key) => [
       key,
-      formatValue(items.get(key) ?? blankCaption, format, { usesDates1904 })
-        .text,
+      group?.labels.get(key) ??
+        formatValue(items.get(key) ?? blankCaption, format, { usesDates1904 })
+          .text,
     ]),
   );
   const foundKeys = keys.filter((key) =>
@@ -70,7 +73,7 @@ export const FieldValues: FunctionComponent<FieldValuesProps> = ({
   }
 
   return (
-    <div className={classes.details}>
+    <>
       {hasOrder && (
         <Select
           label="Order"
@@ -114,34 +117,29 @@ export const FieldValues: FunctionComponent<FieldValuesProps> = ({
         role="group"
       >
         {search.trim() === '' && (
-          <label>
-            <input
-              checked={isWhole}
-              indeterminate={!isWhole && shownKeys.size > 0}
-              onChange={() => keep(isWhole ? [] : keys)}
-              type="checkbox"
-            />
-            All
-          </label>
+          <CheckOption
+            isChecked={isWhole}
+            isPartial={!isWhole && shownKeys.size > 0}
+            label="All"
+            onToggle={() => keep(isWhole ? [] : keys)}
+          />
         )}
         {foundKeys.slice(0, LISTED_VALUES_MAX).map((key) => (
-          <label key={key}>
-            <input
-              checked={shownKeys.has(key)}
-              onChange={() =>
-                keep(
-                  keys.filter((item) => shownKeys.has(item) !== (item === key)),
-                )
-              }
-              type="checkbox"
-            />
-            <span>{texts.get(key)}</span>
-          </label>
+          <CheckOption
+            isChecked={shownKeys.has(key)}
+            key={key}
+            label={texts.get(key) ?? ''}
+            onToggle={() =>
+              keep(
+                keys.filter((item) => shownKeys.has(item) !== (item === key)),
+              )
+            }
+          />
         ))}
         {foundKeys.length > LISTED_VALUES_MAX && (
           <p>Search the other values to list them.</p>
         )}
       </div>
-    </div>
+    </>
   );
 };

@@ -5,11 +5,7 @@ import { followPointer } from '@/apps/shared/utils/followPointer';
 import { Select } from '@/platform/components/Select/Select';
 
 import { type KnownPivot } from '../../../pivots/areas';
-import {
-  CALCULATIONS,
-  getFieldCaption,
-  getValueCaptions,
-} from '../../../pivots/captions';
+import { CALCULATIONS, getFieldCaption } from '../../../pivots/captions';
 import {
   addField,
   type FieldPlace,
@@ -18,8 +14,9 @@ import {
   removeField,
   setCalculation,
 } from '../../../pivots/changeFields';
+import { isAddedGroup, openPivotSource } from '../../../pivots/dateGroups';
 import { getShownKeys } from '../../../pivots/helpers/items';
-import { type OpenedSource, openSource } from '../../../pivots/openSource';
+import { type OpenedSource } from '../../../pivots/openSource';
 import { getValue } from '../../../store/calculator';
 import { changePivot } from '../../../store/pivotActions';
 import { useSheetStore } from '../../../store/useSheetStore';
@@ -32,7 +29,8 @@ import { getNextPlace, ZONES } from '../helpers/getNextPlace';
 import classes from '../PivotPanel.module.css';
 import { AddButton } from './AddButton';
 import { FieldItem } from './FieldItem';
-import { FieldValues } from './FieldValues';
+import { FieldSettings } from './FieldSettings';
+import { LayoutFields } from './LayoutFields';
 import { SourceField } from './SourceField';
 
 export type PivotFieldsProps = { pivot: KnownPivot };
@@ -55,23 +53,22 @@ export const PivotFields: FunctionComponent<PivotFieldsProps> = ({ pivot }) => {
   const { definition } = pivot;
   const workbook = useSheetStore((state) => state.history.present.workbook);
   const [drag, setDrag] = useState<{ from: FieldPlace; to: FieldPlace }>();
-  /** Field whose values are listed. */
-  const [openName, setOpenName] = useState<string>();
+  /** Key of the field whose settings are shown. */
+  const [openKey, setOpenKey] = useState<string>();
   const containerRef = useRef<HTMLDivElement>(null);
   /** What receives the keyboard once the table has changed. */
   const focusedPlaceRef = useRef<FieldPlace>(undefined);
-  const valueCaptions = getValueCaptions(definition);
 
   const { error, source } = useMemo((): {
     error?: string;
     source?: OpenedSource;
   } => {
     try {
-      return { source: openSource(workbook, definition.source, getValue) };
+      return { source: openPivotSource(workbook, definition, getValue) };
     } catch (caughtError) {
       return { error: (caughtError as Error).message };
     }
-  }, [definition.source, workbook]);
+  }, [definition, workbook]);
 
   useLayoutEffect(() => {
     const place = focusedPlaceRef.current;
@@ -139,8 +136,10 @@ export const PivotFields: FunctionComponent<PivotFieldsProps> = ({ pivot }) => {
     const isValue = zone === 'values';
     const field = definition[zone][index];
     const column = source?.readColumn(field.name);
-    const name = isValue ? field.name : getFieldCaption(field);
-    const isOpen = !isValue && openName === field.name;
+    const name = getFieldCaption(field);
+    // The same column can make several values
+    const key = isValue ? `value ${index}` : field.name;
+    const isOpen = openKey === key;
 
     return (
       <FieldItem
@@ -174,7 +173,7 @@ export const PivotFields: FunctionComponent<PivotFieldsProps> = ({ pivot }) => {
         isMoving={drag?.from.zone === zone && drag.from.index === index}
         isOpen={isOpen}
         isTarget={drag?.to.zone === zone && drag.to.index === index}
-        key={isValue ? valueCaptions[index] : field.name}
+        key={key}
         name={name}
         onDrag={(event) => startDrag(event, place)}
         onMove={(step) => {
@@ -191,25 +190,10 @@ export const PivotFields: FunctionComponent<PivotFieldsProps> = ({ pivot }) => {
           focusedPlaceRef.current = { index: Math.max(index - 1, 0), zone };
           change(removeField(definition, place));
         }}
-        onToggle={
-          isValue
-            ? undefined
-            : () => setOpenName(isOpen ? undefined : field.name)
-        }
+        onToggle={() => setOpenKey(isOpen ? undefined : key)}
       >
-        {zone !== 'values' && isOpen && column && (
-          <FieldValues
-            blankCaption={definition.captions.blank}
-            column={column}
-            field={field}
-            hasOrder={zone !== 'filters'}
-            onChange={(newField) =>
-              change({
-                ...definition,
-                [zone]: definition[zone].with(index, newField),
-              })
-            }
-          />
+        {isOpen && column && (
+          <FieldSettings column={column} pivot={pivot} place={place} />
         )}
       </FieldItem>
     );
@@ -228,10 +212,12 @@ export const PivotFields: FunctionComponent<PivotFieldsProps> = ({ pivot }) => {
           <h4>{TITLES[zone]}</h4>
           <AddButton
             label={`Add to ${TITLES[zone].toLowerCase()}`}
-            names={(source?.names ?? []).filter(
-              (name) =>
-                zone === 'values' ||
-                !definition[zone].some((field) => field.name === name),
+            names={(source?.names ?? []).filter((name) =>
+              zone === 'values'
+                ? !definition.dateGroups.some(
+                    (group) => group.name === name && isAddedGroup(group),
+                  )
+                : !definition[zone].some((field) => field.name === name),
             )}
             onAdd={(name) => {
               if (source) {
@@ -240,7 +226,7 @@ export const PivotFields: FunctionComponent<PivotFieldsProps> = ({ pivot }) => {
                 focusedPlaceRef.current = { index, zone };
 
                 if (zone === 'filters') {
-                  setOpenName(name);
+                  setOpenKey(name);
                 }
               }
             }}
@@ -255,6 +241,10 @@ export const PivotFields: FunctionComponent<PivotFieldsProps> = ({ pivot }) => {
           </ul>
         </section>
       ))}
+      <LayoutFields
+        definition={definition}
+        onChange={(newSettings) => change({ ...definition, ...newSettings })}
+      />
     </div>
   );
 };

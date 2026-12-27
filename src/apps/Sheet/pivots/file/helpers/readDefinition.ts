@@ -13,11 +13,16 @@ import {
   type PivotSource,
 } from '../../../types/PivotTable';
 import { type Workbook } from '../../../types/Workbook';
-import { CAPTIONS, getValueCaptions } from '../../captions';
+import { CAPTIONS, getUsualCaption } from '../../captions';
+import { isAddedGroup } from '../../dateGroups';
 import { type PivotItems, sortKeys } from '../../helpers/items';
 import { findSource } from '../../openSource';
-import { isFalse } from './findPivotLimit';
-import { type FileField, getFieldIndexes, VALUES_FIELD } from './readFields';
+import {
+  type FileField,
+  getFieldIndexes,
+  isFalse,
+  VALUES_FIELD,
+} from './readFields';
 
 /** Undefined if its source is not in the file. Its captions are the default ones. */
 export function readDefinition(
@@ -33,15 +38,19 @@ export function readDefinition(
   if (!source || !findSource(workbook, source)) {
     return undefined;
   }
-  const columnNames = fields.map(({ name }) => name);
+  const dateGroups = fields.flatMap(({ group }) => group ?? []);
   const readAxis = (name: string): PivotField[] =>
     getFieldIndexes(table, name)
       .filter((index) => index !== VALUES_FIELD)
       .map((index) => readField(fields[index]));
   const rows = readAxis('rowFields');
-  const firstRow = getFieldIndexes(table, 'rowFields')
-    .map((index) => fields[index].node.attributes)
-    .at(0);
+  const [firstRow, firstColumn] = ['rowFields', 'colFields'].map((name) =>
+    getFieldIndexes(table, name)
+      .filter((index) => index !== VALUES_FIELD)
+      .map((index) => fields[index].node.attributes)
+      .at(0),
+  );
+  const firstField = firstRow ?? firstColumn;
   const missingCaption = attributes.get('missingCaption');
   const values = (findChild(table, 'dataFields')?.children ?? []).map(
     ({ attributes: valueAttributes }) => {
@@ -55,12 +64,8 @@ export function readDefinition(
           formats.get(Number(valueAttributes.get('numFmtId'))) ?? 'General',
         name,
       };
-      const [defaultCaption] = getValueCaptions({
-        columnNames,
-        values: [value],
-      });
 
-      return caption === '' || caption === defaultCaption
+      return caption === '' || caption === getUsualCaption(value)
         ? value
         : { ...value, caption };
     },
@@ -69,8 +74,11 @@ export function readDefinition(
   return {
     areSubtotalsBelow: isFalse(firstRow?.get('subtotalTop')),
     captions: CAPTIONS,
-    columnNames,
+    columnNames: fields
+      .filter(({ group }) => !group || !isAddedGroup(group))
+      .map(({ name }) => name),
     columns: readAxis('colFields'),
+    dateGroups,
     ...(missingCaption && { emptyValue: decodeText(missingCaption) }),
     filters: (findChild(table, 'pageFields')?.children ?? []).map(
       ({ attributes: filterAttributes }) => {
@@ -90,9 +98,9 @@ export function readDefinition(
     hasValuesRow: !findAll(table, 'pivotTableDefinition').some((node) =>
       isTrue(node.attributes.get('hideValuesRow')),
     ),
-    layout: isFalse(firstRow?.get('outline'))
+    layout: isFalse(firstField?.get('outline'))
       ? 'tabular'
-      : isFalse(firstRow?.get('compact'))
+      : isFalse(firstField?.get('compact'))
         ? 'outline'
         : 'compact',
     rows,

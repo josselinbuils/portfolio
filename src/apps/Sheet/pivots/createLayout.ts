@@ -4,10 +4,12 @@ import {
   type PivotField,
   type PivotLine,
   type PivotTable,
+  type TypedCaption,
 } from '../types/PivotTable';
 import { type CellValue } from '../types/Workbook';
 import { calculatePivot, getResult } from './calculatePivot';
 import { getFieldCaption, getValueCaptions } from './captions';
+import { type GroupZone } from './changeFields';
 import { createLines, getShape } from './createLines';
 import { getShownKeys } from './helpers/items';
 import {
@@ -16,6 +18,7 @@ import {
   listRowLines,
 } from './helpers/listGroupLines';
 import { type OpenedSource } from './openSource';
+import { type CaptionOwner } from './setCaption';
 
 export type PivotCell = {
   format?: string;
@@ -23,6 +26,8 @@ export type PivotCell = {
   indent?: number;
   /** At the left, even for a number. */
   isRowLabel?: boolean;
+  /** Of the name that it shows. */
+  owner?: CaptionOwner;
   value?: CellValue;
 };
 
@@ -70,12 +75,12 @@ export function createLayout(
     Array.from({ length: width }, () => ({})),
   );
 
-  function getFilterCells(field: PivotField): PivotCell[] {
+  function getFilterCells(field: PivotField, index: number): PivotCell[] {
     const items = source.readColumn(field.name)?.items ?? new Map();
     const keys = [...(getShownKeys(field, items) ?? [])];
 
     return [
-      { value: getFieldCaption(field) },
+      getFieldCell('filters')(field, index),
       keys.length === 1
         ? { ...getLabel(field, keys[0]), isRowLabel: true }
         : { value: keys.length > 1 ? captions.several : captions.all },
@@ -83,10 +88,25 @@ export function createLayout(
   }
 
   function getLabel({ name }: PivotField, key: string): PivotCell {
-    const { format, items } = source.readColumn(name) ?? {};
-    const value = items?.get(key) ?? captions.blank;
+    const { format, group, items } = source.readColumn(name) ?? {};
+    const value = group?.labels.get(key) ?? items?.get(key) ?? captions.blank;
 
     return typeof value === 'number' ? { format, value } : { value };
+  }
+
+  function getFieldCell(zone: GroupZone) {
+    return (field: PivotField, index: number): PivotCell => ({
+      owner: { index, zone },
+      value: getFieldCaption(field),
+    });
+  }
+
+  function getTextCell(text: TypedCaption): PivotCell {
+    return { owner: { text }, value: captions[text] };
+  }
+
+  function getValueCell(index: number): PivotCell {
+    return { owner: { index, zone: 'values' }, value: valueCaptions[index] };
   }
 
   /** Name of the last group of a line, as it is shown. */
@@ -105,24 +125,26 @@ export function createLayout(
 
   /** Captions of the fields, over their labels. */
   function writeCaptions(): void {
-    const rowCaptions = isCompact ? [captions.rows] : rows.map(getFieldCaption);
+    const rowCaptions = isCompact
+      ? [getTextCell('rows')]
+      : rows.map(getFieldCell('rows'));
     const columnCaptions = isCompact
-      ? [captions.columns]
+      ? [getTextCell('columns')]
       : [
-          ...columns.map(getFieldCaption),
-          ...(isMultiple ? [captions.values] : []),
+          ...columns.map(getFieldCell('columns')),
+          ...(isMultiple ? [{ value: captions.values }] : []),
         ];
 
-    rowCaptions.slice(0, rows.length).forEach((value, index) => {
-      cells[headerCount - 1][index] = { value };
+    rowCaptions.slice(0, rows.length).forEach((cell, index) => {
+      cells[headerCount - 1][index] = cell;
     });
     if (columns.length > 0) {
       columnCaptions
         .slice(0, columnLines.length)
-        .forEach((value, index) => (cells[0][labelCount + index] = { value }));
+        .forEach((cell, index) => (cells[0][labelCount + index] = cell));
 
       if (rows.length > 0 && values.length === 1) {
-        cells[0][0] = { value: valueCaptions[0] };
+        cells[0][0] = getValueCell(0);
       }
     } else if (headerCount > 1) {
       cells[0][labelCount] = { value: captions.values };
@@ -135,9 +157,9 @@ export function createLayout(
     const caption = isMultiple ? valueCaptions[valueIndex] : undefined;
 
     if (kind === 'grand') {
-      cells[1][column] = {
-        value: caption ? `${captions.total} ${caption}` : captions.grandTotal,
-      };
+      cells[1][column] = caption
+        ? { value: `${captions.total} ${caption}` }
+        : getTextCell('grandTotal');
     } else if (kind === 'total') {
       cells[nodes.length][column] = {
         value: `${getGroupText(columns, line)} ${caption ?? captions.total}`,
@@ -150,7 +172,7 @@ export function createLayout(
         cells[depth + 1][column] = getLabel(columns[depth], key);
       });
       if (caption !== undefined || columns.length === 0) {
-        cells[headerCount - 1][column] = { value: valueCaptions[valueIndex] };
+        cells[headerCount - 1][column] = getValueCell(valueIndex);
       }
     }
   }
@@ -161,7 +183,7 @@ export function createLayout(
     const last = nodes.length - 1;
 
     if (kind === 'grand') {
-      rowCells[0] = { isRowLabel: true, value: captions.grandTotal };
+      rowCells[0] = { ...getTextCell('grandTotal'), isRowLabel: true };
     } else if (kind === 'total') {
       rowCells[isCompact ? 0 : last] = {
         ...(isCompact && { indent: last }),
@@ -170,7 +192,7 @@ export function createLayout(
       };
     } else if (nodes.length === 0) {
       if (labelCount > 0) {
-        rowCells[0] = { isRowLabel: true, value: valueCaptions[0] };
+        rowCells[0] = { ...getValueCell(0), isRowLabel: true };
       }
     } else {
       const first = isCompact

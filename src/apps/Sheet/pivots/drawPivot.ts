@@ -11,14 +11,12 @@ import {
 import { intersects, isInRange } from '../store/utils/ranges';
 import { createStyleList } from '../store/utils/styles';
 import { type CellStyle } from '../types/CellStyle';
-import {
-  type PivotDefinition,
-  type PivotLine,
-  type PivotTable,
-} from '../types/PivotTable';
+import { type PivotLine, type PivotTable } from '../types/PivotTable';
 import { type Range, type Sheet, type Workbook } from '../types/Workbook';
 import { getFilterHeight, getPivotRanges, type KnownPivot } from './areas';
 import { createLayout, type PivotCell } from './createLayout';
+import { addDateGroups } from './dateGroups';
+import { followColumns } from './helpers/followColumns';
 import { type OpenedSource } from './openSource';
 
 /**
@@ -32,11 +30,12 @@ export function drawPivot(
 ): Workbook {
   const { definition: oldDefinition, sheetId } = pivot;
   const sheet = getSheet(workbook, sheetId);
-  const definition = followColumns(oldDefinition, source.names);
+  const { usesDates1904 } = workbook;
+  const definition = followColumns(oldDefinition, source);
   const { cells, filters, lines } = createLayout(
     definition,
-    source,
-    workbook.usesDates1904,
+    addDateGroups(source, definition, usesDates1904),
+    usesDates1904,
   );
   const filterCount = filters.length;
   const newPivot: PivotTable = {
@@ -80,6 +79,13 @@ export function drawPivot(
     return index;
   }
 
+  /** A label that was a text, such as the one of a whole filter, can become a date. */
+  function getLabelStyle({ format }: PivotCell, styleIndex: number): number {
+    return format !== undefined && styles[styleIndex].format === 'General'
+      ? addStyle({ ...styles[styleIndex], format })
+      : styleIndex;
+  }
+
   function addCells(
     rows: readonly (readonly PivotCell[])[],
     top: number,
@@ -87,9 +93,16 @@ export function drawPivot(
   ): void {
     rows.forEach((row, rowIndex) =>
       row.forEach((cell, columnIndex) => {
+        const oldStyle = getOldStyle(rowIndex, columnIndex);
+
         changes.push({
           cell: {
-            styleIndex: getOldStyle(rowIndex, columnIndex) ?? getNewStyle(cell),
+            styleIndex:
+              oldStyle === undefined
+                ? getNewStyle(cell)
+                : cell.isRowLabel
+                  ? getLabelStyle(cell, oldStyle)
+                  : oldStyle,
             ...(cell.value !== undefined && { value: cell.value }),
           },
           position: { column: range.left + columnIndex, row: top + rowIndex },
@@ -188,40 +201,6 @@ function findPlace(
   throw new Error(
     'This pivot table has no room for its content, as the cells around it are filled.',
   );
-}
-
-/** Finds the columns that have a new name by their place, and leaves out the ones that are gone. */
-function followColumns(
-  definition: PivotDefinition,
-  names: readonly string[],
-): PivotDefinition {
-  const { columnNames, columns, filters, rows, values } = definition;
-
-  function follow<Field extends { name: string }>(
-    fields: readonly Field[],
-  ): Field[] {
-    return fields.flatMap((field) => {
-      if (names.includes(field.name)) {
-        return [field];
-      }
-      const index = columnNames.indexOf(field.name);
-      const isRenamed =
-        index >= 0 &&
-        names.length === columnNames.length &&
-        !columnNames.includes(names[index]);
-
-      return isRenamed ? [{ ...field, name: names[index] }] : [];
-    });
-  }
-
-  return {
-    ...definition,
-    columnNames: names,
-    columns: follow(columns),
-    filters: follow(filters),
-    rows: follow(rows),
-    values: follow(values),
-  };
 }
 
 /** Index of the old line that each new one looks like. */

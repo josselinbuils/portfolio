@@ -17,6 +17,7 @@ import {
   type PivotTable,
 } from '../../types/PivotTable';
 import { type Sheet, type Workbook } from '../../types/Workbook';
+import { CAPTION_ATTRIBUTES } from '../captions';
 import { createLines, getShape } from '../createLines';
 import { findPivotLimit } from './helpers/findPivotLimit';
 import { readDefinition } from './helpers/readDefinition';
@@ -99,6 +100,7 @@ export async function readPivots(
       if (!hasSameShape(table, definition)) {
         return { limit: UNKNOWN_LAYOUT, lines: NO_LINES };
       }
+      const ownCaptions = readOwnCaptions(table);
       const lines = createLines(
         definition,
         readLines(table, 'row', fields, definition),
@@ -108,7 +110,11 @@ export async function readPivots(
       return {
         definition: {
           ...definition,
-          captions: readCaptions(table, definition, sheet, range),
+          captions: {
+            ...readCaptions(table, definition, sheet, range),
+            ...ownCaptions,
+          },
+          ownCaptions,
         },
         lines: {
           columns: fillLines(lines.columns, range.right - range.left + 1),
@@ -163,8 +169,6 @@ function readCaptions(
 
     return typeof value === 'string' && value !== '' ? value : undefined;
   };
-  const readCaption = (name: string): string | undefined =>
-    decodeText(table.attributes.get(`${name}Caption`) ?? '') || undefined;
   const readFilter = (
     isFound: (field: PivotField) => boolean,
   ): string | undefined => {
@@ -177,15 +181,12 @@ function readCaptions(
     ...captions,
     all: readFilter(({ shown }) => !shown) ?? captions.all,
     columns:
-      readCaption('colHeader') ??
       readText(
         layout === 'compact' && columns.length > 0,
         top,
         left + labelCount,
-      ) ??
-      captions.columns,
+      ) ?? captions.columns,
     grandTotal:
-      readCaption('grandTotal') ??
       (rows.length > 0 && hasGrandRow
         ? readText(true, bottom, left)
         : readText(
@@ -194,20 +195,30 @@ function readCaptions(
               values.length < 2,
             top + 1,
             right,
-          )) ??
-      captions.grandTotal,
+          )) ?? captions.grandTotal,
     rows:
-      readCaption('rowHeader') ??
       readText(
         layout === 'compact' && rows.length > 0,
         top + headerCount - 1,
         left,
-      ) ??
-      captions.rows,
+      ) ?? captions.rows,
     several:
       readFilter(({ shown = [] }) => shown.length > 1) ?? captions.several,
-    values: readCaption('data') ?? captions.values,
+    values:
+      decodeText(table.attributes.get('dataCaption') ?? '') || captions.values,
   };
+}
+
+function readOwnCaptions({
+  attributes,
+}: XmlNode): NonNullable<PivotDefinition['ownCaptions']> {
+  return Object.fromEntries(
+    Object.entries(CAPTION_ATTRIBUTES).flatMap(([name, attribute]) => {
+      const caption = decodeText(attributes.get(attribute) ?? '');
+
+      return caption === '' ? [] : [[name, caption]];
+    }),
+  );
 }
 
 function readPlace(table: XmlNode, { id: sheetId }: Sheet): PivotTable {

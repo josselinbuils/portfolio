@@ -8,7 +8,7 @@
   flex: none;
 }
 
-.source {
+.setting {
   display: flex;
   align-items: center;
   gap: var(--spacing-8);
@@ -145,26 +145,49 @@
   gap: 0.6rem;
 }
 
-.values {
+.option {
   display: flex;
-  overflow-y: auto;
-  flex-direction: column;
-  max-height: 22rem;
-  scrollbar-width: thin;
-
-  label {
-    display: flex;
-    align-items: center;
-    flex: none;
-    min-height: 2.6rem;
-    gap: var(--spacing-8);
-  }
+  align-items: center;
+  flex: none;
+  min-height: 2.6rem;
+  gap: var(--spacing-8);
 
   input {
     flex: none;
     margin: 0;
     accent-color: var(--sheet-accent);
   }
+}
+
+.totals {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 0 1.6rem;
+}
+
+.units {
+  display: flex;
+  gap: 0.4rem;
+
+  button {
+    font-size: 1.3rem;
+    flex: auto;
+    padding: 0;
+
+    &[aria-pressed='true'] {
+      color: var(--sheet-bg);
+      background: var(--sheet-accent);
+    }
+  }
+}
+
+.values {
+  display: flex;
+  overflow-y: auto;
+  flex-direction: column;
+  max-height: 22rem;
+  scrollbar-width: thin;
 
   p {
     margin: 0.4rem 0 0;

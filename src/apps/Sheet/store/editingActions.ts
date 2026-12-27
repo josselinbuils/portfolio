@@ -1,4 +1,5 @@
 import { getInputText } from '../formats/getInputText';
+import { findPivot } from '../pivots/areas';
 import {
   type Position,
   type Range,
@@ -19,6 +20,7 @@ import { getActivePivot } from './helpers/getActivePivot';
 import { getPivotRefusal } from './helpers/updatePivots';
 import { widenColumn } from './helpers/widenColumn';
 import { writeListItem } from './helpers/writeListItem';
+import { findCaptionOwner, renameCell } from './pivotActions';
 import { type Editing, useSheetStore } from './useSheetStore';
 import { getCell, getSheet, getStyleIndex } from './utils/cells';
 import {
@@ -65,10 +67,14 @@ export function commitEditing(): boolean {
     return true;
   }
   const { initialText, position, sheetId, text } = editing;
+  const pivot = findPivot(history.present.workbook, sheetId, position);
 
   if (text === initialText) {
     cancelEditing();
     return true;
+  }
+  if (pivot) {
+    return renameCell(pivot, position, text);
   }
 
   try {
@@ -115,9 +121,9 @@ export function cycleTypedReference(caret: number): void {
   }
 }
 
-/** Starts at the end of the content of the active cell. A pivot table is set in its panel. */
+/** Starts at the end of the content of the active cell. A pivot table is set in its panel, apart from its names. */
 export function editActiveCell(): void {
-  if (getActivePivot(getState())) {
+  if (!canEditActiveCell()) {
     setState({ panel: 'pivot' });
     return;
   }
@@ -205,11 +211,10 @@ export function startEditing(
 ): void {
   const state = getState();
   const initialText = getActiveText(state);
-  const pivot = getActivePivot(state);
 
-  if (pivot) {
+  if (!canEditActiveCell()) {
     if (text !== undefined) {
-      showError(getPivotRefusal(pivot.limit));
+      showError(getPivotRefusal(getActivePivot(state)?.limit));
     }
     return;
   }
@@ -224,6 +229,16 @@ export function startEditing(
     },
     message: undefined,
   });
+}
+
+/** Whether it is out of the pivot tables, or has a name that can be typed. */
+function canEditActiveCell(): boolean {
+  const state = getState();
+  const pivot = getActivePivot(state);
+
+  return (
+    !pivot || findCaptionOwner(pivot, getSelection(state).active) !== undefined
+  );
 }
 
 function getText(

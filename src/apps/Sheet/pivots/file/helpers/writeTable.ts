@@ -1,15 +1,24 @@
 import { MAIN_XMLNS } from '../../../file/helpers/emptyParts';
 import { getRangeAddress } from '../../../file/helpers/ranges';
 import {
+  decodeText,
   encodeCharacters,
   findChild,
   getXml,
   serialize,
   type XmlNode,
 } from '../../../file/helpers/xml';
-import { type PivotField, type PivotLine } from '../../../types/PivotTable';
+import {
+  type PivotField,
+  type PivotLine,
+  type TypedCaption,
+} from '../../../types/PivotTable';
 import { type KnownPivot } from '../../areas';
-import { getValueCaptions } from '../../captions';
+import {
+  CAPTION_ATTRIBUTES,
+  getTakenNames,
+  getValueCaptions,
+} from '../../captions';
 import { getShape } from '../../createLines';
 import { getShownKeys, sortKeys } from '../../helpers/items';
 import { type OpenedSource } from '../../openSource';
@@ -35,8 +44,6 @@ const NEW_ATTRIBUTES: Attributes = [
   ['itemPrintTitles', 1],
   ['createdVersion', 5],
   ['indent', 0],
-  ['outline', 1],
-  ['outlineData', 1],
   ['multipleFieldFilters', 0],
 ];
 const NEW_STYLE_INFO =
@@ -53,23 +60,38 @@ export function writeTable(
   const { definition, lines, name, range } = pivot;
   const {
     columns,
+    dateGroups,
     filters,
     hasGrandColumn,
     hasGrandRow,
     layout,
+    ownCaptions,
     rows,
     values,
   } = definition;
   const { headerCount, labelCount } = getShape(definition);
   const valueCaptions = getValueCaptions(definition);
   const isMultiple = values.length > 1;
+  const usedFields = [...rows, ...columns, ...filters];
+  /** The file lists the values of the groups even when they are not in the table. */
+  const listedFields: PivotField[] = [
+    ...usedFields,
+    ...dateGroups
+      .filter((group) => !usedFields.some((field) => field.name === group.name))
+      .map((group) => ({ name: group.name })),
+  ];
   /** Keys of the values of each field, in its order. */
   const fieldKeys = new Map(
-    [...rows, ...columns, ...filters].map((field) => {
+    listedFields.map((field) => {
       const items = source.readColumn(field.name)?.items ?? new Map();
 
       return [field.name, sortKeys(items.keys(), items, field)];
     }),
+  );
+  const takenNames = new Set(
+    [...getTakenNames(definition), ...valueCaptions].map((takenName) =>
+      takenName.toLowerCase(),
+    ),
   );
   const getIndex = (fieldName: string): number =>
     source.names.indexOf(fieldName);
@@ -132,7 +154,7 @@ export function writeTable(
   function writeField(fieldName: string): string {
     const isField = ({ name: otherName }: PivotField): boolean =>
       otherName === fieldName;
-    const field = [...rows, ...columns, ...filters].find(isField);
+    const field = listedFields.find(isField);
     const axis = rows.some(isField)
       ? 'axisRow'
       : columns.some(isField)
@@ -143,7 +165,8 @@ export function writeTable(
     const node = oldTable?.fields.find(
       (oldField) => oldField.name === fieldName,
     )?.node;
-    const items = source.readColumn(fieldName)?.items;
+    const oldCaption = decodeText(node?.attributes.get('name') ?? '');
+    const { group, items } = (field && source.readColumn(fieldName)) ?? {};
     const shownKeys = field && items && getShownKeys(field, items);
     // One value alone is the current page of a filter
     const isPage = axis === 'axisPage' && shownKeys?.size === 1;
@@ -179,14 +202,16 @@ export function writeTable(
               ['name', field.caption && encodeCharacters(field.caption)],
               [
                 'sortType',
-                field.order
-                  ? undefined
-                  : field.isDescending
-                    ? 'descending'
+                field.isDescending && !field.order
+                  ? 'descending'
+                  : field.order || group
+                    ? undefined
                     : 'ascending',
               ],
             ] satisfies Attributes)
-          : []),
+          : takenNames.has(oldCaption.toLowerCase())
+            ? ([['name', undefined]] satisfies Attributes)
+            : []),
         [
           'multipleItemSelectionAllowed',
           axis === 'axisPage' && shownKeys && !isPage ? 1 : undefined,
@@ -267,8 +292,19 @@ export function writeTable(
       ...(oldTable?.root.attributes ?? NEW_ATTRIBUTES),
       ['cacheId', cacheId],
       ['colGrandTotals', hasGrandRow ? undefined : 0],
+      ['compact', layout === 'compact' ? undefined : 0],
+      ['compactData', layout === 'compact' ? undefined : 0],
       ['name', encodeCharacters(name)],
+      ['outline', layout === 'tabular' ? undefined : 1],
+      ['outlineData', layout === 'tabular' ? undefined : 1],
       ['rowGrandTotals', hasGrandColumn ? undefined : 0],
+      ...Object.entries(CAPTION_ATTRIBUTES).map(
+        ([key, attribute]): Attributes[number] => {
+          const caption = ownCaptions?.[key as TypedCaption];
+
+          return [attribute, caption && encodeCharacters(caption)];
+        },
+      ),
     ]),
     [
       serialize(

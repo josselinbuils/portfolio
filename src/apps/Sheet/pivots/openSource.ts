@@ -2,7 +2,7 @@ import { formatValue } from '../formats/formatValue';
 import { tokenizeFormula } from '../formulas/tokenizeFormula';
 import { getStyleIndex, getUsedRange } from '../store/utils/cells';
 import { isDateFormat } from '../store/utils/isDateFormat';
-import { type PivotSource } from '../types/PivotTable';
+import { type DateUnit, type PivotSource } from '../types/PivotTable';
 import {
   type CellValue,
   type GetValue,
@@ -24,6 +24,14 @@ export type OpenedSource = {
 export type SourceColumn = {
   /** Number format of its first number. */
   format: string;
+  /** Only for a field that gathers dates, whose items are numbers. */
+  group?: {
+    dates: SourceColumn;
+    end: number;
+    labels: ReadonlyMap<string, string>;
+    start: number;
+    unit: DateUnit;
+  };
   isDate: boolean;
   items: PivotItems;
   /** Key of its value in each record. */

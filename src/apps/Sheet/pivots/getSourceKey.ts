@@ -3,7 +3,7 @@ import { type OpenedSource } from './openSource';
 
 /** Short text that changes with what a pivot table reads in its source. */
 export function getSourceKey(
-  { columns, filters, rows, values }: PivotDefinition,
+  { columns, dateGroups, filters, rows, values }: PivotDefinition,
   { names, readColumn, recordCount }: OpenedSource,
 ): string {
   let first = 0xdeadbeef;
@@ -25,7 +25,8 @@ export function getSourceKey(
   add(String(recordCount));
 
   for (const { name } of [...columns, ...filters, ...rows, ...values]) {
-    const column = readColumn(name);
+    const group = dateGroups.find((item) => item.name === name);
+    const column = readColumn(group?.column ?? name);
     add(column?.format ?? '');
     column?.values.forEach((value) =>
       add(typeof value === 'object' ? value.error : `${typeof value}${value}`),

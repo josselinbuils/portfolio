@@ -5,6 +5,7 @@ import {
   isSamePivot,
   type KnownPivot,
 } from '../../pivots/areas';
+import { getGroupRefusal } from '../../pivots/dateGroups';
 import { drawPivot } from '../../pivots/drawPivot';
 import { getSourceKey } from '../../pivots/getSourceKey';
 import { findSource, openSource } from '../../pivots/openSource';
@@ -99,6 +100,10 @@ export function updatePivots(
     for (const pivot of outdatedPivots) {
       try {
         result = redrawPivot(result, pivot);
+        message ??= getGroupLoss(
+          pivot,
+          findSamePivot(result, pivot)?.definition,
+        );
         calculate({ file, workbook: result });
       } catch (error) {
         const failedPivot = { ...pivot, isOutdated: true };
@@ -187,6 +192,23 @@ function fitPivots(
       return { ...sheet, columns };
     });
   }, workbook);
+}
+
+/** Tells that dates can no longer be gathered, unless their column is gone. */
+function getGroupLoss(
+  { definition }: KnownPivot,
+  newDefinition: PivotDefinition | undefined,
+): string | undefined {
+  const lostGroup = definition.dateGroups.find(
+    ({ column }) =>
+      newDefinition?.columnNames.includes(column) &&
+      !newDefinition.dateGroups.some((group) => group.column === column),
+  );
+
+  return (
+    lostGroup &&
+    `${getGroupRefusal(lostGroup.column)} The table shows its values instead.`
+  );
 }
 
 /** Whether what the cells contain is not the same, whatever their style. */

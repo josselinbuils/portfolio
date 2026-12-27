@@ -1,16 +1,25 @@
 import { createGUID } from '@/platform/utils/createGUID';
 
-import { getPivotRanges, isSamePivot, type KnownPivot } from '../pivots/areas';
+import {
+  getFilterHeight,
+  getPivotRanges,
+  isKnownPivot,
+  isSamePivot,
+  type KnownPivot,
+} from '../pivots/areas';
 import { CAPTIONS } from '../pivots/captions';
 import { getFirstFields } from '../pivots/changeFields';
+import { createLayout } from '../pivots/createLayout';
+import { openPivotSource } from '../pivots/dateGroups';
 import { openSource } from '../pivots/openSource';
 import { removePivots } from '../pivots/removePivots';
+import { type CaptionOwner, setCaption } from '../pivots/setCaption';
 import {
   type PivotDefinition,
   type PivotSource,
   type PivotTable,
 } from '../types/PivotTable';
-import { type Workbook } from '../types/Workbook';
+import { type Position, type Workbook } from '../types/Workbook';
 import { getValue } from './calculator';
 import {
   commitWorkbook,
@@ -38,11 +47,11 @@ const SHEET_NAME = 'Pivot table';
 
 const { getState, setState } = useSheetStore;
 
-/** Writes the active pivot table again with other fields. */
+/** Writes a pivot table again with other fields. Returns false if it is refused. */
 export function changePivot(
   pivot: PivotTable,
   definition: PivotDefinition,
-): void {
+): boolean {
   const state = getState();
   const newPivot = { ...pivot, definition };
 
@@ -58,7 +67,7 @@ export function changePivot(
     const isLeft = range && !isInRange(range, active);
     const position = { column: range?.left ?? 0, row: range?.top ?? 0 };
 
-    commitWorkbook(
+    return commitWorkbook(
       workbook,
       isLeft
         ? {
@@ -67,9 +76,11 @@ export function changePivot(
             ranges: [createRange(position)],
           }
         : undefined,
+      pivot.sheetId,
     );
   } catch (error) {
     showError(error);
+    return false;
   }
 }
 
@@ -85,6 +96,35 @@ export function changePivotSource(
     showError('A pivot table cannot read its own cells.');
   } else {
     changePivot(pivot, { ...pivot.definition, source });
+  }
+}
+
+/** What has its name in a cell of a pivot table, where another one can be typed. */
+export function findCaptionOwner(
+  pivot: PivotTable,
+  { column, row }: Position,
+): CaptionOwner | undefined {
+  const { workbook } = getState().history.present;
+  const { filterCount, isOutdated, range } = pivot;
+
+  if (!isKnownPivot(pivot) || isOutdated) {
+    return undefined;
+  }
+  try {
+    const { cells, filters } = createLayout(
+      pivot.definition,
+      openPivotSource(workbook, pivot.definition, getValue),
+      workbook.usesDates1904,
+    );
+    const cell =
+      row < range.top
+        ? filters[row - range.top + getFilterHeight(filterCount)]
+        : cells[row - range.top];
+
+    return cell[column - range.left].owner;
+  } catch {
+    // Its source is no longer right
+    return undefined;
   }
 }
 
@@ -118,6 +158,7 @@ export function insertPivot(): void {
         captions: CAPTIONS,
         columnNames: opened.names,
         columns: [],
+        dateGroups: [],
         filters: [],
         hasGrandColumn: true,
         hasGrandRow: true,
@@ -167,6 +208,33 @@ export function insertPivot(): void {
 /** With its cells. */
 export function removePivot(pivot: PivotTable): void {
   edit((workbook) => removePivots(workbook, (item) => item === pivot));
+}
+
+/** Gives another name to a field or to a text of the table. Returns false if it is refused. */
+export function rename(
+  pivot: KnownPivot,
+  owner: CaptionOwner,
+  text: string,
+): boolean {
+  try {
+    return changePivot(pivot, setCaption(pivot.definition, owner, text));
+  } catch (error) {
+    showError(error);
+    return false;
+  }
+}
+
+/** Reads what was typed over a name of the table. Returns false if it is refused. */
+export function renameCell(
+  pivot: PivotTable,
+  position: Position,
+  text: string,
+): boolean {
+  const owner = findCaptionOwner(pivot, position);
+
+  return (
+    owner !== undefined && isKnownPivot(pivot) && rename(pivot, owner, text)
+  );
 }
 
 /** The cells of a table are known by its name, so that the rows added to it are read too. */

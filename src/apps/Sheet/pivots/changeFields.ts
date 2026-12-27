@@ -4,13 +4,16 @@ import {
   type PivotField,
   type PivotValue,
 } from '../types/PivotTable';
+import { isAddedGroup } from './dateGroups';
 import { type OpenedSource, type SourceColumn } from './openSource';
 
 export type FieldPlace = { index: number; zone: PivotZone };
 
+export type GroupZone = Exclude<PivotZone, 'values'>;
+
 export type PivotZone = 'columns' | 'filters' | 'rows' | 'values';
 
-const GROUP_ZONES = ['columns', 'filters', 'rows'] as const;
+export const GROUP_ZONES: readonly GroupZone[] = ['columns', 'filters', 'rows'];
 
 /** Adds a column of the source. It can only make groups once, unlike the values. */
 export function addField(
@@ -25,7 +28,11 @@ export function addField(
     return column
       ? {
           ...definition,
-          values: definition.values.toSpliced(index, 0, createValue(column)),
+          values: definition.values.toSpliced(
+            index,
+            0,
+            createValue(column.group?.dates ?? column),
+          ),
         }
       : definition;
   }
@@ -83,7 +90,10 @@ export function moveField(
   const isSameZone = from.zone === to.zone;
   const index = to.index - (isSameZone && from.index < to.index ? 1 : 0);
   const field = definition[from.zone][from.index];
-  const others = removeField(definition, from);
+  const others = {
+    ...removeField(definition, from),
+    ...(to.zone !== 'values' && { dateGroups: definition.dateGroups }),
+  };
 
   if (from.zone === 'values' && isSameZone) {
     return {
@@ -99,11 +109,33 @@ export function moveField(
   );
 }
 
+/** The groups of dates only exist while they are in the table. */
 export function removeField(
   definition: PivotDefinition,
   { index, zone }: FieldPlace,
 ): PivotDefinition {
-  return { ...definition, [zone]: definition[zone].toSpliced(index, 1) };
+  const { name } = definition[zone][index];
+
+  return {
+    ...definition,
+    dateGroups: definition.dateGroups.filter(
+      (group) => group.name !== name || !isAddedGroup(group),
+    ),
+    [zone]: definition[zone].toSpliced(index, 1),
+  };
+}
+
+export function replaceField(
+  definition: PivotDefinition,
+  { index, zone }: FieldPlace,
+  field: PivotField | PivotValue,
+): PivotDefinition {
+  return {
+    ...definition,
+    [zone]: definition[zone].map((item, itemIndex) =>
+      itemIndex === index ? field : item,
+    ),
+  };
 }
 
 /** Its name follows the calculation, even if it had its own one. */

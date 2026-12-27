@@ -5,7 +5,13 @@ import {
   isTrue,
   type XmlNode,
 } from '../../../file/helpers/xml';
-import { type FileField, getFieldIndexes, VALUES_FIELD } from './readFields';
+import { isAddedGroup } from '../../dateGroups';
+import {
+  type FileField,
+  getFieldIndexes,
+  isFalse,
+  VALUES_FIELD,
+} from './readFields';
 
 const CALCULATIONS = ['average', 'count', 'max', 'min', 'sum'];
 
@@ -48,14 +54,30 @@ export function findPivotLimit(
     findChild(cache, 'calculatedItems') ||
     nodes.flatMap(getItems).some((item) => isSet(item, 'f')) ||
     cacheFields.some(
-      ({ attributes }) =>
-        attributes.has('formula') || attributes.get('databaseField') === '0',
+      (node) =>
+        node.attributes.has('formula') ||
+        (isFalse(node.attributes.get('databaseField')) &&
+          !findChild(node, 'fieldGroup')),
     )
   ) {
     return 'calculated fields';
   }
-  if (cacheFields.some((node) => findChild(node, 'fieldGroup'))) {
-    return 'grouped dates or numbers';
+  if (
+    cacheFields.some(
+      (node, index) =>
+        findChild(node, 'fieldGroup')?.children.length && !fields[index].group,
+    )
+  ) {
+    return 'other groups than years, quarters, months and days';
+  }
+  if (
+    dataFields.some(({ attributes }) => {
+      const { group } = fields[Number(attributes.get('fld'))];
+
+      return group && isAddedGroup(group);
+    })
+  ) {
+    return 'calculations on its groups of dates';
   }
   if (
     findChild(table, 'filters') ||
@@ -113,10 +135,6 @@ export function findPivotLimit(
     return 'a layout that this app cannot make';
   }
   return undefined;
-}
-
-export function isFalse(value: string | undefined): boolean {
-  return value === '0' || value === 'false';
 }
 
 /** Such as an average of its groups under the sums. */

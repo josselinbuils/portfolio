@@ -19,10 +19,17 @@ export function createLines(
   columns: readonly Omit<PivotLine, 'family'>[],
 ): PivotTable['lines'] {
   const { headerCount, labelCount } = getShape(definition);
+  /** Grouped dates do not look like the dates themselves. */
+  const getFieldFamily = ({ name }: PivotField): string[] => [
+    name,
+    ...definition.dateGroups.flatMap((group) =>
+      group.name === name ? group.unit : [],
+    ),
+  ];
   const addFamily =
     (fields: readonly PivotField[]) =>
     ({ kind, path, valueIndex }: Omit<PivotLine, 'family'>): PivotLine => {
-      const names = fields.slice(0, path.length).map(({ name }) => name);
+      const names = fields.slice(0, path.length).flatMap(getFieldFamily);
       const value =
         valueIndex === undefined ? undefined : definition.values[valueIndex];
 
@@ -36,7 +43,10 @@ export function createLines(
 
   return {
     columns: [
-      ...createEdge('label', labelCount),
+      ...createEdge('label', labelCount).map((line) => ({
+        ...line,
+        family: `${definition.layout} ${line.family}`,
+      })),
       ...columns.map(addFamily(definition.columns)),
     ],
     rows: [

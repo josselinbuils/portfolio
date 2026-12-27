@@ -38,6 +38,7 @@ describe('changeFields', () => {
     captions: CAPTIONS,
     columnNames: source.names,
     columns: [],
+    dateGroups: [],
     filters: [],
     hasGrandColumn: true,
     hasGrandRow: true,

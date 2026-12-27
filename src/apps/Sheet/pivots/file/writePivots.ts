@@ -15,10 +15,11 @@ import {
   updateTag,
   type XmlNode,
 } from '../../file/helpers/xml';
+import { getSheet } from '../../store/utils/cells';
 import { type PivotTable } from '../../types/PivotTable';
 import { type GetValue, type Workbook } from '../../types/Workbook';
 import { isKnownPivot, type KnownPivot } from '../areas';
-import { openSource } from '../openSource';
+import { openPivotSource } from '../dateGroups';
 import { type FileField, readFields } from './helpers/readFields';
 import { writeCache } from './helpers/writeCache';
 import { writeTable } from './helpers/writeTable';
@@ -187,12 +188,24 @@ export async function writePivots(
     oldRoot?: XmlNode,
   ): Promise<void> {
     const { definition } = pivot;
-    const source = openSource(workbook, definition.source, getValue);
+    const { columns, filters, rows, values } = definition;
+    const source = openPivotSource(workbook, definition, getValue);
     const cachePath = editor.getFreePath(
       'xl/pivotCache/pivotCacheDefinition1.xml',
     );
     const workbookSource = await editor.read(workbookPath);
     const oldTable = oldRoot && (await readOldTable(path, oldRoot));
+
+    // Its last update may have failed
+    if (
+      [...columns, ...filters, ...rows, ...values].some(
+        ({ name }) => !source.names.includes(name),
+      )
+    ) {
+      throw new Error(
+        `The pivot table of “${getSheet(workbook, pivot.sheetId).name}” no longer follows its source: change its fields, or delete it.`,
+      );
+    }
 
     await leaveCache(path);
     await editor.addPart(

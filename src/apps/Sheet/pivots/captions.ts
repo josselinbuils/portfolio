@@ -2,6 +2,8 @@ import {
   type PivotCaptions,
   type PivotDefinition,
   type PivotField,
+  type PivotValue,
+  type TypedCaption,
 } from '../types/PivotTable';
 import { makeUnique } from './helpers/uniqueNames';
 
@@ -24,20 +26,47 @@ export const CAPTIONS: PivotCaptions = {
   values: 'Values',
 };
 
-export function getFieldCaption({ caption, name }: PivotField): string {
+/** Where the file keeps the ones that are typed. */
+export const CAPTION_ATTRIBUTES: Record<TypedCaption, string> = {
+  columns: 'colHeaderCaption',
+  grandTotal: 'grandTotalCaption',
+  rows: 'rowHeaderCaption',
+};
+
+export function getFieldCaption({
+  caption,
+  name,
+}: Pick<PivotField, 'caption' | 'name'>): string {
   return caption ?? name;
 }
 
-/** Excel refuses the ones that are the same, or the name of a column. */
-export function getValueCaptions({
+/** Excel refuses the ones that are the same, or the name of another field. */
+export function getTakenNames({
   columnNames,
-  values,
-}: Pick<PivotDefinition, 'columnNames' | 'values'>): string[] {
-  return makeUnique(
-    values.map(
-      ({ calculation, caption, name }) =>
-        caption ??
-        makeUnique([`${CALCULATIONS[calculation]} of ${name}`], columnNames)[0],
+  columns,
+  dateGroups,
+  filters,
+  rows,
+}: Omit<PivotDefinition, 'values'>): string[] {
+  return [
+    ...columnNames,
+    ...dateGroups.map(({ name }) => name),
+    ...[...columns, ...filters, ...rows].flatMap(
+      ({ caption }) => caption ?? [],
     ),
+  ];
+}
+
+/** The one that a field has until another one is typed. */
+export function getUsualCaption(field: PivotField | PivotValue): string {
+  return 'calculation' in field
+    ? `${CALCULATIONS[field.calculation]} of ${field.name}`
+    : field.name;
+}
+
+export function getValueCaptions(definition: PivotDefinition): string[] {
+  return makeUnique(
+    definition.values.map((value) => value.caption ?? getUsualCaption(value)),
+    getTakenNames(definition),
   );
 }
