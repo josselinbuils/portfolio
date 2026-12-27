@@ -72,7 +72,7 @@ export function meshToSolids(data: ArrayBuffer | Float32Array): Shape3D[] {
 function checkFaceCount(count: number, max: number): void {
   if (count > max) {
     throw new FeatureError(
-      `This mesh is too detailed to be edited: it would have more than ${MAX_FACES.toLocaleString('en')} faces.`,
+      `Too detailed: over ${MAX_FACES.toLocaleString('en')} faces. Use a STEP file, or a coarser mesh.`,
     );
   }
 }

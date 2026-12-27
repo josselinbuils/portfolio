@@ -173,7 +173,7 @@ describe('meshToSolids', () => {
         ),
     );
 
-    expect(() => meshToSolids(view.buffer)).toThrow('too detailed');
+    expect(() => meshToSolids(view.buffer)).toThrow('Too detailed');
   });
 
   it('finds the bodies and the faces of the sample', async () => {
