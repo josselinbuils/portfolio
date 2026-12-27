@@ -3,17 +3,23 @@ import { type MenuItemDescriptor } from '@/platform/components/Menu/useMenu';
 
 import { clearSelection, sortSelection } from '../store/cellActions';
 import { pasteFromMenu, writeSelection } from '../store/clipboardActions';
+import { getSelection } from '../store/documentActions';
+import { print } from '../store/printActions';
 import {
   changeLines,
   fitLines,
   type LineAxis,
   setLinesHidden,
 } from '../store/sheetActions';
+import { useSheetStore } from '../store/useSheetStore';
+import { isSingleCell } from '../store/utils/ranges';
 
 /** What can be done with the selected cells, columns or rows. */
 export function getCellMenuItems(
   area: 'all' | 'cells' | 'column' | 'row',
 ): MenuItemDescriptor[] {
+  const { ranges } = getSelection(useSheetStore.getState());
+
   return [
     { onClick: () => void writeSelection(true), title: 'Cut' },
     { onClick: () => void writeSelection(false), title: 'Copy' },
@@ -31,6 +37,14 @@ export function getCellMenuItems(
         ]
       : []),
     { onClick: clearSelection, title: separate('Clear contents') },
+    ...(ranges.length > 1 || !isSingleCell(ranges[0])
+      ? [
+          {
+            onClick: () => void print(ranges),
+            title: 'Print selection',
+          },
+        ]
+      : []),
   ];
 }
 

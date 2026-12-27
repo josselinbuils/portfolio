@@ -1,4 +1,5 @@
-import { toBlob } from '../utils/toBlob';
+import { toBlob } from '@/apps/shared/utils/toBlob';
+
 import { isBlank } from './isBlank';
 import { loadImage } from './loadImage';
 

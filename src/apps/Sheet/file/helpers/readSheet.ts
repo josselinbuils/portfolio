@@ -21,6 +21,7 @@ import { parseRanges } from './ranges';
 import { readConditionalFormats } from './readConditionalFormats';
 import { readFilterColumns } from './readFilterColumns';
 import { readObjects } from './readObjects';
+import { readPrintSettings } from './readPrintSettings';
 import { type StyleSheet } from './readStyles';
 import { readValidations } from './readValidations';
 import { type Parts, readRelations, type Relation } from './relations';
@@ -117,6 +118,7 @@ export async function readSheet(
       drawing && parts.has(drawing.target)
         ? await readObjects(parts, drawing.target)
         : [],
+    print: readPrintSettings(root),
     rows,
     validations: readValidations(root),
   };

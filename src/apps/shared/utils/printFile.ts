@@ -1,6 +1,6 @@
-const FRAME_ID = 'pdf-editor-print';
+const FRAME_ID = 'print-frame';
 
-/** Prints a file with the PDF viewer of the browser, in a frame that is not seen. */
+/** Prints a PDF or a page with the browser, in a frame that is not seen. */
 export async function printFile(file: Blob): Promise<void> {
   const { promise, resolve } = Promise.withResolvers<unknown>();
   const url = URL.createObjectURL(file);
@@ -20,6 +20,14 @@ export async function printFile(file: Blob): Promise<void> {
   // The frame stays there, since nothing tells when the file is printed
   await promise;
   URL.revokeObjectURL(url);
+  const { activeElement } = document;
   frame.contentWindow?.focus();
   frame.contentWindow?.print();
+
+  // The keyboard goes back where it was
+  frame.blur();
+
+  if (activeElement instanceof HTMLElement) {
+    activeElement.focus({ preventScroll: true });
+  }
 }

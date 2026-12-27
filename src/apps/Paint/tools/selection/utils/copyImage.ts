@@ -1,5 +1,6 @@
+import { toBlob } from '@/apps/shared/utils/toBlob';
+
 import { type ToolListenerData } from '../../../types/ToolDescriptor';
-import { toBlob } from '../../../utils/toBlob';
 import { useObjectStore } from '../../object/useObjectStore';
 import { useSelectionStore } from '../useSelectionStore';
 import { getPiece } from './getPiece';

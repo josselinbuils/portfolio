@@ -1,3 +1,4 @@
+import { printFile } from '@/apps/shared/utils/printFile';
 import { download } from '@/platform/utils/download';
 
 import { type SaveResult } from '../types/Document';
@@ -5,7 +6,6 @@ import { type PageId } from '../types/Page';
 import { getRedactions } from '../utils/getRedactions';
 import { hasChanges } from '../utils/hasChanges';
 import { pickPDF, pickPDFToSave } from '../utils/pickFile';
-import { printFile } from './helpers/printFile';
 import { ask, attempt, checkPermission, showMessage } from './messages';
 import { applyRedactions } from './objectActions';
 import {

@@ -20,6 +20,7 @@ import { ListPanel } from './components/ListPanel/ListPanel';
 import { RulesPanel } from './components/RulesPanel/RulesPanel';
 import { SheetTabs } from './components/SheetTabs/SheetTabs';
 import { StatusBar } from './components/StatusBar/StatusBar';
+import { afterTyping } from './components/Toolbar/helpers/afterTyping';
 import { TitleTools } from './components/Toolbar/TitleTools';
 import { Toolbar } from './components/Toolbar/Toolbar';
 import { focusNextArea } from './helpers/focusNextArea';
@@ -36,6 +37,7 @@ import {
   undoLast,
 } from './store/documentActions';
 import { commitEditing } from './store/editingActions';
+import { print } from './store/printActions';
 import { useSheetStore } from './store/useSheetStore';
 
 const Sheet: WindowComponent = ({
@@ -146,6 +148,7 @@ const Sheet: WindowComponent = ({
           pickFile();
         }
       },
+      'CtrlCmd+P': afterTyping(() => void print()),
       'CtrlCmd+S': () => {
         if (commitEditing()) {
           void save();

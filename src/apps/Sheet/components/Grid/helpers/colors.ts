@@ -13,6 +13,7 @@ export const COLORS = {
   objectFill: '#f7f5fc',
   objectText: '#625d7a',
   outdated: '#d99a00',
+  printedGridLine: '#a09fa8',
   recalculated: '#ffdf94',
   rowNumber: '#625d7a',
   sheet: '#ffffff',

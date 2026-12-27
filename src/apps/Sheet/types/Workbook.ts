@@ -1,6 +1,7 @@
 import { type CellStyle } from './CellStyle';
 import { type ConditionalFormat } from './ConditionalFormat';
 import { type FilterColumns } from './Filter';
+import { type PrintSettings } from './PrintSettings';
 import { type TableStyle } from './TableStyle';
 import { type Validation } from './Validation';
 
@@ -107,6 +108,8 @@ export type Sheet = {
   merges: readonly Range[];
   name: string;
   objects: readonly SheetObject[];
+  /** Only for a sheet of the file. */
+  print?: PrintSettings;
   rows: ReadonlyMap<number, Row>;
   /** Only the first one of a cell counts. */
   validations: readonly Validation[];

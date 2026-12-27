@@ -91,7 +91,7 @@ export function drawObjects(
 }
 
 /** In pixels from the start of the sheet. */
-function getEdges(
+export function getEdges(
   { changes = [] }: Sheet,
   object: SheetObject,
   axis: StructureChange['axis'],
@@ -107,6 +107,15 @@ function getEdges(
     lines.getOffset(index) + offset;
 
   return { end: getOffset(end), start: getOffset(start) };
+}
+
+/** Makes the pictures of a sheet ready to be drawn. */
+export async function loadImages({ objects }: Sheet): Promise<void> {
+  await Promise.allSettled(
+    objects.flatMap(({ image }) =>
+      image ? [getImage(image, () => {}).decode()] : [],
+    ),
+  );
 }
 
 function getImage(blob: Blob, onLoad: () => void): HTMLImageElement {

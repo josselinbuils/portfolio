@@ -32,7 +32,7 @@
       font-weight: 650;
       overflow: hidden;
       box-sizing: border-box;
-      padding: 0 31rem;
+      padding: 0 34rem;
       white-space: nowrap;
       text-overflow: ellipsis;
     }
@@ -43,14 +43,14 @@
     --title-bar-content-left: 0;
 
     .titleBar h2 {
-      padding: 0 9.6rem 0 24rem;
+      padding: 0 9.6rem 0 27rem;
     }
 
     @media (pointer: coarse) {
       --title-bar-height: 5rem;
 
       .titleBar h2 {
-        padding: 0 11rem 0 27rem;
+        padding: 0 11rem 0 30.6rem;
       }
     }
   }

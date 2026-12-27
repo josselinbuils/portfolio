@@ -3,6 +3,7 @@ import { faFileCirclePlus } from '@fortawesome/free-solid-svg-icons/faFileCircle
 import { faFloppyDisk } from '@fortawesome/free-solid-svg-icons/faFloppyDisk';
 import { faFolderOpen } from '@fortawesome/free-solid-svg-icons/faFolderOpen';
 import { faMagnifyingGlass } from '@fortawesome/free-solid-svg-icons/faMagnifyingGlass';
+import { faPrint } from '@fortawesome/free-solid-svg-icons/faPrint';
 import { faRotateLeft } from '@fortawesome/free-solid-svg-icons/faRotateLeft';
 import { faRotateRight } from '@fortawesome/free-solid-svg-icons/faRotateRight';
 import cn from 'classnames';
@@ -19,6 +20,7 @@ import {
   undoLast,
 } from '../../store/documentActions';
 import { commitEditing } from '../../store/editingActions';
+import { print } from '../../store/printActions';
 import { useSheetStore } from '../../store/useSheetStore';
 import { LinkButton } from './components/LinkButton';
 import { ToolArea } from './components/ToolArea';
@@ -71,6 +73,12 @@ export const TitleTools: FunctionComponent<TitleToolsProps> = ({
           keys="CtrlCmd+S"
           label="Save"
           onClick={afterTyping(() => void save())}
+        />
+        <ToolButton
+          icon={faPrint}
+          keys="CtrlCmd+P"
+          label="Print"
+          onClick={afterTyping(() => void print())}
         />
       </div>
       <div className={classes.group}>

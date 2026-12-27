@@ -39,18 +39,19 @@ const MARK_SIZE = 6;
 /** Where the texts that slide come from. */
 const SLIDE = 9;
 
+/** Only the cells, as they are printed, without the state of the app. */
 export function drawCells(
   context: CanvasRenderingContext2D,
   view: GridView,
   pane: Pane,
-  state: SheetState,
-  effect: RecalculationEffect,
+  state?: SheetState,
+  effect?: RecalculationEffect,
 ): void {
   const { sheet } = view;
   const contents: CellContent[] = [];
   const merges = sheet.merges.filter((merge) => intersects(merge, pane.range));
   const coveredCells = getCoveredCells(merges, pane.range);
-  const bands = getBands(view, state);
+  const bands = state ? getBands(view, state) : [];
 
   context.fillStyle = COLORS.band;
 
@@ -66,7 +67,12 @@ export function drawCells(
   }
 
   if (sheet.hasGridLines) {
-    drawGridLines(context, view, pane);
+    drawGridLines(
+      context,
+      view,
+      pane,
+      state ? COLORS.gridLine : COLORS.printedGridLine,
+    );
   }
   forEachVisibleCell(view, pane, (position, rect) => {
     if (!coveredCells.has(getCellKey(position))) {
@@ -83,7 +89,7 @@ export function drawCells(
   addOverflowingTexts();
 
   for (const content of contents) {
-    const { shift = 0 } = effect.getMotion(content.position) ?? {};
+    const { shift = 0 } = effect?.getMotion(content.position) ?? {};
 
     context.globalAlpha = 1 - shift;
     context.translate(0, shift * SLIDE);
@@ -96,7 +102,7 @@ export function drawCells(
   function addContent(position: Position, rect: Rect) {
     const look = getLook(view.workbook, sheet, position);
     const { bar, icon, style } = look;
-    const { light = 0 } = effect.getMotion(position) ?? {};
+    const { light = 0 } = effect?.getMotion(position) ?? {};
 
     if (style.fill !== undefined) {
       // Also covers the lines of the cells before
@@ -143,7 +149,9 @@ export function drawCells(
         size,
       );
     }
-    drawMarks(context, view, position, rect);
+    if (state) {
+      drawMarks(context, view, position, rect);
+    }
 
     addText(position, rect, look);
   }
@@ -294,8 +302,9 @@ function drawGridLines(
   context: CanvasRenderingContext2D,
   { columns, rows }: GridView,
   { range, rect, shift }: Pane,
+  color: string,
 ): void {
-  context.fillStyle = COLORS.gridLine;
+  context.fillStyle = color;
 
   for (let column = range.left; column <= range.right; column++) {
     const x = columns.getOffset(column + 1) + shift.x - 1;
