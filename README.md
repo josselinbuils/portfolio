@@ -8,17 +8,17 @@ taskbar, and a set of apps written from scratch.
 
 **[josselinbuils.dev](https://josselinbuils.dev)**
 
-![The portfolio desktop with the Terminal, CADEditor, DICOMViewer and Minitel apps open](preview.webp)
+![The portfolio desktop with the Terminal, CAD, DICOMViewer and Minitel apps open](preview.webp)
 
 ## Apps
 
 | App         | What it does                                                                                     |
 | ----------- | ------------------------------------------------------------------------------------------------ |
 | Terminal    | A command line that introduces me, opens the other apps and drives build-manager (builds, logs)  |
-| CADEditor   | A parametric 3D CAD editor: constrained sketches, extrusions, fillets, timeline, STEP, STL, 3MF  |
-| SheetEditor | A spreadsheet editor with formulas, for Excel files, csv and links to Google Sheets or OneDrive  |
-| PDFEditor   | A PDF editor: text, pictures, notes, forms, signatures, redaction, pages to move and merge       |
-| CodeEditor  | A collaborative editor with TypeScript type info, and games where your code plays the computer   |
+| CAD         | A parametric 3D CAD editor: constrained sketches, extrusions, fillets, timeline, STEP, STL, 3MF  |
+| Sheet       | A spreadsheet editor with formulas, for Excel files, csv and links to Google Sheets or OneDrive  |
+| PDF         | A PDF editor: text, pictures, notes, forms, signatures, redaction, pages to move and merge       |
+| Code        | A collaborative editor with TypeScript type info, and games where your code plays the computer   |
 | DICOMViewer | A medical image viewer: slices, a tilted cut linked to 3 planes, 3D views from skin to bones     |
 | MP3Player   | A royalty-free music player backed by the Jamendo API, with 16 Winamp-inspired themes            |
 | Paint       | A raster image editor: shapes, lasso, text, and in-browser AI to erase objects or enlarge images |
@@ -86,7 +86,7 @@ docker build -t portfolio .
 docker run -p 3000:3000 -v "$PWD/config.json:/portfolio/config.json:ro" portfolio
 ```
 
-The CodeEditor app saves shared files to `/portfolio/persistentState.json`. To keep them across container restarts,
+The Code app saves shared files to `/portfolio/persistentState.json`. To keep them across container restarts,
 create the file on the host (`echo '{}' > persistentState.json`) and bind-mount it too
 (`-v "$PWD/persistentState.json:/portfolio/persistentState.json"`).
 
@@ -113,10 +113,10 @@ COPYFILE_DISABLE=1 tar --exclude='.DS_Store' -cf $DIRNAME.tar $DIRNAME && COPYFI
 
 [MIT](LICENSE)
 
-CADEditor uses [Open CASCADE Technology](https://github.com/Open-Cascade-SAS/OCCT), under LGPL 2.1 with the Open CASCADE
-exception: the [notice](src/apps/CADEditor/licenses.txt) links to its source code.
+The CAD app uses [Open CASCADE Technology](https://github.com/Open-Cascade-SAS/OCCT), under LGPL 2.1 with the Open CASCADE
+exception: the [notice](src/apps/CAD/licenses.txt) links to its source code.
 
-PDFEditor uses [PDFium](https://pdfium.googlesource.com/pdfium/), built by [EmbedPDF](https://github.com/embedpdf/runtime),
-under [Apache 2.0](src/apps/PDFEditor/licenses.txt), and the [Liberation fonts](https://github.com/liberationfonts/liberation-fonts),
-under the [SIL Open Font License 1.1](src/apps/PDFEditor/engine/edit/fonts/files/LICENSE.txt). The text of the scanned pages is
-recognized by [Tesseract](https://github.com/tesseract-ocr/tesseract), under [Apache 2.0](src/apps/PDFEditor/licenses.txt).
+The PDF app uses [PDFium](https://pdfium.googlesource.com/pdfium/), built by [EmbedPDF](https://github.com/embedpdf/runtime),
+under [Apache 2.0](src/apps/PDF/licenses.txt), and the [Liberation fonts](https://github.com/liberationfonts/liberation-fonts),
+under the [SIL Open Font License 1.1](src/apps/PDF/engine/edit/fonts/files/LICENSE.txt). The text of the scanned pages is
+recognized by [Tesseract](https://github.com/tesseract-ocr/tesseract), under [Apache 2.0](src/apps/PDF/licenses.txt).

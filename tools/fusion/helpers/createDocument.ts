@@ -2,9 +2,9 @@ import {
   type BodyLook,
   type Feature,
   type MaterialId,
-} from '@/apps/CADEditor/types/Feature';
-import { isVisible, withMaterial } from '@/apps/CADEditor/utils/features';
-import { type SavedDocument } from '@/apps/CADEditor/utils/savedDocument';
+} from '@/apps/CAD/types/Feature';
+import { isVisible, withMaterial } from '@/apps/CAD/utils/features';
+import { type SavedDocument } from '@/apps/CAD/utils/savedDocument';
 
 import {
   type FusionAppearance,

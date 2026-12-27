@@ -2,7 +2,7 @@ import { measureVolume, setOC } from 'replicad';
 import initOpenCascade from 'replicad-opencascadejs';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { type Point2, type Point3 } from '@/apps/CADEditor/types/Feature';
+import { type Point2, type Point3 } from '@/apps/CAD/types/Feature';
 
 import { type FusionStep, type FusionStepOf } from '../types/FusionTimeline';
 import { Conversion } from './Conversion';

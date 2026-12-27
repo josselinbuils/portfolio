@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type Point2, type SketchShape } from '@/apps/CADEditor/types/Feature';
+import { type Point2, type SketchShape } from '@/apps/CAD/types/Feature';
 
 import { closeGaps } from './closeGaps';
 

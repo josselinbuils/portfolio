@@ -2,7 +2,7 @@ import {
   type ExtrusionEnd,
   type ExtrusionExtent,
   type Point3,
-} from '@/apps/CADEditor/types/Feature';
+} from '@/apps/CAD/types/Feature';
 
 import {
   type FusionExtent,

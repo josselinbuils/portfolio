@@ -1,12 +1,12 @@
 import { measureVolume, type Shape3D } from 'replicad';
 
-import { FEATURE_LABELS } from '@/apps/CADEditor/constants';
+import { FEATURE_LABELS } from '@/apps/CAD/constants';
 import {
   applyFeature,
   INITIAL_STATE,
   type KernelState,
-} from '@/apps/CADEditor/kernel/helpers/applyFeature';
-import { type Feature, type SolidResult } from '@/apps/CADEditor/types/Feature';
+} from '@/apps/CAD/kernel/helpers/applyFeature';
+import { type Feature, type SolidResult } from '@/apps/CAD/types/Feature';
 
 import { type FusionStep } from '../types/FusionTimeline';
 import { type ConvertedSketch } from './convertSketch';

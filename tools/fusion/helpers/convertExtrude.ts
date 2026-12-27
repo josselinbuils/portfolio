@@ -3,8 +3,8 @@ import {
   type ExtrusionStart,
   type FeatureOf,
   type Point3,
-} from '@/apps/CADEditor/types/Feature';
-import { add, dot } from '@/apps/CADEditor/utils/plane';
+} from '@/apps/CAD/types/Feature';
+import { add, dot } from '@/apps/CAD/utils/plane';
 
 import { type FusionStepOf } from '../types/FusionTimeline';
 import { addSolids } from './addSolids';
@@ -61,7 +61,7 @@ function convertSides(
   const extent = convertExtent(conversion, extentOne, start, normal, 1);
   const otherExtent =
     extentTwo && convertExtent(conversion, extentTwo, start, normal, -1);
-  // CADEditor may see the profile from the other side
+  // The CAD app may see the profile from the other side
   const direction = Math.sign(dot(normal, plane.normal));
 
   return {

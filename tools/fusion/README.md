@@ -1,6 +1,6 @@
-# From Fusion 360 to CADEditor
+# From Fusion 360 to the CAD app
 
-Turns the history of a Fusion design into a CADEditor document with the same steps: its sketches with their constraints
+Turns the history of a Fusion design into a CAD document with the same steps: its sketches with their constraints
 and sizes, then the features made from them. The volume of each body is compared with the one of Fusion.
 
 ## 1. Export from Fusion
@@ -22,7 +22,7 @@ pnpm exec tsx tools/fusion/convertTimeline.ts <timeline.json> <part.cad>
 ```
 
 `-v` also prints each step, with the number of features it gives and the volume of the bodies it changes: the first gap
-tells which step to look at. Then open the `.cad` file in CADEditor.
+tells which step to look at. Then open the `.cad` file in the CAD app.
 
 What cannot be converted is left out and listed at the end with the reason, and the next steps still run.
 
@@ -35,7 +35,7 @@ What cannot be converted is left out and listed at the end with the reason, and 
   edges that it left, if that removes as much as in Fusion.
 - Tapered and thin extrusions, fillets with a variable radius and chamfers with two sizes.
 - Sweeps, lofts, shells, patterns, and any other feature that is not listed in `helpers/convertStep.ts`.
-- Constraints that CADEditor does not have, like the symmetry, and texts in sketches.
+- Constraints that the CAD app does not have, like the symmetry, and texts in sketches.
 - Colors of single faces.
 
 Some features are made of several ones: a hole is a cut, and an extrusion that makes several bodies becomes an extrusion

@@ -4,16 +4,16 @@ import {
   type Point2,
   type Point3,
   type SketchShape,
-} from '@/apps/CADEditor/types/Feature';
-import { type Plane } from '@/apps/CADEditor/types/Model';
+} from '@/apps/CAD/types/Feature';
+import { type Plane } from '@/apps/CAD/types/Model';
 import {
   add,
   dot,
   normalise,
   subtract,
   worldToPlane,
-} from '@/apps/CADEditor/utils/plane';
-import { createConstraints } from '@/apps/CADEditor/utils/sketchConstraints';
+} from '@/apps/CAD/utils/plane';
+import { createConstraints } from '@/apps/CAD/utils/sketchConstraints';
 
 import {
   type FusionBody,

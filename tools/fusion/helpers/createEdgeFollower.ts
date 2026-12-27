@@ -1,11 +1,11 @@
 import { type Shape3D } from 'replicad';
 
-import { getExactEdge } from '@/apps/CADEditor/kernel/helpers/getExactEdge';
-import { meshShape } from '@/apps/CADEditor/kernel/helpers/meshShape';
-import { type Point2, type SketchShape } from '@/apps/CADEditor/types/Feature';
-import { type Plane } from '@/apps/CADEditor/types/Model';
-import { projectEdge, projectPoints } from '@/apps/CADEditor/utils/projectEdge';
-import { getDistance } from '@/apps/CADEditor/utils/sketchEntities';
+import { getExactEdge } from '@/apps/CAD/kernel/helpers/getExactEdge';
+import { meshShape } from '@/apps/CAD/kernel/helpers/meshShape';
+import { type Point2, type SketchShape } from '@/apps/CAD/types/Feature';
+import { type Plane } from '@/apps/CAD/types/Model';
+import { projectEdge, projectPoints } from '@/apps/CAD/utils/projectEdge';
+import { getDistance } from '@/apps/CAD/utils/sketchEntities';
 
 import { type FusionSketchCurve } from '../types/FusionTimeline';
 import { findFace, getEdges } from './bodyParts';

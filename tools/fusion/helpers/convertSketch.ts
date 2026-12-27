@@ -1,6 +1,6 @@
-import { type Point3, type SketchShape } from '@/apps/CADEditor/types/Feature';
-import { type Plane } from '@/apps/CADEditor/types/Model';
-import { add, cross, worldToPlane } from '@/apps/CADEditor/utils/plane';
+import { type Point3, type SketchShape } from '@/apps/CAD/types/Feature';
+import { type Plane } from '@/apps/CAD/types/Model';
+import { add, cross, worldToPlane } from '@/apps/CAD/utils/plane';
 
 import { type FusionSketch, type FusionStepOf } from '../types/FusionTimeline';
 import { closeGaps } from './closeGaps';
@@ -16,7 +16,7 @@ export type ConvertedSketch = SketchSpace & {
   id: string;
   /** Position of the shape of each curve, by its name in Fusion. */
   indexes: ReadonlyMap<string, number>;
-  /** The one of Fusion: CADEditor may see the sketch from the other side. */
+  /** The one of Fusion: CAD may see the sketch from the other side. */
   normal: Point3;
 };
 

@@ -8,15 +8,15 @@ import {
   type Shape3D,
 } from 'replicad';
 
-import { meshShape } from '@/apps/CADEditor/kernel/helpers/meshShape';
+import { meshShape } from '@/apps/CAD/kernel/helpers/meshShape';
 import {
   type CornerRef,
   type EdgeRef,
   type FaceRef,
   type Point3,
   type SeatRef,
-} from '@/apps/CADEditor/types/Feature';
-import { createCornerRef } from '@/apps/CADEditor/utils/topologyRefs';
+} from '@/apps/CAD/types/Feature';
+import { createCornerRef } from '@/apps/CAD/utils/topologyRefs';
 
 import {
   type FusionEdge,

@@ -1,5 +1,5 @@
-import { type FeatureOf, type Point3 } from '@/apps/CADEditor/types/Feature';
-import { add, dot, subtract } from '@/apps/CADEditor/utils/plane';
+import { type FeatureOf, type Point3 } from '@/apps/CAD/types/Feature';
+import { add, dot, subtract } from '@/apps/CAD/utils/plane';
 
 import { type FusionStepOf } from '../types/FusionTimeline';
 import { type Conversion } from './Conversion';
@@ -85,7 +85,7 @@ export function copyBody(conversion: Conversion, id: string): Promise<string> {
   });
 }
 
-/** Fusion turns around the origin, CADEditor around the center of the body: X first, then Y and Z. */
+/** Fusion turns around the origin, the CAD app around the center of the body: X first, then Y and Z. */
 function convertTransform(
   transform: number[],
   center: Point3,

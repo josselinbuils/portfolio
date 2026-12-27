@@ -5,7 +5,7 @@ import { type Conversion } from './Conversion';
 type DeleteFaceStep = FusionStepOf<'DeleteFaceFeature'>;
 
 /**
- * Fusion can delete the faces of a chain one after the other. CADEditor needs
+ * Fusion can delete the faces of a chain one after the other. CAD needs
  * the ones around to be flat or round, so more steps are done at once until it
  * works.
  */

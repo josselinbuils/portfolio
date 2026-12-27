@@ -1,12 +1,12 @@
-import { meshShape } from '@/apps/CADEditor/kernel/helpers/meshShape';
+import { meshShape } from '@/apps/CAD/kernel/helpers/meshShape';
 import {
   type BasePlane,
   type FaceRef,
   type FeatureOf,
   type Point3,
-} from '@/apps/CADEditor/types/Feature';
-import { type Plane } from '@/apps/CADEditor/types/Model';
-import { createPlane } from '@/apps/CADEditor/utils/plane';
+} from '@/apps/CAD/types/Feature';
+import { type Plane } from '@/apps/CAD/types/Model';
+import { createPlane } from '@/apps/CAD/utils/plane';
 
 import { type FusionFace } from '../types/FusionTimeline';
 import { findFlatFace } from './bodyParts';

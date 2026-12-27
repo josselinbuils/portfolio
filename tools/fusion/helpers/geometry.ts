@@ -1,5 +1,5 @@
-import { type Point2, type Point3 } from '@/apps/CADEditor/types/Feature';
-import { add, cross, dot, subtract } from '@/apps/CADEditor/utils/plane';
+import { type Point2, type Point3 } from '@/apps/CAD/types/Feature';
+import { add, cross, dot, subtract } from '@/apps/CAD/utils/plane';
 
 import {
   type FusionCurve,

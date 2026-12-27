@@ -1,5 +1,5 @@
-import { meshShape } from '@/apps/CADEditor/kernel/helpers/meshShape';
-import { type EdgeRef } from '@/apps/CADEditor/types/Feature';
+import { meshShape } from '@/apps/CAD/kernel/helpers/meshShape';
+import { type EdgeRef } from '@/apps/CAD/types/Feature';
 
 import {
   type FusionEdge,

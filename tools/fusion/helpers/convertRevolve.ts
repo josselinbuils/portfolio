@@ -2,7 +2,7 @@ import {
   type FeatureOf,
   type Point2,
   type RevolveAxis,
-} from '@/apps/CADEditor/types/Feature';
+} from '@/apps/CAD/types/Feature';
 import {
   add,
   cross,
@@ -10,11 +10,11 @@ import {
   planeToWorld,
   subtract,
   worldToPlane,
-} from '@/apps/CADEditor/utils/plane';
+} from '@/apps/CAD/utils/plane';
 import {
   getAxisPoints,
   isOwnAxis,
-} from '@/apps/CADEditor/utils/sketchEntities';
+} from '@/apps/CAD/utils/sketchEntities';
 
 import { type FusionStepOf } from '../types/FusionTimeline';
 import { addSolids } from './addSolids';
@@ -141,7 +141,7 @@ function getTurnSide(
   const { shapes = [] } = state.sketches.get(fields.sketchId) ?? {};
   const points = isOwnAxis(axis) && getAxisPoints(shapes, axis);
 
-  // It moves the way it faces in CADEditor too around any other axis
+  // It moves the way it faces in the CAD app too around any other axis
   if (!points) {
     return dot(plane.normal, normal);
   }

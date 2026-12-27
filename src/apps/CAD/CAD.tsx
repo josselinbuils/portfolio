@@ -1,0 +1,130 @@
+import { faXmark } from '@fortawesome/free-solid-svg-icons/faXmark';
+
+import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
+import { Window } from '@/platform/components/Window/Window';
+import { type WindowComponent } from '@/platform/components/Window/WindowComponent';
+import { useFileDrop } from '@/platform/hooks/useFileDrop';
+import { useKeyMap } from '@/platform/hooks/useKeyMap';
+
+import classes from './CAD.module.css';
+import { Browser } from './components/Browser/Browser';
+import { FeaturePanel } from './components/FeaturePanel/FeaturePanel';
+import { Ribbon } from './components/Ribbon/Ribbon';
+import { Timeline } from './components/Timeline/Timeline';
+import { Viewport } from './components/Viewport/Viewport';
+import { useKernel } from './hooks/useKernel';
+import {
+  confirmDraft,
+  deleteSelected,
+  escape,
+  exportDocument,
+  importDocument,
+  redoLast,
+  selectSketchTool,
+  startFeature,
+  toggleConstruction,
+  toggleMeasuring,
+  toggleSection,
+  undoLast,
+} from './store/actions';
+import { useCADStore } from './store/useCADStore';
+import { ignoreTyping } from './utils/ignoreTyping';
+
+const CAD: WindowComponent = ({
+  active,
+  windowRef,
+  ...injectedWindowProps
+}) => {
+  const message = useCADStore((state) => state.message);
+  const isSketching = useCADStore(
+    ({ draft }) => draft?.present.type === 'sketch',
+  );
+  const { coverProps, dropProps, isDraggingFiles } = useFileDrop((files) =>
+    files.forEach(importDocument),
+  );
+
+  useKernel();
+
+  useKeyMap(
+    {
+      'Backspace,Delete': ignoreTyping(deleteSelected),
+      'CtrlCmd+S': () => exportDocument('step'),
+      'CtrlCmd+Y,CtrlCmd+Shift+Z': redoLast,
+      'CtrlCmd+Z': undoLast,
+      Enter: ({ target }) =>
+        // A focused button or field handles the key itself
+        target instanceof HTMLButtonElement ||
+        target instanceof HTMLInputElement
+          ? false
+          : confirmDraft(),
+      Escape: escape,
+      ...(isSketching
+        ? {
+            // Even from a field, as they all hold numbers
+            C: () => selectSketchTool('circle'),
+            D: () => selectSketchTool('size'),
+            F: () => selectSketchTool('fillet'),
+            L: () => selectSketchTool('line'),
+            P: () => selectSketchTool('project'),
+            R: () => selectSketchTool('rectangle'),
+            S: () => selectSketchTool('spline'),
+            T: () => selectSketchTool('trim'),
+            U: () => selectSketchTool('arc'),
+            V: () => selectSketchTool('select'),
+            X: toggleConstruction,
+          }
+        : {
+            E: ignoreTyping(() => startFeature('extrude')),
+            F: ignoreTyping(() => startFeature('fillet')),
+            I: ignoreTyping(toggleMeasuring),
+            J: ignoreTyping(() => startFeature('assemble')),
+            K: ignoreTyping(toggleSection),
+            M: ignoreTyping(() => startFeature('move')),
+            S: ignoreTyping(() => startFeature('sketch')),
+          }),
+    },
+    active,
+  );
+
+  return (
+    <Window
+      active={active}
+      className={classes.cadEditorWindow}
+      minHeight={720}
+      minWidth={1120}
+      ref={windowRef}
+      title="CAD"
+      titleClassName={classes.cadEditorTitleBar}
+      {...injectedWindowProps}
+    >
+      <div className={classes.cad} {...dropProps}>
+        <Ribbon />
+        <div className={classes.workspace}>
+          <Viewport active={active} />
+          <Browser />
+          <FeaturePanel active={active} />
+          {message && (
+            <p className={classes.message} role="alert">
+              {message}
+              <button
+                aria-label="Close"
+                onClick={() => useCADStore.setState({ message: undefined })}
+                type="button"
+              >
+                <FontAwesomeIcon icon={faXmark} />
+              </button>
+            </p>
+          )}
+        </div>
+        <Timeline />
+        {isDraggingFiles && (
+          <div className={classes.dropZone} {...coverProps}>
+            Drop STEP, STL or 3MF files to import them
+          </div>
+        )}
+      </div>
+    </Window>
+  );
+};
+
+export default CAD;

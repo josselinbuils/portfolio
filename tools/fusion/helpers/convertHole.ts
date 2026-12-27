@@ -1,5 +1,5 @@
-import { type Point3, type SketchShape } from '@/apps/CADEditor/types/Feature';
-import { add, cross, dot, worldToPlane } from '@/apps/CADEditor/utils/plane';
+import { type Point3, type SketchShape } from '@/apps/CAD/types/Feature';
+import { add, cross, dot, worldToPlane } from '@/apps/CAD/utils/plane';
 
 import {
   type FusionFace,
@@ -25,7 +25,7 @@ const BASE_NORMALS: Point3[] = [
 const MARGIN = 1;
 
 /**
- * CADEditor has no holes: they are cuts by circles, or by the section of the
+ * The CAD app has no holes: they are cuts by circles, or by the section of the
  * hole turned around its axis when it has a cone.
  */
 export async function convertHole(

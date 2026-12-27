@@ -7,6 +7,7 @@ import {
   ASSETS_URL_PATH,
   DIST_ASSETS_DIR,
   DIST_DIR,
+  HTTP_MOVED_PERMANENTLY,
   HTTP_NOT_FOUND,
   PUBLIC_DIR,
 } from './constants';
@@ -32,6 +33,11 @@ void startServer(async (router) => {
   );
   // The pages with a parameter come last, as it takes any name
   pagePaths.sort((a, b) => Number(a.includes(':')) - Number(b.includes(':')));
+
+  // Former names of the apps, that some links still have
+  router.get(/^\/app\/(cad|code|pdf|sheet)editor\/?$/i, (req, res) => {
+    res.redirect(HTTP_MOVED_PERMANENTLY, `/app/${req.params[0]}`);
+  });
 
   for (const pagePath of pagePaths) {
     const route = `/${pagePath.replace(/\.html$/, '').replace(/index$/, '')}`;

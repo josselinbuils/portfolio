@@ -1,4 +1,4 @@
-import { type Point3 } from '@/apps/CADEditor/types/Feature';
+import { type Point3 } from '@/apps/CAD/types/Feature';
 
 export type FusionAppearance = {
   /** Red, green, blue and opacity, up to 255. */
@@ -289,7 +289,7 @@ type FusionRevolution = {
   profile: FusionProfiles;
 };
 
-/** What CADEditor has nothing for. */
+/** What the CAD app has nothing for. */
 type OtherStepType =
   | 'Canvas'
   | 'ConstructionPlane'

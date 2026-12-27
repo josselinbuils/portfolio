@@ -3,9 +3,9 @@ import {
   type Point2,
   type Point3,
   type SketchShape,
-} from '@/apps/CADEditor/types/Feature';
-import { type Plane } from '@/apps/CADEditor/types/Model';
-import { worldToPlane } from '@/apps/CADEditor/utils/plane';
+} from '@/apps/CAD/types/Feature';
+import { type Plane } from '@/apps/CAD/types/Model';
+import { worldToPlane } from '@/apps/CAD/utils/plane';
 
 import {
   type FusionBody,

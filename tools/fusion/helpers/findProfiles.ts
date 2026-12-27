@@ -1,10 +1,10 @@
-import { type Point2 } from '@/apps/CADEditor/types/Feature';
+import { type Point2 } from '@/apps/CAD/types/Feature';
 import {
   getFilledOutlines,
   getSketchAreas,
   groupOutlines,
-} from '@/apps/CADEditor/utils/sketchProfile';
-import { getArea } from '@/apps/CADEditor/utils/sketchSides';
+} from '@/apps/CAD/utils/sketchProfile';
+import { getArea } from '@/apps/CAD/utils/sketchSides';
 
 import { type FusionProfile } from '../types/FusionTimeline';
 import { type Conversion } from './Conversion';

@@ -2,7 +2,7 @@ import {
   type FeatureOf,
   type SketchProfile,
   type SolidResult,
-} from '@/apps/CADEditor/types/Feature';
+} from '@/apps/CAD/types/Feature';
 
 import { type FusionStepOf } from '../types/FusionTimeline';
 import { type Conversion } from './Conversion';
@@ -29,7 +29,7 @@ const OPERATIONS: Partial<Record<string, SolidResult['operation']>> = {
   NewBodyFeatureOperation: 'new',
 };
 
-/** Adds an extrusion or a revolution, or several ones when CADEditor cannot do it at once. */
+/** Adds an extrusion or a revolution, or several ones when the CAD app cannot do it at once. */
 export async function addSolids(
   conversion: Conversion,
   step: SweepStep,

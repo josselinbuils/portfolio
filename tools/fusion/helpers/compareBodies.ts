@@ -1,7 +1,7 @@
 import { measureVolume, type Shape3D } from 'replicad';
 
-import { type Point3 } from '@/apps/CADEditor/types/Feature';
-import { cross, dot } from '@/apps/CADEditor/utils/plane';
+import { type Point3 } from '@/apps/CAD/types/Feature';
+import { cross, dot } from '@/apps/CAD/utils/plane';
 
 import { type FusionBody } from '../types/FusionTimeline';
 import { type Conversion } from './Conversion';

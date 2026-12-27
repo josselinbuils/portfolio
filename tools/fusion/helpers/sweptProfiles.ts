@@ -2,9 +2,9 @@ import {
   type FaceRef,
   type Point3,
   type SketchProfile,
-} from '@/apps/CADEditor/types/Feature';
-import { type Plane } from '@/apps/CADEditor/types/Model';
-import { createPlane } from '@/apps/CADEditor/utils/plane';
+} from '@/apps/CAD/types/Feature';
+import { type Plane } from '@/apps/CAD/types/Model';
+import { createPlane } from '@/apps/CAD/utils/plane';
 
 import {
   type FusionBody,
@@ -28,7 +28,7 @@ export type SweptProfile = {
   center: Point3;
   /** Its own fields in the feature. */
   fields: SketchProfile & { face?: FaceRef };
-  /** The one of Fusion: CADEditor may see the profile from the other side. */
+  /** The one of Fusion: CAD may see the profile from the other side. */
   normal: Point3;
   /** Of the first profile. */
   plane: Plane;
@@ -92,7 +92,7 @@ export function getSketch({ sketches }: Conversion, index: number) {
   return sketch;
 }
 
-/** A feature of CADEditor only makes one body, from areas of sketches or from one face. */
+/** A feature of the CAD app only makes one body, from areas of sketches or from one face. */
 export function groupProfiles(
   conversion: Conversion,
   profile: FusionProfiles,

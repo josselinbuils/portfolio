@@ -2,10 +2,10 @@ import {
   type Point2,
   type Point3,
   type SketchShape,
-} from '@/apps/CADEditor/types/Feature';
-import { type Plane } from '@/apps/CADEditor/types/Model';
-import { getArcHeight } from '@/apps/CADEditor/utils/arc';
-import { projectPoints } from '@/apps/CADEditor/utils/projectEdge';
+} from '@/apps/CAD/types/Feature';
+import { type Plane } from '@/apps/CAD/types/Model';
+import { getArcHeight } from '@/apps/CAD/utils/arc';
+import { projectPoints } from '@/apps/CAD/utils/projectEdge';
 
 import { type FusionCurve } from '../types/FusionTimeline';
 import { sampleCurve, tidy, tidyPoint, toLength } from './geometry';
@@ -21,7 +21,7 @@ const PRECISION = 1e8;
 /** Enough to compare a spline with the curve it replaces. */
 const SPLINE_SEGMENTS = 256;
 
-/** Undefined when it is only a point, or a curve that CADEditor cannot draw. */
+/** Undefined when it is only a point, or a curve that the CAD app cannot draw. */
 export function toSketchShape(
   curve: FusionCurve,
   /** Points of a spline. */

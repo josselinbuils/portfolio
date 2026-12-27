@@ -4,23 +4,23 @@ import {
   type SketchEntity,
   type SketchShape,
   type SketchSize,
-} from '@/apps/CADEditor/types/Feature';
-import { dot, getPlaneAxes } from '@/apps/CADEditor/utils/plane';
+} from '@/apps/CAD/types/Feature';
+import { dot, getPlaneAxes } from '@/apps/CAD/utils/plane';
 import {
   type ConstraintType,
   createConstraints,
   getSizeEntities,
-} from '@/apps/CADEditor/utils/sketchConstraints';
+} from '@/apps/CAD/utils/sketchConstraints';
 import {
   getDistance,
   getPoints,
   ORIGIN,
-} from '@/apps/CADEditor/utils/sketchEntities';
-import { getAnchor } from '@/apps/CADEditor/utils/sketchSizes';
+} from '@/apps/CAD/utils/sketchEntities';
+import { getAnchor } from '@/apps/CAD/utils/sketchSizes';
 import {
   createEquation,
   getIndependentConstraints,
-} from '@/apps/CADEditor/utils/sketchSolver';
+} from '@/apps/CAD/utils/sketchSolver';
 
 import {
   type FusionConstraint,
@@ -33,7 +33,7 @@ import { type SketchSpace } from './toSketchShape';
 type Context = SketchSpace & {
   /** By the name of a point or of a curve in Fusion. */
   entities: ReadonlyMap<string, SketchEntity[]>;
-  /** Whether what is horizontal in Fusion is vertical in CADEditor. */
+  /** Whether what is horizontal in Fusion is vertical in the CAD app. */
   isTurned: boolean;
   shapes: SketchShape[];
 };
@@ -73,7 +73,7 @@ const MAX_CHECKED_SHAPES = 60;
 /** Two points closer than this are the same one. */
 const POINT_GAP_MAX = 1e-3;
 
-/** Constraints and sizes of a sketch that CADEditor has too. */
+/** Constraints and sizes of a sketch that the CAD app has too. */
 export function convertConstraints(
   sketch: FusionSketch,
   shapes: SketchShape[],
@@ -118,7 +118,7 @@ function convertConstraint(
     : [];
 }
 
-/** Undefined when it does not suit CADEditor. */
+/** Undefined when it does not suit the CAD app. */
 function convertDimension(
   dimension: FusionDimension,
   { entities, isTurned, shapes, toPlane }: Context,

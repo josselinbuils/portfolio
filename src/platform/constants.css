@@ -17,7 +17,7 @@
   --spacing-32: 3.2rem;
   /* TODO use everywhere*/
 
-  /* CodeEditor */
+  /* Code */
   --ce-primary: #cc7832;
   --ce-secondary: #007ad8;
   --ce-bg-primary: #434548;
@@ -39,7 +39,7 @@
   --term-bg: rgba(30, 30, 30, 0.9);
   --term-secondary: #c5c5c5;
 
-  /* CADEditor */
+  /* CAD */
   --cad-bg: #20272f;
   --cad-accent: #ffb02e;
   --cad-border: rgb(255 255 255 / 10%);
@@ -65,7 +65,7 @@
   --dv-surface: #1a2026;
   --dv-text-muted: #a3afba;
 
-  /* PDFEditor */
+  /* PDF */
   --pdf-accent: #1a66cc;
   --pdf-active: #d3e1f5;
   --pdf-bg: #ffffff;
@@ -80,7 +80,7 @@
   --pdf-text: #1b1e22;
   --pdf-text-muted: #5b626b;
 
-  /* SheetEditor */
+  /* Sheet */
   --sheet-accent: #2b2740;
   --sheet-bg: #ffffff;
   --sheet-border: #e3dff0;

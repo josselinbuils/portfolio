@@ -1,5 +1,5 @@
-import { type Point2, type SketchShape } from '@/apps/CADEditor/types/Feature';
-import { getDistance } from '@/apps/CADEditor/utils/sketchEntities';
+import { type Point2, type SketchShape } from '@/apps/CAD/types/Feature';
+import { getDistance } from '@/apps/CAD/utils/sketchEntities';
 
 /** Between the ends of two edges that touch each other, in millimetres. */
 const GAP_MAX = 1e-5;

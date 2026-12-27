@@ -1,6 +1,6 @@
 /**
  * Converts what ExportTimeline.py exported from Fusion into a document of
- * CADEditor, and compares the volume of the bodies with the ones of Fusion.
+ * the CAD app, and compares the volume of the bodies with the ones of Fusion.
  *
  * tsx tools/fusion/convertTimeline.ts <timeline.json> <part.cad> [-v]
  */
@@ -9,7 +9,7 @@ import { parseArgs } from 'node:util';
 import { setOC } from 'replicad';
 import initOpenCascade from 'replicad-opencascadejs';
 
-import { serialiseDocument } from '@/apps/CADEditor/utils/savedDocument';
+import { serialiseDocument } from '@/apps/CAD/utils/savedDocument';
 
 import { compareBodies, describeComparison } from './helpers/compareBodies';
 import { Conversion } from './helpers/Conversion';

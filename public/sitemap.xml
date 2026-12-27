@@ -7,7 +7,7 @@
     <loc>https://josselinbuils.dev/app/Terminal</loc>
   </url>
   <url>
-    <loc>https://josselinbuils.dev/app/CodeEditor</loc>
+    <loc>https://josselinbuils.dev/app/Code</loc>
   </url>
   <url>
     <loc>https://josselinbuils.dev/app/DICOMViewer</loc>
@@ -16,13 +16,13 @@
     <loc>https://josselinbuils.dev/app/MP3Player</loc>
   </url>
   <url>
-    <loc>https://josselinbuils.dev/app/CADEditor</loc>
+    <loc>https://josselinbuils.dev/app/CAD</loc>
   </url>
   <url>
-    <loc>https://josselinbuils.dev/app/SheetEditor</loc>
+    <loc>https://josselinbuils.dev/app/Sheet</loc>
   </url>
   <url>
-    <loc>https://josselinbuils.dev/app/PDFEditor</loc>
+    <loc>https://josselinbuils.dev/app/PDF</loc>
   </url>
   <url>
     <loc>https://josselinbuils.dev/app/Paint</loc>

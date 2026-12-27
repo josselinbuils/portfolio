@@ -9,7 +9,7 @@ import { convertRounding } from './convertRounding';
 import { convertSketch } from './convertSketch';
 import { convertSplit } from './convertSplit';
 
-/** Why some of the steps have nothing in CADEditor. */
+/** Why some of the steps have nothing in the CAD app. */
 const REASONS: Partial<Record<string, string>> = {
   Canvas: 'it is a picture to draw over',
   ConstructionPlane: 'what uses it only needs its position',
@@ -53,7 +53,7 @@ export async function convertStep(
     case 'SplitBodyFeature':
       return convertSplit(conversion, step);
     case 'ThreadFeature':
-      throw new Error('CADEditor has no threads');
+      throw new Error('The CAD app has no threads');
     default:
       throw new Error(REASONS[step.type] ?? `${step.type} is not converted`);
   }

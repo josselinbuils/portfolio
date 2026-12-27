@@ -1,0 +1,77 @@
+import { type FunctionComponent } from 'preact';
+import { useState } from 'preact/hooks';
+
+import { Modal } from '../../Modal/Modal';
+import classes from './AboutDialog.module.css';
+
+const LIBRARIES = [
+  { name: 'replicad', url: 'https://github.com/sgenoud/replicad' },
+  { name: 'three.js', url: 'https://github.com/mrdoob/three.js' },
+  { name: 'opentype.js', url: 'https://github.com/opentypejs/opentype.js' },
+  { name: 'flatbush', url: 'https://github.com/mourner/flatbush' },
+  { name: 'fflate', url: 'https://github.com/101arrowz/fflate' },
+];
+
+export type AboutDialogProps = { onClose: () => void };
+
+export const AboutDialog: FunctionComponent<AboutDialogProps> = ({
+  onClose,
+}) => {
+  const [licenses, setLicenses] = useState('Loading…');
+
+  async function loadLicenses(): Promise<void> {
+    try {
+      setLicenses((await import('../../../licenses.txt?raw')).default);
+    } catch {
+      setLicenses('The licenses could not be loaded.');
+    }
+  }
+
+  return (
+    <Modal onClose={onClose} title="CAD">
+      <p>
+        A parametric CAD editor. Everything runs in your browser: your files are
+        not sent anywhere.
+      </p>
+      <h3 className={classes.title}>Geometry engine</h3>
+      <p>
+        <Link url="https://github.com/Open-Cascade-SAS/OCCT/tree/b8f597c677811d1f9f4d8a97f5ae2825c0353a42">
+          Open CASCADE Technology 8.0.1
+        </Link>
+        , © OPEN CASCADE S.A.S., under the LGPL 2.1 with the Open CASCADE
+        exception. It is not modified, and is built with{' '}
+        <Link url="https://github.com/sgenoud/replicad/tree/v1.2.1/packages/replicad-opencascadejs">
+          replicad-opencascadejs
+        </Link>{' '}
+        and{' '}
+        <Link url="https://github.com/taucad/opencascade.js/tree/v3.1.0">
+          opencascade.js
+        </Link>
+        .
+      </p>
+      <h3 className={classes.title}>Libraries</h3>
+      <ul className={classes.libraries}>
+        {LIBRARIES.map(({ name, url }) => (
+          <li key={name}>
+            <Link url={url}>{name}</Link>
+          </li>
+        ))}
+      </ul>
+      <details onToggle={() => void loadLicenses()}>
+        <summary className={classes.summary}>Full text of the licenses</summary>
+        <pre className={classes.licenses}>{licenses}</pre>
+      </details>
+    </Modal>
+  );
+};
+
+const Link: FunctionComponent<{ url: string }> = ({ children, url }) => (
+  <a
+    className={classes.link}
+    href={url}
+    rel="noopener noreferrer"
+    target="_blank"
+  >
+    {children}
+  </a>
+);
