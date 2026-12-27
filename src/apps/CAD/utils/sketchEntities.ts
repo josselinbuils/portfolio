@@ -113,6 +113,7 @@ export function getEntities(
     arc: 1,
     circle: 1,
     line: 1,
+    picture: 4,
     polyline: points.length,
     rectangle: 4,
     spline: 1,
@@ -152,7 +153,7 @@ export function getMiddle(a: Point2, b: Point2): Point2 {
   return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 }
 
-/** Points of the straight lines that a shape is drawn with. */
+/** Points of the straight lines that a shape is drawn with. The ones of a picture are its frame. */
 export function getOutline(shape: SketchShape): Point2[] {
   switch (shape.type) {
     case 'arc':
@@ -161,6 +162,17 @@ export function getOutline(shape: SketchShape): Point2[] {
       return getArcPoints(toArc(shape));
     case 'line':
       return shape.points;
+    case 'picture': {
+      const [[startX, startY], [endX, endY]] = shape.points;
+      const [dx, dy] = [startY - endY, endX - startX].map(
+        (value) => shape.ratio * value,
+      );
+      return [
+        ...shape.points,
+        [endX + dx, endY + dy],
+        [startX + dx, startY + dy],
+      ];
+    }
     case 'polyline': {
       const { controls = [], heights = [], points } = shape;
 
@@ -202,6 +214,10 @@ export function getPoints(shape: SketchShape): Point2[] {
     case 'polyline':
     case 'spline':
       return shape.points;
+    case 'picture': {
+      const corners = getOutline(shape);
+      return [...corners, getMiddle(corners[0], corners[2])];
+    }
     case 'rectangle':
       return [...getOutline(shape), [shape.x, shape.y]];
   }

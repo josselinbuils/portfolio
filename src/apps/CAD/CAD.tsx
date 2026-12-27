@@ -22,6 +22,7 @@ import {
   deleteSelected,
   escape,
   importDocument,
+  pickPicture,
   redoLast,
   selectSketchTool,
   startFeature,
@@ -71,6 +72,7 @@ const CAD: WindowComponent = ({
             C: () => selectSketchTool('circle'),
             D: () => selectSketchTool('size'),
             F: () => selectSketchTool('fillet'),
+            I: () => void pickPicture(),
             L: () => selectSketchTool('line'),
             P: () => selectSketchTool('project'),
             R: () => selectSketchTool('rectangle'),
@@ -130,7 +132,9 @@ const CAD: WindowComponent = ({
         <ProjectDialogs />
         {isDraggingFiles && (
           <div className={classes.dropZone} {...coverProps}>
-            Drop STEP, STL or 3MF files to import them
+            {isSketching
+              ? 'Drop a picture to trace it'
+              : 'Drop STEP, STL or 3MF files to import them'}
           </div>
         )}
       </div>

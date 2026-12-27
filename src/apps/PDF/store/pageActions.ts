@@ -1,6 +1,7 @@
+import { pickFile } from '@/apps/shared/utils/pickFile';
+
 import { checkFile } from '../engine/core/checkFile';
 import { type PageId } from '../types/Page';
-import { pickFile } from '../utils/pickFile';
 import { ask, attempt, checkPermission, showMessage } from './messages';
 import { type PDFApp } from './PDFApp';
 import { clearSelection } from './selectionActions';

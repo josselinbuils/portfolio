@@ -1,3 +1,5 @@
+import { pickFile } from '@/apps/shared/utils/pickFile';
+
 /** Missing from some browsers, which cannot save in the same file. */
 type FilePickers = {
   showOpenFilePicker?: (options: {
@@ -15,26 +17,6 @@ const PDF_TYPE: FileType = {
   accept: { 'application/pdf': ['.pdf'] },
   description: 'PDF files',
 };
-
-/** Nothing if the visitor chooses none. */
-export async function pickFile(accept: string): Promise<File | undefined> {
-  const { promise, resolve } = Promise.withResolvers<File | undefined>();
-  const input = document.createElement('input');
-
-  input.accept = accept;
-  input.hidden = true;
-  input.type = 'file';
-  input.addEventListener('cancel', () => resolve(undefined));
-  input.addEventListener('change', () => resolve(input.files?.[0]));
-  document.body.append(input);
-  input.click();
-
-  try {
-    return await promise;
-  } finally {
-    input.remove();
-  }
-}
 
 export async function pickPDF(): Promise<
   undefined | { content: File; handle?: FileSystemFileHandle }

@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import {
   type Feature,
   type FeatureOf,
+  type PictureOutline,
   type Point2,
   type SketchContent,
   type SketchShape,
@@ -189,6 +190,46 @@ describe('drawOutlines', () => {
         ),
       ).toBeLessThan(1e-6);
     });
+  });
+
+  it('extrudes a picture without its holes, each smooth curve making a single face', async () => {
+    const circle = (radius: number): PictureOutline => ({
+      corners: [],
+      points: Array.from({ length: 8 }, (_, index): Point2 => [
+        0.5 + radius * Math.cos((index * Math.PI) / 4),
+        0.5 + radius * Math.sin((index * Math.PI) / 4),
+      ]),
+    });
+    const square: PictureOutline = {
+      corners: [0, 1, 2, 3],
+      points: [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0, 1],
+      ],
+    };
+    const body = await extrude({
+      shapes: [
+        {
+          outlines: [circle(0.4), square, circle(0.2)],
+          // Turned by an eighth, for a side of 10
+          points: [
+            [5, 5],
+            [5 + 10 * Math.SQRT1_2, 5 + 10 * Math.SQRT1_2],
+          ],
+          ratio: 1,
+          type: 'picture',
+        },
+      ],
+    });
+
+    expect(
+      measureVolume(body) / (HEIGHT * (100 - Math.PI * (16 - 4))),
+    ).toBeCloseTo(1, 2);
+    // The square and its hole, then what is in the hole
+    expect(body.solids).toHaveLength(2);
+    expect(body.faces).toHaveLength(4 + 1 + 2 + 1 + 2);
   });
 
   it('cuts a spline where a line crosses it', async () => {

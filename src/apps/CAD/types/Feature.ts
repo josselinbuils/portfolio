@@ -172,6 +172,13 @@ export type PatternAxis = 'X' | 'Y' | 'Z' | SeatRef;
 
 export type PatternSource = { id: string; kind: 'body' | 'feature' };
 
+/** Closed line made of straight lines and of smooth curves. */
+export type PictureOutline = {
+  /** Positions of the points where the direction changes. A single curve goes through the ones in between. */
+  corners: number[];
+  points: Point2[];
+};
+
 export type Point2 = [number, number];
 
 export type Point3 = [number, number, number];
@@ -262,6 +269,15 @@ export type SketchShape = {
       points: Point2[];
       /** Always closed. */
       type: 'polyline';
+    }
+  | {
+      /** What was traced, from the first point: the second one is at [1, 0]. */
+      outlines: PictureOutline[];
+      /** Both ends of the bottom of its frame. */
+      points: Point2[];
+      /** Height of its frame for a width of 1. */
+      ratio: number;
+      type: 'picture';
     }
   | {
       isClosed?: boolean;

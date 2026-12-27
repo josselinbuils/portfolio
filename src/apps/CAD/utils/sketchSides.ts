@@ -100,7 +100,7 @@ export function getShapeBounds(shape: SketchShape): Bounds {
   return bounds;
 }
 
-/** Without the circles, which have no ends. */
+/** Without the circles, which have no ends. The ones of a picture are its frame. */
 export function getSides(shape: SketchShape): Side[] {
   switch (shape.type) {
     case 'arc':
@@ -109,6 +109,9 @@ export function getSides(shape: SketchShape): Side[] {
       return [];
     case 'line':
       return [{ height: 0, points: shape.points }];
+    case 'picture':
+    case 'rectangle':
+      return getSides({ points: getOutline(shape), type: 'polyline' });
     case 'polyline': {
       const { controls = [], heights = [], points } = shape;
 
@@ -118,8 +121,6 @@ export function getSides(shape: SketchShape): Side[] {
         points: [point, points[(index + 1) % points.length]],
       }));
     }
-    case 'rectangle':
-      return getSides({ points: getOutline(shape), type: 'polyline' });
     case 'spline':
       return getSplinePaths(shape).map(([start, first, second, end]) => ({
         controls: [first, second],

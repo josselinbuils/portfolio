@@ -5,6 +5,7 @@ import {
   redo,
   undo,
 } from '@/apps/shared/utils/history';
+import { pickFile } from '@/apps/shared/utils/pickFile';
 import { createGUID } from '@/platform/utils/createGUID';
 import { download } from '@/platform/utils/download';
 
@@ -68,6 +69,8 @@ import {
   createFaceRef,
   createSeatRef,
 } from '../utils/topologyRefs';
+import { readPixels } from '../utils/tracePicture/readPixels';
+import { tracePicture } from '../utils/tracePicture/tracePicture';
 import { trimSketch } from '../utils/trimSketch';
 import {
   addSeat,
@@ -498,7 +501,12 @@ export function exportProject(projectName?: string): void {
   );
 }
 
+/** A picture is traced in the edited sketch. */
 export function importDocument(file: File): void {
+  if (file.type.startsWith('image/')) {
+    void startPicture(file);
+    return;
+  }
   if (file.name.toLowerCase().endsWith(PROJECT_EXTENSION)) {
     void openProject(file);
     return;
@@ -507,7 +515,8 @@ export function importDocument(file: File): void {
 
   if (!extension) {
     setState({
-      message: 'Only CAD projects, STEP, STL and 3MF files can be opened.',
+      message:
+        'Only CAD projects, STEP, STL and 3MF files can be opened, and pictures in a sketch.',
     });
     return;
   }
@@ -569,6 +578,15 @@ export async function openSample(sample: Sample): Promise<void> {
     openJSON(await getSampleDocument(sample));
   } catch (error) {
     showError(error);
+  }
+}
+
+/** Asks for a picture, whose outlines can then be placed in the edited sketch. */
+export async function pickPicture(): Promise<void> {
+  const file = await pickFile('image/*');
+
+  if (file) {
+    await startPicture(file);
   }
 }
 
@@ -1400,4 +1418,19 @@ function startDraft(feature: Feature): void {
     selection: [],
     sketchTool: 'select',
   });
+}
+
+/** Traces a picture, then lets the pointer place it. */
+async function startPicture(file: File): Promise<void> {
+  try {
+    const tracedPicture = tracePicture(await readPixels(file));
+
+    if (getState().draft?.present.type !== 'sketch') {
+      throw new Error('Start a sketch first, then add the picture to it.');
+    }
+    selectSketchTool('picture');
+    setState({ message: undefined, tracedPicture });
+  } catch (error) {
+    showError(error);
+  }
 }

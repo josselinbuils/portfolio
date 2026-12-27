@@ -19,6 +19,7 @@ import {
   type SketchShape,
 } from '../../../types/Feature';
 import { type Plane } from '../../../types/Model';
+import { getPictureShapes } from '../../../utils/pictureShapes';
 import {
   getEnds,
   getEntities,
@@ -45,7 +46,8 @@ export function createSketchObject(
   plane: Plane,
   sketch: SketchContent,
   fills: SketchFill[],
-  getMaterial: (part: SketchPart) => LineMaterial,
+  /** Undefined for what is not shown. */
+  getMaterial: (part: SketchPart) => LineMaterial | undefined,
 ): Group {
   const group = new Group();
   const { shapes } = sketch;
@@ -58,6 +60,16 @@ export function createSketchObject(
         part: edge as SketchPart,
         points: getEdgePoints(shapes, edge, fillets),
       })),
+    ...shapes.flatMap((shape, index) =>
+      shape.type === 'picture'
+        ? getPictureShapes(shape)
+            .map(getOutline)
+            .map((outline) => ({
+              part: { index: 0, kind: 'shape', shape: index } as SketchPart,
+              points: [...outline, outline[0]],
+            }))
+        : [],
+    ),
     ...fillets.map((fillet) => ({
       part: fillet,
       points: getOutline({
@@ -69,12 +81,18 @@ export function createSketchObject(
   ];
 
   group.add(
-    ...lines.map(({ part, points }) =>
-      new LineSegments2(
-        createLine(points),
-        getMaterial(part),
-      ).computeLineDistances(),
-    ),
+    ...lines.flatMap(({ part, points }) => {
+      const material = getMaterial(part);
+
+      return material
+        ? [
+            new LineSegments2(
+              createLine(points),
+              material,
+            ).computeLineDistances(),
+          ]
+        : [];
+    }),
     ...fills.map(
       ({ material, profiles }) =>
         new Mesh(createFill(sketch, profiles), material),

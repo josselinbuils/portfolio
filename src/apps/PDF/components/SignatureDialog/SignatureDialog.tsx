@@ -2,11 +2,12 @@ import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 import { useState } from 'preact/hooks';
 
+import { pickFile } from '@/apps/shared/utils/pickFile';
+
 import { attempt } from '../../store/messages';
 import { insertSignature } from '../../store/objectActions';
 import { usePDFApp, usePDFState } from '../../store/PDFApp';
 import { type Point } from '../../types/Geometry';
-import { pickFile } from '../../utils/pickFile';
 import buttonClasses from '../button.module.css';
 import { ColorField } from '../ColorField/ColorField';
 import { Dialog } from '../Dialog/Dialog';

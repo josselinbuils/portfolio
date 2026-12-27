@@ -52,6 +52,7 @@ import {
 import { createSize, isFillet } from '../../../utils/sketchSizes';
 import {
   analyseSketch,
+  createAnchorEquations,
   createDragEquation,
   solveSketch,
 } from '../../../utils/sketchSolver';
@@ -109,8 +110,13 @@ export function useSketchEditor(
   sketch: FeatureOf<'sketch'> | undefined,
   active: boolean,
 ): SketchEditor {
-  const { editedSize, selectedConstraintIndex, selectedEntities, sketchTool } =
-    useCADStore();
+  const {
+    editedSize,
+    selectedConstraintIndex,
+    selectedEntities,
+    sketchTool,
+    tracedPicture,
+  } = useCADStore();
   const [cursor, setCursor] = useState<Point2>();
   const [clicks, setClicks] = useState<{ points: Point2[]; tool: string }>();
   const [lastDrag, setLastDrag] = useState<Drag>();
@@ -217,7 +223,7 @@ export function useSketchEditor(
       addSplinePoint(point);
     } else if (isDrawingTool(sketchTool)) {
       const clickedPoints = [...points, point];
-      const shape = createShape(sketchTool, clickedPoints);
+      const shape = createShape(sketchTool, clickedPoints, tracedPicture);
 
       if (shape) {
         addShape(shape, clickedPoints);
@@ -245,7 +251,11 @@ export function useSketchEditor(
         (sketchTool === 'size' && selectedEntities.length === 0)
       );
     }
-    const canChange = part.shape >= 0 && !candidates[part.shape].source;
+    // The edges of a picture are its frame, which stays a rectangle
+    const canChange =
+      part.shape >= 0 &&
+      !candidates[part.shape].source &&
+      candidates[part.shape].type !== 'picture';
 
     switch (sketchTool) {
       case 'fillet':
@@ -299,9 +309,16 @@ export function useSketchEditor(
     if (getDistance(position, drag.position) === 0) {
       return;
     }
-    const newShapes = solveSketch(drag.shapes, constraints, [
+    const wishes = [
       createDragEquation(drag.shapes, drag.entity, drag.position, position),
-    ]);
+    ];
+    const newShapes =
+      solveSketch(
+        drag.shapes,
+        [...constraints, ...createAnchorEquations(drag.shapes, drag.entity)],
+        wishes,
+      ) ?? solveSketch(drag.shapes, constraints, wishes);
+
     if (newShapes) {
       setLastDrag({ ...drag, hasMoved: true, position, shapes: newShapes });
     }
@@ -393,7 +410,7 @@ export function useSketchEditor(
       return NO_SHAPES;
     }
     const shape =
-      createShape(sketchTool, clickedPoints) ??
+      createShape(sketchTool, clickedPoints, tracedPicture) ??
       // An arc and a spline are straight until their third point
       (sketchTool === 'arc' || sketchTool === 'spline'
         ? createShape('line', clickedPoints)

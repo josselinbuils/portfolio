@@ -718,12 +718,18 @@ export class Scene3D {
             { material: selected, profiles: selectedProfiles },
             { material: hovered, profiles: hoveredProfiles },
           ],
-          (part) =>
-            (isUsed(
-              sketch.shapes[('size' in part ? part.lines[0] : part).shape],
-            )
-              ? this.sketchLineMaterials
-              : this.dashedLineMaterials)[getLook?.(part) ?? 'default'],
+          (part) => {
+            const entity = 'size' in part ? part.lines[0] : part;
+            const shape = sketch.shapes[entity.shape];
+            const isFrame = shape.type === 'picture' && entity.kind === 'edge';
+
+            // Only the sketch being edited has a look, and shows what changes it
+            return isFrame && !getLook
+              ? undefined
+              : (isUsed(shape) && !isFrame
+                  ? this.sketchLineMaterials
+                  : this.dashedLineMaterials)[getLook?.(part) ?? 'default'];
+          },
         ),
       );
     }

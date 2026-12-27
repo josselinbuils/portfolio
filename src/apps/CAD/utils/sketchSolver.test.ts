@@ -18,6 +18,7 @@ import {
 import { getDirection, getTurn, measure } from './sketchSizes';
 import {
   analyseSketch,
+  createAnchorEquations,
   createDragEquation,
   isIndependent,
   solveSketch,
@@ -404,6 +405,67 @@ describe('sketchSolver', () => {
       -1000, -500, 1600, -500, 1600, -500,
     ]);
     expect(disc).toEqual([5000, 0, 800]);
+  });
+
+  it('resizes a picture from its corners, and turns it when nothing holds its bottom', () => {
+    const start: SketchShape[] = [
+      {
+        outlines: [],
+        points: [
+          [0, 0],
+          [20, 0],
+        ],
+        ratio: 0.5,
+        type: 'picture',
+      },
+    ];
+    const drag = (constraints: SketchConstraint[], index: number, to: Point2) =>
+      solve(
+        start,
+        [...constraints, ...createAnchorEquations(start, point(0, index))],
+        [
+          createDragEquation(
+            start,
+            point(0, index),
+            getPosition(start, point(0, index)),
+            to,
+          ),
+        ],
+      );
+    const horizontal: SketchConstraint = {
+      entities: [edge(0)],
+      type: 'horizontal',
+    };
+    const getCorners = (shapes: SketchShape[]) =>
+      [0, 1, 2, 3, 4].map((index) =>
+        getPosition(shapes, point(0, index)).map(
+          (value) => Math.round(value * 100) / 100 + 0,
+        ),
+      );
+
+    expect(getCorners(start)).toEqual([
+      [0, 0],
+      [20, 0],
+      [20, 10],
+      [0, 10],
+      [10, 5],
+    ]);
+    expect(getCorners(drag([horizontal], 2, [40, 20]))[2]).toEqual([40, 20]);
+    expect(getCorners(drag([horizontal], 0, [10, 5]))).toEqual([
+      [10, 5],
+      [20, 5],
+      [20, 10],
+      [10, 10],
+      [15, 7.5],
+    ]);
+    // A quarter of a turn around the first corner
+    expect(getCorners(drag([], 2, [-10, 20]))).toEqual([
+      [0, 0],
+      [0, 20],
+      [-10, 20],
+      [-10, 0],
+      [-5, 10],
+    ]);
   });
 
   it('only moves the points of a spline that are held or dragged', () => {

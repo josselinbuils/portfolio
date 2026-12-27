@@ -1,5 +1,6 @@
 import { type SketchContent, type SketchShape } from '../types/Feature';
 import { type Path } from './paths';
+import { getPictureShapes } from './pictureShapes';
 import {
   getEnds,
   getEntities,
@@ -50,6 +51,19 @@ export function getSketchCurves(sketch: SketchContent): {
 
   shapes.forEach((shape, rank) => {
     if (!isUsed(shape)) {
+      return;
+    }
+    if (shape.type === 'picture') {
+      getPictureShapes(shape).forEach((outline) => {
+        const sides = getSides(outline);
+        closedShapes.push({
+          curves: sides.map(
+            (side) => curves.push({ path: toPath(side), rank, side }) - 1,
+          ),
+          rank,
+          shape: outline,
+        });
+      });
       return;
     }
     const isRounded = fillets.some(({ lines }) =>

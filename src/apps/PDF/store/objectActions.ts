@@ -1,3 +1,4 @@
+import { pickFile } from '@/apps/shared/utils/pickFile';
 import { download } from '@/platform/utils/download';
 
 import {
@@ -10,7 +11,6 @@ import { type PageId } from '../types/Page';
 import { type ObjectPlace } from '../types/PageObject';
 import { toFrame } from '../utils/frames';
 import { getRedactions } from '../utils/getRedactions';
-import { pickFile } from '../utils/pickFile';
 import { readPicture } from '../utils/readPicture';
 import { createStepId } from './createStepId';
 import { createMove, type SelectionMove } from './helpers/createMove';

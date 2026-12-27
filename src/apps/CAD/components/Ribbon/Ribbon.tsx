@@ -23,6 +23,7 @@ import {
   confirmDraft,
   importDocument,
   openDocument,
+  pickPicture,
   redoLast,
   selectSketchTool,
   startFeature,
@@ -157,6 +158,16 @@ export const Ribbon: FunctionComponent = () => {
                 </button>
               ))}
               <button
+                aria-pressed={sketchTool === 'picture'}
+                className={classes.tool}
+                onClick={() => void pickPicture()}
+                title="Picture: trace what is not transparent in it (I)"
+                type="button"
+              >
+                <Icon name="picture" />
+                Picture
+              </button>
+              <button
                 aria-pressed={
                   selectedShapes.length > 0 && !selectedShapes.some(isUsed)
                 }
@@ -242,7 +253,12 @@ export const Ribbon: FunctionComponent = () => {
           </button>
         </Group>
       )}
-      <Group className={cn(classes.compact, classes.end)} label="History">
+      <Group
+        className={cn(classes.compact, classes.end, {
+          [classes.tight]: isSketching,
+        })}
+        label="History"
+      >
         <button
           className={classes.tool}
           disabled={past.length === 0}

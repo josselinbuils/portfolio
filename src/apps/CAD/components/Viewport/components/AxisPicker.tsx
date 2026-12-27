@@ -43,7 +43,10 @@ export const AxisPicker: FunctionComponent<AxisPickerProps> = ({
         .flatMap(getEntities)
         .filter(
           (entity) =>
-            entity.kind === 'edge' && getEntityType(shapes, entity) === 'line',
+            entity.kind === 'edge' &&
+            getEntityType(shapes, entity) === 'line' &&
+            // Its frame is only there to change it
+            shapes[entity.shape].type !== 'picture',
         )
         .map((entity) => ({
           axis: id === ownSketchId ? entity : { ...entity, sketchId: id },

@@ -72,12 +72,12 @@
 
 .optional {
   /* The tools of a sketch need its room in a narrow window */
-  @container (max-width: 125rem) {
+  @container (max-width: 128rem) {
     display: none;
   }
 
   .tool {
-    @container (max-width: 145rem) {
+    @container (max-width: 148rem) {
       font-size: 0;
       min-width: 2.8rem;
     }
@@ -110,6 +110,14 @@
       min-width: 4.2rem;
       height: 4.4rem;
     }
+  }
+}
+
+.tight .tool {
+  /* The sketches have more tools */
+  @container (max-width: 133rem) {
+    font-size: 0;
+    min-width: 2.8rem;
   }
 }
 

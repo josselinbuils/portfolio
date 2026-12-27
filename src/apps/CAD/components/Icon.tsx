@@ -10,6 +10,7 @@ export type IconName =
   | 'construction'
   | 'line'
   | 'measure'
+  | 'picture'
   | 'project'
   | 'rectangle'
   | 'section'
@@ -199,6 +200,23 @@ const ICONS: Record<IconName, ComponentChildren> = {
       <path d="M4 20h16" />
       <path d="M12 20V4" {...ACCENT_LINE} />
       <path d="M12 15h5v5" strokeOpacity="0.6" />
+    </>
+  ),
+  picture: (
+    <>
+      <rect
+        height="15"
+        rx="1.5"
+        strokeOpacity="0.55"
+        width="18"
+        x="3"
+        y="4.5"
+      />
+      <path
+        d="M6.5 16.5c0-5 2-8.5 5.5-8.5s2.5 3.5 5.5 3.5c0 3.5-2 5-4.5 5z"
+        {...ACCENT}
+        {...ACCENT_LINE}
+      />
     </>
   ),
   project: (

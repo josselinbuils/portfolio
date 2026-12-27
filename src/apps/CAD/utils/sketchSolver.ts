@@ -83,6 +83,27 @@ export function analyseSketch(
   };
 }
 
+/** What stays in place while an entity is dragged: the corner opposite to the one of a picture. */
+export function createAnchorEquations(
+  shapes: SketchShape[],
+  { index, kind, shape }: SketchEntity,
+): Equation[] {
+  // Not the center, which moves everything
+  if (shapes[shape].type !== 'picture' || kind !== 'point' || index > 3) {
+    return [];
+  }
+  const anchor: SketchEntity = { index: (index + 2) % 4, kind, shape };
+  const position = getPosition(shapes, anchor);
+
+  return [
+    {
+      getErrors: (newShapes) =>
+        subtract(getPosition(newShapes, anchor), position),
+      shapes: [shape],
+    },
+  ];
+}
+
 /** Moves a dragged entity from a position of the pointer to another one. An arc is bent up to it. */
 export function createDragEquation(
   shapes: SketchShape[],
@@ -433,6 +454,7 @@ function fromParameters(shape: SketchShape, parameters: number[]): SketchShape {
       return { ...shape, diameter: 2 * radius, x, y };
     }
     case 'line':
+    case 'picture':
     case 'polyline':
     case 'spline':
       return {
@@ -498,6 +520,7 @@ function isValid(shape: SketchShape): boolean {
     case 'circle':
       return shape.diameter > LENGTH_MIN;
     case 'line':
+    case 'picture':
       return getDistance(shape.points[0], shape.points[1]) > LENGTH_MIN;
     case 'polyline':
       return true;
@@ -675,6 +698,7 @@ function toParameters(shape: SketchShape): number[] {
     case 'circle':
       return [shape.x, shape.y, shape.diameter / 2];
     case 'line':
+    case 'picture':
     case 'polyline':
     case 'spline':
       return shape.points.flat();

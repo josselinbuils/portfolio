@@ -12,6 +12,8 @@ const CURVE_SEGMENTS = 32;
 const HEIGHT_OFFSET = 1.2345e-7;
 const TURN = 2 * Math.PI;
 
+const pointsByPath = new WeakMap<Point2[], Point2[]>();
+
 /** Part of a path between two ratios, reversed when the second one is the smallest. */
 export function cutPath(path: Path, from: number, to: number): Path {
   if (isArc(path)) {
@@ -135,11 +137,17 @@ export function getPathPoint(path: Path, ratio: number): Point2 {
 
 /** Points of the straight lines that a line or a Bézier curve is drawn with, both ends included. */
 export function getPathPoints(path: Point2[]): Point2[] {
-  return path.length === 2
-    ? path
-    : Array.from({ length: CURVE_SEGMENTS + 1 }, (_, index) =>
-        getPathPoint(path, index / CURVE_SEGMENTS),
-      );
+  if (path.length === 2) {
+    return path;
+  }
+  const points =
+    pointsByPath.get(path) ??
+    Array.from({ length: CURVE_SEGMENTS + 1 }, (_, index) =>
+      getPathPoint(path, index / CURVE_SEGMENTS),
+    );
+  pointsByPath.set(path, points);
+
+  return points;
 }
 
 /**
@@ -207,7 +215,13 @@ export function isInsidePaths([x, exactY]: Point2, paths: Path[]): boolean {
 
   return paths.reduce((isInside, path) => {
     if (!isArc(path)) {
-      return isInside !== doesCross(getPathPoints(path), [x, y]);
+      // A curve stays between its control points
+      const isAside =
+        path.every((point) => point[1] > y) ||
+        path.every((point) => point[1] <= y) ||
+        path.every((point) => point[0] <= x);
+
+      return isInside !== (!isAside && doesCross(getPathPoints(path), [x, y]));
     }
     const { center, radius, sweep } = path;
     const isInCircle = Math.hypot(x - center[0], y - center[1]) < radius;

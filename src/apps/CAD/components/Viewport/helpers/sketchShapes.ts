@@ -9,11 +9,13 @@ import {
   getDistance,
   getEntityType,
   getMiddle,
+  getOutline,
   isSamePoint,
 } from '../../../utils/sketchEntities';
 import { containsPoint, getArea } from '../../../utils/sketchSides';
 import { getTurn, isAngle, isFillet } from '../../../utils/sketchSizes';
 import { canClose } from '../../../utils/spline';
+import { type TracedPicture } from '../../../utils/tracePicture/tracePicture';
 
 /** Two points only make a line. */
 const SPLINE_COUNT_MIN = 3;
@@ -24,6 +26,7 @@ export type SketchLabel = { offset: Point2; point: Point2; text: string };
 export function createShape(
   type: DrawingTool,
   points: Point2[],
+  picture?: TracedPicture,
 ): SketchShape | undefined {
   const [start, end, through] = points as [Point2, Point2, Point2?];
 
@@ -45,6 +48,27 @@ export function createShape(
       return getDistance(start, end) > 0
         ? { points: [start, end], type }
         : undefined;
+    case 'picture': {
+      if (!picture) {
+        return;
+      }
+      // As large as the pointer allows, from the first corner
+      const [dx, dy] = [end[0] - start[0], end[1] - start[1]];
+      const width = round(Math.max(Math.abs(dx), Math.abs(dy) / picture.ratio));
+      const x = round(dx < 0 ? start[0] - width : start[0]);
+      const y = round(dy < 0 ? start[1] - width * picture.ratio : start[1]);
+
+      return width > 0
+        ? {
+            ...picture,
+            points: [
+              [x, y],
+              [round(x + width), y],
+            ],
+            type,
+          }
+        : undefined;
+    }
     case 'rectangle': {
       const height = round(Math.abs(end[1] - start[1]));
       const width = round(Math.abs(end[0] - start[0]));
@@ -144,6 +168,22 @@ export function getLabels(shape: SketchShape): SketchLabel[] {
           offset: [0, -14],
           point: getMiddle(start, end),
           text: `${formatNumber(getDistance(start, end))} · ${formatNumber(Math.abs(angle))}°`,
+        },
+      ];
+    }
+    case 'picture': {
+      const corners = getOutline(shape);
+
+      return [
+        {
+          offset: [0, 14],
+          point: getMiddle(corners[0], corners[1]),
+          text: formatNumber(getDistance(corners[0], corners[1])),
+        },
+        {
+          offset: [22, 0],
+          point: getMiddle(corners[1], corners[2]),
+          text: formatNumber(getDistance(corners[1], corners[2])),
         },
       ];
     }

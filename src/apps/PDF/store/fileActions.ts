@@ -5,7 +5,7 @@ import { type SaveResult } from '../types/Document';
 import { type PageId } from '../types/Page';
 import { getRedactions } from '../utils/getRedactions';
 import { hasChanges } from '../utils/hasChanges';
-import { pickPDF, pickPDFToSave } from '../utils/pickFile';
+import { pickPDF, pickPDFToSave } from '../utils/pickPDF';
 import { ask, attempt, checkPermission, showMessage } from './messages';
 import { applyRedactions } from './objectActions';
 import {

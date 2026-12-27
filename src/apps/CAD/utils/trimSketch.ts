@@ -177,7 +177,10 @@ function findLimits(
     .flatMap(getEntities)
     .filter(
       ({ index, kind, shape }) =>
-        kind === 'edge' && (index !== edge.index || shape !== edge.shape),
+        kind === 'edge' &&
+        // Only the frame of a picture has edges
+        shapes[shape].type !== 'picture' &&
+        (index !== edge.index || shape !== edge.shape),
     )
     .flatMap((other) =>
       (getEntityType(shapes, other) === 'spline'
