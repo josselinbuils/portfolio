@@ -50,6 +50,7 @@ export const FEATURE_LABELS: Record<FeatureType, string> = {
   move: 'Move',
   pattern: 'Pattern',
   revolve: 'Revolve',
+  scale: 'Scale',
   sketch: 'Sketch',
   sphere: 'Sphere',
 };

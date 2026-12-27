@@ -2,16 +2,20 @@ import { type Feature } from '../../types/Feature';
 import { getCreatorId } from '../../utils/features';
 import { type KernelState } from './applyFeature';
 
-/** The bodies that a move or an assembly takes with the one it was picked on. */
+/** The bodies that a move, a scale or an assembly takes with the one it was picked on. */
 export function getMovedIds(
   { bodies, importedLabels }: KernelState,
   feature: Feature,
 ): string[] {
-  if (feature.type !== 'assemble' && feature.type !== 'move') {
+  if (
+    feature.type !== 'assemble' &&
+    feature.type !== 'move' &&
+    feature.type !== 'scale'
+  ) {
     return [];
   }
   const bodyId =
-    feature.type === 'move' ? feature.bodyId : feature.from?.bodyId;
+    feature.type === 'assemble' ? feature.from?.bodyId : feature.bodyId;
 
   if (bodyId === undefined) {
     return [];

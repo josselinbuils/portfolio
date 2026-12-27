@@ -762,6 +762,42 @@ describe('applyFeature', () => {
       });
     });
 
+    it('scales all its bodies from their common base, or a single one', async () => {
+      const scale: FeatureOf<'scale'> = {
+        bodyId: 'file/2',
+        factor: 2,
+        id: 'scale',
+        isWhole: true,
+        name: 'Scale',
+        type: 'scale',
+      };
+      const getVolumes = async (feature: Feature) =>
+        [...(await rebuild([...base, feature])).at(-1)!.state.bodies].map(
+          ([id, body]) => [id, Math.round(measureVolume(body))],
+        );
+
+      expect(await getCenters(scale)).toEqual({
+        file: [-10, 0, 10],
+        'file/2': [30, 0, 10],
+        table: [0, 50, 5],
+      });
+      expect(await getVolumes(scale)).toEqual([
+        ['table', 1000],
+        ['file', 8000],
+        ['file/2', 8000],
+      ]);
+      expect(await getCenters({ ...scale, isWhole: false })).toEqual({
+        file: [0, 0, 5],
+        'file/2': [20, 0, 10],
+        table: [0, 50, 5],
+      });
+      expect(await getVolumes({ ...scale, factor: 0.5 })).toEqual([
+        ['table', 1000],
+        ['file', 125],
+        ['file/2', 125],
+      ]);
+    });
+
     it('assembles all its bodies by one of their faces', async () => {
       const steps = await rebuild(base);
       const bodies = [...steps.at(-1)!.state.bodies].map(([id, body]) => ({
@@ -1004,6 +1040,36 @@ describe('applyFeature', () => {
         expect(volume).toBeLessThan(await getVolume(features));
         expect(await getVolume([...features, fillet, pattern])).toBeCloseTo(
           3 * volume - 2 * 100 * 100 * 10,
+          1,
+        );
+      });
+
+      it('repeats a boss with its rounded edges once its body is scaled', async () => {
+        const fillet = await roundTop([plate, boss], 'fillet', 20);
+        const features: Feature[] = [
+          plate,
+          boss,
+          fillet,
+          {
+            bodyId: 'plate',
+            factor: 1.5,
+            id: 'scale',
+            name: 'Scale',
+            type: 'scale',
+          },
+        ];
+        const volume = await getVolume(features);
+        const pattern = createPattern({
+          source: { id: 'boss', kind: 'feature' },
+          spacing: 30,
+        });
+
+        expect(volume).toBeCloseTo(
+          1.5 ** 3 * (await getVolume([plate, boss, fillet])),
+          1,
+        );
+        expect(await getVolume([...features, pattern])).toBeCloseTo(
+          3 * volume - 2 * 1.5 ** 3 * 100 * 100 * 10,
           1,
         );
       });

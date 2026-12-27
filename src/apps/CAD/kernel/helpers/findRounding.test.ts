@@ -68,14 +68,21 @@ describe('findRounding', () => {
       y: 0,
       z: -10,
     };
-    const steps = await rebuild([box, fillet, move, hole]);
-    const { faces } = meshShape(steps[3].state.bodies.get('box')!);
+    const scale: Feature = {
+      bodyId: 'box',
+      factor: 1.5,
+      id: 'scale',
+      name: 'Scale',
+      type: 'scale',
+    };
+    const steps = await rebuild([box, fillet, move, scale, hole]);
+    const { faces } = meshShape(steps[4].state.bodies.get('box')!);
     const roundings = faces.map(({ hashCode, normal }) => ({
       id: findRounding(steps, 'box', hashCode),
       isFlat: normal !== undefined,
     }));
 
-    expect(steps.map(({ error }) => error)).toEqual(Array(4).fill(undefined));
+    expect(steps.map(({ error }) => error)).toEqual(Array(5).fill(undefined));
     // The box, its hole and its fillet
     expect(roundings).toHaveLength(8);
     expect(roundings.filter(({ id }) => id !== undefined)).toEqual([

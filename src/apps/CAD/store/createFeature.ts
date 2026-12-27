@@ -66,6 +66,12 @@ export function createFeature(
     targetId: bodyId,
   };
 
+  // What was just imported, for instance
+  const movedId =
+    selectedBodyIds.at(0) ??
+    bodies.find(({ id }) => id === selectedFeatureId)?.id ??
+    bodyId;
+
   switch (type) {
     case 'assemble':
       requireBodies(bodies, 2);
@@ -173,11 +179,7 @@ export function createFeature(
       return {
         ...base,
         ...POSITION,
-        // What was just imported, for instance
-        bodyId:
-          selectedBodyIds.at(0) ??
-          bodies.find(({ id }) => id === selectedFeatureId)?.id ??
-          bodyId,
+        bodyId: movedId,
         isWhole: true,
         rotationX: 0,
         rotationY: 0,
@@ -213,6 +215,10 @@ export function createFeature(
         type,
       };
     }
+
+    case 'scale':
+      requireBodies(bodies, 1);
+      return { ...base, bodyId: movedId, factor: 1, isWhole: true, type };
   }
 }
 

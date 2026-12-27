@@ -468,6 +468,9 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     if (feature?.type === 'move') {
       return 'Drag an arrow to move it, a ring to turn it, or click another body';
     }
+    if (feature?.type === 'scale') {
+      return 'Type how many times larger it becomes, or click another body';
+    }
     if (profileSketch && getClosedShapes(profileSketch).length > 1) {
       return 'Click the parts of the sketch to use or leave out';
     }
@@ -593,7 +596,10 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     }
     return scene?.pick(
       event,
-      isSelectingBodies || combination || feature?.type === 'move'
+      isSelectingBodies ||
+        combination ||
+        feature?.type === 'move' ||
+        feature?.type === 'scale'
         ? 'body'
         : 'all',
       feature || isSelectingBodies ? [] : sketches,

@@ -343,6 +343,23 @@ export async function applyFeature(
       );
     }
 
+    case 'scale': {
+      const { factor } = feature;
+      const bodyIds = getMovedIds(state, feature);
+      const { center, size } = getPivot(
+        bodyIds.map((id) => getBody(state, id)),
+      );
+      // Stays on what it is on
+      const base = add(center, [0, 0, -1], size[2] / 2);
+
+      return moveBodies(
+        state,
+        bodyIds,
+        (shape) => shape.clone().scale(factor, base),
+        factor,
+      );
+    }
+
     case 'sketch': {
       const plane = resolvePlane(state, feature);
       const shapes = followBodies(state, feature, plane);
@@ -750,11 +767,12 @@ function joinSolids(solids: Shape3D[]): Shape3D {
   return solids.reduce((result, solid) => runBoolean(result, solid, 'join'));
 }
 
-/** Moves some bodies, with what can still be repeated on them. */
+/** Moves or scales some bodies, with what can still be repeated on them. */
 function moveBodies(
   state: KernelState,
   bodyIds: string[],
   move: Move,
+  factor = 1,
 ): KernelState {
   const isMoved = (bodyId: string) => bodyIds.includes(bodyId);
   const moveTool = (tool: Tool): Tool => ({
@@ -766,7 +784,11 @@ function moveBodies(
       ),
     roundings: tool.roundings.map((rounding) =>
       isMoved(rounding.bodyId)
-        ? { ...rounding, edges: rounding.edges.map((edge) => move(edge)) }
+        ? {
+            ...rounding,
+            edges: rounding.edges.map((edge) => move(edge)),
+            size: rounding.size * factor,
+          }
         : rounding,
     ),
     solids:

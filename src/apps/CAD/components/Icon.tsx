@@ -282,6 +282,13 @@ const ICONS: Record<IconName, ComponentChildren> = {
       <path d="M5.5 8.8l3 1.3-1.2 3" {...ACCENT_LINE} />
     </>
   ),
+  scale: (
+    <>
+      <path d="M4 4h16v16H4z" strokeDasharray="2.4 2.4" strokeOpacity="0.6" />
+      <path d="M4 12h8v8H4z" {...ACCENT} />
+      <path d="M13.5 10.5L18 6M14 6h4v4" {...ACCENT_LINE} />
+    </>
+  ),
   section: (
     <>
       <path d="M4 8l8-4.5L20 8v8.5L12 21l-8-4.5z" strokeOpacity="0.55" />

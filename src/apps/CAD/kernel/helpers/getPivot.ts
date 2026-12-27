@@ -14,10 +14,12 @@ export function getPivot(bodies: Shape3D[]): Pivot {
   const [min, max] = [Math.min, Math.max].map((select, side) =>
     [0, 1, 2].map((axis) => select(...bounds.map((box) => box[side][axis]))),
   );
+  const size = min.map((value, axis) => max[axis] - value) as Point3;
 
   return {
     center: min.map((value, axis) => (value + max[axis]) / 2) as Point3,
-    radius: Math.hypot(...min.map((value, axis) => max[axis] - value)) / 2,
+    radius: Math.hypot(...size) / 2,
+    size,
   };
 }
 

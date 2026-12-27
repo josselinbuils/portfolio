@@ -10,7 +10,7 @@
 
 .compact .tool {
   /* Only the icons, so that all the tools fit on one line in the smallest window */
-  @container (max-width: 125rem) {
+  @container (max-width: 128rem) {
     font-size: 0;
     min-width: 2.8rem;
   }
@@ -122,7 +122,7 @@
   padding: 0 var(--spacing-4);
 
   /* Closer together, before the names of the files are hidden */
-  @container (max-width: 133rem) {
+  @container (max-width: 138rem) {
     min-width: 4.4rem;
   }
 

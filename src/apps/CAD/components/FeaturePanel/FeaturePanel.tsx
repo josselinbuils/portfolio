@@ -17,6 +17,7 @@ import {
 } from '../../types/Feature';
 import { isOnFace } from '../../utils/extrusion';
 import { getBodyName, haveSameImport } from '../../utils/features';
+import { formatMeasure } from '../../utils/formatMeasure';
 import { CheckboxField } from '../CheckboxField';
 import fieldClasses from '../Field.module.css';
 import { Icon } from '../Icon';
@@ -81,6 +82,7 @@ const NUMBERS: Record<FeatureType, NumberConfig[]> = {
     { key: 'angle', label: 'Angle', max: 360, min: 1, unit: '°' },
   ],
   revolve: [{ key: 'angle', label: 'Angle', max: 360, min: 1, unit: '°' }],
+  scale: [{ key: 'factor', label: 'Factor', max: 1000, min: 0.001, unit: '' }],
   sketch: [],
   sphere: [DIAMETER, ...POSITION],
 };
@@ -170,7 +172,7 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
   const bodies = model?.pickableBodies ?? model?.bodies ?? [];
   const movedId =
     (feature.type === 'assemble' && feature.from?.bodyId) ||
-    (feature.type === 'move' && feature.bodyId) ||
+    ((feature.type === 'move' || feature.type === 'scale') && feature.bodyId) ||
     '';
 
   const getBodyOptions = (currentId: string) =>
@@ -317,12 +319,12 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
           value={feature.bodyId}
         />
       )}
-      {(feature.type === 'assemble' || feature.type === 'move') &&
+      {['assemble', 'move', 'scale'].includes(feature.type) &&
         isImportPart(movedId) && (
           <CheckboxField
             label="Whole import"
             onChange={setWhole}
-            value={feature.isWhole ?? false}
+            value={('isWhole' in feature && feature.isWhole) || false}
           />
         )}
       {feature.type === 'mirror' && (
@@ -378,6 +380,16 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
             value={(feature as unknown as Record<string, number>)[key]}
             {...config}
           />
+        ))}
+      {feature.type === 'scale' &&
+        model?.pivot &&
+        ['X', 'Y', 'Z'].map((label, axis) => (
+          <p className={fieldClasses.field} key={label}>
+            Size {label}
+            <span>
+              {formatMeasure(model.pivot!.size[axis] * feature.factor)}
+            </span>
+          </p>
         ))}
       {feature.type === 'extrude' && (
         <ExtentFields

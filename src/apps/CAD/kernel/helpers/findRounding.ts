@@ -11,7 +11,7 @@ type Surface = Geom_Surface & { isAliasOf: (other: Geom_Surface) => boolean };
 
 /**
  * Finds the fillet or the chamfer that made a face of the final bodies. The
- * operations trim the faces but keep their surface, except the moves.
+ * operations trim the faces but keep their surface, except the moves and the scales.
  */
 export function findRounding(
   steps: TimelineStep<KernelState>[],
@@ -33,11 +33,11 @@ export function findRounding(
     const { feature, state } = steps[position];
     const previousBodies = steps[position - 1].state.bodies;
 
-    if (feature.type === 'move') {
+    if (feature.type === 'move' || feature.type === 'scale') {
       const face = findSurface(state.bodies.get(feature.bodyId), surface);
       const previousBody = previousBodies.get(feature.bodyId);
 
-      // The faces of a moved body stay in the same order
+      // The faces of the body stay in the same order
       if (previousBody && face >= 0) {
         surface = getSurfaces(previousBody)[face];
       }

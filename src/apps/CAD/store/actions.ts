@@ -923,7 +923,11 @@ export function selectItem(
     return;
   }
 
-  if (item && item.kind !== 'profile' && feature?.type === 'move') {
+  if (
+    item &&
+    item.kind !== 'profile' &&
+    (feature?.type === 'move' || feature?.type === 'scale')
+  ) {
     updateDraft({ ...feature, bodyId: item.bodyId });
     return;
   }

@@ -10,7 +10,7 @@ import { meshes } from './meshShape';
 type Transform = Record<'place' | 'turn', (point: Point3) => Point3>;
 
 /**
- * Moves the mesh of a body with it, if there is one. Meshing its copy again
+ * Moves or scales the mesh of a body with it, if there is one. Meshing its copy again
  * would take too long to follow the pointer.
  */
 export function moveMesh(body: Shape3D, copy: Shape3D, move: Move): void {
@@ -62,13 +62,18 @@ function getTransform(move: Move): Transform {
     return position;
   });
   const [x, y, z] = ends.map((end) => subtract(end, origin));
-  const turn = (point: Point3): Point3 => [
+  const factor = Math.hypot(...x);
+  const transform = (point: Point3): Point3 => [
     x[0] * point[0] + y[0] * point[1] + z[0] * point[2],
     x[1] * point[0] + y[1] * point[1] + z[1] * point[2],
     x[2] * point[0] + y[2] * point[1] + z[2] * point[2],
   ];
 
-  return { place: (point) => add(origin, turn(point)), turn };
+  return {
+    place: (point) => add(origin, transform(point)),
+    turn: (normal) =>
+      transform(normal).map((value) => value / factor) as Point3,
+  };
 }
 
 function mapPoints(

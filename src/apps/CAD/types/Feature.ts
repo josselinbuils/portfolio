@@ -125,6 +125,13 @@ export type Feature = (
       plane: BasePlane | FaceRef;
       type: 'mirror';
     }
+  | {
+      bodyId: string;
+      factor: number;
+      /** The other bodies of an imported file follow, as for a move. */
+      isWhole?: boolean;
+      type: 'scale';
+    }
   | { edges: EdgeRef[]; size: number; type: 'chamfer' | 'fillet' }
   | { bodyIds: string[]; type: 'deleteBody' }
   | { faces: SeatRef[]; type: 'deleteFace' }

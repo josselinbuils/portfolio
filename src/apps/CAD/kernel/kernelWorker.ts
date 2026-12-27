@@ -124,7 +124,8 @@ const kernel = {
           ? meshBodies(previousBodies)
           : undefined,
       pivot:
-        draft?.type === 'move' && previousBodies.has(draft.bodyId)
+        (draft?.type === 'move' || draft?.type === 'scale') &&
+        previousBodies.has(draft.bodyId)
           ? getPivot(
               getMovedIds(previousState, draft).map((id) =>
                 previousBodies.get(id)!,

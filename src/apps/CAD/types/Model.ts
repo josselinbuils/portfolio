@@ -45,13 +45,13 @@ export type Model = {
   movedSketches: Record<string, SketchShape[]>;
   /** Bodies as they are before the feature that something is being picked for. */
   pickableBodies?: Body[];
-  /** Only while a body is being moved. */
+  /** Only while a body is being moved or scaled. */
   pivot?: Pivot;
   /** Plane by sketch id. */
   sketchPlanes: Record<string, Plane>;
 };
 
-/** What a body turns around, before being moved, and the size of this body. */
-export type Pivot = { center: Point3; radius: number };
+/** What a body turns around, before being moved or scaled, and the size of this body. */
+export type Pivot = { center: Point3; radius: number; size: Point3 };
 
 export type Plane = { normal: Point3; origin: Point3 };

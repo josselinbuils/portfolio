@@ -36,10 +36,13 @@ describe('moveMesh', () => {
     body = makeBaseBox(40, 40, 40).cut(makeCylinder(5, 40, [8, 4, 0]));
   });
 
-  it('gives the mesh that the moved body would have', () => {
-    const copy = move(body);
+  it.each<[string, Move]>([
+    ['moved', move],
+    ['scaled', (shape) => move(shape).scale(2, [1, 2, 3])],
+  ])('gives the mesh that the %s body would have', (_, change) => {
+    const copy = change(body);
     meshShape(body);
-    moveMesh(body, copy, move);
+    moveMesh(body, copy, change);
     const mesh = meshes.get(copy)!;
     meshes.delete(copy);
 

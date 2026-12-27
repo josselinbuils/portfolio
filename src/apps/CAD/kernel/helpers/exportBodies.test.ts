@@ -136,4 +136,19 @@ describe('exportBodies', () => {
       { faceCount: 6, look: undefined, name: undefined },
     ]);
   });
+
+  it.each<FileFormat>(['3mf', 'step', 'stl'])(
+    'keeps the size of a scaled body in a file of format %s',
+    async (format) => {
+      const [body] = await convert(format, [
+        { shape: makeBaseBox(10, 10, 10).scale(25.4, [5, 0, 0]) },
+      ]);
+
+      expect(body).toMatchObject({
+        faceCount: 6,
+        volume: near(254 ** 3, 0),
+        x: near(5 - 25.4 * 5),
+      });
+    },
+  );
 });

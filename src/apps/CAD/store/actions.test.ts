@@ -580,6 +580,12 @@ describe('actions', () => {
       expect(getDraft()).toMatchObject({ bodyId: 'file', isWhole: true });
       cancelDraft();
 
+      startFeature('scale');
+      expect(getDraft()).toMatchObject({ factor: 1, isWhole: true });
+      click('other/2');
+      expect(getDraft()).toMatchObject({ bodyId: 'other/2' });
+      cancelDraft();
+
       startFeature('assemble');
       click('file');
       click('file/2');
