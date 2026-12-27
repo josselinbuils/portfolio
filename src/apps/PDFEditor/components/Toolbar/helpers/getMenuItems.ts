@@ -9,6 +9,7 @@ import {
   saveAs,
 } from '../../../store/fileActions';
 import { type PDFApp } from '../../../store/PDFApp';
+import { recognizeText } from '../../../store/recognitionActions';
 import { zoom } from '../../../store/viewActions';
 
 /** The commands that are not often used. */
@@ -24,14 +25,35 @@ export function getMenuItems(
 
   const open = { onClick: () => void openPickedFile(app), title: 'Open…' };
 
-  if (app.getState().status !== 'open') {
+  const { recognition, status } = app.getState();
+
+  if (status !== 'open') {
     return [open, sample, about];
   }
+  const recognitionItems = recognition
+    ? [
+        {
+          onClick: recognition.stop,
+          title: separate('Stop recognizing the text'),
+        },
+      ]
+    : [
+        {
+          onClick: () => void recognizeText(app, 'page'),
+          title: separate('Recognize the text'),
+        },
+        {
+          onClick: () => void recognizeText(app, 'scans'),
+          title: 'Recognize all scanned pages',
+        },
+      ];
+
   return [
     open,
     { onClick: () => void saveAs(app), title: 'Save as…' },
     { onClick: () => void print(app), title: 'Print…' },
     { onClick: () => void exportPage(app), title: 'Export the page as PNG' },
+    ...recognitionItems,
     { onClick: () => zoom(app, 'in'), title: separate('Zoom in') },
     { onClick: () => zoom(app, 'out'), title: 'Zoom out' },
     { onClick: () => app.setState({ isFitWidth: true }), title: 'Fit width' },

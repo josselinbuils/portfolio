@@ -118,4 +118,5 @@ exception: the [notice](src/apps/CADEditor/licenses.txt) links to its source cod
 
 PDFEditor uses [PDFium](https://pdfium.googlesource.com/pdfium/), built by [EmbedPDF](https://github.com/embedpdf/runtime),
 under [Apache 2.0](src/apps/PDFEditor/licenses.txt), and the [Liberation fonts](https://github.com/liberationfonts/liberation-fonts),
-under the [SIL Open Font License 1.1](src/apps/PDFEditor/engine/edit/fonts/files/LICENSE.txt).
+under the [SIL Open Font License 1.1](src/apps/PDFEditor/engine/edit/fonts/files/LICENSE.txt). The text of the scanned pages is
+recognized by [Tesseract](https://github.com/tesseract-ocr/tesseract), under [Apache 2.0](src/apps/PDFEditor/licenses.txt).

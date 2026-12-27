@@ -111,6 +111,8 @@ export type PDFState = DocumentState & {
   /** Changes when another file is opened. */
   openId: number;
   panel?: PanelTab;
+  /** Set while the text of scanned pages is read. Taking it off stops it. */
+  recognition?: Recognition;
   redactions: Redaction[];
   /** Pixels per point. */
   scale: number;
@@ -130,6 +132,13 @@ export type PDFState = DocumentState & {
   textLook?: TextLook;
   tool: Tool;
   typing?: TextTyping;
+};
+
+export type Recognition = {
+  label: string;
+  /** Part that is done, unless it is not known. */
+  progress?: number;
+  stop: () => void;
 };
 
 export type Redaction = {
@@ -202,6 +211,7 @@ export const NEW_DOCUMENT = {
   lockedFile: undefined,
   message: undefined,
   move: undefined,
+  recognition: undefined,
   redactions: [],
   scrollRequest: undefined,
   search: undefined,
@@ -277,7 +287,10 @@ export function createPDFApp(): PDFApp {
 
   return {
     ...client,
-    close: stop,
+    close: () => {
+      setState({ recognition: undefined, status: 'empty' });
+      stop();
+    },
     fieldTyping: {},
     gesture: { current: undefined },
     getState,

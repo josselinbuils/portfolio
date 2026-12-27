@@ -5,6 +5,7 @@ import { unlockPermissions } from '../../store/fileActions';
 import { usePDFApp, usePDFState } from '../../store/PDFApp';
 import buttonClasses from '../button.module.css';
 import fieldClasses from '../field.module.css';
+import { RecognitionNotice } from './components/RecognitionNotice';
 import classes from './Notices.module.css';
 
 /** What has to be known about the file before it is changed. */
@@ -55,6 +56,7 @@ export const Notices: FunctionComponent = () => {
           </button>
         </form>
       )}
+      <RecognitionNotice />
     </>
   );
 };

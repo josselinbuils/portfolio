@@ -17,5 +17,18 @@
 
   button {
     height: 2.4rem;
+
+    @media (pointer: coarse) {
+      height: 3.6rem;
+    }
   }
+
+  progress {
+    width: 14rem;
+    accent-color: var(--pdf-accent);
+  }
+}
+
+.close {
+  margin-left: auto;
 }

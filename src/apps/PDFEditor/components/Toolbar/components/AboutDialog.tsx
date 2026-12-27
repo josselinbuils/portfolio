@@ -53,6 +53,16 @@ export const AboutDialog: FunctionComponent<AboutDialogProps> = ({
         </Link>
         , under the SIL Open Font License 1.1.
       </p>
+      <p>
+        The text of the scanned pages is recognized by{' '}
+        <Link url="https://github.com/tesseract-ocr/tesseract">Tesseract</Link>,
+        in its version by{' '}
+        <Link url="https://github.com/naptha/tesseract.js-core">
+          Tesseract.js
+        </Link>
+        , under the Apache License 2.0. It is downloaded the first time, from
+        jsDelivr.
+      </p>
       <details onToggle={() => void loadLicenses()}>
         <summary>Full text of the licenses</summary>
         <pre className={classes.licenses}>{licenses}</pre>

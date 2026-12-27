@@ -54,7 +54,7 @@ type State = {
 };
 
 /** Of the fonts that come with the app, for a size of 1. */
-const HEIGHTS = {
+export const HEIGHTS = {
   mono: { ascent: 0.833, descent: 0.3 },
   sans: { ascent: 0.905, descent: 0.212 },
   serif: { ascent: 0.891, descent: 0.216 },

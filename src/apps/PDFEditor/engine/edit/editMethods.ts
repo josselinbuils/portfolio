@@ -6,7 +6,11 @@ import {
   type ObjectPlace,
   type PageObject,
 } from '../../types/PageObject';
-import { type TextEdit, type TextStyle } from '../../types/Text';
+import {
+  type RecognizedText,
+  type TextEdit,
+  type TextStyle,
+} from '../../types/Text';
 import { checkPermission } from '../core/checkPermission';
 import { type Engine } from '../core/Engine';
 import { editContent, readContent } from './content/PageContent';
@@ -18,6 +22,7 @@ import { transformObjects } from './objects/transformObjects';
 import { createPicture } from './pictures/createPicture';
 import { getPicture } from './pictures/getPicture';
 import { replacePicture } from './pictures/replacePicture';
+import { addRecognizedText } from './recognition/addRecognizedText';
 import { applyRedactions } from './redaction/applyRedactions';
 import { checkRedactions } from './redaction/checkRedactions';
 import { createTextEditor } from './text/createTextEditor';
@@ -25,6 +30,16 @@ import { getBodyStyle } from './text/getBodyStyle';
 
 /** What changes the content of the pages. What cannot be done well throws a sentence and changes nothing. */
 export type EditMethods = {
+  /**
+   * Adds the words out of sight, over the picture where they were read, except
+   * where the page already has a text. Gives the number of added words, or
+   * nothing if the page has changed since it was drawn.
+   */
+  addRecognizedText: (
+    text: RecognizedText,
+    stepId: StepId,
+  ) => Promise<number | undefined>;
+
   /** Areas of any pages, applied as one step. What is under them cannot be found in the saved file any more. */
   applyRedactions: (areas: { box: Box; pageId: PageId }[]) => void;
 
@@ -106,6 +121,11 @@ export function createEditMethods(engine: Engine): EditMethods {
   };
 
   return {
+    addRecognizedText(text, stepId) {
+      checkPermission(engine, 'canEdit');
+      return addRecognizedText(engine, text, stepId);
+    },
+
     applyRedactions(areas) {
       checkPermission(engine, 'canEdit');
       textEditor.finish();

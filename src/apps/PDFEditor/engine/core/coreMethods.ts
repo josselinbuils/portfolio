@@ -22,6 +22,21 @@ export function createCoreMethods(engine: Engine) {
       engine.close();
     },
 
+    /** Without the annotations nor the form fields. `size` is the one of the longest side, in pixels. */
+    drawContent(id: PageId, size: number): Promise<PagePicture> {
+      return toImageBitmap(
+        engine.document.visitPage(id, (page) =>
+          drawPage(
+            pdfium,
+            page,
+            size / Math.max(page.box.height, page.box.width),
+            page.box,
+            true,
+          ),
+        ),
+      );
+    },
+
     /** `scale` is in pixels per point, that of the screen included. */
     drawPage(id: PageId, scale: number, area?: Box): Promise<PagePicture> {
       return toImageBitmap(

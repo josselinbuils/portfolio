@@ -10,6 +10,21 @@ export type Letter = {
   text: string;
 };
 
+/** Text read in the picture of a page. */
+export type RecognizedText = {
+  pageId: PageId;
+  /** The one of the page when it was drawn. */
+  version: number;
+  words: RecognizedWord[];
+};
+
+export type RecognizedWord = {
+  /** From the top of the highest letters of its line to the bottom of the lowest ones. */
+  frame: Frame;
+  /** Ends with a space, that the frame leaves out, when another word follows on the line. */
+  text: string;
+};
+
 export type SearchResult = {
   matches: TextMatch[];
   /** Where to go on in the list of pages. The document is searched when there is none. */

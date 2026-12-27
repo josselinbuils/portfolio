@@ -13,12 +13,13 @@ const MAX_PIXELS = 2 ** 25;
 const MAX_SIDE = 2 ** 14;
 const WHITE = 0xffffffff;
 
-/** Draws the page as it is now, with its annotations and form fields. */
+/** Draws the page as it is now, with its annotations and form fields unless only its content is wanted. */
 export function drawPage(
   pdfium: Pdfium,
   page: LoadedPage,
   wantedScale: number,
   area: Box = page.box,
+  isContentOnly = false,
 ): PagePicture<Uint8ClampedArray<ArrayBuffer>> {
   const scale = Math.min(
     wantedScale,
@@ -43,7 +44,7 @@ export function drawPage(
       toPixels(page.box.width),
       toPixels(page.box.height),
       0,
-      FLAG_ANNOTATIONS | FLAG_RGBA | FLAG_WIDGETS,
+      isContentOnly ? FLAG_RGBA : FLAG_ANNOTATIONS | FLAG_RGBA | FLAG_WIDGETS,
     );
     const pixels = pdfium.readBytes(
       pdfium.FPDFBitmap_GetBuffer(bitmap),

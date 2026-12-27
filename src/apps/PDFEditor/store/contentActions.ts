@@ -1,4 +1,5 @@
 import { type PageId, type PageInfo } from '../types/Page';
+import { waitForState } from './helpers/waitForState';
 import { attempt, showError } from './messages';
 import { type PageContent, type PDFApp } from './PDFApp';
 
@@ -51,23 +52,11 @@ export async function readContent(
 
 /** Until the page is read again after a change. */
 export async function waitForContent(
-  { getState, subscribe }: PDFApp,
+  app: PDFApp,
   pageId: PageId,
 ): Promise<void> {
-  const isRead = () => {
-    const { contents, pages } = getState();
+  await waitForState(app, ({ contents, pages }) => {
     const page = pages.find(({ id }) => id === pageId);
     return !page || contents[pageId]?.version === page.version;
-  };
-
-  if (!isRead()) {
-    await new Promise<void>((resolve) => {
-      const unsubscribe = subscribe(() => {
-        if (isRead()) {
-          unsubscribe();
-          resolve();
-        }
-      });
-    });
-  }
+  });
 }
