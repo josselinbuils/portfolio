@@ -38,6 +38,7 @@ export function drawText(
   pane: Pane,
   content: CellContent,
   coveredCells: ReadonlySet<number>,
+  getBackground: (position: Position) => string,
 ): void {
   const { display, position, rect, style } = content;
   const { value } = display;
@@ -116,10 +117,17 @@ export function drawText(
     clipWidth += leftRoom + rightRoom;
 
     if (view.sheet.hasGridLines) {
-      eraseGridLines(context, view, pane, position, rect, clipX, clipWidth, {
-        left,
-        right,
-      });
+      eraseGridLines(
+        context,
+        view,
+        pane,
+        position,
+        rect,
+        clipX,
+        clipWidth,
+        { left, right },
+        getBackground,
+      );
     }
   }
   const lineHeight = getLineHeight(style);
@@ -252,6 +260,7 @@ function eraseGridLines(
   clipX: number,
   clipWidth: number,
   excess: { left: number; right: number },
+  getBackground: (position: Position) => string,
 ): void {
   const start = Math.max(rect.x - excess.left, clipX);
   const end = Math.min(rect.x + rect.width + excess.right, clipX + clipWidth);
@@ -274,7 +283,7 @@ function eraseGridLines(
       );
 
       if (!isFilled) {
-        context.fillStyle = COLORS.sheet;
+        context.fillStyle = getBackground({ column: index, row });
         context.fillRect(x, rect.y, 1, rect.height - 1);
       }
     }

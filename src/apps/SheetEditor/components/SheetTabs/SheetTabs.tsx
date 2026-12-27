@@ -3,9 +3,10 @@ import { type FunctionComponent } from 'preact';
 import { useState } from 'preact/hooks';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
-import { createMenu, separate } from '@/platform/components/Menu/createMenu';
+import { separate } from '@/platform/components/Menu/createMenu';
 import { useMenu } from '@/platform/components/Menu/useMenu';
 
+import { createSheetMenu } from '../../helpers/createSheetMenu';
 import { exportCsv } from '../../store/documentActions';
 import { commitEditing } from '../../store/editingActions';
 import {
@@ -40,7 +41,7 @@ export const SheetTabs: FunctionComponent<SheetTabsProps> = ({ onDone }) => {
     }
     activateSheet(sheetId);
     showMenu(
-      createMenu(
+      createSheetMenu(
         [
           { onClick: () => setRenamedId(sheetId), title: 'Rename' },
           { onClick: () => duplicateSheet(sheetId), title: 'Duplicate' },
@@ -69,20 +70,6 @@ export const SheetTabs: FunctionComponent<SheetTabsProps> = ({ onDone }) => {
 
   return (
     <div className={classes.sheetTabs}>
-      <button
-        aria-label="Add a sheet"
-        className={classes.addButton}
-        onClick={() => {
-          if (commitEditing()) {
-            addSheet();
-          }
-        }}
-        onMouseDown={(event) => event.preventDefault()}
-        title="Add a sheet"
-        type="button"
-      >
-        <FontAwesomeIcon icon={faPlus} />
-      </button>
       <div aria-label="Sheets" className={classes.tabs} role="tablist">
         {sheets
           .filter(({ id, isHidden }) => !isHidden || id === activeId)
@@ -104,6 +91,20 @@ export const SheetTabs: FunctionComponent<SheetTabsProps> = ({ onDone }) => {
             />
           ))}
       </div>
+      <button
+        aria-label="Add a sheet"
+        className={classes.addButton}
+        onClick={() => {
+          if (commitEditing()) {
+            addSheet();
+          }
+        }}
+        onMouseDown={(event) => event.preventDefault()}
+        title="Add a sheet"
+        type="button"
+      >
+        <FontAwesomeIcon icon={faPlus} />
+      </button>
       {menuElement}
     </div>
   );

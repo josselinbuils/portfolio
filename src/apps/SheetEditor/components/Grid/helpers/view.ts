@@ -8,13 +8,13 @@ import {
   type Workbook,
 } from '../../../types/Workbook';
 
-export const HEADER_HEIGHT = 22;
+export const HEADER_HEIGHT = 32;
 
-const DIGIT_WIDTH = 7;
+const DIGIT_WIDTH = 8;
 /** Beyond, too little room would be left to scroll. */
 const FROZEN_PART_MAX = 0.7;
-const HEADER_MIN_WIDTH = 34;
-const HEADER_PADDING = 12;
+const HEADER_MIN_WIDTH = 48;
+const HEADER_PADDING = 24;
 
 /** What the grid shows of a sheet, in pixels from its top left corner. */
 export type GridView = GridViewport & {

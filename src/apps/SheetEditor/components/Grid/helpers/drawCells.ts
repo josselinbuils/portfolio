@@ -1,24 +1,29 @@
 import { COLUMNS_MAX, getAddress } from '../../../formulas/addresses';
 import { isOutdated } from '../../../store/calculator';
+import { getSelection } from '../../../store/documentActions';
 import { getDisplay } from '../../../store/getDisplay';
 import { getLook, type Look } from '../../../store/getLook';
+import { type SheetState } from '../../../store/useSheetStore';
 import { getCell } from '../../../store/utils/cells';
 import {
   createRange,
+  findMerge,
   getTopLeft,
   intersectRanges,
   intersects,
+  isInRange,
 } from '../../../store/utils/ranges';
 import {
   CELL_PADDING,
   getFontSize,
   getLineHeight,
 } from '../../../store/utils/text';
-import { type Border } from '../../../types/CellStyle';
+import { type Border, type CellStyle } from '../../../types/CellStyle';
 import { type Position, type Range } from '../../../types/Workbook';
 import { COLORS } from './colors';
 import { drawIcon } from './drawIcon';
 import { type CellContent, drawText, getTextTop } from './drawText';
+import { type RecalculationEffect } from './RecalculationEffect';
 import {
   getCellKey,
   getRect,
@@ -31,16 +36,36 @@ import {
 const OVERFLOW_COLUMNS = 30;
 
 const MARK_SIZE = 6;
+const RADIUS = 8;
+/** Where the texts that slide come from. */
+const SLIDE = 9;
 
 export function drawCells(
   context: CanvasRenderingContext2D,
   view: GridView,
   pane: Pane,
+  state: SheetState,
+  effect: RecalculationEffect,
 ): void {
   const { sheet } = view;
   const contents: CellContent[] = [];
   const merges = sheet.merges.filter((merge) => intersects(merge, pane.range));
   const coveredCells = getCoveredCells(merges, pane.range);
+  const bands = getBands(view, state);
+  const isFilled = createFillFinder(view);
+
+  context.fillStyle = COLORS.band;
+
+  for (const band of bands) {
+    const { height, width, x, y } = getRect(
+      view.columns,
+      view.rows,
+      band,
+      pane.shift,
+    );
+
+    context.fillRect(x, y, width, height);
+  }
 
   if (sheet.hasGridLines) {
     drawGridLines(context, view, pane);
@@ -53,35 +78,68 @@ export function drawCells(
   for (const merge of merges) {
     const rect = getRect(view.columns, view.rows, merge, pane.shift);
 
-    context.fillStyle = COLORS.sheet;
+    context.fillStyle = getBackground(getTopLeft(merge));
     context.fillRect(rect.x, rect.y, rect.width - 1, rect.height - 1);
     addContent(getTopLeft(merge), rect);
   }
   addOverflowingTexts();
 
   for (const content of contents) {
-    drawText(context, view, pane, content, coveredCells);
+    const { shift = 0 } = effect.getMotion(content.position) ?? {};
+
+    context.globalAlpha = 1 - shift;
+    context.translate(0, shift * SLIDE);
+    drawText(context, view, pane, content, coveredCells, getBackground);
+    context.translate(0, -shift * SLIDE);
   }
+  context.globalAlpha = 1;
   drawBorders(context, view, pane, merges);
 
   function addContent(position: Position, rect: Rect) {
     const look = getLook(view.workbook, sheet, position);
     const { bar, icon, style } = look;
+    const { light = 0 } = effect.getMotion(position) ?? {};
 
     if (style.fill !== undefined) {
+      // Also covers the lines of the cells before
+      const left = position.column === 0 ? rect.x : rect.x - 1;
+      const top = position.row === 0 ? rect.y : rect.y - 1;
+
       context.fillStyle = style.fill;
-      context.fillRect(rect.x - 1, rect.y - 1, rect.width + 1, rect.height + 1);
+      context.beginPath();
+      context.roundRect(
+        left,
+        top,
+        rect.x + rect.width - left,
+        rect.y + rect.height - top,
+        getCorners(position, rect, style),
+      );
+      context.fill();
+    }
+    if (light > 0) {
+      context.globalAlpha = light;
+      fillPill(COLORS.recalculated, 1, rect.width - 3);
+      context.globalAlpha = 1;
     }
     if (bar) {
-      context.fillStyle = bar.color;
       context.globalAlpha = 0.45;
-      context.fillRect(
-        rect.x + 1,
-        rect.y + 1,
-        (rect.width - 3) * bar.length,
-        rect.height - 3,
-      );
+      fillPill(bar.color, 3, (rect.width - 7) * bar.length);
       context.globalAlpha = 1;
+    }
+
+    function fillPill(color: string, margin: number, width: number) {
+      const height = Math.max(rect.height - 1 - 2 * margin, 1);
+
+      context.fillStyle = color;
+      context.beginPath();
+      context.roundRect(
+        rect.x + margin,
+        rect.y + margin,
+        width,
+        height,
+        Math.min(RADIUS, height / 2, width / 2),
+      );
+      context.fill();
     }
     if (icon) {
       const size = Math.min(getFontSize(style) + 1, rect.height - 3);
@@ -98,6 +156,37 @@ export function drawCells(
     drawMarks(context, view, position, rect);
 
     addText(position, rect, look);
+  }
+
+  /** Of a cell without any fill. */
+  function getBackground(position: Position): string {
+    return bands.some((band) => isInRange(band, position))
+      ? COLORS.band
+      : COLORS.sheet;
+  }
+
+  /** Rounds the corners of the areas that are filled, but not the ones of a border. */
+  function getCorners(
+    { column, row }: Position,
+    { height, width }: Rect,
+    { borderBottom, borderLeft, borderRight, borderTop }: CellStyle,
+  ): number[] {
+    const radius = Math.min(RADIUS, height / 2, width / 2);
+    const { bottom, left, right, top } = findMerge(merges, {
+      column,
+      row,
+    }) ?? { bottom: row, left: column, right: column, top: row };
+    const isBottomFree = !isFilled(column, bottom + 1);
+    const isLeftFree = !isFilled(left - 1, row);
+    const isRightFree = !isFilled(right + 1, row);
+    const isTopFree = !isFilled(column, top - 1);
+
+    return [
+      isTopFree && isLeftFree && !(borderTop && borderLeft),
+      isTopFree && isRightFree && !(borderTop && borderRight),
+      isBottomFree && isRightFree && !(borderBottom && borderRight),
+      isBottomFree && isLeftFree && !(borderBottom && borderLeft),
+    ].map((isRound) => (isRound ? radius : 0));
   }
 
   function addText(
@@ -146,6 +235,29 @@ export function drawCells(
       }
     }
   }
+}
+
+/** Remembers which cells have a color, as their neighbours also ask for it. */
+function createFillFinder({
+  sheet,
+  workbook,
+}: GridView): (column: number, row: number) => boolean {
+  const results = new Map<number, boolean>();
+
+  return (column, row) => {
+    if (column < 0 || row < 0) {
+      return false;
+    }
+    const position = { column, row };
+    const key = getCellKey(position);
+    let result = results.get(key);
+
+    if (result === undefined) {
+      result = getLook(workbook, sheet, position).style.fill !== undefined;
+      results.set(key, result);
+    }
+    return result;
+  };
 }
 
 function drawBorder(
@@ -333,6 +445,18 @@ function forEachVisibleCell(
       }
     }
   }
+}
+
+/** The cells between the headers and the active one. */
+function getBands({ sheet }: GridView, state: SheetState): Range[] {
+  const { active } = getSelection(state);
+  const { bottom, left, right, top } =
+    findMerge(sheet.merges, active) ?? createRange(active);
+
+  return [
+    { bottom, left: 0, right: left - 1, top },
+    { bottom: top - 1, left, right, top: 0 },
+  ];
 }
 
 function getCoveredCells(

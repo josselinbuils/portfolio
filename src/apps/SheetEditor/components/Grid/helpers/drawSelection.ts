@@ -13,7 +13,8 @@ import { COLORS } from './colors';
 import { type Drag } from './drawGrid';
 import { getRect, type GridView, type Pane, type Rect } from './view';
 
-const MARGIN = 10;
+const MARGIN = 12;
+const RADIUS = 7;
 
 export function drawSelection(
   context: CanvasRenderingContext2D,
@@ -43,9 +44,9 @@ export function drawSelection(
       for (const range of ranges) {
         outline(range, COLORS.accent, 1);
       }
-      outline(activeRange, COLORS.accent, 2);
+      outline(activeRange, COLORS.accent, 3);
     } else {
-      outline(ranges[0], COLORS.accent, 2);
+      outline(ranges[0], COLORS.accent, 3);
     }
   }
   // What was copied may have moved since
@@ -119,17 +120,23 @@ export function drawSelection(
       return;
     }
     const { height, width, x, y } = getRangeRect(range);
-    const inset = lineWidth === 1 ? 0.5 : 0;
+    const inset = (lineWidth % 2) / 2;
+    // The headers would hide a part of the line
+    const left = range.left === 0 ? x + lineWidth / 2 : x - inset;
+    const top = range.top === 0 ? y + lineWidth / 2 : y - inset;
 
     context.strokeStyle = color;
     context.lineWidth = lineWidth;
     context.setLineDash(dash);
-    context.strokeRect(
-      x - inset,
-      y - inset,
-      width - 1 + 2 * inset,
-      height - 1 + 2 * inset,
+    context.beginPath();
+    context.roundRect(
+      left,
+      top,
+      x + width - 1 + inset - left,
+      y + height - 1 + inset - top,
+      Math.min(RADIUS, height / 2, width / 2),
     );
+    context.stroke();
     context.setLineDash([]);
   }
 }

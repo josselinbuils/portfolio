@@ -17,17 +17,17 @@ describe('view', () => {
     frozen: { columns: 1, rows: 1 },
     rows: new Map(),
   } as unknown as Sheet;
-  // Headers of 34 by 22 pixels
+  // Headers of 48 by 32 pixels
   const view = createView({} as Workbook, sheet, {
-    height: 422,
+    height: 432,
     scrollLeft: 250,
     scrollTop: 1000,
-    width: 834,
+    width: 848,
   });
 
   it('finds the cell at a point, frozen or not', () => {
-    expect(getCellAt(view, 40, 30)).toEqual({ column: 0, row: 0 });
-    expect(getCellAt(view, 140, 50)).toEqual({ column: 2, row: 51 });
+    expect(getCellAt(view, 54, 40)).toEqual({ column: 0, row: 0 });
+    expect(getCellAt(view, 154, 60)).toEqual({ column: 2, row: 51 });
     expect(getCellAt(view, 0, 0)).toEqual({ column: 0, row: 0 });
   });
 
@@ -43,7 +43,7 @@ describe('view', () => {
   it('places a range', () => {
     expect(
       getRangeRect(view, { bottom: 60, left: 2, right: 3, top: 60 }),
-    ).toEqual({ height: 20, width: 200, x: 84, y: 222 });
+    ).toEqual({ height: 20, width: 200, x: 98, y: 232 });
   });
 
   it('scrolls only as much as needed', () => {

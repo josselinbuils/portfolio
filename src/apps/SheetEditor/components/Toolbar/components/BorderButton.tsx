@@ -2,6 +2,8 @@ import { faBorderAll } from '@fortawesome/free-solid-svg-icons/faBorderAll';
 import { type FunctionComponent } from 'preact';
 import { useState } from 'preact/hooks';
 
+import { Select } from '@/platform/components/Select/Select';
+
 import { type BorderKind, setBorders } from '../../../store/cellActions';
 import { type Border } from '../../../types/CellStyle';
 import { hidePopover } from '../helpers/hidePopover';
@@ -53,16 +55,16 @@ export const BorderButton: FunctionComponent = () => {
         ))}
       </div>
       <div className={classes.borderOptions}>
-        <select
-          aria-label="Border line"
-          className={classes.select}
-          onChange={({ currentTarget }) => setLine(currentTarget.value)}
+        <Select
+          className={classes.borderLine}
+          label="Border line"
+          onChange={setLine}
+          options={Object.keys(LINES).map((name) => ({
+            label: name,
+            value: name,
+          }))}
           value={line}
-        >
-          {Object.keys(LINES).map((name) => (
-            <option key={name}>{name}</option>
-          ))}
-        </select>
+        />
         <input
           aria-label="Border color"
           onChange={({ currentTarget }) => setColor(currentTarget.value)}

@@ -18,6 +18,7 @@ import { FormulaBar } from './components/FormulaBar/FormulaBar';
 import { Grid } from './components/Grid/Grid';
 import { SheetTabs } from './components/SheetTabs/SheetTabs';
 import { StatusBar } from './components/StatusBar/StatusBar';
+import { TitleTools } from './components/Toolbar/TitleTools';
 import { Toolbar } from './components/Toolbar/Toolbar';
 import { focusNextArea } from './helpers/focusNextArea';
 import { useFileOpener } from './hooks/useFileOpener';
@@ -49,6 +50,7 @@ const SheetEditor: WindowComponent = ({
   const [isFinding, setIsFinding] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
   const gridInputRef = useRef<HTMLTextAreaElement>(null);
+  const titleToolsRef = useRef<HTMLDivElement>(null);
   const { fileInput, pickFile } = useFileOpener();
   const { coverProps, dropProps, isDraggingFiles } = useFileDrop(
     ([file], event) =>
@@ -124,8 +126,11 @@ const SheetEditor: WindowComponent = ({
 
   /** The cells take the keys that usually do it, such as Tab. */
   function goToArea(step: -1 | 1) {
-    if (contentRef.current && commitEditing()) {
-      focusNextArea(contentRef.current, step);
+    if (contentRef.current && titleToolsRef.current && commitEditing()) {
+      focusNextArea(
+        [titleToolsRef.current, ...contentRef.current.children],
+        step,
+      );
     }
   }
 
@@ -161,16 +166,20 @@ const SheetEditor: WindowComponent = ({
       minWidth={1160}
       ref={windowRef}
       title={title}
-      titleClassName={classes.titleBar}
-      {...injectedWindowProps}
-    >
-      <div className={classes.sheetEditor} ref={contentRef} {...dropProps}>
-        <Toolbar
+      titleBarContent={
+        <TitleTools
+          areaRef={titleToolsRef}
           isFinding={isFinding}
           onDone={focusGrid}
           onOpen={pickFile}
           onToggleFinding={() => setIsFinding(!isFinding)}
         />
+      }
+      titleClassName={classes.titleBar}
+      {...injectedWindowProps}
+    >
+      <div className={classes.sheetEditor} ref={contentRef} {...dropProps}>
+        <Toolbar onDone={focusGrid} />
         <FormulaBar onDone={focusGrid} />
         <div className={classes.workspace}>
           <Grid inputRef={gridInputRef} onDone={focusGrid} />
@@ -196,8 +205,10 @@ const SheetEditor: WindowComponent = ({
             </p>
           )}
         </div>
-        <SheetTabs onDone={focusGrid} />
-        <StatusBar title={title} />
+        <div className={classes.bottomBar}>
+          <SheetTabs onDone={focusGrid} />
+          <StatusBar title={title} />
+        </div>
         {fileInput}
         {isBusy && <CursorDelayedLoader />}
         {isDraggingFiles && (

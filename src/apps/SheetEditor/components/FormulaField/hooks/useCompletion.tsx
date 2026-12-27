@@ -4,6 +4,7 @@ import { type JSX, type RefObject } from 'preact';
 import menuClasses from '@/platform/components/Menu/lightMenu.module.css';
 import { useMenu } from '@/platform/components/Menu/useMenu';
 
+import { MENU_STYLE } from '../../../helpers/createSheetMenu';
 import { setEditing } from '../../../store/editingActions';
 import { useSheetStore } from '../../../store/useSheetStore';
 import { getTypedName } from '../../../store/utils/formulaText';
@@ -68,6 +69,7 @@ export function useCompletion(
             ? top - MENU_HEIGHT
             : bottom + 2,
       },
+      style: MENU_STYLE,
     });
   }
 

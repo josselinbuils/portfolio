@@ -1,45 +1,50 @@
 .formulaBar {
   display: flex;
   flex: none;
-  border-bottom: 0.1rem solid var(--sheet-border);
-  background: var(--sheet-bg);
+  margin: 0.4rem 1.2rem;
+  border-radius: 1.5rem;
+  background: var(--sheet-surface);
 }
 
 .nameBox {
   font: inherit;
+  font-weight: 600;
   box-sizing: border-box;
-  width: 8rem;
-  height: 2.6rem;
+  width: 7.2rem;
+  height: 3rem;
   padding: 0 var(--spacing-8);
-  color: inherit;
+  text-align: center;
+  color: var(--sheet-bg);
   border: none;
-  border-right: 0.1rem solid var(--sheet-border);
+  border-radius: 1.5rem;
   outline: none;
-  background: none;
+  background: var(--sheet-accent);
 
-  &:focus {
-    box-shadow: inset 0 0 0 0.1rem var(--sheet-accent);
+  &::selection {
+    color: var(--sheet-accent);
+    background: var(--sheet-butter);
   }
 
-  @container (max-width: 500px) {
-    width: 6rem;
+  &:focus {
+    box-shadow: 0 0 0 0.3rem var(--sheet-butter);
   }
 }
 
 .buttons {
   display: flex;
   flex: none;
+  margin-left: 0.4rem;
 
   button {
-    width: 2.6rem;
-    height: 2.6rem;
+    width: 3rem;
+    height: 3rem;
     padding: 0;
-    color: var(--sheet-text-muted);
+    color: var(--sheet-text);
     border: none;
+    border-radius: 50%;
     background: none;
 
     &:hover {
-      color: var(--sheet-text);
       background: var(--sheet-hover);
     }
 
@@ -50,14 +55,14 @@
 }
 
 .field {
-  font-size: 1.3rem;
-  line-height: 1.8rem;
+  font-size: 1.5rem;
+  line-height: 2.2rem;
   overflow-y: auto;
   flex: 1;
   min-width: 0;
-  max-height: 9rem;
+  max-height: 9.6rem;
 
-  --sheet-field-padding: 0.4rem var(--spacing-8);
+  --sheet-field-padding: 0.4rem 1.2rem;
 
   @media (pointer: coarse) {
     font-size: 1.6rem;

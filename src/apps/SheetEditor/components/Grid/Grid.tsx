@@ -7,10 +7,10 @@ import {
   useRef,
 } from 'preact/hooks';
 
-import { createMenu } from '@/platform/components/Menu/createMenu';
 import { useMenu } from '@/platform/components/Menu/useMenu';
 
 import { COLUMNS_MAX, getAddress, ROWS_MAX } from '../../formulas/addresses';
+import { createSheetMenu } from '../../helpers/createSheetMenu';
 import { getCellMenuItems } from '../../helpers/getCellMenuItems';
 import { fillDownToNeighbours } from '../../store/cellActions';
 import { copySelection, paste } from '../../store/clipboardActions';
@@ -37,6 +37,7 @@ import classes from './Grid.module.css';
 import { type Drag, drawGrid } from './helpers/drawGrid';
 import { getHit } from './helpers/getHit';
 import { handleGridKey } from './helpers/handleGridKey';
+import { RecalculationEffect } from './helpers/RecalculationEffect';
 import {
   createView,
   getRangeRect,
@@ -60,6 +61,7 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
   const contentRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<Drag>({});
   const editorRef = useRef<HTMLDivElement>(null);
+  const effectRef = useRef<RecalculationEffect>(null);
   /** Lines that can be scrolled to. */
   const extentRef = useRef({ columns: 0, rows: 0 });
   const frameRef = useRef(0);
@@ -119,14 +121,14 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
         const { style: contentStyle } = contentRef.current;
 
         contentStyle.height = `${HEADER_HEIGHT + rows.getOffset(extent.rows)}px`;
-        contentStyle.width = `${60 + columns.getOffset(extent.columns)}px`;
+        contentStyle.width = `${80 + columns.getOffset(extent.columns)}px`;
       }
     },
     [],
   );
 
   const draw = useCallback(
-    (onImageLoad: () => void): void => {
+    (drawAgain: () => void): void => {
       const state = useSheetStore.getState();
       const canvas = canvasRef.current;
 
@@ -140,8 +142,22 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
         column: columns.getIndex(scrollLeft + width),
         row: rows.getIndex(scrollTop + height),
       });
-      drawGrid(canvas, view, state, dragRef.current, onImageLoad);
+      effectRef.current ??= new RecalculationEffect();
+      const isMoving = effectRef.current.follow(view);
+
+      drawGrid(
+        canvas,
+        view,
+        state,
+        dragRef.current,
+        effectRef.current,
+        drawAgain,
+      );
       placeOverlays(view);
+
+      if (isMoving) {
+        drawAgain();
+      }
 
       function placeOverlays(currentView: GridView) {
         const { active: activeCell, ranges: selectedRanges } =
@@ -161,11 +177,11 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
         if (editorRef.current) {
           const { style: editorStyle } = editorRef.current;
 
-          editorStyle.left = `${cellRect.x - 1}px`;
-          editorStyle.top = `${cellRect.y - 1}px`;
-          editorStyle.minHeight = `${cellRect.height + 1}px`;
-          editorStyle.minWidth = `${cellRect.width + 1}px`;
-          editorStyle.maxWidth = `${Math.max(width - cellRect.x, cellRect.width + 1)}px`;
+          editorStyle.left = `${cellRect.x - 2}px`;
+          editorStyle.top = `${cellRect.y - 2}px`;
+          editorStyle.minHeight = `${cellRect.height + 3}px`;
+          editorStyle.minWidth = `${cellRect.width + 3}px`;
+          editorStyle.maxWidth = `${Math.max(width - cellRect.x, cellRect.width + 3)}px`;
         }
         if (noteRef.current) {
           const isAtRight =
@@ -329,7 +345,7 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
 
     event.preventDefault();
     showMenu(
-      createMenu(getCellMenuItems(area === 'corner' ? 'all' : area), {
+      createSheetMenu(getCellMenuItems(area === 'corner' ? 'all' : area), {
         x: clientX,
         y: clientY,
       }),

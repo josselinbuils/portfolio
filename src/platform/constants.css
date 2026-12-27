@@ -81,16 +81,20 @@
   --pdf-text-muted: #5b626b;
 
   /* SheetEditor */
-  --sheet-accent: #18794e;
-  --sheet-active: #d5e5dc;
+  --sheet-accent: #2b2740;
   --sheet-bg: #ffffff;
-  --sheet-border: #e1e4e2;
-  --sheet-border-strong: #c3c9c5;
-  --sheet-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --sheet-hover: #e8ece9;
+  --sheet-border: #e3dff0;
+  --sheet-border-strong: #d9d4e8;
+  --sheet-butter: #ffe29b;
+  --sheet-font: 'Fredoka', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --sheet-hover: #e4def6;
   --sheet-link: #1a66cc;
-  --sheet-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 16%);
-  --sheet-surface: #f4f5f4;
-  --sheet-text: #1c211e;
-  --sheet-text-muted: #5d665f;
+  --sheet-mint: #cfe8d9;
+  --sheet-peach: #ffcdbd;
+  --sheet-rose: #f6cadb;
+  --sheet-shadow: 0 0.4rem 1.6rem rgb(43 39 64 / 22%);
+  --sheet-sky: #c6e0f7;
+  --sheet-surface: #f3f1fa;
+  --sheet-text: #2b2740;
+  --sheet-text-muted: #625d7a;
 }

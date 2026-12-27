@@ -1,43 +1,42 @@
 .findPanel {
   position: absolute;
   z-index: 1;
-  top: 0;
-  right: 1.6rem;
+  top: 0.4rem;
+  right: 2rem;
   display: grid;
   align-items: center;
-  max-width: calc(100% - 1.6rem);
-  padding: var(--spacing-8);
-  border: 0.1rem solid var(--sheet-border-strong);
-  border-top: none;
-  background: var(--sheet-surface);
+  box-sizing: border-box;
+  max-width: calc(100% - 2.4rem);
+  padding: 1rem;
+  border-radius: 2.4rem;
+  background: var(--sheet-bg);
   box-shadow: var(--sheet-shadow);
-  grid-template-columns: minmax(8rem, 20rem) 6.4rem repeat(3, 2.6rem);
+  grid-template-columns: minmax(8rem, 20rem) 6.4rem repeat(3, 3rem);
   gap: var(--spacing-4);
 
   input {
     font: inherit;
     box-sizing: border-box;
     width: 100%;
-    height: 2.6rem;
-    padding: 0 var(--spacing-8);
+    height: 3rem;
+    padding: 0 1.4rem;
     color: inherit;
-    border: 0.1rem solid var(--sheet-border-strong);
-    border-radius: var(--radius-2);
-    background: var(--sheet-bg);
+    border: none;
+    border-radius: 1.5rem;
+    background: var(--sheet-surface);
 
     &:focus {
-      border-color: var(--sheet-accent);
-      outline: none;
+      outline: 0.2rem solid var(--sheet-accent);
     }
   }
 
   button {
     font: inherit;
-    height: 2.6rem;
+    height: 3rem;
     padding: 0;
     color: inherit;
     border: none;
-    border-radius: var(--radius-2);
+    border-radius: 1.5rem;
     background: none;
 
     &:hover:not(:disabled) {
@@ -50,13 +49,12 @@
 
     &:focus-visible {
       outline: 0.2rem solid var(--sheet-accent);
-      outline-offset: -0.2rem;
     }
   }
 }
 
 .count {
-  font-size: 1.2rem;
+  font-size: 1.3rem;
   font-variant-numeric: tabular-nums;
   text-align: center;
   color: var(--sheet-text-muted);
@@ -69,6 +67,6 @@
 
   button {
     flex: 1;
-    border: 0.1rem solid var(--sheet-border-strong);
+    background: var(--sheet-butter);
   }
 }

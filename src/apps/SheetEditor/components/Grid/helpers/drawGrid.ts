@@ -5,6 +5,7 @@ import { drawCells } from './drawCells';
 import { drawHeaders } from './drawHeaders';
 import { drawObjects } from './drawObjects';
 import { drawSelection } from './drawSelection';
+import { type RecalculationEffect } from './RecalculationEffect';
 import { getPanes, type GridView, HEADER_HEIGHT } from './view';
 
 /** What the pointer is changing. */
@@ -20,6 +21,7 @@ export function drawGrid(
   view: GridView,
   state: SheetState,
   drag: Drag,
+  effect: RecalculationEffect,
   onImageLoad: () => void,
 ): void {
   const { devicePixelRatio: ratio } = window;
@@ -51,7 +53,7 @@ export function drawGrid(
     context.beginPath();
     context.rect(rect.x, rect.y, rect.width, rect.height);
     context.clip();
-    drawCells(context, view, pane);
+    drawCells(context, view, pane, state, effect);
     drawObjects(context, view, pane, onImageLoad);
     drawSelection(context, view, pane, state, drag);
     context.restore();

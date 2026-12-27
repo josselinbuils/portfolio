@@ -36,16 +36,16 @@
 
 .hint {
   font-family: var(--sheet-font);
-  font-size: 1.2rem;
-  line-height: 1.6rem;
+  font-size: 1.3rem;
+  line-height: 1.7rem;
   position: fixed;
   z-index: 1;
-  padding: 0.4rem 0.8rem;
+  padding: 0.6rem 1.2rem;
   pointer-events: none;
   color: var(--sheet-text-muted);
-  border: 0.1rem solid var(--sheet-border-strong);
-  border-radius: var(--radius-4);
+  border-radius: 1.2rem;
   background: var(--sheet-bg);
+  box-shadow: var(--sheet-shadow);
 
   strong {
     color: var(--sheet-text);

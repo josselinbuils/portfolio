@@ -4,26 +4,17 @@ import { faAlignRight } from '@fortawesome/free-solid-svg-icons/faAlignRight';
 import { faArrowDownAZ } from '@fortawesome/free-solid-svg-icons/faArrowDownAZ';
 import { faArrowDownZA } from '@fortawesome/free-solid-svg-icons/faArrowDownZA';
 import { faBold } from '@fortawesome/free-solid-svg-icons/faBold';
-import { faEllipsisVertical } from '@fortawesome/free-solid-svg-icons/faEllipsisVertical';
-import { faFileCirclePlus } from '@fortawesome/free-solid-svg-icons/faFileCirclePlus';
 import { faFillDrip } from '@fortawesome/free-solid-svg-icons/faFillDrip';
-import { faFloppyDisk } from '@fortawesome/free-solid-svg-icons/faFloppyDisk';
-import { faFolderOpen } from '@fortawesome/free-solid-svg-icons/faFolderOpen';
 import { faFont } from '@fortawesome/free-solid-svg-icons/faFont';
 import { faItalic } from '@fortawesome/free-solid-svg-icons/faItalic';
-import { faMagnifyingGlass } from '@fortawesome/free-solid-svg-icons/faMagnifyingGlass';
 import { faPercent } from '@fortawesome/free-solid-svg-icons/faPercent';
-import { faRotateLeft } from '@fortawesome/free-solid-svg-icons/faRotateLeft';
-import { faRotateRight } from '@fortawesome/free-solid-svg-icons/faRotateRight';
 import { faStrikethrough } from '@fortawesome/free-solid-svg-icons/faStrikethrough';
 import { faUnderline } from '@fortawesome/free-solid-svg-icons/faUnderline';
+import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 
-import { createMenu } from '@/platform/components/Menu/createMenu';
-import { useMenu } from '@/platform/components/Menu/useMenu';
-import { isTyping } from '@/platform/utils/isTyping';
+import { Select } from '@/platform/components/Select/Select';
 
-import { getCellMenuItems } from '../../helpers/getCellMenuItems';
 import {
   changeDecimals,
   getActiveStyle,
@@ -33,24 +24,16 @@ import {
   toggleMerge,
   toggleStyle,
 } from '../../store/cellActions';
-import {
-  getActiveSheet,
-  getSelection,
-  openNewDocument,
-  redoLast,
-  save,
-  undoLast,
-} from '../../store/documentActions';
-import { commitEditing } from '../../store/editingActions';
+import { getActiveSheet, getSelection } from '../../store/documentActions';
 import { toggleFrozen } from '../../store/sheetActions';
 import { useSheetStore } from '../../store/useSheetStore';
 import { intersects } from '../../store/utils/ranges';
 import { type CellStyle } from '../../types/CellStyle';
 import { BorderButton } from './components/BorderButton';
 import { ColorButton } from './components/ColorButton';
-import { LinkButton } from './components/LinkButton';
+import { ToolArea } from './components/ToolArea';
 import { ToolButton } from './components/ToolButton';
-import { ToolSelect } from './components/ToolSelect';
+import { afterTyping } from './helpers/afterTyping';
 import {
   faAlignBottom,
   faAlignMiddle,
@@ -63,11 +46,8 @@ import { getNumberFormats } from './helpers/numberFormats';
 import classes from './Toolbar.module.css';
 
 export type ToolbarProps = {
-  isFinding: boolean;
   /** Gives the keyboard back to the cells. */
   onDone: () => void;
-  onOpen: () => void;
-  onToggleFinding: () => void;
 };
 
 const FONTS = [
@@ -98,14 +78,7 @@ const VERTICALS = [
   { icon: faAlignBottom, label: 'Align bottom', value: 'bottom' },
 ] as const;
 
-export const Toolbar: FunctionComponent<ToolbarProps> = ({
-  isFinding,
-  onDone,
-  onOpen,
-  onToggleFinding,
-}) => {
-  const canRedo = useSheetStore(({ history }) => history.future.length > 0);
-  const canUndo = useSheetStore(({ history }) => history.past.length > 0);
+export const Toolbar: FunctionComponent<ToolbarProps> = ({ onDone }) => {
   const hasMerge = useSheetStore((state) =>
     getActiveSheet(state).merges.some((merge) =>
       getSelection(state).ranges.some((range) => intersects(range, merge)),
@@ -118,88 +91,33 @@ export const Toolbar: FunctionComponent<ToolbarProps> = ({
   });
   const style = useSheetStore(getActiveStyle);
   const { formats, value: format } = getNumberFormats(style.format);
-  const { menuElement, showMenu } = useMenu();
 
   function changeStyle(change: Partial<CellStyle>) {
     setStyle(change);
     onDone();
   }
 
-  /** What is being typed is kept first. */
-  function run(action: () => void) {
-    return () => {
-      if (commitEditing()) {
-        action();
-      }
-    };
-  }
-
   return (
-    <div
-      aria-label="Tools"
-      className={classes.toolbar}
-      onMouseDown={(event) => {
-        // The keyboard stays with the cells
-        if (!isTyping(event)) {
-          event.preventDefault();
-        }
-      }}
-      role="toolbar"
-      tabIndex={-1}
-    >
-      <div className={classes.group}>
-        <ToolButton
-          icon={faFileCirclePlus}
-          label="New"
-          onClick={run(() => void openNewDocument())}
-        />
-        <ToolButton
-          icon={faFolderOpen}
-          keys="CtrlCmd+O"
-          label="Open"
-          onClick={run(onOpen)}
-        />
-        <LinkButton onDone={onDone} />
-        <ToolButton
-          icon={faFloppyDisk}
-          keys="CtrlCmd+S"
-          label="Save"
-          onClick={run(() => void save())}
-        />
-      </div>
-      <div className={classes.group}>
-        <ToolButton
-          disabled={!canUndo}
-          icon={faRotateLeft}
-          keys="CtrlCmd+Z"
-          label="Undo"
-          onClick={run(undoLast)}
-        />
-        <ToolButton
-          disabled={!canRedo}
-          icon={faRotateRight}
-          keys="CtrlCmd+Shift+Z"
-          label="Redo"
-          onClick={run(redoLast)}
-        />
-      </div>
-      <div className={classes.group}>
-        <ToolSelect
+    <ToolArea className={classes.toolbar} label="Format tools">
+      <div className={cn(classes.group, classes.mint)}>
+        <Select
+          acceptsOthers
+          className={cn(classes.select, classes.font)}
           label="Font"
           onChange={(fontFamily) => changeStyle({ fontFamily })}
           options={FONTS}
           value={style.fontFamily}
-          width="9.6rem"
         />
-        <ToolSelect
+        <Select
+          acceptsOthers
+          className={cn(classes.select, classes.fontSize)}
           label="Font size"
           onChange={(fontSize) => changeStyle({ fontSize: Number(fontSize) })}
           options={FONT_SIZES}
           value={String(style.fontSize)}
-          width="4.8rem"
         />
       </div>
-      <div className={classes.group}>
+      <div className={cn(classes.group, classes.butter)}>
         <ToolButton
           icon={faBold}
           isPressed={style.isBold ?? false}
@@ -243,7 +161,7 @@ export const Toolbar: FunctionComponent<ToolbarProps> = ({
         />
         <BorderButton />
       </div>
-      <div className={classes.group}>
+      <div className={cn(classes.group, classes.sky)}>
         {HORIZONTALS.map(({ value, ...button }) => (
           <ToolButton
             {...button}
@@ -274,16 +192,17 @@ export const Toolbar: FunctionComponent<ToolbarProps> = ({
           icon={faMerge}
           isPressed={hasMerge}
           label="Merge cells"
-          onClick={run(toggleMerge)}
+          onClick={afterTyping(toggleMerge)}
         />
       </div>
-      <div className={classes.group}>
-        <ToolSelect
+      <div className={cn(classes.group, classes.rose)}>
+        <Select
+          acceptsOthers
+          className={cn(classes.select, classes.format)}
           label="Number format"
           onChange={(newFormat) => changeStyle({ format: newFormat })}
           options={formats}
           value={format}
-          width="9.6rem"
         />
         <ToolButton
           icon={faPercent}
@@ -295,64 +214,42 @@ export const Toolbar: FunctionComponent<ToolbarProps> = ({
         />
         <ToolButton
           label="Fewer decimals"
-          onClick={run(() => changeDecimals(-1))}
+          onClick={afterTyping(() => changeDecimals(-1))}
         >
           .0
         </ToolButton>
         <ToolButton
           label="More decimals"
-          onClick={run(() => changeDecimals(1))}
+          onClick={afterTyping(() => changeDecimals(1))}
         >
           .00
         </ToolButton>
       </div>
-      <div className={classes.group}>
+      <div className={cn(classes.group, classes.peach)}>
         <ToolButton
           className={classes.sum}
           label="Sum"
-          onClick={run(insertSum)}
+          onClick={afterTyping(insertSum)}
         >
           Σ
         </ToolButton>
         <ToolButton
           icon={faArrowDownAZ}
           label="Sort A to Z"
-          onClick={run(() => sortSelection(false))}
+          onClick={afterTyping(() => sortSelection(false))}
         />
         <ToolButton
           icon={faArrowDownZA}
           label="Sort Z to A"
-          onClick={run(() => sortSelection(true))}
+          onClick={afterTyping(() => sortSelection(true))}
         />
         <ToolButton
           icon={faFreeze}
           isPressed={isFrozen}
           label="Freeze above and left of the cell"
-          onClick={run(toggleFrozen)}
-        />
-        <ToolButton
-          icon={faMagnifyingGlass}
-          isPressed={isFinding}
-          keys="CtrlCmd+F"
-          label="Find and replace"
-          onClick={onToggleFinding}
-        />
-        <ToolButton
-          aria-haspopup="menu"
-          icon={faEllipsisVertical}
-          label="Rows and columns"
-          onClick={({ currentTarget }) => {
-            const { bottom, left } = currentTarget.getBoundingClientRect();
-
-            if (commitEditing()) {
-              showMenu(
-                createMenu(getCellMenuItems('all'), { x: left, y: bottom + 4 }),
-              );
-            }
-          }}
+          onClick={afterTyping(toggleFrozen)}
         />
       </div>
-      {menuElement}
-    </div>
+    </ToolArea>
   );
 };

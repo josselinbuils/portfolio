@@ -3,10 +3,8 @@
   align-items: center;
   flex: none;
   flex-wrap: wrap;
-  padding: 0.3rem var(--spacing-4);
-  border-bottom: 0.1rem solid var(--sheet-border);
-  background: var(--sheet-surface);
-  row-gap: 0.2rem;
+  padding: 0.3rem 1.2rem;
+  gap: 0.4rem 0.9rem;
 
   @container (max-width: 500px) {
     overflow-x: auto;
@@ -15,17 +13,65 @@
   }
 }
 
+.titleTools {
+  font-size: 1.5rem;
+  line-height: normal;
+  display: flex;
+  flex: 1;
+  padding: 0 1.2rem 0 0;
+  text-align: start;
+  pointer-events: none;
+  gap: 0.9rem;
+
+  > * {
+    pointer-events: auto;
+  }
+
+  > :last-of-type {
+    margin-left: auto;
+  }
+
+  @media (max-width: 1024px) {
+    padding: 0 0.8rem;
+  }
+
+  @media (max-width: 500px) {
+    gap: 0.6rem;
+  }
+}
+
 .group {
   display: flex;
   align-items: center;
   flex: none;
-  gap: 0.1rem;
+  height: 3.4rem;
+  padding: 0 0.4rem;
+  border-radius: 2rem;
+  background: var(--sheet-hover);
 
-  &:not(:last-of-type) {
-    margin-right: 0.5rem;
-    padding-right: 0.5rem;
-    border-right: 0.1rem solid var(--sheet-border-strong);
+  @media (pointer: coarse) {
+    height: 4rem;
   }
+}
+
+.butter {
+  background: var(--sheet-butter);
+}
+
+.mint {
+  background: var(--sheet-mint);
+}
+
+.peach {
+  background: var(--sheet-peach);
+}
+
+.rose {
+  background: var(--sheet-rose);
+}
+
+.sky {
+  background: var(--sheet-sky);
 }
 
 .tool {
@@ -34,13 +80,13 @@
   display: grid;
   flex: none;
   box-sizing: border-box;
-  width: 2.5rem;
-  height: 2.6rem;
+  width: 2.9rem;
+  height: 2.9rem;
   padding: 0;
   place-items: center;
   color: var(--sheet-text);
   border: none;
-  border-radius: var(--radius-2);
+  border-radius: 50%;
   background: none;
 
   svg {
@@ -49,12 +95,13 @@
   }
 
   &:hover:not(:disabled) {
-    background: var(--sheet-hover);
+    background: rgb(255 255 255 / 65%);
   }
 
-  &[aria-pressed='true'] {
-    color: var(--sheet-accent);
-    background: var(--sheet-active);
+  &[aria-pressed='true'],
+  &:active:not(:disabled) {
+    color: var(--sheet-bg);
+    background: var(--sheet-accent);
   }
 
   &:disabled {
@@ -63,7 +110,6 @@
 
   &:focus-visible {
     outline: 0.2rem solid var(--sheet-accent);
-    outline-offset: -0.2rem;
   }
 
   @media (pointer: coarse) {
@@ -73,31 +119,36 @@
 }
 
 .sum {
-  font-size: 1.6rem;
+  font-size: 1.7rem;
 }
 
 .select {
-  font: inherit;
-  box-sizing: border-box;
-  height: 2.4rem;
-  padding: 0 0.2rem;
-  color: var(--sheet-text);
-  border: 0.1rem solid var(--sheet-border-strong);
-  border-radius: var(--radius-2);
-  background: var(--sheet-bg);
+  --select-accent: var(--sheet-accent);
+  --select-bg: rgb(255 255 255 / 80%);
+  --select-hover: #ffffff;
+  --select-list-color: var(--sheet-text);
+  --select-radius: 1.3rem;
 
-  &:not(:last-child) {
-    margin-right: 0.3rem;
-  }
-
-  &:focus-visible {
-    border-color: var(--sheet-accent);
-    outline: none;
-  }
+  font-size: 1.4rem;
 
   @media (pointer: coarse) {
-    height: 3.2rem;
+    --select-height: 3.2rem;
+    --select-radius: 1.6rem;
   }
+}
+
+.font {
+  width: 11rem;
+}
+
+.fontSize {
+  width: 6rem;
+  margin-left: 0.4rem;
+}
+
+.format {
+  width: 11.6rem;
+  margin-right: 0.2rem;
 }
 
 .popover {
@@ -106,10 +157,10 @@
   box-sizing: border-box;
   max-width: calc(100vw - 1.6rem);
   margin: 0.4rem 0;
-  padding: var(--spacing-8);
+  padding: 1.2rem;
   color: var(--sheet-text);
-  border: 0.1rem solid var(--sheet-border-strong);
-  border-radius: var(--radius-4);
+  border: none;
+  border-radius: 1.8rem;
   background: var(--sheet-bg);
   box-shadow: var(--sheet-shadow);
   position-area: bottom span-right;
@@ -122,11 +173,11 @@
 
 .textButton {
   font: inherit;
-  height: 2.6rem;
-  padding: 0 var(--spacing-8);
+  height: 3rem;
+  padding: 0 1.4rem;
   color: inherit;
-  border: 0.1rem solid var(--sheet-border-strong);
-  border-radius: var(--radius-2);
+  border: none;
+  border-radius: 1.5rem;
   background: var(--sheet-surface);
 
   &:hover {
@@ -141,10 +192,11 @@
 
 .colorMark {
   position: absolute;
-  right: 0.5rem;
-  bottom: 0.2rem;
-  left: 0.5rem;
+  right: 0.7rem;
+  bottom: 0.4rem;
+  left: 0.7rem;
   height: 0.3rem;
+  border-radius: 0.2rem;
 }
 
 /* Leaves room for the mark */
@@ -164,7 +216,7 @@
     height: 2rem;
     padding: 0;
     border: 0.1rem solid rgb(0 0 0 / 15%);
-    border-radius: var(--radius-2);
+    border-radius: 0.7rem;
 
     &:hover,
     &:focus-visible,
@@ -186,7 +238,7 @@
   height: 2.4rem;
   padding: 0.1rem;
   border: 0.1rem solid var(--sheet-border-strong);
-  border-radius: var(--radius-2);
+  border-radius: 0.8rem;
   background: var(--sheet-bg);
 }
 
@@ -234,11 +286,15 @@
 .borderOptions {
   display: flex;
   align-items: center;
-  gap: var(--spacing-4);
+  gap: var(--spacing-8);
+}
 
-  .select {
-    flex: 1;
-  }
+.borderLine {
+  --select-accent: var(--sheet-accent);
+  --select-bg: var(--sheet-surface);
+  --select-list-color: var(--sheet-text);
+
+  flex: 1;
 }
 
 .linkForm {
@@ -251,15 +307,15 @@
     font: inherit;
     flex: 1;
     min-width: 0;
-    padding: 0 var(--spacing-8);
+    padding: 0 1.4rem;
+    user-select: text;
     color: inherit;
-    border: 0.1rem solid var(--sheet-border-strong);
-    border-radius: var(--radius-2);
-    background: var(--sheet-bg);
+    border: none;
+    border-radius: 1.5rem;
+    background: var(--sheet-surface);
 
     &:focus {
-      border-color: var(--sheet-accent);
-      outline: none;
+      outline: 0.2rem solid var(--sheet-accent);
     }
   }
 }
