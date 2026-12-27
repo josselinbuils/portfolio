@@ -29,7 +29,8 @@ function mergeParts(parts: SymbolDisplayPart[] | undefined) {
 
 function renderMarkdownLinks(input: string): JSX.Element {
   const markdownLinkSplitRegex = /(\[[^\]]+]\([^)]+\))/; // Parentheses are necessary for the split to keep delimiters
-  const markdownLinkPartsRegex = /\[([^\]]+)]\(([^)]+)\)/;
+  // Anyone can write in the shared file: the other addresses could run code
+  const markdownLinkPartsRegex = /\[([^\]]+)]\((https?:\/\/[^)]+)\)/;
 
   return (
     <>
