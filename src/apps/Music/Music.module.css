@@ -156,6 +156,24 @@
   }
 }
 
+/* Everything scrolls, the themes too */
+@media only screen and (max-width: 800px) {
+  .window {
+    overflow-y: auto;
+
+    main {
+      overflow: visible;
+      flex-shrink: 0;
+      height: auto;
+    }
+
+    .player {
+      overflow: visible;
+      height: auto;
+    }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .player * {
     transition: none !important;

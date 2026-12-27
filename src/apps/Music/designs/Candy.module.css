@@ -635,4 +635,8 @@
   .musics {
     grid-column: 1;
   }
+
+  .player .jamendoLink {
+    padding: 0 1.4rem;
+  }
 }
