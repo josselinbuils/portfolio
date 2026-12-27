@@ -60,7 +60,6 @@ const CREATION_TOOLS: FeatureTool[] = [
 const MODIFICATION_TOOLS: FeatureTool[] = [
   { key: 'F', type: 'fillet' },
   { type: 'chamfer' },
-  { type: 'deleteFace' },
   { type: 'combine' },
   { key: 'M', type: 'move' },
   { key: 'J', type: 'assemble' },

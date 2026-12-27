@@ -424,7 +424,7 @@ describe('actions', () => {
     });
   });
 
-  it('picks the faces to delete, and keeps nothing without any', () => {
+  it('changes the faces that an older document deletes', () => {
     const body: Body = {
       edges: [],
       faces: [0, 5].map((center) => ({
@@ -449,7 +449,9 @@ describe('actions', () => {
     const click = (index: number) =>
       selectItem({ bodyId: 'body', index, kind: 'face' }, false);
 
-    openDocument([]);
+    openDocument([
+      { faces: [], id: 'deletion', name: 'Delete face 1', type: 'deleteFace' },
+    ]);
     useCADStore.setState({
       model: {
         bodies: [body],
@@ -459,23 +461,15 @@ describe('actions', () => {
         pickableBodies: [body],
         sketchPlanes: {},
       },
-      selection: [{ bodyId: 'body', index: 1, kind: 'face' }],
     });
-    startFeature('deleteFace');
-    expect(getFaces()).toEqual([1]);
-
+    editFeature('deletion');
+    click(1);
     click(0);
     expect(getFaces()).toEqual([1, 0]);
 
     click(1);
-    click(0);
-    expect(getFaces()).toEqual([]);
+    expect(getFaces()).toEqual([0]);
 
-    confirmDraft();
-    expect(useCADStore.getState().history.present).toEqual([]);
-
-    startFeature('deleteFace');
-    click(0);
     confirmDraft();
     expect(useCADStore.getState().history.present).toMatchObject([
       { faces: [{ index: 0 }], name: 'Delete face 1', type: 'deleteFace' },

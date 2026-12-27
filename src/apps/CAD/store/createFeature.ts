@@ -24,7 +24,7 @@ const POSITION = { x: 0, y: 0, z: 0 };
 /** The others come from a file or from older documents. */
 export type StartableType = Exclude<
   FeatureType,
-  'box' | 'cylinder' | 'import' | 'sphere'
+  'box' | 'cylinder' | 'deleteFace' | 'import' | 'sphere'
 >;
 
 type Context = {
@@ -102,16 +102,6 @@ export function createFeature(
       ]);
       return { ...base, operation: 'join', targetId, toolId, type };
     }
-
-    case 'deleteFace':
-      requireBodies(bodies, 1);
-      return {
-        ...base,
-        faces: bodyItems
-          .filter(({ kind }) => kind === 'face')
-          .flatMap((item) => createSeatRef(item, bodies) ?? []),
-        type,
-      };
 
     case 'extrude':
     case 'revolve': {
