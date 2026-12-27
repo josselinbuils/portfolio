@@ -89,7 +89,7 @@
 }
 
 .active {
-  font-weight: 650;
+  font-weight: 500;
   color: var(--sheet-bg);
   background: var(--sheet-accent);
 
