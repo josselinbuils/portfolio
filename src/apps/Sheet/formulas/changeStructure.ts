@@ -3,8 +3,8 @@ import { moveAddress } from '../file/helpers/moveXml';
 import { updateFormula } from '../file/helpers/updateFormula';
 import { getArrayRanges, getUsedRange } from '../store/utils/cells';
 import { isInRange, isSingleCell } from '../store/utils/ranges';
-import { type ConditionalFormat } from '../types/ConditionalFormat';
 import { type FilterColumns } from '../types/Filter';
+import { type RangeRule, type RuleUpdater } from '../types/RangeRule';
 import {
   type Cell,
   type Position,
@@ -21,7 +21,11 @@ import {
   type TableReference,
 } from './helpers/parseTableReference';
 import { replaceTokens } from './helpers/replaceTokens';
-import { updateFormulas, updateRuleFormulas } from './helpers/updateFormulas';
+import {
+  updateFormulas,
+  updateRuleFormulas,
+  updateValidationFormulas,
+} from './helpers/updateFormulas';
 import { moveFormula } from './moveFormula';
 
 type Changes = readonly StructureChange[];
@@ -72,7 +76,21 @@ export function changeStructure(
     sheets: sheets.map((sheet) => {
       const isChanged = sheet === changedSheet;
       const newSheet = updateFormulas(
-        isChanged ? moveConditionalFormats(sheet, changes) : sheet,
+        isChanged
+          ? {
+              ...sheet,
+              conditionalFormats: moveRangeRules(
+                sheet.conditionalFormats,
+                changes,
+                updateRuleFormulas,
+              ),
+              validations: moveRangeRules(
+                sheet.validations,
+                changes,
+                updateValidationFormulas,
+              ),
+            }
+          : sheet,
         (formula, position) => update(formula, sheet, position),
       );
 
@@ -234,41 +252,6 @@ function moveCells(sheet: Sheet, changes: Changes): Sheet {
   };
 }
 
-function moveConditionalFormats(sheet: Sheet, changes: Changes): Sheet {
-  return {
-    ...sheet,
-    conditionalFormats: sheet.conditionalFormats.flatMap(
-      (format): ConditionalFormat[] => {
-        const { ranges, rule } = format;
-        const newRanges = ranges.flatMap(
-          (range) => moveRange(range, changes) ?? [],
-        );
-
-        if (newRanges.length === 0) {
-          return [];
-        }
-        const [{ left, top }] = ranges;
-        const [{ left: newLeft, top: newTop }] = newRanges;
-        // The formulas are written for the first cell, which may be removed
-        const distance = {
-          columns: (getOldIndex(newLeft, 'column', changes) ?? left) - left,
-          rows: (getOldIndex(newTop, 'row', changes) ?? top) - top,
-        };
-
-        return [
-          {
-            ...format,
-            ranges: newRanges,
-            rule: updateRuleFormulas(rule, (formula) =>
-              moveFormula(formula, distance),
-            ),
-          },
-        ];
-      },
-    ),
-  };
-}
-
 function moveFilterColumns(
   columns: FilterColumns,
   range: Range,
@@ -313,6 +296,38 @@ function moveItems<T>(
     }
   }
   return new Map(newItems.sort(([first], [second]) => first - second));
+}
+
+function moveRangeRules<R, T extends RangeRule<R>>(
+  rules: readonly T[],
+  changes: Changes,
+  updateRule: RuleUpdater<R>,
+): T[] {
+  return rules.flatMap((item) => {
+    const { ranges, rule } = item;
+    const newRanges = ranges.flatMap(
+      (range) => moveRange(range, changes) ?? [],
+    );
+
+    if (newRanges.length === 0) {
+      return [];
+    }
+    const [{ left, top }] = ranges;
+    const [{ left: newLeft, top: newTop }] = newRanges;
+    // The formulas are written for the first cell, which may be removed
+    const distance = {
+      columns: (getOldIndex(newLeft, 'column', changes) ?? left) - left,
+      rows: (getOldIndex(newTop, 'row', changes) ?? top) - top,
+    };
+
+    return [
+      {
+        ...item,
+        ranges: newRanges,
+        rule: updateRule(rule, (formula) => moveFormula(formula, distance)),
+      },
+    ];
+  });
 }
 
 function moveRows(rows: Sheet['rows'], changes: Changes): Sheet['rows'] {

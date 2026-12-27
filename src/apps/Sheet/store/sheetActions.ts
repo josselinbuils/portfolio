@@ -74,6 +74,7 @@ export function addSheet(): void {
     name,
     objects: [],
     rows: new Map(),
+    validations: [],
   };
   commitWorkbook(
     { ...workbook, sheets: sheets.toSpliced(index, 0, sheet) },

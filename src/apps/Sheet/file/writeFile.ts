@@ -59,6 +59,7 @@ const NEW_SHEET: Sheet = {
   name: '',
   objects: [],
   rows: new Map(),
+  validations: [],
 };
 /** Content types of the parts that refer to cells, apart from the sheets. */
 const REFERRING_TYPES =

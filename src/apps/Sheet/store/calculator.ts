@@ -39,6 +39,15 @@ export function evaluate(
   return calculator.evaluate(formula, sheetId, position);
 }
 
+/** Cells that a formula refers to, nothing if it cannot be calculated. */
+export function getAreas(
+  formula: string,
+  sheetId: string,
+  position: Position,
+): { range: Range; sheetId: string }[] | undefined {
+  return calculator.getAreas(formula, sheetId, position);
+}
+
 /** The one of the current document. */
 export function getCalculator(): Calculator {
   return calculator;

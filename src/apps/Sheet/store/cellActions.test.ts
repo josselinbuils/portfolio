@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type ConditionalRule } from '../types/ConditionalFormat';
 import { type FilterOperator } from '../types/Filter';
+import { type ValidationRule } from '../types/Validation';
 import { getRangesText } from './utils/rangesText';
 
 describe('cellActions', () => {
@@ -28,6 +29,7 @@ describe('cellActions', () => {
       ...(await import('./sheetActions')),
       ...(await import('./useSheetStore')),
       ...(await import('./utils/cells')),
+      ...(await import('./validations')),
     };
   }
 
@@ -338,6 +340,104 @@ describe('cellActions', () => {
     expect(getRules()).toEqual([['A1:A2', `A1>${name}!B3`]]);
     app.activateSheet(id);
     expect(getRules()).toEqual([['A1:A2', 'A1>B1']]);
+  });
+
+  /** Sets what can be typed in some cells. */
+  function setValidation(address: string, rule: Partial<ValidationRule>): void {
+    selectCells(address);
+    const { ranges } = app.getSelection(app.useSheetStore.getState());
+    app.changeValidations((validations) => [
+      ...validations,
+      {
+        ranges,
+        rule: {
+          formulas: [],
+          hasArrow: true,
+          isStrict: true,
+          operator: 'between',
+          type: 'list',
+          ...rule,
+        },
+      },
+    ]);
+  }
+
+  it('only accepts the values of a list', async () => {
+    await fillSheet('|||Tea', '|||Jam', '|||3/9/2024');
+    setValidation('A1:A5', { formulas: ['$D$1:$D$9'] });
+    const getItems = () => {
+      const { sheet, workbook } = getSheetState();
+
+      return app
+        .getListItems(workbook, sheet, { column: 0, row: 1 })
+        ?.map(({ text }) => text);
+    };
+    expect(getItems()).toEqual(['Tea', 'Jam', '3/9/2024']);
+
+    // As the list writes it
+    expect(typeInColumn(1, 'tea')).toBe(true);
+    expect(getText(0, 1)).toBe('Tea');
+    expect(typeInColumn(1, '3/9/2024')).toBe(true);
+    expect(getText(0, 1)).toBe('3/9/2024');
+
+    expect(typeInColumn(1, 'milk')).toBe(false);
+    expect(getSheetState().state.message).toBe(
+      'Choose one of the values of the list.',
+    );
+    app.cancelEditing();
+    expect(getText(0, 1)).toBe('3/9/2024');
+
+    // The list goes with the copied cells
+    transfer('A1', 'B1');
+    app.select({ column: 1, row: 0 });
+    app.startEditing('milk');
+    expect(app.commitEditing()).toBe(false);
+    app.cancelEditing();
+    expect(
+      getSheetState().sheet.validations.map(({ ranges }) =>
+        getRangesText(ranges),
+      ),
+    ).toEqual(['A1:A5, B1']);
+
+    setValidation('A6', { formulas: ['"1,2.5"'], isStrict: false });
+    expect(typeInColumn(5, '2.5')).toBe(true);
+    expect(typeInColumn(5, '4')).toBe(true);
+  });
+
+  it('applies the other validations of a file', async () => {
+    await fillSheet('5|10');
+    setValidation('A2:A9', {
+      formulas: ['$A$1', 'B1'],
+      type: 'whole',
+    });
+    expect(typeInColumn(1, '7')).toBe(true);
+    expect(typeInColumn(1, '7.5')).toBe(false);
+    app.cancelEditing();
+    expect(typeInColumn(1, '=A1+20')).toBe(false);
+    expect(getSheetState().state.message).toBe(
+      'Type a whole number between 5 and 10.',
+    );
+    app.cancelEditing();
+    expect(getText(0, 1)).toBe('7');
+
+    setValidation('A10', {
+      error: 'Too long.',
+      formulas: ['3'],
+      operator: 'lessThanOrEqual',
+      type: 'textLength',
+    });
+    expect(typeInColumn(9, 'abcd')).toBe(false);
+    expect(getSheetState().state.message).toBe('Too long.');
+    app.cancelEditing();
+
+    setValidation('A11:A12', {
+      formulas: ['COUNTIF($A$11:$A$12,A11)=1'],
+      type: 'custom',
+    });
+    expect(typeInColumn(10, 'x')).toBe(true);
+    expect(typeInColumn(11, 'x')).toBe(false);
+    app.cancelEditing();
+    expect(typeInColumn(11, 'y')).toBe(true);
   });
 
   it('keeps a single step for the changes of a form', async () => {

@@ -1,5 +1,5 @@
 import { moveFormula } from '../../formulas/moveFormula';
-import { type RangeRule } from '../../types/RangeRule';
+import { type RangeRule, type RuleUpdater } from '../../types/RangeRule';
 import { type Position, type Range } from '../../types/Workbook';
 import {
   containsRange,
@@ -8,12 +8,6 @@ import {
   joinRanges,
   moveRange,
 } from '../utils/ranges';
-
-/** Changes the formulas of a rule. */
-export type RuleUpdater<T> = (
-  rule: T,
-  update: (formula: string) => string,
-) => T;
 
 type Distance = { columns: number; rows: number };
 

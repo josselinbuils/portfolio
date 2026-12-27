@@ -7,3 +7,9 @@ export type RangeRule<T> = {
   ranges: readonly Range[];
   rule: T;
 };
+
+/** Changes the formulas of a rule, which stays the same one if none is different. */
+export type RuleUpdater<T> = (
+  rule: T,
+  update: (formula: string) => string,
+) => T;

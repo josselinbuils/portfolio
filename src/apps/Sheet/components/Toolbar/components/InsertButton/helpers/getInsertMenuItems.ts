@@ -8,5 +8,9 @@ export function getInsertMenuItems(): MenuItemDescriptor[] {
       onClick: () => useSheetStore.setState({ panel: 'rules' }),
       title: 'Conditional format',
     },
+    {
+      onClick: () => useSheetStore.setState({ panel: 'list' }),
+      title: 'Dropdown list',
+    },
   ];
 }

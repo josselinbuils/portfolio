@@ -1,0 +1,16 @@
+.values {
+  font: inherit;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.6rem 1.4rem;
+  resize: vertical;
+  user-select: text;
+  color: inherit;
+  border: none;
+  border-radius: 1.5rem;
+  background: var(--sheet-surface);
+
+  &:focus {
+    outline: 0.2rem solid var(--sheet-accent);
+  }
+}

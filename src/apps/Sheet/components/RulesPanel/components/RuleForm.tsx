@@ -1,18 +1,19 @@
 import { type FunctionComponent } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 
 import { Select } from '@/platform/components/Select/Select';
 
 import { getAddress } from '../../../formulas/addresses';
 import { useAutoFocus } from '../../../hooks/useAutoFocus';
 import { getActiveSheet } from '../../../store/documentActions';
-import { changeFormats, createLiveEdit } from '../../../store/ruleActions';
+import { changeFormats } from '../../../store/ruleActions';
 import { useSheetStore } from '../../../store/useSheetStore';
 import { parseOperand } from '../../../store/utils/operands';
 import { getTopLeft } from '../../../store/utils/ranges';
 import { type ConditionalFormat } from '../../../types/ConditionalFormat';
 import { type Range } from '../../../types/Workbook';
 import { RangesField } from '../../SidePanel/components/RangesField';
+import { useLiveRule } from '../../SidePanel/hooks/useLiveRule';
 import panelClasses from '../../SidePanel/SidePanel.module.css';
 import { createOperandReader } from '../helpers/createOperandReader';
 import {
@@ -44,7 +45,11 @@ export const RuleForm: FunctionComponent<RuleFormProps> = ({
 }) => {
   const formRef = useAutoFocus<HTMLFormElement>();
   const { conditionalFormats } = useSheetStore(getActiveSheet);
-  const [editLive] = useState(createLiveEdit);
+  const { applied, editLive, setApplied } = useLiveRule(
+    format,
+    conditionalFormats,
+    onClose,
+  );
   const [initialDraft] = useState(() => {
     const state = useSheetStore.getState();
 
@@ -64,19 +69,9 @@ export const RuleForm: FunctionComponent<RuleFormProps> = ({
   const [draft, setDraft] = useState(initialDraft);
   const [chosenRanges, setChosenRanges] = useState(format?.ranges);
   const [error, setError] = useState<string>();
-  /** The one that the sheet has now. */
-  const [applied, setApplied] = useState(format);
   const ranges = chosenRanges ?? selectedRanges;
   const fieldLabels = getFieldLabels(draft);
   const operators = OPERATORS[draft.kind];
-  const isGone = applied !== undefined && !conditionalFormats.includes(applied);
-
-  // Such as after an undo
-  useEffect(() => {
-    if (isGone) {
-      onClose();
-    }
-  }, [isGone, onClose]);
 
   function apply(newDraft: Draft, newRanges: readonly Range[]) {
     const state = useSheetStore.getState();

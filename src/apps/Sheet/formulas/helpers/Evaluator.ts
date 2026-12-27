@@ -48,22 +48,11 @@ export class Evaluator {
   }
 
   /** @throws a FormulaError, a PendingError or an UnsupportedError. */
-  calculate(
-    { cell, column, isDynamic, row, sheet }: FormulaNode,
-    tree: Expression,
-  ): Matrix | Scalar {
-    this.column = column;
-    this.hasSpread = false;
-    this.isArrayArgument = false;
-    this.isArrayFormula = isDynamic || cell.arrayRange !== undefined;
-    this.nameNesting = 0;
-    this.nameValues = new Map();
-    this.row = row;
-    this.sheet = sheet;
-    this.variables = new Map();
+  calculate(node: FormulaNode, tree: Expression): Matrix | Scalar {
+    this.start(node);
     const value = this.evaluate(tree);
     const result =
-      value instanceof Reference && isDynamic
+      value instanceof Reference && node.isDynamic
         ? this.toMatrix(value)
         : this.toOperand(value);
 
@@ -189,6 +178,17 @@ export class Evaluator {
     return operands.some(isMatrix)
       ? broadcast(operands, run)
       : run(...(operands as Scalar[]));
+  }
+
+  /**
+   * Cells that a formula gives, whatever they contain.
+   * @throws the same errors as `calculate`.
+   */
+  locate(node: FormulaNode, tree: Expression): readonly Area[] {
+    this.start(node);
+    const value = this.evaluate(tree);
+
+    return value instanceof Reference ? value.areas : [];
   }
 
   /** The variables set by the function only exist until its end. */
@@ -385,6 +385,18 @@ export class Evaluator {
     return top === bottom && this.column >= left && this.column <= right
       ? sheet.read(top, this.column)
       : fail('#VALUE!');
+  }
+
+  private start({ cell, column, isDynamic, row, sheet }: FormulaNode): void {
+    this.column = column;
+    this.hasSpread = false;
+    this.isArrayArgument = false;
+    this.isArrayFormula = isDynamic || cell.arrayRange !== undefined;
+    this.nameNesting = 0;
+    this.nameValues = new Map();
+    this.row = row;
+    this.sheet = sheet;
+    this.variables = new Map();
   }
 }
 

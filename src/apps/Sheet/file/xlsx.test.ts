@@ -6,6 +6,7 @@ import { renameSheet } from '../formulas/renameSheet';
 import { type ConditionalFormat } from '../types/ConditionalFormat';
 import { type FilterColumns } from '../types/Filter';
 import { type OpenedFile } from '../types/OpenedFile';
+import { type Validation } from '../types/Validation';
 import { type Cell, type Workbook } from '../types/Workbook';
 import { createFile } from './createFile';
 import { getStructureLimit } from './getStructureLimit';
@@ -707,6 +708,69 @@ describe('xlsx', () => {
       expect(source).not.toContain('{1}');
       expect(source).toContain(`<x14:cfRule type="dataBar" id="${id}">`);
       expect(source).toContain('<xm:sqref>B1:B9</xm:sqref>');
+    });
+
+    it('only writes the validations that change', async () => {
+      const list =
+        '<dataValidation type="list" allowBlank="1" showErrorMessage="1" prompt="Pick" sqref="A1:A9 C2" xr:uid="1"><formula1>"a &amp; b,c"</formula1></dataValidation>';
+      const whole =
+        '<dataValidation type="whole" errorStyle="warning" operator="greaterThan" showErrorMessage="1" sqref="B1"><formula1>$D$1</formula1></dataValidation>';
+      const file = await openSheet(
+        `<sheetData/><dataValidations count="2" xWindow="4">${list}${whole}</dataValidations><pageMargins left="1" right="1" top="1" bottom="1" header="1" footer="1"/>`,
+      );
+      const [sheet] = file.workbook.sheets;
+      const [first, second] = sheet.validations;
+      const [range] = first.ranges;
+      const writeValidations = async (validations: readonly Validation[]) =>
+        readSource(
+          await save(file, {
+            ...file.workbook,
+            sheets: [{ ...sheet, validations }],
+          }),
+          SHEET,
+        );
+      const added: Validation = {
+        ranges: [{ ...range, left: 4, right: 4 }],
+        rule: {
+          formulas: ['$F$1:$F$3'],
+          hasArrow: true,
+          isStrict: true,
+          operator: 'between',
+          type: 'list',
+        },
+      };
+      const addedSource =
+        '<dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1" sqref="E1:E9"><formula1>$F$1:$F$3</formula1></dataValidation>';
+
+      expect(first.rule).toMatchObject({
+        formulas: ['"a & b,c"'],
+        isStrict: true,
+        type: 'list',
+      });
+      expect(second.rule.isStrict).toBe(false);
+      expect(
+        await writeValidations([
+          {
+            ...first,
+            ranges: [range],
+            rule: { ...first.rule, formulas: ['"d"'], isStrict: false },
+          },
+          second,
+          added,
+        ]),
+      ).toContain(
+        `<dataValidations count="3" xWindow="4">${list
+          .replace(' showErrorMessage="1"', '')
+          .replace('A1:A9 C2', 'A1:A9')
+          .replace(
+            '"a &amp; b,c"',
+            '&quot;d&quot;',
+          )}${whole}${addedSource}</dataValidations><pageMargins`,
+      );
+      expect(await writeValidations([added])).toContain(
+        `<sheetData/><dataValidations count="1">${addedSource}</dataValidations><pageMargins`,
+      );
+      expect(await writeValidations([])).toContain('<sheetData/><pageMargins');
     });
 
     it('names the columns of the tables and of their copies', async () => {

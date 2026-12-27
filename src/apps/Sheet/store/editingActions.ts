@@ -16,6 +16,7 @@ import {
 import { createTypedCell } from './helpers/createTypedCell';
 import { editCells } from './helpers/editCells';
 import { widenColumn } from './helpers/widenColumn';
+import { writeListItem } from './helpers/writeListItem';
 import { type Editing, useSheetStore } from './useSheetStore';
 import { getCell, getSheet, getStyleIndex } from './utils/cells';
 import {
@@ -24,6 +25,7 @@ import {
   isReferenceExpected,
 } from './utils/formulaText';
 import { createStyleList } from './utils/styles';
+import { findListItem, getMistake, type ListItem } from './validations';
 
 const { getState, setState } = useSheetStore;
 
@@ -45,6 +47,14 @@ export function canPickReference(caret: number): boolean {
   );
 }
 
+/** Writes a value of its list in the cell being typed in, or in the active one. */
+export function chooseListItem(item: ListItem): void {
+  const state = getState();
+  const position = state.editing?.position ?? getSelection(state).active;
+
+  edit((workbook, { id }) => writeListItem(workbook, id, position, item));
+}
+
 /** Returns false when what is typed cannot be kept, which stays to be corrected. */
 export function commitEditing(): boolean {
   const { editing, history, selections } = getState();
@@ -61,9 +71,27 @@ export function commitEditing(): boolean {
 
   try {
     const { file, workbook } = history.present;
-    const newWorkbook = typeInCells(workbook, sheetId, [{ position, text }]);
+    const item = findListItem(
+      workbook,
+      getSheet(workbook, sheetId),
+      position,
+      text,
+    );
+    const newWorkbook = item
+      ? writeListItem(workbook, sheetId, position, item)
+      : typeInCells(workbook, sheetId, [{ position, text }]);
 
     calculate({ file, workbook: newWorkbook });
+    const mistake = getMistake(
+      newWorkbook,
+      getSheet(newWorkbook, sheetId),
+      position,
+    );
+
+    if (mistake) {
+      calculate({ file, workbook });
+      throw new Error(mistake);
+    }
     commitWorkbook(
       widenColumn(newWorkbook, sheetId, position),
       selections.get(sheetId),

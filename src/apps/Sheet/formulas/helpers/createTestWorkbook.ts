@@ -34,6 +34,7 @@ export function createTestWorkbook(
           name,
           objects: [],
           rows: new Map(),
+          validations: [],
         },
         content,
       ),

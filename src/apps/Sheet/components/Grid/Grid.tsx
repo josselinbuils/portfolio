@@ -73,7 +73,11 @@ export const Grid: FunctionComponent<GridProps> = ({ inputRef, onDone }) => {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const shownSheetIdRef = useRef<string>(undefined);
   const { menuElement, showMenu } = useMenu();
-  const { button, openPopup, popup } = useCellPopup(buttonRef);
+  const { button, openPopup, popup } = useCellPopup(
+    buttonRef,
+    inputRef,
+    onDone,
+  );
   const editing = useSheetStore((state) => state.editing);
   const file = useSheetStore((state) => state.history.present.file);
   // The sheets of two files can have the same id

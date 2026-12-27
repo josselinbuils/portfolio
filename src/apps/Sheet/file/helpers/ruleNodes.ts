@@ -1,3 +1,4 @@
+import { type ComparisonOperator } from '../../types/ConditionalFormat';
 import { type RangeRule } from '../../types/RangeRule';
 import { type Range, type StructureChange } from '../../types/Workbook';
 import { moveRange } from './changes';
@@ -18,6 +19,17 @@ const CONTAINERS = [
   'dataValidations',
   'ext',
   'extLst',
+];
+
+const OPERATORS: readonly ComparisonOperator[] = [
+  'between',
+  'equal',
+  'greaterThan',
+  'greaterThanOrEqual',
+  'lessThan',
+  'lessThanOrEqual',
+  'notBetween',
+  'notEqual',
 ];
 
 /** What the rules of the file have become, by their place, as the ones without any cell left are gone. */
@@ -76,6 +88,12 @@ export function isRemoved(
       children.length > 0 &&
       children.every((child) => isRemoved(child, removedNodes)))
   );
+}
+
+export function readOperator({
+  attributes,
+}: XmlNode): ComparisonOperator | undefined {
+  return OPERATORS.find((item) => item === attributes.get('operator'));
 }
 
 export function setNodeRanges(

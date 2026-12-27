@@ -2,7 +2,6 @@ import { getAddress } from '../../formulas/addresses';
 import { quoteText } from '../../formulas/getRuleFormula';
 import { type CellStyle } from '../../types/CellStyle';
 import {
-  type ComparisonOperator,
   type ConditionalFormat,
   type ConditionalRule,
   type ScalePoint,
@@ -12,7 +11,7 @@ import { type ColorReader } from './colors';
 import { readFormula } from './fileFormulas';
 import { getRangeAddress } from './ranges';
 import { type StyleSheet } from './readStyles';
-import { getNodeRanges } from './ruleNodes';
+import { getNodeRanges, readOperator } from './ruleNodes';
 import { findAll, findChild, getText, isTrue, type XmlNode } from './xml';
 
 /** Kinds that only have a formula here. */
@@ -24,16 +23,6 @@ const LABELS: Record<string, string> = {
   notContainsErrors: 'Not an error',
   timePeriod: 'Date',
 };
-const OPERATORS: readonly ComparisonOperator[] = [
-  'between',
-  'equal',
-  'greaterThan',
-  'greaterThanOrEqual',
-  'lessThan',
-  'lessThanOrEqual',
-  'notBetween',
-  'notEqual',
-];
 const POINT_TYPES = ['max', 'min', 'percent', 'percentile'] as const;
 
 /** All the rules of a sheet, in the order of the file. */
@@ -150,9 +139,7 @@ function readCondition(
           : undefined;
     }
     case 'cellIs': {
-      const operator = OPERATORS.find(
-        (item) => item === attributes.get('operator'),
-      );
+      const operator = readOperator(node);
 
       return operator && formulas.length >= (/between/i.test(operator) ? 2 : 1)
         ? { formulas, operator, style, type: 'comparison' }

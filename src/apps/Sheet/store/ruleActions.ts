@@ -1,11 +1,14 @@
 import { undo } from '@/apps/shared/utils/history';
 
+import { updateValidationFormulas } from '../formulas/helpers/updateFormulas';
 import { type ConditionalFormat } from '../types/ConditionalFormat';
+import { type Validation } from '../types/Validation';
 import { edit } from './documentActions';
+import { placeRules } from './helpers/moveRules';
 import { type SheetDocument, useSheetStore } from './useSheetStore';
 import { updateSheet } from './utils/cells';
 
-type Edit = typeof edit;
+export type Edit = typeof edit;
 
 /** Changes the conditional formats of the sheet. */
 export function changeFormats(
@@ -18,6 +21,19 @@ export function changeFormats(
     updateSheet(workbook, id, (sheet) => ({
       ...sheet,
       conditionalFormats: change(sheet.conditionalFormats),
+    })),
+  );
+}
+
+/** Changes what can be typed in the cells of the sheet. */
+export function changeValidations(
+  change: (validations: readonly Validation[]) => readonly Validation[],
+  editSheet: Edit = edit,
+): boolean {
+  return editSheet((workbook, { id }) =>
+    updateSheet(workbook, id, (sheet) => ({
+      ...sheet,
+      validations: change(sheet.validations),
     })),
   );
 }
@@ -40,4 +56,24 @@ export function createLiveEdit(): Edit {
 
     return isDone;
   };
+}
+
+/** Sets what can be typed in some cells, in place of what was said for them. */
+export function placeValidation(
+  validation: Validation,
+  /** What it comes from. */
+  previousOnes: readonly (undefined | Validation)[],
+  editSheet: Edit,
+): boolean {
+  return changeValidations(
+    (validations) => [
+      ...validation.ranges.reduce<readonly Validation[]>(
+        (others, range) =>
+          placeRules(others, [], range, updateValidationFormulas),
+        validations.filter((item) => !previousOnes.includes(item)),
+      ),
+      validation,
+    ],
+    editSheet,
+  );
 }

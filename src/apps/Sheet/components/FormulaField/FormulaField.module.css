@@ -53,7 +53,6 @@
 }
 
 .menu {
-  --menu-height: 22rem;
   /* Wide enough for the help of the functions */
   --menu-width: min(42rem, calc(100vw - 1.6rem));
 

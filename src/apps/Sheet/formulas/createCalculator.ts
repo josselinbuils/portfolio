@@ -39,6 +39,12 @@ export type Calculator = {
     sheetId: string,
     position: Position,
   ) => CellValue | undefined;
+  /** Cells that a formula refers to, nothing if it cannot be calculated. */
+  getAreas: (
+    formula: string,
+    sheetId: string,
+    position: Position,
+  ) => { range: Range; sheetId: string }[] | undefined;
   /** Cells filled by the formula of a cell, unless it is an ordinary one. */
   getFilledRange: (sheetId: string, position: Position) => Range | undefined;
   getValue: GetValue;
@@ -401,6 +407,29 @@ export function createCalculator(initialWorkbook: Workbook): Calculator {
     }
   }
 
+  /** The formula as if it were in a cell, outside of the sheet. */
+  function createLooseNode(
+    formula: string,
+    sheetId: string,
+    position: Position,
+  ): FormulaNode | undefined {
+    const sheet = values.sheets.get(sheetId);
+
+    if (!sheet) {
+      return undefined;
+    }
+    const { column, row } = position;
+    const node = new FormulaNode(
+      { arrayRange: createRange(position), formula, styleIndex: 0 },
+      sheet,
+      row,
+      column,
+    );
+    node.tree = parseSafely(formula);
+
+    return node;
+  }
+
   values.update(workbook);
 
   if (workbook.hasOldValues || hasMissingValue(workbook)) {
@@ -414,22 +443,24 @@ export function createCalculator(initialWorkbook: Workbook): Calculator {
 
   return {
     evaluate: (formula, sheetId, position) => {
-      const sheet = values.sheets.get(sheetId);
+      const node = createLooseNode(formula, sheetId, position);
+      node?.setResult(runNode(node));
 
-      if (!sheet) {
+      return node?.value;
+    },
+    getAreas: (formula, sheetId, position) => {
+      const node = createLooseNode(formula, sheetId, position);
+
+      try {
+        return (
+          node?.tree &&
+          evaluator
+            .locate(node, node.tree)
+            .map(({ sheet, ...range }) => ({ range, sheetId: sheet.sheet.id }))
+        );
+      } catch {
         return undefined;
       }
-      const { column, row } = position;
-      const node = new FormulaNode(
-        { arrayRange: createRange(position), formula, styleIndex: 0 },
-        sheet,
-        row,
-        column,
-      );
-      node.tree = parseSafely(formula);
-      node.setResult(runNode(node));
-
-      return node.value;
     },
     getFilledRange: (sheetId, { column, row }) => {
       const node = values.sheets.get(sheetId)?.nodes.get(row, column);

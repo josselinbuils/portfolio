@@ -2,6 +2,7 @@ import { type CellStyle } from './CellStyle';
 import { type ConditionalFormat } from './ConditionalFormat';
 import { type FilterColumns } from './Filter';
 import { type TableStyle } from './TableStyle';
+import { type Validation } from './Validation';
 
 export type Cell = {
   /** Cells that the formula fills, only for an array formula. They cannot be edited one by one. */
@@ -93,6 +94,8 @@ export type Sheet = {
   name: string;
   objects: readonly SheetObject[];
   rows: ReadonlyMap<number, Row>;
+  /** Only the first one of a cell counts. */
+  validations: readonly Validation[];
 };
 
 export type SheetFilter = {

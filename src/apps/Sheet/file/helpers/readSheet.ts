@@ -20,6 +20,7 @@ import { readConditionalFormats } from './readConditionalFormats';
 import { readFilterColumns } from './readFilterColumns';
 import { readObjects } from './readObjects';
 import { type StyleSheet } from './readStyles';
+import { readValidations } from './readValidations';
 import { type Parts, readRelations, type Relation } from './relations';
 import {
   getContent,
@@ -116,6 +117,7 @@ export async function readSheet(
         ? await readObjects(parts, drawing.target)
         : [],
     rows,
+    validations: readValidations(root),
   };
 
   return {

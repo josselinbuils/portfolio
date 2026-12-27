@@ -1,21 +1,19 @@
-import cn from 'classnames';
 import { type JSX, type RefObject } from 'preact';
 
-import menuClasses from '@/platform/components/Menu/lightMenu.module.css';
+import { MENU_WIDTH } from '@/platform/components/Menu/createMenu';
 import { useMenu } from '@/platform/components/Menu/useMenu';
 
-import { MENU_STYLE } from '../../../helpers/createSheetMenu';
+import { createFieldMenu } from '../../../helpers/createFieldMenu';
 import { setEditing } from '../../../store/editingActions';
 import { useSheetStore } from '../../../store/useSheetStore';
 import { getTypedName } from '../../../store/utils/formulaText';
 import classes from '../FormulaField.module.css';
 import { getCompletions } from '../helpers/getCompletions';
+import { getListCompletions } from '../helpers/getListCompletions';
 
-const EDGE_MARGIN = 8;
-const MENU_HEIGHT = 220;
-const MENU_WIDTH = 428;
+const HELP_WIDTH = 428;
 
-/** Lists the functions that start as the word at the caret. */
+/** Lists the functions that start as the word at the caret, or the values that the cell accepts. */
 export function useCompletion(
   inputRef: RefObject<HTMLTextAreaElement | null>,
 ): {
@@ -27,50 +25,49 @@ export function useCompletion(
 
   function complete(text: string, caret: number) {
     const typedName = getTypedName(text, caret);
-    const completions = typedName
-      ? getCompletions(
-          useSheetStore.getState().history.present.workbook,
-          typedName.name,
-        )
-      : [];
+    const listItems = getListCompletions(text);
+    const items =
+      listItems ??
+      (typedName
+        ? getCompletions(
+            useSheetStore.getState().history.present.workbook,
+            typedName.name,
+          ).map(({ help, name, text: newText }) => ({
+            onClick: () =>
+              setEditing({
+                caret: typedName.start + newText.length,
+                text:
+                  text.slice(0, typedName.start) + newText + text.slice(caret),
+              }),
+            title: (
+              <>
+                <strong>{name}</strong>
+                {help}
+              </>
+            ),
+          }))
+        : []);
 
-    if (!typedName || completions.length === 0 || !inputRef.current) {
+    if (items.length === 0 || !inputRef.current) {
       hideMenu();
       return;
     }
-    const { bottom, left, top } = inputRef.current.getBoundingClientRect();
+    const rect = inputRef.current.getBoundingClientRect();
 
-    showMenu({
-      className: cn(menuClasses.menu, classes.menu),
-      enterWithTab: true,
-      items: completions.map(({ help, name, text: newText }) => ({
-        onClick: () => {
-          setEditing({
-            caret: typedName.start + newText.length,
-            text: text.slice(0, typedName.start) + newText + text.slice(caret),
-          });
-          inputRef.current?.focus();
-        },
-        title: (
-          <>
-            <strong>{name}</strong>
-            {help}
-          </>
-        ),
-      })),
-      makeFirstItemActive: true,
-      position: {
-        x: Math.max(
-          Math.min(left, window.innerWidth - MENU_WIDTH),
-          EDGE_MARGIN,
-        ),
-        y:
-          bottom + MENU_HEIGHT > window.innerHeight && top > MENU_HEIGHT
-            ? top - MENU_HEIGHT
-            : bottom + 2,
-      },
-      style: MENU_STYLE,
-    });
+    showMenu(
+      createFieldMenu(
+        items.map(({ onClick, title }) => ({
+          onClick: () => {
+            onClick();
+            inputRef.current?.focus();
+          },
+          title,
+        })),
+        rect,
+        { left: rect.left, width: listItems ? MENU_WIDTH : HELP_WIDTH },
+        listItems ? undefined : classes.menu,
+      ),
+    );
   }
 
   return {

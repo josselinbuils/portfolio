@@ -2,12 +2,14 @@ import {
   type ConditionalRule,
   type ScalePoint,
 } from '../../types/ConditionalFormat';
+import { type RangeRule, type RuleUpdater } from '../../types/RangeRule';
+import { type ValidationRule } from '../../types/Validation';
 import { type Cell, type Position, type Sheet } from '../../types/Workbook';
 
 /** Changes the formulas of a sheet, where the cells that stay the same are kept. */
 export function updateFormulas(
   sheet: Sheet,
-  /** The position is only given for a cell, not for a conditional format. */
+  /** The position is only given for a cell, not for a rule. */
   update: (formula: string, position?: Position) => string,
 ): Sheet {
   const rows = new Map(sheet.rows);
@@ -34,12 +36,17 @@ export function updateFormulas(
   }
   return {
     ...sheet,
-    conditionalFormats: updateItems(sheet.conditionalFormats, (format) => {
-      const rule = updateRuleFormulas(format.rule, update);
-
-      return rule === format.rule ? format : { ...format, rule };
-    }),
+    conditionalFormats: updateRules(
+      sheet.conditionalFormats,
+      updateRuleFormulas,
+      update,
+    ),
     rows: hasChanged ? rows : sheet.rows,
+    validations: updateRules(
+      sheet.validations,
+      updateValidationFormulas,
+      update,
+    ),
   };
 }
 
@@ -80,12 +87,29 @@ export function updateRuleFormulas(
   return newFormulas.size > 0 ? newRule : rule;
 }
 
-/** Gives the same list if none of its items changes. */
-function updateItems<T>(
+/** Gives the same rule if none of its formulas changes. */
+export function updateValidationFormulas(
+  rule: ValidationRule,
+  update: (formula: string) => string,
+): ValidationRule {
+  const formulas = rule.formulas.map(update);
+
+  return formulas.every((formula, index) => formula === rule.formulas[index])
+    ? rule
+    : { ...rule, formulas };
+}
+
+/** Gives the same list if none of its rules changes. */
+function updateRules<R, T extends RangeRule<R>>(
   items: readonly T[],
-  update: (item: T) => T,
+  updateRule: RuleUpdater<R>,
+  update: (formula: string) => string,
 ): readonly T[] {
-  const newItems = items.map(update);
+  const newItems = items.map((item) => {
+    const rule = updateRule(item.rule, update);
+
+    return rule === item.rule ? item : { ...item, rule };
+  });
 
   return newItems.every((item, index) => item === items[index])
     ? items

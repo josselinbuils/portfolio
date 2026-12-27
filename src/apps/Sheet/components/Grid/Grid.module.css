@@ -126,6 +126,17 @@
   }
 }
 
+.listButton {
+  display: grid;
+  color: var(--sheet-accent);
+  background: var(--sheet-surface);
+  place-items: center;
+
+  svg {
+    width: 60%;
+  }
+}
+
 .note {
   font-family: var(--sheet-font);
   font-size: 1.2rem;

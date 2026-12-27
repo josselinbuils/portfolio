@@ -1,10 +1,16 @@
-import { updateRuleFormulas } from '../../formulas/helpers/updateFormulas';
-import { type ConditionalFormat } from '../../types/ConditionalFormat';
+import {
+  updateRuleFormulas,
+  updateValidationFormulas,
+} from '../../formulas/helpers/updateFormulas';
+import { type RangeRule, type RuleUpdater } from '../../types/RangeRule';
 import { type Range, type Sheet } from '../../types/Workbook';
 import { moveRange } from '../utils/ranges';
 import { moveRules, pasteRules, placeRules, takeRules } from './moveRules';
 
-type SheetRules = Pick<Sheet, 'conditionalFormats'>;
+type Distance = { columns: number; rows: number };
+
+/** Conditional formats and validations. */
+type SheetRules = Pick<Sheet, 'conditionalFormats' | 'validations'>;
 
 /** Icons that Excel only knows as an extension. */
 const EXTENSION_ICONS = ['3Stars', '3Triangles', '5Boxes'];
@@ -15,17 +21,17 @@ export function moveSheetRules(
   /** The same sheet, whose formulas follow the cells. */
   followingSheet: Sheet,
   range: Range,
-  distance: { columns: number; rows: number },
+  distance: Distance,
 ): SheetRules {
-  return {
-    conditionalFormats: moveRules(
-      sheet.conditionalFormats,
-      followingSheet.conditionalFormats,
+  return changeRules((getRules, updateRule) =>
+    moveRules(
+      getRules(sheet),
+      getRules(followingSheet),
       range,
       distance,
-      updateRuleFormulas,
+      updateRule,
     ),
-  };
+  );
 }
 
 /** The rules of a sheet once some cells are copied in it. */
@@ -37,16 +43,19 @@ export function pasteSheetRules(
   /** All that is replaced, where the source is repeated. */
   targets: readonly Range[],
 ): SheetRules {
-  return targets.reduce<SheetRules>(
-    ({ conditionalFormats }, target) => ({
-      conditionalFormats: pasteRules(
-        conditionalFormats,
-        getCopiedFormats(source, sheet),
-        { source: sourceRange, start: { column, row }, target },
-        updateRuleFormulas,
-      ),
-    }),
-    sheet,
+  const copied = getCopiedRules(source, sheet);
+
+  return changeRules((getRules, updateRule) =>
+    targets.reduce(
+      (rules, target) =>
+        pasteRules(
+          rules,
+          getRules(copied),
+          { source: sourceRange, start: { column, row }, target },
+          updateRule,
+        ),
+      getRules(sheet),
+    ),
   );
 }
 
@@ -55,44 +64,33 @@ export function receiveSheetRules(
   sheet: Sheet,
   source: Sheet,
   sourceRange: Range,
-  distance: { columns: number; rows: number },
+  distance: Distance,
   updateFormula: (formula: string) => string,
 ): SheetRules {
-  return {
-    conditionalFormats: placeRules(
-      sheet.conditionalFormats,
-      takeRules(
-        getCopiedFormats(source, sheet),
-        sourceRange,
-        updateRuleFormulas,
-      ).map((format) => {
-        const ranges = format.ranges.map((range) => moveRange(range, distance));
+  const copied = getCopiedRules(source, sheet);
+
+  return changeRules((getRules, updateRule) =>
+    placeRules(
+      getRules(sheet),
+      takeRules(getRules(copied), sourceRange, updateRule).map((item) => {
+        const ranges = item.ranges.map((range) => moveRange(range, distance));
 
         return {
           ranges,
-          rule: {
-            ...format,
-            ranges,
-            rule: updateRuleFormulas(format.rule, updateFormula),
-          },
+          rule: { ...item, ranges, rule: updateRule(item.rule, updateFormula) },
         };
       }),
       moveRange(sourceRange, distance),
-      updateRuleFormulas,
+      updateRule,
     ),
-  };
+  );
 }
 
 /** The rules of a sheet without the ones of some cells. */
 export function removeSheetRules(sheet: Sheet, range: Range): SheetRules {
-  return {
-    conditionalFormats: placeRules(
-      sheet.conditionalFormats,
-      [],
-      range,
-      updateRuleFormulas,
-    ),
-  };
+  return changeRules((getRules, updateRule) =>
+    placeRules(getRules(sheet), [], range, updateRule),
+  );
 }
 
 /** What a filter does not hide in a range. */
@@ -114,12 +112,36 @@ export function splitHiddenRows(
   return ranges;
 }
 
-/** Some kinds can only be written where the file already has them. */
-function getCopiedFormats(source: Sheet, target: Sheet): ConditionalFormat[] {
-  return source.conditionalFormats.filter(
-    ({ rule }) =>
-      (rule.type !== 'unknown' &&
-        !(rule.type === 'iconSet' && EXTENSION_ICONS.includes(rule.name))) ||
-      target.conditionalFormats.some((format) => format.rule === rule),
-  );
+function changeRules(
+  change: <R, T extends RangeRule<R>>(
+    getRules: (rules: SheetRules) => readonly T[],
+    updateRule: RuleUpdater<R>,
+  ) => readonly T[],
+): SheetRules {
+  return {
+    conditionalFormats: change(
+      ({ conditionalFormats }) => conditionalFormats,
+      updateRuleFormulas,
+    ),
+    validations: change(
+      ({ validations }) => validations,
+      updateValidationFormulas,
+    ),
+  };
+}
+
+/** Some kinds of conditional formats can only be written where the file already has them. */
+function getCopiedRules(
+  { conditionalFormats, validations }: Sheet,
+  target: Sheet,
+): SheetRules {
+  return {
+    conditionalFormats: conditionalFormats.filter(
+      ({ rule }) =>
+        (rule.type !== 'unknown' &&
+          !(rule.type === 'iconSet' && EXTENSION_ICONS.includes(rule.name))) ||
+        target.conditionalFormats.some((format) => format.rule === rule),
+    ),
+    validations,
+  };
 }

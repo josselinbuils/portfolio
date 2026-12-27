@@ -2,12 +2,13 @@ import { type Workbook } from '../../types/Workbook';
 
 /** Whether a text file can hold everything that a document has. */
 export function canBeText({ sheets, styles }: Workbook): boolean {
-  const [{ conditionalFormats, merges, objects, rows }] = sheets;
+  const [{ conditionalFormats, merges, objects, rows, validations }] = sheets;
   const plainStyle = getLook(styles[0]);
 
   return (
     sheets.length === 1 &&
     conditionalFormats.length === 0 &&
+    validations.length === 0 &&
     merges.length === 0 &&
     objects.length === 0 &&
     rows

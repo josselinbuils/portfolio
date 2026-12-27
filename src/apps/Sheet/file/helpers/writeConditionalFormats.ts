@@ -11,8 +11,6 @@ import { getRuleNodes } from './readConditionalFormats';
 import {
   findOrigins,
   getNodeRanges,
-  getRemovals,
-  isRemoved,
   setNodeRanges,
   setText,
   toSqref,
@@ -41,17 +39,22 @@ type KeptRule = {
   ranges: readonly Range[];
 };
 
-/** Extension that has what Excel added to the bars, and the one that leads to it from a rule. */
-const BARS_URI = '{78C0D931-6437-407d-A8EE-F0AAD7539E65}';
+/** Extension of a rule that leads to what Excel added to its bar. */
 const BAR_LINK_URI = '{B025F937-C7B1-47D3-B67F-A62EFF666E3E}';
-const X14 = 'http://schemas.microsoft.com/office/spreadsheetml/2009/9/main';
+export const X14 =
+  'http://schemas.microsoft.com/office/spreadsheetml/2009/9/main';
 const XM = 'http://schemas.microsoft.com/office/excel/2006/main';
 
-/** The rules that did not change stay as they were written. */
+/** The rules that did not change stay as they were written, and the ones that are gone are added to `removedNodes`. */
 export function writeConditionalFormats(
   root: XmlNode,
   { changes, oldSheet, sheet, styles }: RowsWriting,
-): XmlEdit[] {
+  removedNodes: Set<XmlNode>,
+): {
+  /** What the new bars have in the extensions of the sheet. */
+  details: string;
+  edits: XmlEdit[];
+} {
   const origins = findOrigins(
     getRuleNodes(root),
     oldSheet.conditionalFormats,
@@ -74,16 +77,13 @@ export function writeConditionalFormats(
 
     return id === undefined ? styles.addConditional(style) : Number(id);
   };
-  const removedNodes = new Set(
-    oldSheet.conditionalFormats.flatMap(
-      ({ origin = -1 }) => origins.get(origin)?.node ?? [],
-    ),
-  );
   const edits: XmlEdit[] = [];
   const keptRules: KeptRule[] = [];
   const newRules: string[] = [];
   const newDetails: string[] = [];
   let lastPriority = 0;
+
+  origins.forEach(({ node }) => removedNodes.add(node));
 
   for (const format of sheet.conditionalFormats) {
     const { group, node } = origins.get(format.origin ?? -1) ?? {};
@@ -155,7 +155,6 @@ export function writeConditionalFormats(
       edits.push(setNodeRanges(group, rules[0].ranges));
     }
   }
-  edits.push(...getRemovals(root, removedNodes));
 
   if (newRules.length > 0) {
     const lastGroup = root.children.findLast(
@@ -169,50 +168,7 @@ export function writeConditionalFormats(
         : setChild(root, WORKSHEET_ELEMENTS, 'conditionalFormatting', text),
     );
   }
-  return newDetails.length > 0
-    ? [...edits, addDetails(root, removedNodes, newDetails.join(''))]
-    : edits;
-}
-
-/** Adds the details of some bars to the extensions of the sheet. */
-function addDetails(
-  root: XmlNode,
-  removedNodes: ReadonlySet<XmlNode>,
-  content: string,
-): XmlEdit {
-  const { prefix } = root;
-  const list = findChild(root, 'extLst');
-  const extension = list?.children.find(
-    (node) =>
-      node.attributes.get('uri') === BARS_URI && !isRemoved(node, removedNodes),
-  );
-  const groups = findChild(extension, 'conditionalFormattings');
-
-  if (groups) {
-    return { end: groups.contentEnd, start: groups.contentEnd, text: content };
-  }
-  const newExtension = serialize(
-    `${prefix}ext`,
-    [
-      ['uri', BARS_URI],
-      ['xmlns:x14', X14],
-    ],
-    serialize('x14:conditionalFormattings', [], content),
-  );
-
-  if (list && !isRemoved(list, removedNodes)) {
-    // Excel wants this one before the others
-    return {
-      end: list.contentStart,
-      start: list.contentStart,
-      text: newExtension,
-    };
-  }
-  const newList = serialize(`${prefix}extLst`, [], newExtension);
-
-  return list
-    ? { end: list.end, start: list.end, text: newList }
-    : setChild(root, WORKSHEET_ELEMENTS, 'extLst', newList);
+  return { details: newDetails.join(''), edits };
 }
 
 /** The same group with a single one of its rules, for other cells. */
