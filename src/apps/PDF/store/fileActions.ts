@@ -14,7 +14,6 @@ import {
   type PDFApp,
   type PDFState,
 } from './PDFApp';
-import sampleUrl from './sample.pdf?url';
 import { finishTyping } from './typingActions';
 
 /** 200 dpi. */
@@ -128,25 +127,6 @@ export async function openPickedFile(app: PDFApp): Promise<void> {
     if (file) {
       await openFile(app, file.content, file.handle);
     }
-  });
-}
-
-export async function openSample(app: PDFApp): Promise<void> {
-  await attempt(app, async () => {
-    if (!(await confirmLeaving(app))) {
-      return;
-    }
-    // Refused without network
-    const response = await fetch(sampleUrl).catch(() => undefined);
-
-    if (!response?.ok) {
-      cancelOpening(app);
-      throw new Error('The sample could not be loaded.');
-    }
-    await load(app, {
-      content: new File([await response.blob()], 'Sample.pdf'),
-      name: 'Sample.pdf',
-    });
   });
 }
 

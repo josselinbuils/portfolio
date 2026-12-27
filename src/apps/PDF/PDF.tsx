@@ -24,7 +24,7 @@ import { StatusNotice } from './components/StatusNotice';
 import { Viewer } from './components/Viewer/Viewer';
 import { useShortcuts } from './hooks/useShortcuts';
 import classes from './PDF.module.css';
-import { confirmLeaving, openFile, openSample } from './store/fileActions';
+import { confirmLeaving, openFile } from './store/fileActions';
 import { showError } from './store/messages';
 import { insertPicture } from './store/objectActions';
 import { insertFile } from './store/pageActions';
@@ -97,11 +97,7 @@ const PDF: WindowComponent = ({
     });
   }, [app, isNarrow]);
 
-  useEffect(() => {
-    void openSample(app);
-
-    return () => app.close();
-  }, [app]);
+  useEffect(() => () => app.close(), [app]);
 
   useEffect(() => {
     if (isChanged) {

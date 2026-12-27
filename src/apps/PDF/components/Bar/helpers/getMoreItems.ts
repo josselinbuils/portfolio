@@ -2,7 +2,6 @@ import {
   exportPage,
   openCompression,
   openPickedFile,
-  openSample,
   print,
   save,
   saveAs,
@@ -23,21 +22,18 @@ export function getMoreItems(
     label: 'About and licenses',
     onClick: openAbout,
   };
-  const openItems = [
-    {
-      keys: 'CtrlCmd+O',
-      label: 'Open…',
-      onClick: () => void openPickedFile(app),
-    },
-    { label: 'Open the sample', onClick: () => void openSample(app) },
-  ];
+  const open = {
+    keys: 'CtrlCmd+O',
+    label: 'Open…',
+    onClick: () => void openPickedFile(app),
+  };
   const { pages, recognition, status } = app.getState();
 
   if (status !== 'open') {
-    return [...openItems, about];
+    return [open, about];
   }
   return [
-    ...openItems,
+    open,
     {
       isApart: true,
       keys: 'CtrlCmd+S',

@@ -298,7 +298,7 @@ export function createPDFApp(): PDFApp {
     pages: [],
     panel: 'pages',
     scale: 1,
-    status: 'loading',
+    status: 'empty',
     stepCount: 0,
     styles: {
       drawing: { color: '#c8372d', lineWidth: 3, opacity: 1 },
