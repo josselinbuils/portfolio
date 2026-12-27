@@ -308,6 +308,9 @@ function drawGridLines(
   color: string,
 ): void {
   context.fillStyle = color;
+  // The cells only have the lines of their other sides
+  context.fillRect(rect.x - line, rect.y - line, rect.width + line, line);
+  context.fillRect(rect.x - line, rect.y - line, line, rect.height + line);
 
   for (let column = range.left; column <= range.right; column++) {
     const x = columns.getOffset(column + 1) + shift.x - line;

@@ -33,7 +33,7 @@ export function drawGrid(
   effect: RecalculationEffect,
   onImageLoad: () => void,
 ): void {
-  const { height, line, pixel, width, zoom } = view;
+  const { headerWidth, height, line, pixel, width, zoom } = view;
   const context = canvas.getContext('2d', { alpha: false });
   const pixelHeight = Math.round(height / pixel);
   const pixelWidth = Math.round(width / pixel);
@@ -66,10 +66,18 @@ export function drawGrid(
 
   for (const pane of getPanes(view)) {
     const { rect } = pane;
+    // The first cells also have a line on the side of the headers
+    const left = rect.x === headerWidth ? line : 0;
+    const top = rect.y === HEADER_HEIGHT ? line : 0;
 
     context.save();
     context.beginPath();
-    context.rect(rect.x, rect.y, rect.width, rect.height);
+    context.rect(
+      rect.x - left,
+      rect.y - top,
+      rect.width + left,
+      rect.height + top,
+    );
     context.clip();
     drawCells(context, view, pane, state, effect);
     drawFilterButtons(context, view, pane);
@@ -92,7 +100,7 @@ export function drawGrid(
     context.fillRect(view.frozenRight - line, HEADER_HEIGHT, line, height);
   }
   if (view.frozen.rows > 0) {
-    context.fillRect(view.headerWidth, view.frozenBottom - line, width, line);
+    context.fillRect(headerWidth, view.frozenBottom - line, width, line);
   }
   if (drag.resize) {
     const { axis, offset } = drag.resize;

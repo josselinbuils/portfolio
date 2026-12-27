@@ -81,13 +81,6 @@ export function drawPage(
         rect.height + 2 * BORDER_ROOM,
       );
       context.clip();
-
-      if (view.sheet.hasGridLines) {
-        // The cells only have the lines of their other sides
-        context.fillStyle = COLORS.printedGridLine;
-        context.fillRect(rect.x - 1, rect.y - 1, rect.width + 1, 1);
-        context.fillRect(rect.x - 1, rect.y - 1, 1, rect.height + 1);
-      }
       drawCells(context, view, pane);
       drawObjects(context, view, pane, () => {});
       context.restore();

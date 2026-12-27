@@ -22,7 +22,7 @@ export function drawHeaders(
   view: GridView,
   state: SheetState,
 ): void {
-  const { columns, headerWidth, height, rows, width } = view;
+  const { columns, headerWidth, height, line, rows, width } = view;
   const { columnHeaders } = COLORS;
   const { ranges } = getSelection(state);
   const pillTop = (HEADER_HEIGHT - COLUMN_PILL_HEIGHT) / 2;
@@ -30,8 +30,9 @@ export function drawHeaders(
   context.font = FONT;
   context.textAlign = 'center';
   context.fillStyle = COLORS.sheet;
-  context.fillRect(0, 0, width, HEADER_HEIGHT);
-  context.fillRect(0, 0, headerWidth, height);
+  // Up to the lines of the first cells
+  context.fillRect(0, 0, width, HEADER_HEIGHT - line);
+  context.fillRect(0, 0, headerWidth - line, height);
 
   for (const pane of getPanes(view)) {
     // Each line is in two panes when the other axis has a frozen part

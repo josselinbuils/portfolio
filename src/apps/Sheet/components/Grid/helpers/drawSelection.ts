@@ -17,7 +17,7 @@ const MARGIN = 12;
 
 export function drawSelection(
   context: CanvasRenderingContext2D,
-  { columns, rows, sheet }: GridView,
+  { columns, line, rows, sheet }: GridView,
   pane: Pane,
   state: SheetState,
   drag: Drag,
@@ -125,8 +125,8 @@ export function drawSelection(
     }
     const inset = (lineWidth % 2) / 2;
     // The headers would hide a part of the line
-    const left = range.left === 0 ? x + lineWidth / 2 : x - inset;
-    const top = range.top === 0 ? y + lineWidth / 2 : y - inset;
+    const left = range.left === 0 ? x - line + lineWidth / 2 : x - inset;
+    const top = range.top === 0 ? y - line + lineWidth / 2 : y - inset;
 
     context.strokeStyle = color;
     context.lineWidth = lineWidth;
