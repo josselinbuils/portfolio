@@ -69,7 +69,7 @@ const Document: FunctionComponent<DocumentProps> = ({
     : '/og-image.jpg';
   const imageAlt = appDescriptor
     ? `${appDescriptor.name} open in the portfolio desktop`
-    : 'The portfolio desktop with the Terminal, CAD, DICOMViewer and Minitel apps open';
+    : 'The portfolio desktop with the Terminal, CAD, DICOM and Minitel apps open';
   const indexable = pageName !== '404';
 
   return (

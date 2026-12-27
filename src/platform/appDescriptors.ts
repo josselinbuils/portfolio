@@ -1,8 +1,8 @@
 import { CADDescriptor } from '@/apps/CAD/CADDescriptor';
 import { CodeDescriptor } from '@/apps/Code/CodeDescriptor';
-import { DICOMViewerDescriptor } from '@/apps/DICOMViewer/DICOMViewerDescriptor';
+import { DICOMDescriptor } from '@/apps/DICOM/DICOMDescriptor';
 import { MinitelDescriptor } from '@/apps/Minitel/MinitelDescriptor';
-import { MP3PlayerDescriptor } from '@/apps/MP3Player/MP3PlayerDescriptor';
+import { MusicDescriptor } from '@/apps/Music/MusicDescriptor';
 import { PaintDescriptor } from '@/apps/Paint/PaintDescriptor';
 import { PDFDescriptor } from '@/apps/PDF/PDFDescriptor';
 import { SheetDescriptor } from '@/apps/Sheet/SheetDescriptor';
@@ -12,8 +12,8 @@ import { TerminalDescriptor } from '@/apps/Terminal/TerminalDescriptor';
 export const APP_DESCRIPTORS = [
   TerminalDescriptor,
   CodeDescriptor,
-  DICOMViewerDescriptor,
-  MP3PlayerDescriptor,
+  DICOMDescriptor,
+  MusicDescriptor,
   CADDescriptor,
   SheetDescriptor,
   PDFDescriptor,

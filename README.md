@@ -8,23 +8,23 @@ taskbar, and a set of apps written from scratch.
 
 **[josselinbuils.dev](https://josselinbuils.dev)**
 
-![The portfolio desktop with the Terminal, CAD, DICOMViewer and Minitel apps open](preview.webp)
+![The portfolio desktop with the Terminal, CAD, DICOM and Minitel apps open](preview.webp)
 
 ## Apps
 
-| App         | What it does                                                                                     |
-| ----------- | ------------------------------------------------------------------------------------------------ |
-| Terminal    | A command line that introduces me, opens the other apps and drives build-manager (builds, logs)  |
-| CAD         | A parametric 3D CAD editor: constrained sketches, extrusions, fillets, timeline, STEP, STL, 3MF  |
-| Sheet       | A spreadsheet editor for Excel files and csv: formulas, charts, pivot tables, filters, printing  |
-| PDF         | A PDF editor: text, pictures, notes, forms, signatures, redaction, pages to move and merge       |
-| Code        | A collaborative editor with TypeScript type info, and games where your code plays the computer   |
-| DICOMViewer | A medical image viewer: slices, a tilted cut linked to 3 planes, 3D views from skin to bones     |
-| MP3Player   | A royalty-free music player backed by the Jamendo API, with 16 Winamp-inspired themes            |
-| Paint       | A raster image editor: shapes, lasso, text, and in-browser AI to erase objects or enlarge images |
-| Minitel     | Reddit in pictures and Hacker News on a Minitel, the French terminal of the 1980s                |
+| App      | What it does                                                                                     |
+| -------- | ------------------------------------------------------------------------------------------------ |
+| Terminal | A command line that introduces me, opens the other apps and drives build-manager (builds, logs)  |
+| CAD      | A parametric 3D CAD editor: constrained sketches, extrusions, fillets, timeline, STEP, STL, 3MF  |
+| Sheet    | A spreadsheet editor for Excel files and csv: formulas, charts, pivot tables, filters, printing  |
+| PDF      | A PDF editor: text, pictures, notes, forms, signatures, redaction, pages to move and merge       |
+| Code     | A collaborative editor with TypeScript type info, and games where your code plays the computer   |
+| DICOM    | A medical image viewer: slices, a tilted cut linked to 3 planes, 3D views from skin to bones     |
+| Music    | A royalty-free music player backed by the Jamendo API, with 16 Winamp-inspired themes            |
+| Paint    | A raster image editor: shapes, lasso, text, and in-browser AI to erase objects or enlarge images |
+| Minitel  | Reddit in pictures and Hacker News on a Minitel, the French terminal of the 1980s                |
 
-DICOMViewer needs WebGPU: without it, a message replaces its content.
+The DICOM app needs WebGPU: without it, a message replaces its content.
 
 ## Stack
 
@@ -62,7 +62,7 @@ The server reads a `config.json` file at the repository root (validated against
 ```
 
 The Reddit credentials are those of a "script" app (password grant). With placeholder values the desktop still runs;
-only MP3Player and the Reddit part of Minitel fail to load their content.
+only the Music app and the Reddit part of Minitel fail to load their content.
 
 ### Commands
 
@@ -102,12 +102,12 @@ projects used as samples, which are the ones of `src/apps/CAD/samples` the first
 
 ## DICOM datasets
 
-The datasets are not in the repository: DICOMViewer lists the files of `public/assets/dicom/datasets`, with as
+The datasets are not in the repository: the DICOM app lists the files of `public/assets/dicom/datasets`, with as
 preview the image of `public/assets/dicom/previews` whose name contains the dataset's. A dataset is a DICOM file, or a
 `.tar` of DICOM files for a series. When a `.gz` copy sits next to it, the server sends that one gzip-encoded.
 
 When the terms of use of a dataset ask for a credit, add it to `DATASET_CREDITS`, in
-`src/apps/DICOMViewer/constants.ts`: DICOMViewer shows it under the open dataset, in all the layouts. It is in the
+`src/apps/DICOM/constants.ts`: the app shows it under the open dataset, in all the layouts. It is in the
 repository, unlike the datasets, so that no deployment can miss it. `VHMCT1mm_Hip` and `Visible-Human-Female-Head` come
 from the Visible Human Project, under the
 [terms of the National Library of Medicine](https://www.nlm.nih.gov/databases/download/terms_and_conditions.html).

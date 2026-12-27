@@ -35,9 +35,18 @@ void startServer(async (router) => {
   pagePaths.sort((a, b) => Number(a.includes(':')) - Number(b.includes(':')));
 
   // Former names of the apps, that some links still have
-  router.get(/^\/app\/(cad|code|pdf|sheet)editor\/?$/i, (req, res) => {
-    res.redirect(HTTP_MOVED_PERMANENTLY, `/app/${req.params[0]}`);
-  });
+  for (const [formerName, name] of [
+    ['CADEditor', 'CAD'],
+    ['CodeEditor', 'Code'],
+    ['DICOMViewer', 'DICOM'],
+    ['MP3Player', 'Music'],
+    ['PDFEditor', 'PDF'],
+    ['SheetEditor', 'Sheet'],
+  ]) {
+    router.get(`/app/${formerName}`, (_, res) => {
+      res.redirect(HTTP_MOVED_PERMANENTLY, `/app/${name}`);
+    });
+  }
 
   for (const pagePath of pagePaths) {
     const route = `/${pagePath.replace(/\.html$/, '').replace(/index$/, '')}`;
