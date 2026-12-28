@@ -127,6 +127,42 @@
   }
 }
 
+.printing {
+  /* A short printing does not need it */
+  animation: appear 0s 1s backwards;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  progress {
+    flex: 0 1 12rem;
+    min-width: 4rem;
+    accent-color: var(--sheet-accent);
+  }
+
+  button {
+    font: inherit;
+    width: auto;
+    padding: 0 1.2rem;
+    border-radius: 1.3rem;
+    background: rgb(255 255 255 / 65%);
+
+    &:hover {
+      background: #ffffff;
+    }
+
+    @media (pointer: coarse) {
+      height: 3.2rem;
+      border-radius: 1.6rem;
+    }
+  }
+}
+
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+}
+
 /* Covers the app, so that a drag only leaves it once out of the window */
 .dropZone {
   font-size: 1.8rem;

@@ -1,7 +1,7 @@
 const FRAME_ID = 'print-frame';
 
-/** Prints a PDF or a page with the browser, in a frame that is not seen. */
-export async function printFile(file: Blob): Promise<void> {
+/** Prints a PDF or a page with the browser, in a frame that is not seen. Gives the frame. */
+export async function printFile(file: Blob): Promise<HTMLIFrameElement> {
   const { promise, resolve } = Promise.withResolvers<unknown>();
   const url = URL.createObjectURL(file);
   const frame = document.createElement('iframe');
@@ -30,4 +30,5 @@ export async function printFile(file: Blob): Promise<void> {
   if (activeElement instanceof HTMLElement) {
     activeElement.focus({ preventScroll: true });
   }
+  return frame;
 }

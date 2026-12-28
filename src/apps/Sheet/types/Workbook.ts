@@ -112,7 +112,7 @@ export type Sheet = {
   objects: readonly SheetObject[];
   /** Sheet of the file that it was duplicated from. */
   originId?: string;
-  /** Only for a sheet of the file. */
+  /** The usual ones if missing, as in a sheet that no file has. */
   print?: PrintSettings;
   rows: ReadonlyMap<number, Row>;
   /** Only the first one of a cell counts. */

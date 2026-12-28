@@ -19,6 +19,7 @@ import { FormulaBar } from './components/FormulaBar/FormulaBar';
 import { Grid } from './components/Grid/Grid';
 import { ListPanel } from './components/ListPanel/ListPanel';
 import { PivotPanel } from './components/PivotPanel/PivotPanel';
+import { PrintNotice } from './components/PrintNotice';
 import { RulesPanel } from './components/RulesPanel/RulesPanel';
 import { SheetTabs } from './components/SheetTabs/SheetTabs';
 import { StatusBar } from './components/StatusBar/StatusBar';
@@ -169,6 +170,15 @@ const Sheet: WindowComponent = ({
       'CtrlCmd+U': onCells(() => toggleStyle('isUnderlined')),
       'CtrlCmd+Y,CtrlCmd+Shift+Z': onIdleCells(redoLast),
       'CtrlCmd+Z': onIdleCells(undoLast),
+      Escape: () => {
+        const { editing, printing } = useSheetStore.getState();
+
+        // It leaves the cell first
+        if (editing || !printing) {
+          return false;
+        }
+        printing.stop();
+      },
       F6: () => goToArea(1),
       'Shift+F6': () => goToArea(-1),
     },
@@ -221,6 +231,7 @@ const Sheet: WindowComponent = ({
               </button>
             </p>
           )}
+          <PrintNotice />
         </div>
         {panel === 'list' && <ListPanel onDone={focusGrid} />}
         {panel === 'rules' && <RulesPanel onDone={focusGrid} />}

@@ -1,7 +1,15 @@
 import { type PrintSettings } from '../../types/PrintSettings';
+import { readHeaderFooter } from './headerFooter';
 import { findAll, findChild, isTrue, type XmlNode } from './xml';
 
-const DEFAULT_MARGINS = { bottom: 0.75, left: 0.7, right: 0.7, top: 0.75 };
+const DEFAULT_MARGINS = {
+  bottom: 0.75,
+  footer: 0.3,
+  header: 0.3,
+  left: 0.7,
+  right: 0.7,
+  top: 0.75,
+};
 
 export function readPrintSettings(root: XmlNode): PrintSettings {
   const margins = findChild(root, 'pageMargins')?.attributes;
@@ -24,6 +32,10 @@ export function readPrintSettings(root: XmlNode): PrintSettings {
 
   return {
     breaks: { columns: readBreaks('colBreaks'), rows: readBreaks('rowBreaks') },
+    firstPageNumber: isTrue(setup?.get('useFirstPageNumber'))
+      ? // The negative ones are written as large numbers
+        Number(setup?.get('firstPageNumber') ?? 1) | 0
+      : 1,
     ...(isFit && {
       fit: {
         height: Number(setup?.get('fitToHeight') ?? 1),
@@ -31,6 +43,7 @@ export function readPrintSettings(root: XmlNode): PrintSettings {
       },
     }),
     hasGridLines: isTrue(options?.get('gridLines')),
+    headerFooter: readHeaderFooter(findChild(root, 'headerFooter')),
     isCentered: {
       horizontally: isTrue(options?.get('horizontalCentered')),
       vertically: isTrue(options?.get('verticalCentered')),
@@ -38,6 +51,8 @@ export function readPrintSettings(root: XmlNode): PrintSettings {
     isOverFirst: setup?.get('pageOrder') === 'overThenDown',
     margins: {
       bottom: getMargin('bottom'),
+      footer: getMargin('footer'),
+      header: getMargin('header'),
       left: getMargin('left'),
       right: getMargin('right'),
       top: getMargin('top'),

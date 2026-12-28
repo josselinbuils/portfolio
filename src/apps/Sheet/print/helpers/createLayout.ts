@@ -26,7 +26,7 @@ export type Titles = { columns?: Lines; rows?: Lines };
 
 /** Below, a sheet that the file does not scale takes several pages instead. */
 const AUTO_SCALE_MIN = 0.5;
-const PIXELS_PER_INCH = 96;
+export const PIXELS_PER_INCH = 96;
 /** Below, a page is turned to show more columns. */
 const PORTRAIT_SCALE_MIN = 0.85;
 const SCALE_MIN_PERCENT = 10;

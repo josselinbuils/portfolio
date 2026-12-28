@@ -5,7 +5,7 @@ import {
   type SheetChart,
   type SheetObject,
 } from '../../types/Workbook';
-import { type Parts, readRelations } from './relations';
+import { type Parts, readRelations, type Relation } from './relations';
 import { toDrawingPixels } from './units';
 import {
   findAll,
@@ -98,6 +98,22 @@ export function readAnchor(
   };
 }
 
+/** Nothing for the kinds of pictures that the browsers cannot show. */
+export async function readImage(
+  parts: Parts,
+  relations: readonly Relation[],
+  id: string | undefined,
+): Promise<Blob | undefined> {
+  const target = relations.find((relation) => relation.id === id)?.target;
+  const type = IMAGE_TYPES[target?.split('.').at(-1)?.toLowerCase() ?? ''] as
+    string | undefined;
+  const part = parts.get(target ?? '');
+
+  return part && type
+    ? new Blob([await inflatePart(part)], { type })
+    : undefined;
+}
+
 export async function readObjects(
   parts: Parts,
   path: string,
@@ -123,24 +139,21 @@ export async function readObjects(
     }
   };
 
-  const readImage = async (picture: XmlNode): Promise<Blob | undefined> => {
+  const readPicture = (picture: XmlNode): Promise<Blob | undefined> => {
     const blip = findAll(picture, 'blip').at(0);
-    const id = blip && getPrefixedAttribute(blip, 'embed');
-    const target = relations.find((relation) => relation.id === id)?.target;
-    const type = IMAGE_TYPES[target?.split('.').at(-1)?.toLowerCase() ?? ''] as
-      string | undefined;
-    const part = parts.get(target ?? '');
 
-    return part && type
-      ? new Blob([await inflatePart(part)], { type })
-      : undefined;
+    return readImage(
+      parts,
+      relations,
+      blip && getPrefixedAttribute(blip, 'embed'),
+    );
   };
 
   return Promise.all(
     getAnchors(root).map(async (anchor, index): Promise<SheetObject> => {
       const chart = await readChart(anchor);
       const picture = getContents(anchor).find(({ name }) => name === 'pic');
-      const image = picture && (await readImage(picture));
+      const image = picture && (await readPicture(picture));
       const kind =
         findAll(anchor, 'chart').length > 0
           ? ('chart' as const)

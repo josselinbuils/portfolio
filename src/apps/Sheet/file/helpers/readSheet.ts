@@ -20,6 +20,7 @@ import { getLimits } from './getLimits';
 import { parseRanges } from './ranges';
 import { readConditionalFormats } from './readConditionalFormats';
 import { readFilterColumns } from './readFilterColumns';
+import { readHeaderPictures } from './readHeaderPictures';
 import { readObjects } from './readObjects';
 import { readPrintSettings } from './readPrintSettings';
 import { type StyleSheet } from './readStyles';
@@ -99,6 +100,7 @@ export async function readSheet(
   const drawing = findRelation(root, 'drawing', relations);
   const tables = await readTables(id, relations, context);
   const filter = readFilter(root);
+  const headerDrawing = findRelation(root, 'legacyDrawingHF', relations);
   const sheet: Sheet = {
     columns,
     comments: await readComments(relations, parts),
@@ -119,7 +121,13 @@ export async function readSheet(
       drawing && parts.has(drawing.target)
         ? await readObjects(parts, drawing.target)
         : [],
-    print: readPrintSettings(root),
+    print: {
+      ...readPrintSettings(root),
+      ...(headerDrawing &&
+        parts.has(headerDrawing.target) && {
+          headerPictures: await readHeaderPictures(parts, headerDrawing.target),
+        }),
+    },
     rows,
     validations: readValidations(root),
     zoom: readZoom(view),

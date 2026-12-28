@@ -4,11 +4,16 @@ import { useState } from 'preact/hooks';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
 import { separate } from '@/platform/components/Menu/createMenu';
-import { useMenu } from '@/platform/components/Menu/useMenu';
+import {
+  type MenuItemDescriptor,
+  useMenu,
+} from '@/platform/components/Menu/useMenu';
 
 import { createSheetMenu } from '../../helpers/createSheetMenu';
+import { getPageNumbers } from '../../print/helpers/pageNumbers';
 import { exportCsv } from '../../store/documentActions';
 import { commitEditing } from '../../store/editingActions';
+import { togglePageNumbers } from '../../store/printActions';
 import {
   activateSheet,
   addSheet,
@@ -34,6 +39,23 @@ export const SheetTabs: FunctionComponent<SheetTabsProps> = ({ onDone }) => {
   );
   const [renamedId, setRenamedId] = useState<string>();
   const { menuElement, showMenu } = useMenu();
+
+  function getPrintItems(sheetId: string): MenuItemDescriptor[] {
+    const settings = sheets.find(({ id }) => id === sheetId)?.print;
+    const numbers = settings ? getPageNumbers(settings.headerFooter) : 'none';
+
+    return numbers === 'other'
+      ? []
+      : [
+          {
+            onClick: () => togglePageNumbers(sheetId),
+            title:
+              numbers === 'none'
+                ? 'Number printed pages'
+                : "Don't number printed pages",
+          },
+        ];
+  }
 
   function openMenu(sheetId: string, position: { x: number; y: number }) {
     if (!commitEditing()) {
@@ -62,6 +84,7 @@ export const SheetTabs: FunctionComponent<SheetTabsProps> = ({ onDone }) => {
             onClick: () => exportCsv(sheetId),
             title: separate('Download as CSV'),
           },
+          ...getPrintItems(sheetId),
         ],
         position,
       ),

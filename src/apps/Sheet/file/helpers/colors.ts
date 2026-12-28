@@ -37,6 +37,15 @@ const DEFAULT_THEME = [
   '954f72',
 ];
 
+/** Changes the lightness, from -1 for black to 1 for white. */
+export function applyTint(color: string, tint: number): string {
+  return tint === 0
+    ? color
+    : changeLightness(color, (lightness) =>
+        tint < 0 ? lightness * (1 + tint) : lightness * (1 - tint) + tint,
+      );
+}
+
 /** Keeps the hue and the saturation. The lightness goes from 0 to 1. */
 export function changeLightness(
   color: string,
@@ -121,15 +130,6 @@ export function readThemeColors(
 
     return color?.attributes.get('lastClr') ?? color?.attributes.get('val');
   });
-}
-
-/** Changes the lightness, from -1 for black to 1 for white. */
-function applyTint(color: string, tint: number): string {
-  return tint === 0
-    ? color
-    : changeLightness(color, (lightness) =>
-        tint < 0 ? lightness * (1 + tint) : lightness * (1 - tint) + tint,
-      );
 }
 
 function getChannels(color: string): number[] {

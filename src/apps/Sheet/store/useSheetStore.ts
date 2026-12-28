@@ -56,6 +56,9 @@ export type Pick = {
   start: number;
 };
 
+/** How far a printing is. */
+export type Printing = { page: number; pageCount: number; stop: () => void };
+
 export type Selection = {
   /** Cell that receives what is typed, always inside the last range. */
   active: Position;
@@ -89,6 +92,7 @@ export type SheetState = {
   message?: string;
   /** What is set beside the cells. */
   panel?: PanelName;
+  printing?: Printing;
   /** Last content opened or saved. */
   savedWorkbook?: Workbook;
   selectedObject?: ObjectSelection;

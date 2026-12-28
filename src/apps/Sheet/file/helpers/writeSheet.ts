@@ -2,6 +2,7 @@ import { getAddress } from '../../formulas/addresses';
 import { type Range, type Sheet } from '../../types/Workbook';
 import { getOldIndex } from './changes';
 import { setChild, WORKSHEET_ELEMENTS } from './elements';
+import { writeHeaderFooter } from './headerFooter';
 import { getRangeAddress, parseRanges } from './ranges';
 import { toColumnWidth, toRowHeight } from './units';
 import { getZoomAttributes } from './viewZoom';
@@ -86,6 +87,13 @@ export function writeSheet(
     set('mergeCells', writeMerges(root, sheet.merges));
   }
   edits.push(...writeRules(root, writing));
+
+  if (
+    sheet.print &&
+    sheet.print.headerFooter !== oldSheet.print?.headerFooter
+  ) {
+    set('headerFooter', writeHeaderFooter(root, sheet.print.headerFooter));
+  }
 
   return editXml(source, edits);
 }

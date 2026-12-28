@@ -1,7 +1,7 @@
 import { COLORS } from '../../components/Grid/helpers/colors';
 import { drawCells } from '../../components/Grid/helpers/drawCells';
 import { drawObjects } from '../../components/Grid/helpers/drawObjects';
-import { type GridView } from '../../components/Grid/helpers/view';
+import { type GridView, type Rect } from '../../components/Grid/helpers/view';
 import { type Axis } from '../../store/utils/axis';
 import { type PrintSettings } from '../../types/PrintSettings';
 import {
@@ -11,6 +11,7 @@ import {
   type PrintLayout,
   type PrintPage,
 } from './createLayout';
+import { reduceGrays } from './reduceGrays';
 
 /** Half of the thickest border, which goes over the cells around. */
 const BORDER_ROOM = 2;
@@ -19,27 +20,22 @@ const PIXELS_MAX = 16_000_000;
 /** 288 dpi. */
 const RATIO_MAX = 3;
 
+/** Draws the cells of a page, and tells where they are on the paper. */
 export function drawPage(
   canvas: HTMLCanvasElement,
   view: GridView,
-  { area, height, scale, titles, width }: PrintLayout,
+  { area, scale, titles }: PrintLayout,
   page: PrintPage,
   isCentered: PrintSettings['isCentered'],
-): void {
-  const context = canvas.getContext('2d', { alpha: false });
-  const ratio = Math.min(RATIO_MAX, Math.sqrt(PIXELS_MAX / (width * height)));
+): Rect {
+  const context = canvas.getContext('2d', {
+    alpha: false,
+    willReadFrequently: true,
+  });
 
   if (!context) {
     throw new Error('This browser cannot draw the pages.');
   }
-  canvas.height = Math.round(height * ratio);
-  canvas.width = Math.round(width * ratio);
-  context.fillStyle = COLORS.sheet;
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  context.scale(ratio, ratio);
-  context.translate(area.x, area.y);
-  context.scale(scale, scale);
-
   const columnParts = placeLines(
     view.columns,
     page.columns,
@@ -52,6 +48,18 @@ export function drawPage(
     titles.rows,
     isCentered.vertically ? area.height / scale : 0,
   );
+  const left = columnParts[0].start - BORDER_ROOM;
+  const top = rowParts[0].start - BORDER_ROOM;
+  const height = (getEnd(rowParts) + BORDER_ROOM - top) * scale;
+  const width = (getEnd(columnParts) + BORDER_ROOM - left) * scale;
+  const ratio = Math.min(RATIO_MAX, Math.sqrt(PIXELS_MAX / (width * height)));
+
+  canvas.height = Math.ceil(height * ratio);
+  canvas.width = Math.ceil(width * ratio);
+  context.fillStyle = COLORS.sheet;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.scale(ratio * scale, ratio * scale);
+  context.translate(-left, -top);
 
   for (const row of rowParts) {
     for (const column of columnParts) {
@@ -86,6 +94,22 @@ export function drawPage(
       context.restore();
     }
   }
+  // The pictures need all their shades
+  if (view.sheet.objects.length === 0) {
+    reduceGrays(context);
+  }
+  return {
+    height: canvas.height / ratio,
+    width: canvas.width / ratio,
+    x: area.x + left * scale,
+    y: area.y + top * scale,
+  };
+}
+
+function getEnd(parts: readonly { length: number; start: number }[]): number {
+  const { length, start } = parts[parts.length - 1];
+
+  return start + length;
 }
 
 /** The titles then the lines of a page, in the middle of a room if it is larger than them. */
