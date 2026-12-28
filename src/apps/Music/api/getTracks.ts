@@ -40,15 +40,15 @@ export async function getTracks(req: Request): Promise<Music[]> {
     ) {
       throw new HttpError(HTTP_BAD_REQUEST, 'Invalid search');
     }
-    jamendoParameters.search = search;
+    jamendoParameters.search = matchAllWords(search);
     // Jamendo leaves the singles out by default
     jamendoParameters.type = 'single albumtrack';
   }
 
   if (order !== undefined) {
-    // An order would replace the relevance of the tags and of the search, which
-    // boost only weights. It accepts fewer values.
-    if (search === undefined && tag === undefined) {
+    // An order would replace the relevance of the tags, which boost only
+    // weights. It accepts fewer values, and gives another list at each request.
+    if (tag === undefined) {
       jamendoParameters.order = parseEnum(order, JAMENDO_ORDERS, 'order');
     } else {
       jamendoParameters.boost = parseEnum(order, JAMENDO_BOOSTS, 'order');
@@ -56,6 +56,16 @@ export async function getTracks(req: Request): Promise<Music[]> {
   }
 
   return formatTracks(await requestJamendoAPI('/tracks', jamendoParameters));
+}
+
+/** Jamendo looks for any of the words otherwise. */
+function matchAllWords(search: string): string {
+  const words = search
+    .toLowerCase()
+    .match(/[\p{L}\p{M}\p{N}'’]+/gu)
+    ?.filter((word) => word !== 'and' && word !== 'or');
+
+  return words?.length ? words.join(' AND ') : search;
 }
 
 function parseEnum<T extends string>(

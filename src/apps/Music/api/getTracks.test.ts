@@ -40,18 +40,31 @@ describe('getTracks', () => {
     );
   });
 
-  it('keeps the relevance of a search', async () => {
-    await getTracks(
-      requestWith({ order: 'popularity_total', search: 'a & b' }),
-    );
+  it('sorts a search with order', async () => {
+    await getTracks(requestWith({ order: 'popularity_month', search: 'jazz' }));
 
     const [, parameters] = vi.mocked(requestJamendoAPI).mock.lastCall!;
     expect(parameters).toMatchObject({
-      boost: 'popularity_total',
-      search: 'a & b',
+      order: 'popularity_month',
+      search: 'jazz',
       type: 'single albumtrack',
     });
-    expect(parameters).not.toHaveProperty('order');
+    expect(parameters).not.toHaveProperty('boost');
+  });
+
+  it.each([
+    ['Sunday  night', 'sunday AND night'],
+    ['Safe and Warm', 'safe AND warm'],
+    ["Rock'n'Roll (AC/DC) - Más", "rock'n'roll AND ac AND dc AND más"],
+    ['and', 'and'],
+    ['?', '?'],
+  ])('looks for all the words of %j', async (search, expected) => {
+    await getTracks(requestWith({ search }));
+
+    expect(requestJamendoAPI).toHaveBeenCalledWith(
+      '/tracks',
+      expect.objectContaining({ search: expected }),
+    );
   });
 
   it.each([
@@ -60,7 +73,6 @@ describe('getTracks', () => {
     { order: 'relevance', tag: 'jazz' },
     { order: 'popularity_total', tag: ['rock', 'pop'] },
     { order: 'popularity_total', tag: 'rock&client_id=other' },
-    { order: 'relevance', search: 'jazz' },
     { search: ' ' },
     { search: ['rock', 'pop'] },
     { search: 'a'.repeat(101) },
