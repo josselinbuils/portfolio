@@ -17,7 +17,8 @@ Each app opens on its own URL, `https://josselinbuils.dev/app/<name>`. They need
 
 - [Terminal](https://josselinbuils.dev/app/Terminal): a command line that introduces Josselin and opens the other apps
 - [CAD](https://josselinbuils.dev/app/CAD): a parametric 3D CAD editor with sketches held by dimensions
-  and constraints, an editable timeline of features, and STEP and STL import and export
+  and constraints, an editable timeline of features, tools for printed parts (hollow, box and lid, screw holes, threads,
+  print check), and STEP, STL and 3MF import and export
 - [Sheet](https://josselinbuils.dev/app/Sheet): a spreadsheet editor for Excel files, csv and links to
   Google Sheets or OneDrive, with formulas, formats, conditional formats, charts, pivot tables, filters, dropdown lists,
   notes, printing and several sheets, which keeps in the files what it cannot show

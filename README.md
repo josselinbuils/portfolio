@@ -15,7 +15,7 @@ taskbar, and a set of apps written from scratch.
 | App      | What it does                                                                                     |
 | -------- | ------------------------------------------------------------------------------------------------ |
 | Terminal | A command line that introduces me, opens the other apps and drives build-manager (builds, logs)  |
-| CAD      | A parametric 3D CAD editor: constrained sketches, extrusions, fillets, timeline, STEP, STL, 3MF  |
+| CAD      | A parametric 3D CAD editor: sketches, timeline, holes, threads, print check, STEP, STL, 3MF      |
 | Sheet    | A spreadsheet editor for Excel files and csv: formulas, charts, pivot tables, filters, printing  |
 | PDF      | A PDF editor: text, pictures, notes, forms, signatures, redaction, pages to move and merge       |
 | Code     | A collaborative editor with TypeScript type info, and games where your code plays the computer   |
