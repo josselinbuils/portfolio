@@ -4,6 +4,7 @@ import { HttpError } from '@/platform/api/HttpError';
 
 const API_URL = 'https://oauth.reddit.com';
 const TOKEN_URL = 'https://www.reddit.com/api/v1/access_token';
+const TIMEOUT_MS = 10_000;
 const TOKEN_EXPIRY_MARGIN_MS = 60_000;
 const USER_AGENT = 'Portfolio by Josselin Buils';
 
@@ -37,6 +38,7 @@ export async function fetchReddit<T>(
       Authorization: `Bearer ${(await getAccessToken()).value}`,
       'User-Agent': USER_AGENT,
     },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
 
   if (response.status === 401) {

@@ -125,6 +125,38 @@
     margin-bottom: 1.25em;
   }
 
+  summary {
+    padding: 0.4em 0.75em;
+    cursor: pointer;
+    list-style: none;
+    color: var(--cyan);
+
+    &::before {
+      content: '− ';
+    }
+
+    &:hover {
+      color: var(--yellow);
+    }
+
+    &:focus-visible {
+      outline: 0.2rem solid var(--white);
+      outline-offset: -0.2rem;
+    }
+  }
+
+  details:not([open]) > summary::before {
+    content: '+ ';
+  }
+
+  .replies {
+    margin-left: min(1.5em, 3cqw);
+  }
+
+  .loaded {
+    outline: none;
+  }
+
   .facts {
     color: var(--green);
   }
@@ -140,6 +172,12 @@
 @keyframes draw {
   from {
     clip-path: inset(0 0 100%);
+  }
+}
+
+@container (width < 60rem) {
+  .content p button {
+    padding-block: 0.4em;
   }
 }
 

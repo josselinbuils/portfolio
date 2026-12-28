@@ -5,6 +5,7 @@ import { asyncRoute } from '@/platform/api/asyncRoute';
 import { remember } from '../utils/remember';
 import { getHackerNewsComments } from './hackerNews/getHackerNewsComments';
 import { getHackerNewsPosts } from './hackerNews/getHackerNewsPosts';
+import { getMoreRedditComments } from './reddit/getMoreRedditComments';
 import { getRedditComments } from './reddit/getRedditComments';
 import { getRedditPosts } from './reddit/getRedditPosts';
 import { searchRedditPosts } from './reddit/searchRedditPosts';
@@ -27,6 +28,10 @@ export default (router: Router) => {
   router.get(
     '/reddit/:subreddit/comments/:id',
     rememberedRoute(getRedditComments),
+  );
+  router.get(
+    '/reddit/:subreddit/comments/:id/more',
+    rememberedRoute(getMoreRedditComments),
   );
 };
 

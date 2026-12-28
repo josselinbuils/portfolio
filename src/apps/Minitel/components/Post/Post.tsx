@@ -3,8 +3,9 @@ import { useEffect, useRef } from 'preact/hooks';
 
 import { formatCount } from '../../helpers/formatCount';
 import { useMinitel } from '../../hooks/useMinitel';
-import { type MinitelComment } from '../../interfaces/MinitelComment';
+import { type MinitelThread } from '../../interfaces/MinitelComment';
 import { type MinitelPost } from '../../interfaces/MinitelPost';
+import { Comments } from './components/Comments/Comments';
 import { RichText } from './components/RichText';
 import { Video } from './components/Video';
 import classes from './Post.module.css';
@@ -28,7 +29,7 @@ export const Post: FunctionComponent<PostProps> = ({
 }) => {
   const { author, images, link, numComments, score, since, video } = post;
   const contentRef = useRef<HTMLDivElement>(null);
-  const { data: comments, error } = useMinitel<MinitelComment[]>(
+  const { data: comments, error } = useMinitel<MinitelThread>(
     numComments > 0 ? post.commentsPath : undefined,
   );
 
@@ -74,25 +75,16 @@ export const Post: FunctionComponent<PostProps> = ({
         )}
         {post.text.length > 0 && <RichText text={post.text} />}
         <h2>{formatCount(numComments, 'comment')}</h2>
-        {error && <p>The comments do not answer.</p>}
-        {comments?.map((comment) => (
-          <section
-            key={comment.id}
-            style={{ marginLeft: `${comment.depth * 1.5}em` }}
-          >
-            <p className={classes.facts}>
-              {[
-                comment.author,
-                comment.score !== undefined &&
-                  formatCount(comment.score, 'point'),
-                comment.since,
-              ]
-                .filter(Boolean)
-                .join(', ')}
-            </p>
-            <RichText text={comment.text} />
-          </section>
-        ))}
+        {numComments > 0 && !comments && (
+          <p>{error ? 'The comments do not answer.' : 'Dialling'}</p>
+        )}
+        {comments && (
+          <Comments
+            comments={comments}
+            path={post.commentsPath}
+            siteName={siteName}
+          />
+        )}
       </div>
       <footer>
         <button onClick={onClose} type="button">

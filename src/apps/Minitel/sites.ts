@@ -20,6 +20,9 @@ type Site = {
   sections: string[];
 };
 
+/** Comments asked by their ids in one request. */
+export const MORE_COMMENTS_MAX = 100;
+
 export const SITE_IDS: SiteId[] = ['reddit', 'hackernews'];
 
 export const SITES: Record<SiteId, Site> = {

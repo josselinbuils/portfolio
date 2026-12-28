@@ -1,33 +1,28 @@
 import { type Request } from 'express';
 
-import { HTTP_NOT_FOUND } from '@/platform/api/constants';
-import { HttpError } from '@/platform/api/HttpError';
-
-import { type MinitelComment } from '../../interfaces/MinitelComment';
+import { type MinitelThread } from '../../interfaces/MinitelComment';
+import { checkPost } from './utils/checkPost';
 import { fetchReddit } from './utils/fetchReddit';
 import { formatComments } from './utils/formatComments';
 import {
-  type RedditApiComment,
   type RedditApiPost,
+  type RedditApiThread,
   type RedditListing,
 } from './utils/RedditListing';
 
-export async function getRedditComments(
-  req: Request,
-): Promise<MinitelComment[]> {
+export async function getRedditComments(req: Request): Promise<MinitelThread> {
   const id = encodeURIComponent(req.params.id as string);
   const subreddit = encodeURIComponent(req.params.subreddit as string);
 
   const [posts, comments] = await fetchReddit<
-    [RedditListing<RedditApiPost>, RedditListing<RedditApiComment>]
+    [RedditListing<RedditApiPost>, RedditApiThread]
   >(`/r/${subreddit}/comments/${id}`, {
-    depth: '3',
-    limit: '100',
+    depth: '10',
+    limit: '500',
     sort: 'top',
   });
 
-  if (posts.data.children[0]?.data.over_18) {
-    throw new HttpError(HTTP_NOT_FOUND, 'Adult content');
-  }
+  checkPost(posts);
+
   return formatComments(comments);
 }

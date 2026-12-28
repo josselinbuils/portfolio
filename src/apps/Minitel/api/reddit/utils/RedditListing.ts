@@ -1,11 +1,14 @@
 export type RedditApiComment = {
   author: string;
-  body?: string;
+  body: string;
   created_utc: number;
-  depth: number;
   id: string;
+  /** Name of its post, like "t3_abc". */
+  link_id: string;
   media_metadata?: Record<string, RedditApiMedia> | null;
-  replies?: '' | RedditListing<RedditApiComment>;
+  parent_id: string;
+  permalink: string;
+  replies?: '' | RedditApiThread;
   score: number;
   stickied?: boolean;
 };
@@ -21,6 +24,15 @@ export type RedditApiImage = {
 export type RedditApiMedia = {
   p?: RedditApiMediaResolution[];
   s?: Partial<RedditApiMediaResolution> & { gif?: string };
+};
+
+/** Stands for the comments left out of an answer. */
+export type RedditApiMoreComments = {
+  /** Their ids, without the ones of their replies. */
+  children: string[];
+  /** With their replies. */
+  count: number;
+  parent_id: string;
 };
 
 export type RedditApiPost = {
@@ -43,6 +55,11 @@ export type RedditApiPost = {
   title: string;
   url?: string;
 };
+
+/** Comments, or the replies to one of them. */
+export type RedditApiThread = RedditListing<
+  RedditApiComment | RedditApiMoreComments
+>;
 
 export type RedditListing<T> = {
   data: {

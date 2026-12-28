@@ -3,12 +3,12 @@ import { formatSince } from '../../utils/formatSince';
 import { type HackerNewsComment } from './fetchHackerNews';
 import { htmlToText } from './htmlToText';
 
-const DEPTH_MAX = 4;
+const DEPTH_MAX = 10;
 const REMOVED = '[deleted]';
 
 /**
- * Lists the comments, each followed by its replies, in the order of the site when it is
- * given. A removed comment only stays above its replies.
+ * Formats the comments with their replies, in the order of the site when it is given. The
+ * deepest replies stay next to each other. A removed comment only stays above its replies.
  */
 export function formatComments(
   comments: HackerNewsComment[],
@@ -23,19 +23,23 @@ export function formatComments(
   return comments
     .toSorted((a, b) => getRank(a) - getRank(b))
     .flatMap(({ author, children, created_at_i, id, text }) => {
-      const replies =
-        depth < DEPTH_MAX ? formatComments(children, [], depth + 1) : [];
+      const replies = formatComments(
+        children,
+        [],
+        Math.min(depth + 1, DEPTH_MAX),
+      );
+      const isDeepest = depth === DEPTH_MAX;
 
       return text || replies.length > 0
         ? [
             {
               author: author ?? REMOVED,
-              depth,
               id: String(id),
+              replies: isDeepest ? [] : replies,
               since: formatSince(created_at_i),
               text: htmlToText(text ?? REMOVED),
             },
-            ...replies,
+            ...(isDeepest ? replies : []),
           ]
         : [];
     });
