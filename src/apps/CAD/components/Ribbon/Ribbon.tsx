@@ -51,6 +51,8 @@ import classes from './Ribbon.module.css';
 
 type FeatureTool = {
   key?: string;
+  /** Shorter than the name of the step. */
+  label?: string;
   type: StartableType;
 };
 
@@ -65,7 +67,7 @@ const MODIFICATION_TOOLS: FeatureTool[] = [
   { key: 'F', type: 'fillet' },
   { type: 'chamfer' },
   { type: 'combine' },
-  { type: 'hole' },
+  { label: 'Hole', type: 'hole' },
   { type: 'scale' },
 ];
 const REPETITION_TOOLS: FeatureTool[] = [
@@ -120,7 +122,7 @@ export const Ribbon: FunctionComponent = () => {
       : [];
 
   function renderFeatureTools(tools: FeatureTool[]) {
-    return tools.map(({ key, type }) => (
+    return tools.map(({ key, label, type }) => (
       <button
         aria-pressed={activeType === type}
         className={classes.tool}
@@ -130,7 +132,7 @@ export const Ribbon: FunctionComponent = () => {
         type="button"
       >
         <Icon name={type} />
-        {FEATURE_LABELS[type]}
+        {label ?? FEATURE_LABELS[type]}
       </button>
     ));
   }
@@ -296,110 +298,112 @@ export const Ribbon: FunctionComponent = () => {
           </button>
         </Group>
       )}
-      <Group
-        className={cn(classes.compact, classes.end, {
-          [classes.tight]: isSketching,
-        })}
-        label="History"
-      >
-        <button
-          className={classes.tool}
-          disabled={past.length === 0}
-          onClick={undoLast}
-          title="Undo (⌘Z)"
-          type="button"
+      <div className={classes.end}>
+        <Group
+          className={cn(classes.compact, {
+            [classes.tight]: isSketching,
+          })}
+          label="History"
         >
-          <FontAwesomeIcon icon={faRotateLeft} />
-          Undo
-        </button>
-        <button
-          className={classes.tool}
-          disabled={future.length === 0}
-          onClick={redoLast}
-          title="Redo (⌘⇧Z)"
-          type="button"
-        >
-          <FontAwesomeIcon icon={faRotateRight} />
-          Redo
-        </button>
-      </Group>
-      <Group
-        className={cn(classes.compact, {
-          [classes.optional]: isSketching,
-        })}
-        label="File"
-      >
-        <button
-          className={classes.tool}
-          onClick={() => openDocument([])}
-          title="New document"
-          type="button"
-        >
-          <FontAwesomeIcon icon={faFile} />
-          New
-        </button>
-        <button
-          className={classes.tool}
-          onClick={() => void pickDocument()}
-          title="Open a project, or a STEP, STL or 3MF file as a new one"
-          type="button"
-        >
-          <FontAwesomeIcon icon={faFolderOpen} />
-          Open
-        </button>
-        {isSignedIn ? (
           <button
             className={classes.tool}
-            onClick={() =>
-              useProjectStore.setState({ dialog: { kind: 'projects' } })
-            }
-            title="Your projects saved online, and the samples"
+            disabled={past.length === 0}
+            onClick={undoLast}
+            title="Undo (⌘Z)"
             type="button"
           >
-            <FontAwesomeIcon icon={faCubes} />
-            Projects
+            <FontAwesomeIcon icon={faRotateLeft} />
+            Undo
           </button>
-        ) : (
           <button
             className={classes.tool}
-            onClick={() => setAreSamplesOpen(true)}
-            title="Open a sample"
+            disabled={future.length === 0}
+            onClick={redoLast}
+            title="Redo (⌘⇧Z)"
             type="button"
           >
-            <FontAwesomeIcon icon={faShapes} />
-            Samples
-          </button>
-        )}
-        <button
-          className={classes.tool}
-          onClick={() => void saveProject()}
-          title={isSignedIn ? 'Save online (⌘S)' : 'Save the project (⌘S)'}
-          type="button"
-        >
-          <FontAwesomeIcon icon={faFloppyDisk} />
-          Save
-        </button>
-        <ExportButton
-          className={classes.tool}
-          title="Export the visible bodies as STEP, STL or 3MF, or the project"
-        >
-          <FontAwesomeIcon icon={faDownload} />
-          Export
-        </ExportButton>
-      </Group>
-      {!isSketching && (
-        <Group className={classes.compact} label="Help">
-          <button
-            className={classes.tool}
-            onClick={() => setIsAboutOpen(true)}
-            title="About, and licenses"
-            type="button"
-          >
-            <FontAwesomeIcon icon={faCircleInfo} />
-            About
+            <FontAwesomeIcon icon={faRotateRight} />
+            Redo
           </button>
         </Group>
-      )}
+        <Group
+          className={cn(classes.compact, {
+            [classes.optional]: isSketching,
+          })}
+          label="File"
+        >
+          <button
+            className={classes.tool}
+            onClick={() => openDocument([])}
+            title="New document"
+            type="button"
+          >
+            <FontAwesomeIcon icon={faFile} />
+            New
+          </button>
+          <button
+            className={classes.tool}
+            onClick={() => void pickDocument()}
+            title="Open a project, or a STEP, STL or 3MF file as a new one"
+            type="button"
+          >
+            <FontAwesomeIcon icon={faFolderOpen} />
+            Open
+          </button>
+          {isSignedIn ? (
+            <button
+              className={classes.tool}
+              onClick={() =>
+                useProjectStore.setState({ dialog: { kind: 'projects' } })
+              }
+              title="Your projects saved online, and the samples"
+              type="button"
+            >
+              <FontAwesomeIcon icon={faCubes} />
+              Projects
+            </button>
+          ) : (
+            <button
+              className={classes.tool}
+              onClick={() => setAreSamplesOpen(true)}
+              title="Open a sample"
+              type="button"
+            >
+              <FontAwesomeIcon icon={faShapes} />
+              Samples
+            </button>
+          )}
+          <button
+            className={classes.tool}
+            onClick={() => void saveProject()}
+            title={isSignedIn ? 'Save online (⌘S)' : 'Save the project (⌘S)'}
+            type="button"
+          >
+            <FontAwesomeIcon icon={faFloppyDisk} />
+            Save
+          </button>
+          <ExportButton
+            className={classes.tool}
+            title="Export the visible bodies as STEP, STL or 3MF, or the project"
+          >
+            <FontAwesomeIcon icon={faDownload} />
+            Export
+          </ExportButton>
+        </Group>
+        {!isSketching && (
+          <Group className={classes.compact} label="Help">
+            <button
+              className={classes.tool}
+              onClick={() => setIsAboutOpen(true)}
+              title="About, and licenses"
+              type="button"
+            >
+              <FontAwesomeIcon icon={faCircleInfo} />
+              About
+            </button>
+          </Group>
+        )}
+      </div>
       {isAboutOpen && <AboutDialog onClose={() => setIsAboutOpen(false)} />}
       {areSamplesOpen && (
         <SamplesDialog onClose={() => setAreSamplesOpen(false)} />

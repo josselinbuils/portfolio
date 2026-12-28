@@ -9,8 +9,8 @@
 }
 
 .compact .tool {
-  /* Only the icons, so that all the tools fit on one line in the smallest window */
-  @container (max-width: 128rem) {
+  /* Only the icons, where it is enough for all the tools to fit on one line */
+  @container (max-width: 60rem) or ((min-width: 126rem) and (max-width: 160rem)) {
     font-size: 0;
     min-width: 2.8rem;
   }
@@ -39,9 +39,14 @@
   }
 }
 
+/* On the same line, whatever its place */
 .end {
-  @media (min-width: 600px) {
-    margin-left: auto;
+  display: flex;
+  flex-shrink: 0;
+  margin-left: auto;
+
+  @media (max-width: 599px) {
+    display: contents;
   }
 }
 
@@ -56,6 +61,7 @@
   padding: 0 var(--spacing-8);
 
   & + &,
+  .end > &,
   .tools + & {
     /* Unlike a border, out of sight at the start of a line */
     box-shadow: -0.1rem 0 var(--cad-border);
@@ -91,12 +97,12 @@
   @media (max-width: 599px) {
     justify-content: space-between;
 
-    > .group {
+    :is(> .group, .end > .group) {
       gap: 0;
       padding: 0 var(--spacing-4);
     }
 
-    > .group .tool {
+    :is(> .group, .end > .group) .tool {
       flex-direction: row;
       gap: var(--spacing-8);
       min-width: 4.2rem;
@@ -122,8 +128,13 @@
   padding: 0 var(--spacing-4);
 
   /* Closer together, before the names of the files are hidden */
-  @container (max-width: 138rem) {
+  @container (max-width: 160rem) {
     min-width: 4.4rem;
+  }
+
+  @container (max-width: 136rem) {
+    min-width: 4rem;
+    padding: 0 0.2rem;
   }
 
   svg {
