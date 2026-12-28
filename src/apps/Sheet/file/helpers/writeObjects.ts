@@ -15,6 +15,7 @@ import {
   getXml,
   parseOpenRoot,
   parseXml,
+  serialize,
   XML_DECLARATION,
   type XmlEdit,
   type XmlNode,
@@ -125,6 +126,7 @@ export async function writeObjects(
             .filter(({ name }) => !PLACE_ELEMENTS.includes(name))
             .map(getXml)
             .join(''),
+          [...anchor.attributes].filter(([name]) => name.startsWith('xmlns')),
         ),
       });
     }
@@ -186,6 +188,7 @@ function createAnchor(
   object: SheetObject,
   prefix: string,
   content: string,
+  namespaces: readonly [string, string][] = [],
 ): string {
   const [columns, rows] = (['column', 'row'] as const).map((axis) =>
     getObjectSpan(sheet, object, axis),
@@ -200,7 +203,11 @@ function createAnchor(
     return `<${prefix}${name}>${createPlace('col', columns[edge])}${createPlace('row', rows[edge])}</${prefix}${name}>`;
   };
 
-  return `<${prefix}twoCellAnchor editAs="${object.behavior}">${createEdge('from', 'start')}${createEdge('to', 'end')}${content}</${prefix}twoCellAnchor>`;
+  return serialize(
+    `${prefix}twoCellAnchor`,
+    [...namespaces, ['editAs', object.behavior]],
+    createEdge('from', 'start') + createEdge('to', 'end') + content,
+  );
 }
 
 /** What holds a chart in an anchor. */

@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import { setTitle } from '../charts/editChart';
 import { createChart } from '../charts/helpers/chartXml';
+import { readChart } from '../charts/readChart';
 import { changeStructure } from '../formulas/changeStructure';
 import { copySheet } from '../formulas/copySheet';
 import { createCalculator } from '../formulas/createCalculator';
 import { type OpenedFile } from '../types/OpenedFile';
 import { type SheetObject, type Workbook } from '../types/Workbook';
 import { createFile } from './createFile';
-import { readPart } from './helpers/zip';
+import { createPart, readPart, writeZip } from './helpers/zip';
 import { readFile } from './readFile';
 import { writeFile } from './writeFile';
 
@@ -163,5 +164,61 @@ describe('charts of a file', () => {
     expect(sheets.map(({ objects }) => objects.length)).toEqual([2, 1]);
     expect(sheets[1].objects[0].chart?.source).toContain('Copy!$A$1:$A$3');
     expect(sheets[0].objects[0].chart).toEqual(sheet.objects[0].chart);
+  });
+
+  it('reads and moves a chart of the recent format, and leaves its part', async () => {
+    const part = 'xl/charts/chartEx1.xml';
+    const source =
+      '<cx:chartSpace xmlns:cx="cx"><cx:chartData><cx:data id="0"><cx:numDim type="size"><cx:f>Sheet1!$A$1:$A$3</cx:f></cx:numDim></cx:data></cx:chartData><cx:chart><cx:plotArea><cx:plotAreaRegion><cx:series layoutId="treemap"><cx:dataId val="0"/></cx:series></cx:plotAreaRegion></cx:plotArea></cx:chart></cx:chartSpace>';
+    const content =
+      '<mc:AlternateContent><mc:Choice Requires="cx1"><xdr:graphicFrame><cx:chart r:id="rId9"/></xdr:graphicFrame></mc:Choice><mc:Fallback><xdr:sp><xdr:txBody><a:p><a:t>Not available</a:t></a:p></xdr:txBody></xdr:sp></mc:Fallback></mc:AlternateContent><xdr:clientData/>';
+    const charts = await openCharts();
+    const relations = 'xl/drawings/_rels/drawing1.xml.rels';
+    const file = await readFile(
+      writeZip(
+        new Map([
+          ...charts.parts,
+          [
+            DRAWING,
+            await createPart(
+              ((await read(charts, DRAWING)) ?? '').replace(
+                '</xdr:wsDr>',
+                `<xdr:oneCellAnchor xmlns:mc="mc" xmlns:cx="cx" xmlns:r="r"><xdr:from/><xdr:ext/>${content}</xdr:oneCellAnchor></xdr:wsDr>`,
+              ),
+            ),
+          ],
+          [part, await createPart(source)],
+          [
+            relations,
+            await createPart(
+              ((await read(charts, relations)) ?? '').replace(
+                '</Relationships>',
+                '<Relationship Id="rId9" Type="http://schemas.microsoft.com/office/2014/relationships/chartEx" Target="../charts/chartEx1.xml"/></Relationships>',
+              ),
+            ),
+          ],
+        ]),
+      ),
+    );
+    const chart = file.workbook.sheets[0].objects[2];
+
+    expect(chart).toMatchObject({ chart: { source }, kind: 'chart' });
+    expect(chart.text).toBeUndefined();
+    expect(readChart({ source })?.groups[0].kind).toBe('treemap');
+
+    const newFile = await save(
+      file,
+      setObjects(file.workbook, ([first, second]) => [
+        first,
+        second,
+        { ...chart, changeCount: 0, rows: createSpan(9) },
+      ]),
+    );
+
+    expect(await read(newFile, DRAWING)).toContain(
+      '<xdr:twoCellAnchor xmlns:mc="mc" xmlns:cx="cx" xmlns:r="r" editAs="oneCell">',
+    );
+    expect(await read(newFile, DRAWING)).toContain(content);
+    expect(newFile.parts.get(part)?.crc).toBe(file.parts.get(part)?.crc);
   });
 });
