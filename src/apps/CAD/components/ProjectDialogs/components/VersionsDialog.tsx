@@ -4,6 +4,7 @@ import { useEffect, useState } from 'preact/hooks';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
 
+import { showError } from '../../../store/actions';
 import {
   getCurrentProject,
   openProject,
@@ -78,12 +79,10 @@ export const VersionsDialog: FunctionComponent<VersionsDialogProps> = ({
                 aria-label={`Open version ${number}`}
                 className={classes.open}
                 disabled={isRunning}
-                onClick={() =>
-                  void run(async () => {
-                    await openProject(project, number);
-                    onClose();
-                  })
-                }
+                onClick={() => {
+                  onClose();
+                  openProject(project, number).catch(showError);
+                }}
                 type="button"
               >
                 Open

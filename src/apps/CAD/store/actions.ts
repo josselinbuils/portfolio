@@ -26,7 +26,7 @@ import {
   type SketchShape,
 } from '../types/Feature';
 import { type MeasuredItem } from '../types/Measure';
-import { type Body, type Model } from '../types/Model';
+import { type Body } from '../types/Model';
 import { type Sample } from '../types/Project';
 import { type Selection } from '../types/Selection';
 import { getMissingPart } from '../utils/extrusion';
@@ -90,9 +90,10 @@ import {
   startDocument,
 } from './documentLinks';
 import { inferConstraints } from './inferConstraints';
-import { isImporting } from './isImporting';
+import { EMPTY_MODEL, isImporting } from './isLoading';
 import { pickPart } from './pickPart';
 import { type Section, type SketchTool, useCADStore } from './useCADStore';
+import { followDownload } from './useProgressStore';
 
 const NOTHING_SELECTED = {
   editedSize: undefined,
@@ -103,15 +104,6 @@ const NOTHING_SELECTED = {
 const FILE_EXTENSION = /\.(3mf|stl|step|stp)$/i;
 const IMPORT_EXTENSIONS = '.3mf,.step,.stl,.stp';
 const MAX_FILE_NAME_LENGTH = 100;
-
-/** Model of a document until it is built. */
-const EMPTY_MODEL: Model = {
-  bodies: [],
-  errors: {},
-  importedLabels: {},
-  movedSketches: {},
-  sketchPlanes: {},
-};
 
 /** State without any current operation. */
 const IDLE = {
@@ -655,7 +647,7 @@ export function openJSON(json: string, projectId?: string): void {
 
 export async function openSample(sample: Sample): Promise<void> {
   try {
-    openJSON(await getSampleDocument(sample));
+    openJSON(await followDownload(sample.name, getSampleDocument(sample)));
   } catch (error) {
     showError(error);
   }

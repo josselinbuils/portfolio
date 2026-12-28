@@ -11,6 +11,7 @@ import { type FunctionComponent } from 'preact';
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
 import { download } from '@/platform/utils/download';
 
+import { showError } from '../../../store/actions';
 import {
   changeProject,
   copyProject,
@@ -66,12 +67,10 @@ export const ProjectCard: FunctionComponent<ProjectCardProps> = ({
       <button
         className={classes.open}
         disabled={isRunning}
-        onClick={() =>
-          void run(async () => {
-            await openProject(project);
-            onClose();
-          })
-        }
+        onClick={() => {
+          onClose();
+          openProject(project).catch(showError);
+        }}
         title={`Open ${name}`}
         type="button"
       >

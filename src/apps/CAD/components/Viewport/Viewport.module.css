@@ -94,11 +94,6 @@
   }
 }
 
-.spinner {
-  position: relative;
-  height: 6rem;
-}
-
 .viewport {
   position: relative;
   overflow: hidden;

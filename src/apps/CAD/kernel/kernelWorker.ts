@@ -10,6 +10,8 @@ import {
 } from '../types/Feature';
 import { type Measure, type MeasuredItem } from '../types/Measure';
 import { type Body, type Model, type Plane } from '../types/Model';
+import { type Progress } from '../types/Progress';
+import { getBodyName } from '../utils/features';
 import {
   applyFeature,
   getPatternAxis,
@@ -91,7 +93,7 @@ const kernel = {
 
     return {
       axis: isDraftValid ? getAxis(previousState, draft) : undefined,
-      bodies: meshBodies(bodies),
+      bodies: meshBodies(bodies, features),
       errors: Object.fromEntries(
         steps.flatMap(({ error, feature }) =>
           error === undefined ? [] : [[feature.id, error]],
@@ -121,7 +123,7 @@ const kernel = {
             'pattern',
             'revolve',
           ].includes(draft.type))
-          ? meshBodies(previousBodies)
+          ? meshBodies(previousBodies, features)
           : undefined,
       pivot:
         (draft?.type === 'move' || draft?.type === 'scale') &&
@@ -147,9 +149,10 @@ export type KernelRequest = {
   method: keyof Kernel;
 };
 
-export type KernelResponse = ({ error: string } | { result: unknown }) & {
-  id: number;
-};
+export type KernelResponse =
+  | { error: string; id: number }
+  | { id: number; result: unknown }
+  | { progress: Progress };
 
 const ready = initOpenCascade({
   locateFile: () => wasmUrl,
@@ -222,8 +225,23 @@ function getState(items: TimelineStep<KernelState>[]): KernelState {
   return items.at(-1)?.state ?? INITIAL_STATE;
 }
 
-function meshBodies(bodies: ReadonlyMap<string, AnyShape>): Body[] {
-  return [...bodies].map(([id, shape]) => ({ ...meshShape(shape), id }));
+function meshBodies(
+  bodies: ReadonlyMap<string, AnyShape>,
+  features: Feature[],
+): Body[] {
+  return [...bodies].map(([id, shape], index) => {
+    showProgress({
+      index,
+      kind: 'body',
+      name: getBodyName(features, id),
+      total: bodies.size,
+    });
+    return { ...meshShape(shape), id };
+  });
+}
+
+function showProgress(progress: Progress): void {
+  self.postMessage({ progress } satisfies KernelResponse);
 }
 
 async function updateSteps(features: Feature[]): Promise<void> {
@@ -232,7 +250,15 @@ async function updateSteps(features: Feature[]): Promise<void> {
     features,
     previousSteps,
     INITIAL_STATE,
-    applyFeature,
+    async (state, feature) => {
+      showProgress({
+        index: features.indexOf(feature),
+        kind: 'step',
+        name: feature.name,
+        total: features.length,
+      });
+      return applyFeature(state, feature);
+    },
     getErrorMessage,
   );
   deleteUnusedShapes(previousSteps, steps);

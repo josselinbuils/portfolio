@@ -3,6 +3,8 @@ import { Deferred } from '@josselinbuils/utils/Deferred';
 // Without inline types, which would keep the import and load the kernel in the page
 import type { Kernel, KernelRequest, KernelResponse } from './kernelWorker';
 
+import { useProgressStore } from '../store/useProgressStore';
+
 const deferredMap = new Map<number, Deferred<any>>();
 let nextId = 0;
 let worker: Worker | undefined;
@@ -21,6 +23,7 @@ export function stopKernel(reason = 'The CAD kernel is stopped.'): void {
   worker = undefined;
   deferredMap.forEach((deferred) => deferred.reject(new Error(reason)));
   deferredMap.clear();
+  useProgressStore.setState({ progress: undefined });
 }
 
 async function exec<Method extends keyof Kernel>(
@@ -45,12 +48,15 @@ function startWorker(): Worker {
   newWorker.addEventListener(
     'message',
     ({ data }: MessageEvent<KernelResponse>) => {
-      if ('error' in data) {
+      if ('progress' in data) {
+        useProgressStore.setState({ progress: data.progress });
+      } else if ('error' in data) {
         console.error(data.error);
         stopKernel(
           'The CAD kernel failed on this operation. Undo it to go on.',
         );
       } else {
+        useProgressStore.setState({ progress: undefined });
         deferredMap.get(data.id)?.resolve(data.result);
         deferredMap.delete(data.id);
       }

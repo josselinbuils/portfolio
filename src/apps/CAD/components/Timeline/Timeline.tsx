@@ -14,10 +14,11 @@ import {
   editFeature,
   toggleSuppressed,
 } from '../../store/actions';
-import { isImporting } from '../../store/isImporting';
+import { isLoading } from '../../store/isLoading';
 import { useCADStore } from '../../store/useCADStore';
 import { applyDraft } from '../../utils/features';
 import { Icon } from '../Icon';
+import { BusyStatus } from './components/BusyStatus';
 import { SketchDetails } from './components/SketchDetails';
 import classes from './Timeline.module.css';
 
@@ -73,11 +74,7 @@ export const Timeline: FunctionComponent = () => {
         )}
       </ol>
       <div className={classes.details}>
-        {isBusy && model && (
-          <span className={classes.busy} role="status">
-            {getProgress(state)}
-          </span>
-        )}
+        {isBusy && !isLoading(state) && <BusyStatus />}
         {notice && !selectedFeature && <span role="status">{notice}</span>}
         {!isBusy && !draftFeature && !selectedFeature && (
           <button
@@ -129,10 +126,3 @@ export const Timeline: FunctionComponent = () => {
     </footer>
   );
 };
-
-function getProgress(state: ReturnType<typeof useCADStore.getState>): string {
-  if (state.isCleaningUp) {
-    return 'Cleaning up… Escape to stop';
-  }
-  return isImporting(state) ? 'Importing… Escape to stop' : 'Working…';
-}

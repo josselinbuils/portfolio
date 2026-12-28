@@ -24,6 +24,7 @@ import {
 } from './actions';
 import { getDocumentLink, startDocument } from './documentLinks';
 import { useCADStore } from './useCADStore';
+import { followDownload } from './useProgressStore';
 import {
   type OpenedVersion,
   type UnsentVersion,
@@ -175,10 +176,10 @@ export async function moveProject(
 
 /** Without a version, opens the last one. */
 export async function openProject(
-  { id, latestVersion }: Project,
+  { id, latestVersion, name }: Project,
   version = latestVersion,
 ): Promise<void> {
-  openJSON(await getDocument(id, version), id);
+  openJSON(await followDownload(name, getDocument(id, version)), id);
   keepVersion(id, {
     baseVersion: latestVersion,
     json: serialiseCurrentDocument(),

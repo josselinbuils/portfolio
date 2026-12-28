@@ -14,7 +14,6 @@ import {
 
 import { useTouchpadPinch } from '@/apps/shared/hooks/useTouchpadPinch';
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
-import { Spinner } from '@/platform/components/Spinner/Spinner';
 import { MouseButton } from '@/platform/constants';
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
 
@@ -54,6 +53,7 @@ import { resolveEdge, resolveSameFace } from '../../utils/topologyRefs';
 import { AxisPicker } from './components/AxisPicker';
 import { DistanceArrow } from './components/DistanceArrow';
 import { ExtrusionArrows } from './components/ExtrusionArrows';
+import { LoadingStatus } from './components/LoadingStatus';
 import { MeasureOverlay } from './components/MeasureOverlay';
 import { MoveHandles } from './components/MoveHandles';
 import { SectionArrow } from './components/SectionArrow';
@@ -785,14 +785,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
           </button>
         </div>
       )}
-      {!isLoaded && isBusy && !hasFailed && (
-        <div className={classes.loader} role="status">
-          <div className={classes.spinner}>
-            <Spinner color="var(--cad-accent)" />
-          </div>
-          Loading the CAD kernel…
-        </div>
-      )}
+      {!hasFailed && <LoadingStatus />}
       {hasFailed && (
         <p className={classes.loader} role="alert">
           The 3D view needs WebGL 2, which this browser does not provide.
