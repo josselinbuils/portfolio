@@ -691,6 +691,11 @@
   box-shadow: var(--inset);
   scrollbar-color: color-mix(in srgb, var(--lcd) 60%, var(--lcd-bg))
     var(--lcd-bg);
+
+  /* Leaves its row to the link without the rankings */
+  .search + & {
+    margin-bottom: 3.8rem;
+  }
 }
 
 .music {
@@ -814,6 +819,10 @@
 
   .orders {
     flex-wrap: wrap;
+  }
+
+  .search + .musics {
+    margin-bottom: 0;
   }
 
   .jamendoLink {

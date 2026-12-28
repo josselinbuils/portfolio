@@ -242,7 +242,7 @@
   display: grid;
   overflow: hidden;
   grid-area: 1 / 2 / 2 / 5;
-  grid-template: 5.4rem minmax(0, 1fr) / minmax(0, 1fr) 24.4rem auto;
+  grid-template: 5.4rem minmax(0, 1fr) / minmax(0, 1fr) 24.4rem 30.8rem;
   margin-top: 0.4rem;
   border-radius: 2rem;
   background:
@@ -264,6 +264,11 @@
   border-radius: 1.8rem;
   background: #ffffff;
   box-shadow: inset 0 0 0 0.1rem var(--mid);
+
+  /* Takes the place of the rankings */
+  &:has(+ .musics) {
+    grid-column: 2 / 4;
+  }
 }
 
 .orders {
@@ -621,16 +626,21 @@
   }
 
   .playlist {
-    grid-template: 5.4rem 4.4rem 5.4rem auto / minmax(0, 1fr);
+    grid-template: 5.4rem 4.4rem auto auto / minmax(0, 1fr);
   }
 
   .search {
     margin: 0 1.2rem;
+
+    &:has(+ .musics) {
+      grid-column: 1;
+      margin-bottom: 0.8rem;
+    }
   }
 
   .orders {
     justify-self: center;
-    margin: 0;
+    margin: 0.9rem 0;
   }
 
   .musics {
