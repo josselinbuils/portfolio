@@ -178,7 +178,7 @@ export class WebGPUVolumeRenderer implements Renderer {
 
     return new Float32Array([
       ...V(rotate(origin)).scale(volumeScale),
-      (camera.fieldOfView / height) * volumeScale,
+      ((viewport.getPixelSize() * viewport.height) / height) * volumeScale,
       ...right,
       depth,
       ...down,

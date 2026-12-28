@@ -135,7 +135,7 @@ export class WebGPUPlaneRenderer implements Renderer {
     // For a pixel of the canvas
     const [xAxis, yAxis] = camera
       .getWorldBasis()
-      .map((axis) => V(axis).scale(camera.fieldOfView / height / pixelRatio));
+      .map((axis) => V(axis).scale(viewport.getPixelSize() / pixelRatio));
 
     // Convert dst pixel coordinates to clip space coordinates
     const clipX = (imageX0 / width) * 2 - 1;

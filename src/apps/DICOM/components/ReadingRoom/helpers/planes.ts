@@ -79,7 +79,7 @@ export function getPlaneLine(
 
   const [x, y] = changePointSpace(crossing, viewport.dataset, viewport);
   const distanceMm = V(camera.lookPoint).sub(crossing).dot(normal) / slope;
-  const distance = (distanceMm * viewport.height) / viewport.camera.fieldOfView;
+  const distance = distanceMm / viewport.getPixelSize();
   const dx = xSlope / slope;
   const dy = ySlope / slope;
 

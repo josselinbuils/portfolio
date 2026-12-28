@@ -21,8 +21,11 @@ const DEFAULT_VIEWPORT_FIELD_OF_VIEW_FACTOR = 1.2;
 const OBLIQUE_TILTS = [Math.PI / 9, Math.PI / 26];
 
 export class Camera extends Renderable implements CoordinateSpace {
+  /** Width over height of what the field of view shows at first. */
+  aspectRatio = 0;
   declare baseFieldOfView: number; // Volume size along the vertical axis of the camera
   declare eyePoint: number[];
+  /** In mm, see Viewport.getPixelSize() */
   declare fieldOfView: number;
   declare lookPoint: number[];
   declare upVector: number[];
@@ -52,6 +55,7 @@ export class Camera extends Renderable implements CoordinateSpace {
     const upVector = V(imageOrientation[1]).neg();
 
     return new Camera({
+      aspectRatio: dimensionsMm[0] / fieldOfView,
       baseFieldOfView,
       eyePoint,
       fieldOfView,
@@ -98,10 +102,14 @@ export class Camera extends Renderable implements CoordinateSpace {
 
     const baseFieldOfView = volume.getOrientedDimensionMm(upVector);
     // The corners of the volume are far from an oblique slice through its center
-    const visibleHeight =
+    const [visibleWidth, visibleHeight] = (
       viewType === 'oblique'
-        ? volume.getOrientedDimensionMm([0, 1, 0])
-        : baseFieldOfView;
+        ? [
+            [1, 0, 0],
+            [0, 1, 0],
+          ]
+        : [V(upVector).cross(direction), upVector]
+    ).map((axis) => volume.getOrientedDimensionMm(axis));
     const fieldOfView = visibleHeight * DEFAULT_VIEWPORT_FIELD_OF_VIEW_FACTOR;
     let lookPoint = volume.center;
 
@@ -115,6 +123,7 @@ export class Camera extends Renderable implements CoordinateSpace {
     const eyePoint = V(lookPoint).sub(direction);
 
     return new Camera({
+      aspectRatio: visibleWidth / fieldOfView,
       baseFieldOfView,
       eyePoint,
       fieldOfView,

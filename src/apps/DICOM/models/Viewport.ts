@@ -110,20 +110,28 @@ export class Viewport extends Renderable implements CoordinateSpace {
             );
 
       this.imageZoom =
-        ((this.height / sliceHeight) * this.camera.baseFieldOfView) /
-        this.camera.fieldOfView;
+        this.camera.baseFieldOfView / sliceHeight / this.getPixelSize();
     }
     return this.imageZoom;
+  }
+
+  /**
+   * In mm. The field of view is the height of the viewport, or more when it is
+   * too narrow to show the whole width.
+   */
+  getPixelSize(): number {
+    const { aspectRatio, fieldOfView } = this.camera;
+    return fieldOfView * Math.max(1 / this.height, aspectRatio / this.width);
   }
 
   getWorldBasis(): number[][] {
     if (this.basis === undefined) {
       const cameraBasis = this.camera.getWorldBasis();
-      const pixelHeightMm = this.camera.fieldOfView / this.height;
+      const pixelSize = this.getPixelSize();
 
       this.basis = [
-        V(cameraBasis[0]).scale(1 / pixelHeightMm),
-        V(cameraBasis[1]).scale(1 / pixelHeightMm),
+        V(cameraBasis[0]).scale(1 / pixelSize),
+        V(cameraBasis[1]).scale(1 / pixelSize),
         cameraBasis[2],
       ];
     }
@@ -140,14 +148,11 @@ export class Viewport extends Renderable implements CoordinateSpace {
 
       const direction = this.camera.getDirection();
       const cameraBasis = this.camera.getWorldBasis();
+      const pixelSize = this.getPixelSize();
 
       this.origin = V(this.camera.getWorldOrigin())
-        .add(
-          V(cameraBasis[0]).scale(
-            ((-this.camera.fieldOfView / this.height) * this.width) / 2,
-          ),
-        )
-        .add(V(cameraBasis[1]).scale(-this.camera.fieldOfView / 2))
+        .add(V(cameraBasis[0]).scale((-pixelSize * this.width) / 2))
+        .add(V(cameraBasis[1]).scale((-pixelSize * this.height) / 2))
         .add(direction);
     }
     return this.origin;

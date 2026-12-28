@@ -24,7 +24,7 @@ export const SliceOverlay: FunctionComponent<SliceOverlayProps> = ({
       : {};
   const scale =
     dicom.pixelSpacing && viewport.height > 0
-      ? getScale(viewport.camera.fieldOfView / viewport.height)
+      ? getScale(viewport.getPixelSize())
       : undefined;
 
   return (

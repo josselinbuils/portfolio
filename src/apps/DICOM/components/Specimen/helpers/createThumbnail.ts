@@ -16,6 +16,7 @@ export function createThumbnail(
   );
   const direction = camera.getDirection();
 
+  camera.aspectRatio = 1;
   camera.fieldOfView = Math.min(height, width);
   camera.lookPoint = V(camera.lookPoint).add(
     V(camera.upVector).scale((height - camera.fieldOfView) * 0.3),
