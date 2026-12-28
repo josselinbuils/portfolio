@@ -7,9 +7,9 @@ import {
 } from '../../../store/actions';
 import { type Section, useCADStore } from '../../../store/useCADStore';
 import { CheckboxField } from '../../CheckboxField';
-import { Icon } from '../../Icon';
 import { NumberField } from '../../NumberField';
 import classes from '../FeaturePanel.module.css';
+import { PanelTitle } from './PanelTitle';
 import { PlaneField } from './PlaneField';
 
 export const SectionPanel: FunctionComponent<Section> = ({
@@ -25,10 +25,7 @@ export const SectionPanel: FunctionComponent<Section> = ({
       toggleSection();
     }}
   >
-    <h2 className={classes.title}>
-      <Icon name="section" />
-      Section
-    </h2>
+    <PanelTitle icon="section">Section</PanelTitle>
     <PlaneField
       onChange={(value) => updateSection({ offset: 0, plane: value })}
       plane={plane}

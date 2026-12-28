@@ -1,3 +1,4 @@
+import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 
 import { DISTANCE_LABELS } from '../../../constants';
@@ -5,8 +6,8 @@ import { cancelDraft } from '../../../store/actions';
 import { type Measure, type MeasuredItem } from '../../../types/Measure';
 import { formatMeasure } from '../../../utils/formatMeasure';
 import fieldClasses from '../../Field.module.css';
-import { Icon } from '../../Icon';
 import classes from '../FeaturePanel.module.css';
+import { PanelTitle } from './PanelTitle';
 
 const AXES = ['X', 'Y', 'Z'];
 
@@ -16,11 +17,12 @@ export const MeasurePanel: FunctionComponent<MeasurePanelProps> = ({
   items,
   result,
 }) => (
-  <div aria-label="Measure" className={classes.panel} role="group">
-    <h2 className={classes.title}>
-      <Icon name="measure" />
-      Measure
-    </h2>
+  <div
+    aria-label="Measure"
+    className={cn(classes.panel, classes.withLists)}
+    role="group"
+  >
+    <PanelTitle icon="measure">Measure</PanelTitle>
     {result &&
       getRows(result).map(([label, value]) => (
         <p className={fieldClasses.field} key={label}>

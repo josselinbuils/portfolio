@@ -1,4 +1,5 @@
 import { faEyeDropper } from '@fortawesome/free-solid-svg-icons/faEyeDropper';
+import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 
@@ -20,9 +21,9 @@ import {
   withMaterial,
 } from '../../../utils/features';
 import { ColorField } from '../../ColorField';
-import { Icon } from '../../Icon';
 import { SelectField } from '../../SelectField';
 import classes from '../FeaturePanel.module.css';
+import { PanelTitle } from './PanelTitle';
 
 export type LookPanelProps = { bodyId: string };
 
@@ -47,7 +48,7 @@ export const LookPanel: FunctionComponent<LookPanelProps> = ({ bodyId }) => {
   return (
     <form
       aria-label="Appearance"
-      className={classes.panel}
+      className={cn(classes.panel, classes.withLists)}
       onSubmit={(event) => {
         event.preventDefault();
         cancelDraft();
@@ -55,10 +56,7 @@ export const LookPanel: FunctionComponent<LookPanelProps> = ({ bodyId }) => {
       ref={formRef}
       tabIndex={-1}
     >
-      <h2 className={classes.title}>
-        <Icon name="appearance" />
-        Appearance
-      </h2>
+      <PanelTitle icon="appearance">Appearance</PanelTitle>
       <SelectField
         label="Body"
         onChange={(id) => togglePainting(id)}

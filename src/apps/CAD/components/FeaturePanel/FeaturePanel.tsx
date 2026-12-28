@@ -20,13 +20,13 @@ import { getBodyName, haveSameImport } from '../../utils/features';
 import { formatMeasure } from '../../utils/formatMeasure';
 import { CheckboxField } from '../CheckboxField';
 import fieldClasses from '../Field.module.css';
-import { Icon } from '../Icon';
 import { NumberField } from '../NumberField';
 import { SelectField } from '../SelectField';
 import { ExtentFields } from './components/ExtentFields';
 import { LookPanel } from './components/LookPanel';
 import { MeasurePanel } from './components/MeasurePanel';
 import { MoreFields } from './components/MoreFields';
+import { PanelTitle } from './components/PanelTitle';
 import { PlaneField } from './components/PlaneField';
 import { SectionPanel } from './components/SectionPanel';
 import { BASE_PLANES, MIN_LENGTH } from './constants';
@@ -128,10 +128,7 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
   if (isPickingPlane) {
     return (
       <div className={classes.panel}>
-        <h2 className={classes.title}>
-          <Icon name="sketch" />
-          Sketch plane
-        </h2>
+        <PanelTitle icon="sketch">Sketch plane</PanelTitle>
         {BASE_PLANES.map(({ label, plane }) => (
           <button
             className={classes.choice}
@@ -240,10 +237,7 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
       ref={formRef}
       tabIndex={-1}
     >
-      <h2 className={classes.title}>
-        <Icon name={feature.type} />
-        {feature.name}
-      </h2>
+      <PanelTitle icon={feature.type}>{feature.name}</PanelTitle>
       {'sketchId' in feature && (
         <SelectField
           label="Profile"
