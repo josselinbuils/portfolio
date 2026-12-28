@@ -334,6 +334,7 @@
   grid-template:
     3.6rem 3.6rem 3rem / 6.2rem 9.6rem 6.2rem minmax(0, 1fr)
     8.1rem 8.1rem;
+  align-content: space-between;
   gap: 0.6rem 0.8rem;
 }
 
@@ -531,7 +532,7 @@
 }
 
 .player .jamendoLink {
-  font-size: 0;
+  font-size: 1.4rem;
   line-height: 3rem;
   align-self: end;
   grid-area: 2 / 4;
@@ -539,12 +540,6 @@
   color: var(--ink);
   border-radius: 1.5rem;
   background: rgb(255 255 255 / 88%);
-
-  /* Short label, the full one remains for screen readers */
-  &::after {
-    font-size: 1.6rem;
-    content: 'Jamendo' / '';
-  }
 }
 
 @container (max-width: 800px) {
