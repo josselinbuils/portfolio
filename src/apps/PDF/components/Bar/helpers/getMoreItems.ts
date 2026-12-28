@@ -15,12 +15,12 @@ import { type AppMenuItem } from '../../AppMenu/useAppMenu';
 /** The commands that have no button. */
 export function getMoreItems(
   app: PDFApp,
-  { hasZooms, openAbout }: { hasZooms: boolean; openAbout: () => void },
+  { hasZooms }: { hasZooms: boolean },
 ): AppMenuItem[] {
   const about = {
     isApart: true,
     label: 'About and licenses',
-    onClick: openAbout,
+    onClick: () => app.setState({ isAboutOpen: true }),
   };
   const open = {
     keys: 'CtrlCmd+O',

@@ -11,6 +11,7 @@ import { windowManager } from '@/platform/services/windowManager/windowManager';
 import { getDroppedHandle } from '@/platform/utils/getDroppedHandle';
 import { isTyping } from '@/platform/utils/isTyping';
 
+import { AboutDialog } from './components/AboutDialog/AboutDialog';
 import { Bar } from './components/Bar/Bar';
 import { CompressDialog } from './components/CompressDialog/CompressDialog';
 import { ConfirmDialog } from './components/ConfirmDialog/ConfirmDialog';
@@ -56,6 +57,7 @@ const PDF: WindowComponent = ({
   const isNarrow = width > 0 && width < MIN_WIDTH_WITH_PANEL;
   const compression = useStore(app.store, (state) => state.compression);
   const confirmation = useStore(app.store, (state) => state.confirmation);
+  const isAboutOpen = useStore(app.store, (state) => state.isAboutOpen);
   const isChanged = useStore(app.store, hasChanges);
   const isSigning = useStore(app.store, (state) => state.isSigning);
   const name = useStore(app.store, (state) => state.file.name);
@@ -213,6 +215,7 @@ const PDF: WindowComponent = ({
               </div>
             )}
           </div>
+          {isAboutOpen && <AboutDialog />}
           {compression && <CompressDialog source={compression} />}
           {confirmation && <ConfirmDialog {...confirmation} />}
           {isSigning && <SignatureDialog />}

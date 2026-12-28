@@ -24,12 +24,12 @@ import { ToolButton } from '../ToolButton';
 import classes from './Bar.module.css';
 import { HighlightButton } from './components/HighlightButton';
 import { LookButton } from './components/LookButton';
-import { MoreButton } from './components/MoreButton';
 import { PopoverButton } from './components/PopoverButton';
 import { PropertiesButton } from './components/PropertiesButton';
 import { ShapesButton } from './components/ShapesButton';
 import { Title } from './components/Title';
 import { ZoomField } from './components/ZoomField';
+import { getMoreItems } from './helpers/getMoreItems';
 
 export type BarProps = {
   /** Without room for the zoom nor for the field of the search. */
@@ -119,7 +119,13 @@ const ReadingTools: FunctionComponent<BarProps> = ({ isCompact }) => {
         label="Save"
         onClick={() => void save(app)}
       />
-      <MoreButton hasZooms={isCompact} />
+      <MenuButton
+        getItems={() => getMoreItems(app, { hasZooms: isCompact })}
+        icon="more"
+        label="More"
+        side="right"
+        width={232}
+      />
       {isOpen &&
         (isCompact ? (
           <ToolButton

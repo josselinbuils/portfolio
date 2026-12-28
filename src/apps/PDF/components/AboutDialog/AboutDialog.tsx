@@ -1,24 +1,22 @@
 import { type FunctionComponent } from 'preact';
 import { useState } from 'preact/hooks';
 
-import { Dialog } from '../../Dialog/Dialog';
-import { ToolButton } from '../../ToolButton';
+import { usePDFApp } from '../../store/PDFApp';
+import { Dialog } from '../Dialog/Dialog';
+import { ToolButton } from '../ToolButton';
 import classes from './AboutDialog.module.css';
-
-export type AboutDialogProps = { onClose: () => void };
 
 const SEPARATOR = '-'.repeat(71);
 
-export const AboutDialog: FunctionComponent<AboutDialogProps> = ({
-  onClose,
-}) => {
+export const AboutDialog: FunctionComponent = () => {
+  const app = usePDFApp();
   const [licenses, setLicenses] = useState('Loading…');
 
   async function loadLicenses(): Promise<void> {
     try {
       const [engine, fonts] = await Promise.all([
-        import('../../../licenses.txt?raw'),
-        import('../../../engine/edit/fonts/files/LICENSE.txt?raw'),
+        import('../../licenses.txt?raw'),
+        import('../../engine/edit/fonts/files/LICENSE.txt?raw'),
       ]);
       setLicenses(
         `${engine.default}\n${SEPARATOR}\nLiberation fonts\n\n${fonts.default}`,
@@ -29,7 +27,10 @@ export const AboutDialog: FunctionComponent<AboutDialogProps> = ({
   }
 
   return (
-    <Dialog label="About PDF" onClose={onClose}>
+    <Dialog
+      label="About PDF"
+      onClose={() => app.setState({ isAboutOpen: false })}
+    >
       <header className={classes.header}>
         <h2>PDF</h2>
         <form method="dialog">

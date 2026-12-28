@@ -118,6 +118,7 @@ export type PDFState = DocumentState & {
   /** About what is under the pointer, such as the address of a link. */
   hint?: string;
   info?: DocumentInfo;
+  isAboutOpen: boolean;
   isSigning: boolean;
   /** Whether the paragraphs are cut in lines again while they are typed. */
   isWrapping: boolean;
@@ -291,6 +292,7 @@ export function createPDFApp(): PDFApp {
     file: { name: '' },
     fitScaleMax: REAL_SCALE,
     hasEdited: false,
+    isAboutOpen: false,
     isChanged: false,
     isSigning: false,
     isWrapping: true,
