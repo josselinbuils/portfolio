@@ -5,7 +5,7 @@ import { type Viewport } from '../../../models/Viewport';
 import { getSlices, moveToSlice } from '../../../utils/slices';
 import { getOrientationLetters } from '../helpers/getOrientationLetters';
 import { getScale } from '../helpers/getScale';
-import classes from '../ReadingRoom.module.css';
+import classes from './Pane.module.css';
 
 export type SliceOverlayProps = {
   hasLetters: boolean;

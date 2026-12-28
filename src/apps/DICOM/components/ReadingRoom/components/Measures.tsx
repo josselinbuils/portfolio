@@ -13,7 +13,7 @@ import { changePointSpace } from '../../../utils/changePointSpace';
 import { startTool } from '../../../utils/startTool';
 import { createEndTool } from '../../../utils/tools/startMeasure';
 import { getLength, isOnSlice } from '../helpers/measures';
-import classes from '../ReadingRoom.module.css';
+import classes from './Pane.module.css';
 
 // From the edges of the viewport to the end where the length is
 const LENGTH_MARGIN = 55;

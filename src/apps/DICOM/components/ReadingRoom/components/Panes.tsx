@@ -1,0 +1,30 @@
+import { type FunctionComponent } from 'preact';
+
+import { type LayoutProps } from '../../../interfaces/LayoutProps';
+import { Pane, type PaneProps } from './Pane';
+
+export type PanesProps = Pick<
+  LayoutProps,
+  'active' | 'onError' | 'onViewportChange' | 'viewport'
+> &
+  Pick<PaneProps, 'panes' | 'tools'> & {
+    onStatsUpdate: NonNullable<PaneProps['onStatsUpdate']>;
+  };
+
+export const Panes: FunctionComponent<PanesProps> = ({
+  onStatsUpdate,
+  onViewportChange,
+  panes,
+  viewport,
+  ...paneProps
+}) =>
+  panes.map((pane, index) => (
+    <Pane
+      key={index === 0 ? 'first' : pane.viewType}
+      onEnlarge={pane === viewport ? undefined : () => onViewportChange(pane)}
+      onStatsUpdate={index === 0 ? onStatsUpdate : undefined}
+      panes={panes}
+      viewport={pane}
+      {...paneProps}
+    />
+  ));

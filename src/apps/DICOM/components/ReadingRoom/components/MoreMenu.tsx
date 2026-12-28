@@ -6,9 +6,11 @@ import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAweso
 
 import { type LayoutProps } from '../../../interfaces/LayoutProps';
 import { type ViewportStats } from '../../../interfaces/ViewportStats';
+import { Credit } from '../../Credit';
 import { PopoverButton } from '../../PopoverButton';
+import classes from '../CompactReadingRoom.module.css';
 import { getDatasetSummary } from '../helpers/getDatasetSummary';
-import classes from '../ReadingRoom.module.css';
+import { Figures } from './Figures';
 
 export type MoreMenuProps = Pick<LayoutProps, 'layoutChoice' | 'viewport'> & {
   isPaletteOpen: boolean;
@@ -18,7 +20,6 @@ export type MoreMenuProps = Pick<LayoutProps, 'layoutChoice' | 'viewport'> & {
 };
 
 export const MoreMenu: FunctionComponent<MoreMenuProps> = ({
-  children,
   isPaletteOpen,
   layoutChoice,
   onPaletteToggle,
@@ -70,12 +71,12 @@ export const MoreMenu: FunctionComponent<MoreMenuProps> = ({
             : '-',
         ],
       ].map(([name, value]) => (
-        <p className={classes.values} key={name}>
+        <Figures className={classes.figures} key={name}>
           <span>{name}</span>
           <span>{value}</span>
-        </p>
+        </Figures>
       ))}
-      {children}
+      <Credit className={classes.credit} dataset={viewport.dataset} />
     </PopoverButton>
   );
 };

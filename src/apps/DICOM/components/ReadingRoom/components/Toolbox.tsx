@@ -13,11 +13,11 @@ import { useKeyMap } from '@/platform/hooks/useKeyMap';
 
 import { type MouseTool } from '../../../interfaces/MouseTool';
 import { type Viewport } from '../../../models/Viewport';
-import classes from '../ReadingRoom.module.css';
+import classes from './Toolbox.module.css';
 
 const BUTTON_HINTS: Partial<Record<MouseTool, string>> = {
-  paging: 'wheel',
-  pan: 'middle button',
+  paging: 'Wheel',
+  pan: 'Middle',
 };
 
 const TOOLS: {
@@ -77,6 +77,9 @@ const TOOLS: {
 
 export type ToolboxProps = {
   active: boolean;
+  className: string;
+  /** Without any text. */
+  isCompact?: boolean;
   left: MouseTool;
   onSelect: (tools: { left: MouseTool } | { right: MouseTool }) => void;
   right: MouseTool;
@@ -85,6 +88,8 @@ export type ToolboxProps = {
 
 export const Toolbox: FunctionComponent<ToolboxProps> = ({
   active,
+  className,
+  isCompact,
   left,
   onSelect,
   right,
@@ -107,31 +112,39 @@ export const Toolbox: FunctionComponent<ToolboxProps> = ({
   return (
     <div
       aria-label="Tools"
-      className={cn(classes.panel, classes.tools, {
+      className={cn(className, {
         // The only tool left would be the current one
-        [classes.forMouse]: viewport.is3D(),
+        [classes.forMouse]: isCompact && viewport.is3D(),
       })}
       role="group"
     >
       {tools.map(({ icon, isForMouse, label, shortcut, tool }) => {
-        const hint = tool === right ? 'right button' : BUTTON_HINTS[tool];
+        const hint = tool === right ? 'Right' : BUTTON_HINTS[tool];
 
         return (
           <button
             aria-keyshortcuts={shortcut}
             aria-label={label}
             aria-pressed={tool === left}
-            className={cn({ [classes.forMouse]: isForMouse })}
+            className={cn({
+              [classes.forMouse]: isCompact && isForMouse,
+            })}
             key={tool}
             onClick={() => onSelect({ left: tool })}
             onContextMenu={(event) => {
               event.preventDefault();
               onSelect({ right: tool });
             }}
-            title={`${label} (${[shortcut, hint].filter(Boolean).join(', ')})\nRight click to use it with the right button`}
+            title={`${label} (${shortcut}${isCompact && hint ? `, ${hint.toLowerCase()}` : ''}), right click to use it with the right button`}
             type="button"
           >
             <FontAwesomeIcon icon={icon} />
+            {!isCompact && (
+              <>
+                <span>{label}</span>
+                <span className={classes.hint}>{hint ?? shortcut}</span>
+              </>
+            )}
           </button>
         );
       })}

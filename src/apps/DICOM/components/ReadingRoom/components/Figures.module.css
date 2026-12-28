@@ -1,0 +1,9 @@
+.figures {
+  font-family: var(--dv-font-data), monospace;
+  font-size: 1.3rem;
+  display: flex;
+  justify-content: space-between;
+  margin: 1rem 0 0;
+  gap: 1rem;
+  color: #c5ced6;
+}

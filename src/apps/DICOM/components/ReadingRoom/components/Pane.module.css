@@ -1,0 +1,324 @@
+/* The variables tell what the controls leave of the main pane, from its edges */
+.pane {
+  position: relative;
+  overflow: hidden;
+  background: black;
+  isolation: isolate;
+  container-type: inline-size;
+
+  &.linked {
+    border-top: 0.3rem solid var(--plane-color);
+  }
+
+  header {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    height: 4rem;
+    padding-left: 0.8rem;
+    pointer-events: none;
+    gap: 0.4rem;
+  }
+
+  &.main {
+    grid-area: var(--main-area, auto);
+
+    header {
+      top: var(--header-top, 0);
+      left: var(--header-left, 0);
+    }
+  }
+
+  /* Legible over the image */
+  h2,
+  header span {
+    margin: 0;
+    padding: 0.2rem 0.6rem;
+    white-space: nowrap;
+    border-radius: var(--dv-radius-sm);
+    background: rgb(0 0 0 / 65%);
+  }
+
+  h2 {
+    font-size: 1.4rem;
+    font-weight: 600;
+    color: var(--plane-color);
+  }
+
+  header button {
+    font-size: 1.6rem;
+    position: relative;
+    z-index: 2; /* Above the handles */
+    width: 4rem;
+    height: 4rem;
+    margin-left: auto;
+    pointer-events: auto;
+    filter: drop-shadow(0 0 0.2rem black);
+  }
+}
+
+.plane canvas {
+  cursor: crosshair;
+}
+
+.axial {
+  --plane-color: #ff8a4c;
+}
+
+.coronal {
+  --plane-color: #4fb8ff;
+}
+
+.oblique {
+  --plane-color: #ff8ae2;
+}
+
+.sagittal {
+  --plane-color: #f2d14b;
+}
+
+.lines,
+.handles {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  inset: 0;
+}
+
+.lines line {
+  opacity: 0.75;
+  stroke: var(--plane-color);
+
+  &.oblique {
+    opacity: 1;
+    stroke-width: 2;
+  }
+}
+
+.handles {
+  z-index: 1; /* Above the header */
+
+  input {
+    position: absolute;
+    pointer-events: none;
+    opacity: 0;
+  }
+
+  span {
+    position: absolute;
+    box-sizing: border-box;
+    width: 1.6rem;
+    height: 1.6rem;
+    margin: -0.8rem;
+    cursor: grab;
+    pointer-events: auto;
+    border: 0.25rem solid var(--plane-color);
+    border-radius: 50%;
+    background: var(--dv-bg);
+
+    /* Easier to grab */
+    &::before {
+      position: absolute;
+      content: '';
+      border-radius: 50%;
+      inset: -1.4rem;
+
+      @media (pointer: coarse) {
+        inset: -1.7rem;
+      }
+    }
+  }
+
+  &:has(:focus-visible) span {
+    outline: 0.2rem solid var(--dv-accent);
+  }
+}
+
+.measure {
+  --plane-color: var(--dv-color);
+
+  &.selected {
+    --plane-color: var(--dv-accent);
+  }
+
+  > svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  line {
+    stroke: var(--plane-color);
+    stroke-width: 1.5;
+
+    /* Legible over the bones */
+    &:first-child {
+      pointer-events: stroke;
+      stroke: rgb(0 0 0 / 60%);
+      stroke-width: 5;
+    }
+
+    &.hitArea {
+      stroke: none;
+
+      @media (pointer: coarse) {
+        pointer-events: stroke;
+        stroke-width: 24;
+      }
+    }
+  }
+
+  span {
+    border-width: 0.2rem;
+    background: none;
+    box-shadow:
+      0 0 0 0.1rem rgb(0 0 0 / 60%),
+      inset 0 0 0 0.1rem rgb(0 0 0 / 60%);
+  }
+
+  p {
+    position: absolute;
+    display: flex;
+    margin: 1.4rem 0 0;
+    pointer-events: auto;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    color: var(--plane-color);
+    border-radius: var(--radius-4);
+    background: var(--dv-surface);
+  }
+
+  button {
+    padding: 0.3rem 0.8rem;
+
+    @media (pointer: coarse) {
+      min-width: 4rem;
+      height: 4rem;
+    }
+  }
+
+  button + button {
+    padding-left: 0;
+  }
+}
+
+.letter,
+.measure p,
+.pane header span,
+.scale,
+.sliceNumber {
+  font-family: var(--dv-font-data), monospace;
+  font-size: 1.3rem;
+}
+
+.letter,
+.scale {
+  position: absolute;
+  pointer-events: none;
+}
+
+.letter {
+  color: var(--dv-accent);
+
+  &.top {
+    top: calc(var(--top, 1.4rem) - 0.2rem);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  &.left {
+    top: 50%;
+    left: var(--left, 1.4rem);
+    transform: translateY(-50%);
+  }
+
+  &.right {
+    top: 50%;
+    right: 9.6rem; /* Beside the slice number */
+    transform: translateY(-50%);
+  }
+}
+
+.scale {
+  bottom: calc(var(--bottom, 1.4rem) - 0.3rem);
+  left: calc(var(--left, 1.4rem) + 0.2rem);
+  color: #c5ced6;
+
+  &::before {
+    display: inline-block;
+    width: var(--length);
+    height: 0.7rem;
+    margin-right: 1rem;
+    content: '';
+    border: 0.1rem solid var(--dv-text-muted);
+    border-top: none;
+  }
+}
+
+.ruler {
+  position: absolute;
+  top: var(--ruler-top, 1.4rem);
+  right: 0.8rem;
+  bottom: var(--bottom, 1.4rem);
+  width: 3.2rem;
+  border-radius: var(--radius-4);
+  background: repeating-linear-gradient(
+      180deg,
+      #4b5762 0 0.1rem,
+      transparent 0.1rem 0.9rem
+    )
+    right / 1.2rem 100% no-repeat;
+
+  &:focus-within {
+    outline: 0.2rem solid var(--dv-accent);
+  }
+
+  input {
+    position: absolute;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    cursor: ns-resize;
+    opacity: 0;
+    writing-mode: vertical-lr;
+
+    @media (pointer: coarse) {
+      left: -0.8rem;
+      width: calc(100% + 1.6rem);
+    }
+  }
+
+  &::after {
+    position: absolute;
+    top: calc(var(--position) * 100%);
+    right: 0;
+    width: 100%;
+    height: 0.3rem;
+    margin-top: -0.1rem;
+    content: '';
+    border-radius: 0.2rem;
+    background: var(--dv-accent);
+  }
+}
+
+.sliceNumber {
+  position: absolute;
+  top: calc(var(--position) * 100%);
+  right: 100%;
+  margin-right: 0.4rem;
+  padding: 0.2rem 0.8rem;
+  transform: translateY(-50%);
+  border-radius: var(--radius-4);
+  background: var(--dv-surface);
+}
+
+/* A pane is a container too */
+@container (max-width: 215px) {
+  .pane header span {
+    display: none;
+  }
+}

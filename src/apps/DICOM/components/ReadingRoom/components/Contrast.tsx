@@ -5,7 +5,8 @@ import { useMemo } from 'preact/hooks';
 import { Viewport } from '../../../models/Viewport';
 import { hasDensities } from '../../../utils/hasDensities';
 import { ViewportElement } from '../../ViewportElement/ViewportElement';
-import classes from '../ReadingRoom.module.css';
+import classes from './Contrast.module.css';
+import { Figures } from './Figures';
 
 const CT_PRESETS = [
   { name: 'Soft', windowCenter: 40, windowWidth: 350 },
@@ -14,11 +15,15 @@ const CT_PRESETS = [
 ];
 
 export type ContrastProps = {
+  className: string;
+  isCompact?: boolean;
   onError: (message: string) => void;
   viewport: Viewport;
 };
 
 export const Contrast: FunctionComponent<ContrastProps> = ({
+  className,
+  isCompact,
   onError,
   viewport,
 }) => {
@@ -41,11 +46,9 @@ export const Contrast: FunctionComponent<ContrastProps> = ({
   }, [viewport]);
 
   return (
-    <section
-      aria-label="Contrast"
-      className={cn(classes.panel, classes.contrast)}
-    >
-      <div className={classes.presets}>
+    <section aria-label="Contrast" className={className}>
+      {!isCompact && <h2>Contrast</h2>}
+      <div className={cn(classes.presets, { [classes.compact]: isCompact })}>
         {presets.map(({ name, thumbnail, windowCenter, windowWidth }) => (
           <button
             aria-pressed={
@@ -68,10 +71,10 @@ export const Contrast: FunctionComponent<ContrastProps> = ({
           </button>
         ))}
       </div>
-      <p className={classes.values}>
+      <Figures>
         <span>Center {Math.round(viewport.windowCenter)}</span>
         <span>Width {Math.round(viewport.windowWidth)}</span>
-      </p>
+      </Figures>
     </section>
   );
 };

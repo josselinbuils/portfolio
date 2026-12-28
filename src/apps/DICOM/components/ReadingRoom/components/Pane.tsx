@@ -13,8 +13,8 @@ import { type ToolStarter } from '../../../utils/startTool';
 import { ViewportElement } from '../../ViewportElement/ViewportElement';
 import { getTilt } from '../helpers/planes';
 import { createMoveTool, createTurnTool } from '../helpers/planeTools';
-import classes from '../ReadingRoom.module.css';
 import { Measures } from './Measures';
+import classes from './Pane.module.css';
 import { PlaneLines } from './PlaneLines';
 import { SliceOverlay } from './SliceOverlay';
 
@@ -51,6 +51,7 @@ export const Pane: FunctionComponent<PaneProps> = ({
     <section
       aria-label={label}
       className={cn(classes.pane, classes[viewport.viewType], {
+        [classes.linked]: isLinked,
         [classes.main]: isMain,
         [classes.plane]: isPlane,
       })}

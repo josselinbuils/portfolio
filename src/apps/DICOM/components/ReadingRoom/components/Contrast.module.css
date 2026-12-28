@@ -1,0 +1,32 @@
+.presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(4.7rem, 1fr));
+  gap: 0.6rem;
+
+  button {
+    font-size: 1.3rem;
+    overflow: hidden;
+    padding-bottom: 0.6rem;
+    border-radius: 0.7rem;
+    background: #0b0e11;
+    box-shadow: 0 0 0 0.2rem var(--dv-border);
+
+    &[aria-pressed='true'] {
+      box-shadow: 0 0 0 0.2rem var(--dv-accent);
+    }
+  }
+
+  .thumbnail {
+    height: 4.6rem;
+    margin-bottom: 0.5rem;
+    pointer-events: none;
+  }
+
+  &.compact {
+    display: flex;
+
+    button {
+      width: 5.2rem;
+    }
+  }
+}

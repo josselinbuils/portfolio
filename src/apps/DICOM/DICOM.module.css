@@ -46,24 +46,6 @@
     width: 15rem;
     margin-right: 0.8rem;
   }
-
-  :focus-visible {
-    outline: 0.2rem solid var(--dv-accent);
-    outline-offset: 0.2rem;
-  }
-}
-
-.withOwnBar {
-  --title-bar-content-left: 9rem;
-
-  /* The bar shows the name of the dataset */
-  .titleBar h2 span {
-    visibility: hidden;
-  }
-}
-
-.barContainer {
-  display: contents;
 }
 
 .viewer {
@@ -80,9 +62,14 @@
   > :first-child {
     min-height: 0;
   }
+
+  :focus-visible {
+    outline: 0.2rem solid var(--dv-accent);
+    outline-offset: 0.2rem;
+  }
 }
 
-:where(.barContainer button, .viewer button) {
+:where(.viewer button) {
   font: inherit;
   padding: 0;
   cursor: pointer;

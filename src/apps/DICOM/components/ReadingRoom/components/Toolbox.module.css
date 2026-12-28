@@ -1,0 +1,11 @@
+.forMouse {
+  @media (pointer: coarse) {
+    display: none !important;
+  }
+}
+
+.hint {
+  font-size: 1.3rem;
+  margin-left: auto;
+  color: var(--dv-text-muted);
+}

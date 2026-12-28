@@ -14,7 +14,7 @@ import {
   turnPlane,
 } from '../helpers/planes';
 import { createTurnTool } from '../helpers/planeTools';
-import classes from '../ReadingRoom.module.css';
+import classes from './Pane.module.css';
 
 const DEGREES_PER_RADIAN = 180 / Math.PI;
 const LINE_LENGTH = 10_000; // Reaches the edges of any viewport

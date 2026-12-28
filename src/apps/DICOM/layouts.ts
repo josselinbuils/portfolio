@@ -1,20 +1,21 @@
 import { type FunctionComponent } from 'preact';
 
+import { CompactReadingRoom } from './components/ReadingRoom/CompactReadingRoom';
 import { ReadingRoom } from './components/ReadingRoom/ReadingRoom';
 import { Specimen } from './components/Specimen/Specimen';
 import { type LayoutProps } from './interfaces/LayoutProps';
 
 /** Ways to display a dataset, with the same look. */
 export const layouts: {
+  /** For the small screens, with the choice of the layout. */
+  CompactComponent?: FunctionComponent<LayoutProps>;
   Component: FunctionComponent<LayoutProps>;
-  /** With the choice of the layout, that the title bar shows otherwise. */
-  hasOwnBar?: boolean;
   id: string;
   name: string;
 }[] = [
   {
+    CompactComponent: CompactReadingRoom,
     Component: ReadingRoom,
-    hasOwnBar: true,
     id: 'reading-room',
     name: 'Reading room',
   },
