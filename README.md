@@ -107,9 +107,9 @@ preview the image of `public/assets/dicom/previews` whose name contains the data
 `.tar` of DICOM files for a series. When a `.gz` copy sits next to it, the server sends that one gzip-encoded.
 
 When the terms of use of a dataset ask for a credit, add it to `DATASET_CREDITS`, in
-`src/apps/DICOM/constants.ts`: the app shows it with the open dataset, in all the layouts. It is in the repository,
-unlike the datasets, so that no deployment can miss it. `VHMCT1mm_Hip` and `Visible-Human-Female-Head` come
-from the Visible Human Project, under the
+`src/apps/DICOM/constants.ts`: the app shows it with the open dataset. It is in the repository, unlike the datasets, so
+that no deployment can miss it. `VHMCT1mm_Hip` and `Visible-Human-Female-Head` come from the Visible Human Project,
+under the
 [terms of the National Library of Medicine](https://www.nlm.nih.gov/databases/download/terms_and_conditions.html).
 
 To pack a series directory:

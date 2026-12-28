@@ -1,13 +1,13 @@
 import { type FunctionComponent } from 'preact';
 
-import { type LayoutProps } from '../../../interfaces/LayoutProps';
+import { type ReadingRoomProps } from '../interfaces/ReadingRoomProps';
 import { Pane, type PaneProps } from './Pane';
 
-export type PanesProps = Pick<
-  LayoutProps,
-  'active' | 'onError' | 'onViewportChange' | 'viewport'
-> &
-  Pick<PaneProps, 'panes' | 'tools'> & {
+export type PanesProps = Pick<PaneProps, 'panes' | 'tools'> &
+  Pick<
+    ReadingRoomProps,
+    'active' | 'onError' | 'onViewportChange' | 'viewport'
+  > & {
     onStatsUpdate: NonNullable<PaneProps['onStatsUpdate']>;
   };
 

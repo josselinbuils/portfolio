@@ -6,7 +6,6 @@ import { useLayoutEffect, useReducer, useRef, useState } from 'preact/hooks';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
 
-import { type LayoutProps } from '../../interfaces/LayoutProps';
 import { type ViewportStats } from '../../interfaces/ViewportStats';
 import { Credit } from '../Credit';
 import { DatasetMenu } from '../DatasetMenu';
@@ -20,12 +19,12 @@ import { Toolbox } from './components/Toolbox';
 import { ViewButtons } from './components/ViewButtons';
 import { startTap } from './helpers/startTap';
 import { useReadingRoom } from './hooks/useReadingRoom';
+import { type ReadingRoomProps } from './interfaces/ReadingRoomProps';
 
 /** For the small screens: the picture fills them, the controls float over it. */
-export const CompactReadingRoom: FunctionComponent<LayoutProps> = ({
+export const CompactReadingRoom: FunctionComponent<ReadingRoomProps> = ({
   active,
   descriptors,
-  layoutChoice,
   onDatasetSelect,
   onError,
   onViewportChange,
@@ -159,7 +158,6 @@ export const CompactReadingRoom: FunctionComponent<LayoutProps> = ({
           </button>
           <MoreMenu
             isPaletteOpen={isPaletteOpen}
-            layoutChoice={layoutChoice}
             onPaletteToggle={isSlice ? togglePalette : undefined}
             stats={stats}
             viewport={viewport}

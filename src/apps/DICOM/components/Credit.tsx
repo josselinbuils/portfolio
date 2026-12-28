@@ -10,7 +10,7 @@ export type CreditProps = {
   dataset: Dataset;
 };
 
-/** Asked by the terms of use of the dataset, so every layout has to show it. */
+/** Asked by the terms of use of the dataset, so it is shown on all the screens. */
 export const Credit: FunctionComponent<CreditProps> = ({
   className,
   dataset,

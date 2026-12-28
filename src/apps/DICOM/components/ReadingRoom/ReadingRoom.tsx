@@ -2,7 +2,6 @@ import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 import { useState } from 'preact/hooks';
 
-import { type LayoutProps } from '../../interfaces/LayoutProps';
 import { type ViewportStats } from '../../interfaces/ViewportStats';
 import { Button } from '../Button';
 import { Credit } from '../Credit';
@@ -16,9 +15,10 @@ import { Toolbox } from './components/Toolbox';
 import { ViewButtons } from './components/ViewButtons';
 import { getDatasetSummary } from './helpers/getDatasetSummary';
 import { useReadingRoom } from './hooks/useReadingRoom';
+import { type ReadingRoomProps } from './interfaces/ReadingRoomProps';
 import classes from './ReadingRoom.module.css';
 
-export const ReadingRoom: FunctionComponent<LayoutProps> = ({
+export const ReadingRoom: FunctionComponent<ReadingRoomProps> = ({
   active,
   descriptors,
   onDatasetSelect,

@@ -2,7 +2,7 @@ import { type FunctionComponent } from 'preact';
 
 import { DEPTHS } from '../constants';
 import { type Viewport } from '../models/Viewport';
-import { Slider } from './Slider';
+import classes from './DepthSlider.module.css';
 
 export type DepthSliderProps = {
   /** To be observed by the parent. */
@@ -21,17 +21,21 @@ export const DepthSlider: FunctionComponent<DepthSliderProps> = ({
   const { end, label, start } = options;
 
   return (
-    <Slider
-      end={end}
-      label={label}
-      max={1}
-      onChange={(value) => {
-        // oxlint-disable-next-line react-hooks/immutability
-        viewport.depth = value;
-      }}
-      start={start}
-      step={0.01}
-      value={viewport.depth}
-    />
+    <label className={classes.slider}>
+      {start}
+      <input
+        aria-label={label}
+        max={1}
+        min={0}
+        onInput={({ currentTarget }) => {
+          // oxlint-disable-next-line react-hooks/immutability
+          viewport.depth = currentTarget.valueAsNumber;
+        }}
+        step={0.01}
+        type="range"
+        value={viewport.depth}
+      />
+      {end}
+    </label>
   );
 };

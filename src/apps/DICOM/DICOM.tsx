@@ -1,18 +1,17 @@
 import { useState } from 'preact/hooks';
 
-import { Select } from '@/platform/components/Select/Select';
 import { Window } from '@/platform/components/Window/Window';
 import { type WindowComponent } from '@/platform/components/Window/WindowComponent';
 import { MOBILE_BREAKPOINT_PX } from '@/platform/constants';
 import { useMediaQuery } from '@/platform/hooks/useMediaQuery';
-import { useStoredState } from '@/platform/hooks/useStoredState';
 
+import { CompactReadingRoom } from './components/ReadingRoom/CompactReadingRoom';
+import { ReadingRoom } from './components/ReadingRoom/ReadingRoom';
 import { SelectDataset } from './components/SelectDataset/SelectDataset';
 import classes from './DICOM.module.css';
 import { useDatasetList } from './hooks/useDatasetList';
 import { useHasWebGPU } from './hooks/useHasWebGPU';
 import { type DatasetDescriptor } from './interfaces/DatasetDescriptor';
-import { layouts } from './layouts';
 import { type Dataset } from './models/Dataset';
 import { Viewport } from './models/Viewport';
 import { get3DViewTypes } from './utils/get3DViewTypes';
@@ -25,19 +24,11 @@ const DICOM: WindowComponent = ({
 }) => {
   const [descriptor, setDescriptor] = useState<DatasetDescriptor>();
   const [errorMessage, setErrorMessage] = useState<string>();
-  const [layoutId, setLayoutId] = useStoredState('dicom-viewer-layout');
   const [viewport, setViewport] = useState<Viewport>();
   const isCompact = useMediaQuery(`(max-width: ${MOBILE_BREAKPOINT_PX}px)`);
   const { descriptors, reload } = useDatasetList(setErrorMessage);
   const hasWebGPU = useHasWebGPU();
-  const layout = layouts.find(({ id }) => id === layoutId) ?? layouts[0];
-  const hasOwnChoice = isCompact && layout.CompactComponent !== undefined;
-  const Layout = (isCompact && layout.CompactComponent) || layout.Component;
-  const layoutChoice = {
-    onChange: setLayoutId,
-    options: layouts.map(({ id, name }) => ({ label: name, value: id })),
-    value: layout.id,
-  };
+  const CurrentRoom = isCompact ? CompactReadingRoom : ReadingRoom;
 
   function openDataset(dataset: Dataset): void {
     try {
@@ -94,10 +85,9 @@ const DICOM: WindowComponent = ({
             onReload={reloadList}
           />
         ) : (
-          <Layout
+          <CurrentRoom
             active={active}
             descriptors={descriptors ?? []}
-            layoutChoice={layoutChoice}
             onDatasetSelect={selectDataset}
             onError={setErrorMessage}
             onViewportChange={changeViewport}
@@ -121,15 +111,6 @@ const DICOM: WindowComponent = ({
       minWidth={1000}
       ref={windowRef}
       title="DICOM"
-      titleBarContent={
-        viewport && !hasOwnChoice ? (
-          <Select
-            className={classes.layoutSelect}
-            label="Layout"
-            {...layoutChoice}
-          />
-        ) : undefined
-      }
       titleClassName={classes.titleBar}
       {...injectedWindowProps}
     >

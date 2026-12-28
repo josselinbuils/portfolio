@@ -2,13 +2,13 @@ import { useState } from 'preact/hooks';
 
 import { VIEW_TYPES_3D } from '../../../constants';
 import { useAvailableViewTypes } from '../../../hooks/useAvailableViewTypes';
-import { type LayoutProps } from '../../../interfaces/LayoutProps';
 import { type MouseTool } from '../../../interfaces/MouseTool';
 import { type ViewType } from '../../../interfaces/ViewType';
 import { Viewport } from '../../../models/Viewport';
 import { getDefaultTool } from '../../../utils/getDefaultTool';
 import { switchViewType } from '../../../utils/switchViewType';
 import { getCrossing } from '../helpers/planes';
+import { type ReadingRoomProps } from '../interfaces/ReadingRoomProps';
 import { usePanes } from './usePanes';
 
 type ToolSelection = {
@@ -21,7 +21,7 @@ type ToolSelection = {
 export function useReadingRoom({
   onViewportChange,
   viewport,
-}: Pick<LayoutProps, 'onViewportChange' | 'viewport'>) {
+}: Pick<ReadingRoomProps, 'onViewportChange' | 'viewport'>) {
   const { dataset } = viewport;
   const panes = usePanes(viewport);
   const [firstPane] = panes;
