@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { BODY_COLORS, MATERIALS } from '../constants';
-import { type Feature, type FeatureOf } from '../types/Feature';
+import { type Feature, type FeatureOf, type SeatRef } from '../types/Feature';
 import {
   getBodyLook,
   getBodyName,
   haveSameShapes,
   isVisible,
+  toggleFace,
   toggleProfile,
   toggleTarget,
   usesSketch,
@@ -23,6 +24,54 @@ const extrusion: FeatureOf<'extrude'> = {
   throughAll: false,
   type: 'extrude',
 };
+
+describe('toggleFace', () => {
+  const createRef = (bodyId: string, index: number): SeatRef => ({
+    bodyId,
+    center: [0, 0, 0],
+    count: 6,
+    index,
+    kind: 'face',
+  });
+  const [top, side, other] = [
+    createRef('a', 0),
+    createRef('a', 1),
+    createRef('b', 1),
+  ];
+
+  it('adds a face, or removes it', () => {
+    const deletion: Feature = {
+      faces: [top],
+      id: 'deletion',
+      name: 'Deletion',
+      type: 'deleteFace',
+    };
+
+    expect(toggleFace(deletion, side).faces).toEqual([top, side]);
+    expect(toggleFace(deletion, other).faces).toEqual([top, other]);
+    expect(toggleFace(deletion, top).faces).toEqual([]);
+  });
+
+  it('hollows the body of the last face', () => {
+    const hollow: Feature = {
+      bodyId: 'a',
+      faces: [top],
+      id: 'hollow',
+      name: 'Hollow',
+      thickness: 2,
+      type: 'hollow',
+    };
+
+    expect(toggleFace(hollow, side)).toMatchObject({
+      bodyId: 'a',
+      faces: [top, side],
+    });
+    expect(toggleFace(hollow, other)).toMatchObject({
+      bodyId: 'b',
+      faces: [other],
+    });
+  });
+});
 
 describe('toggleProfile', () => {
   const sketches = ['first', 'second'].map((id): Feature => ({

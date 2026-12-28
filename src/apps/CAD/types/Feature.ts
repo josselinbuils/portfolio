@@ -146,6 +146,15 @@ export type Feature = (
     }
   | { bodyIds: string[]; type: 'deleteBody' }
   | { faces: SeatRef[]; type: 'deleteFace' }
+  | {
+      /** Empty as long as the user has not picked it. */
+      bodyId: string;
+      /** The ones that are left open, a closed body has none. */
+      faces: SeatRef[];
+      /** Of the walls. */
+      thickness: number;
+      type: 'hollow';
+    }
   | (SketchContent & {
       offset: number;
       plane: BasePlane | FaceRef;

@@ -71,6 +71,7 @@ const NUMBERS: Record<FeatureType, NumberConfig[]> = {
   extrude: [],
   fillet: [{ key: 'size', label: 'Radius', min: MIN_LENGTH }],
   hole: [],
+  hollow: [{ key: 'thickness', label: 'Thickness', min: MIN_LENGTH }],
   import: [],
   mirror: [],
   move: [
@@ -287,11 +288,13 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
       )}
       {'faces' in feature && (
         <p className={fieldClasses.field}>
-          Faces
+          {feature.type === 'hollow' ? 'Open faces' : 'Faces'}
           <span>
             {feature.faces.length > 0
               ? `${feature.faces.length} selected`
-              : 'Click them on the body'}
+              : feature.type === 'hollow'
+                ? 'None'
+                : 'Click them on the body'}
           </span>
         </p>
       )}
@@ -315,7 +318,13 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
       {'bodyId' in feature && (
         <SelectField
           label="Body"
-          onChange={(value) => setValue('bodyId', value)}
+          onChange={(bodyId) =>
+            updateDraft({
+              ...feature,
+              bodyId,
+              ...('faces' in feature && { faces: [] }),
+            })
+          }
           options={getBodyOptions(feature.bodyId)}
           value={feature.bodyId}
         />

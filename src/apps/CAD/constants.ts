@@ -46,6 +46,7 @@ export const FEATURE_LABELS: Record<FeatureType, string> = {
   extrude: 'Extrude',
   fillet: 'Fillet',
   hole: 'Screw hole',
+  hollow: 'Hollow',
   import: 'Import',
   mirror: 'Mirror',
   move: 'Move',

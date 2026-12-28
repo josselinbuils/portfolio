@@ -181,6 +181,25 @@ export function createFeature(
       };
     }
 
+    case 'hollow': {
+      requireBodies(bodies, 1);
+      // Without a doubt on the body, only its open faces are left to click
+      const hollowId =
+        selectedBodyIds.at(0) ?? (bodies.length === 1 ? bodyId : '');
+
+      return {
+        ...base,
+        bodyId: hollowId,
+        faces: bodyItems.flatMap((item) =>
+          item.kind === 'face' && item.bodyId === hollowId
+            ? (createSeatRef(item, bodies) ?? [])
+            : [],
+        ),
+        thickness: 2,
+        type,
+      };
+    }
+
     case 'mirror': {
       requireBodies(bodies, 1);
       const plane = findFace(selection, bodies);

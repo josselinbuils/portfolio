@@ -4,6 +4,7 @@ import {
   type Feature,
   type FeatureOf,
   type MaterialId,
+  type SeatRef,
   type SolidResult,
 } from '../types/Feature';
 import { type ProfileSelection } from '../types/Selection';
@@ -115,6 +116,27 @@ export function isVisible(
     (feature) => usesSketch(feature, id) && !feature.suppressed,
   );
   return toggledIds.includes(id) === isUsedSketch;
+}
+
+/** Uses one more face, or one less. A single body is hollowed: another one replaces it. */
+export function toggleFace<Type extends FeatureOf<'deleteFace' | 'hollow'>>(
+  feature: Type,
+  ref: SeatRef,
+): Type {
+  const { bodyId, index } = ref;
+
+  if (feature.type === 'hollow' && feature.bodyId !== bodyId) {
+    return { ...feature, bodyId, faces: [ref] };
+  }
+  const { faces } = feature;
+  const others = faces.filter(
+    (face) => face.bodyId !== bodyId || face.index !== index,
+  );
+
+  return {
+    ...feature,
+    faces: others.length < faces.length ? others : [...faces, ref],
+  };
 }
 
 /** Uses one more part of a sketch, or one less. */

@@ -20,6 +20,8 @@ export type DistanceArrowProps = {
   label: string;
   onChange: (distance: number, isFirst: boolean) => void;
   scene: Scene3D;
+  /** The one of the grid by default. */
+  step?: number;
 };
 
 /** Arrow at a distance along an axis, to drag to change it. */
@@ -31,6 +33,7 @@ export const DistanceArrow: FunctionComponent<DistanceArrowProps> = ({
   label,
   onChange,
   scene,
+  step = scene.gridStep,
 }) => {
   /** The grip is how far from its start the arrow is held. */
   const dragRef = useRef({ grip: 0, hasMoved: false });
@@ -57,16 +60,12 @@ export const DistanceArrow: FunctionComponent<DistanceArrowProps> = ({
 
   function drag(event: TargetedPointerEvent<HTMLButtonElement>): void {
     const { current } = dragRef;
-    const { gridStep } = scene;
     const length = getLength(event);
     // It turns over once the pointer goes through the start of the axis
     const newDistance = isTurning
       ? (Math.sign(length) || sign) *
-        Math.max(
-          snapToGrid(Math.abs(length) - current.grip, gridStep),
-          gridStep,
-        )
-      : snapToGrid(length - current.grip, gridStep);
+        Math.max(snapToGrid(Math.abs(length) - current.grip, step), step)
+      : snapToGrid(length - current.grip, step);
 
     if (newDistance !== distance) {
       onChange(newDistance, !current.hasMoved);

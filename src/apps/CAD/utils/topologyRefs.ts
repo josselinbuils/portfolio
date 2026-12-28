@@ -195,6 +195,18 @@ export function resolveFace(
   return face && !isParallel(face) ? (faces.find(isMatching) ?? face) : face;
 }
 
+/** Finds a face, flat or not, or what is on the same plane once its outline has changed. */
+export function resolveOpenFace(
+  ref: SeatRef,
+  mesh: BodyMesh,
+): MeshFace | undefined {
+  const { faces } = mesh;
+  const sameFace =
+    faces.length === ref.count ? undefined : resolveSameFace(ref, mesh);
+
+  return sameFace ?? faces.at(resolveSeat(ref, mesh));
+}
+
 /** Finds a face, flat or not. Another one on the same plane is not enough. */
 export function resolveSameFace(
   ref: SeatRef,

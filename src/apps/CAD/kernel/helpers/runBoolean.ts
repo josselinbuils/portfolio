@@ -11,7 +11,7 @@ const ANGULAR_TOLERANCE = 1e-3;
  */
 export function combineShapes(
   target: Shape3D,
-  tool: Shape3D,
+  tool: Shape3D | Shape3D[],
   operation: BooleanOperation,
   { simplify }: { simplify: boolean },
 ): Shape3D {
@@ -28,7 +28,9 @@ export function combineShapes(
   }[operation];
   const builder = new Builder();
   const targets = new NCollection_List_TopoDS_Shape([target.wrapped]);
-  const tools = new NCollection_List_TopoDS_Shape([tool.wrapped]);
+  const tools = new NCollection_List_TopoDS_Shape(
+    [tool].flat().map(({ wrapped }) => wrapped),
+  );
 
   try {
     builder.SetNonDestructive(true);
@@ -55,7 +57,7 @@ export function isValid({ wrapped }: Shape3D): boolean {
 
 export function runBoolean(
   target: Shape3D,
-  tool: Shape3D,
+  tool: Shape3D | Shape3D[],
   operation: BooleanOperation,
 ): Shape3D {
   try {

@@ -42,6 +42,8 @@ const HINTS: Partial<Record<FeatureType, string>> = {
   deleteFace: 'The faces around could not be extended. Try with other faces.',
   fillet: 'The fillet does not fit on these edges. Try a smaller radius.',
   hole: 'The holes could not be cut. Try to move them.',
+  hollow:
+    'These walls do not fit in the body. Try another thickness, or other open faces.',
   import: 'This file could not be read.',
   revolve: 'The sketch must stay on one side of the axis.',
 };
@@ -138,6 +140,7 @@ const kernel = {
             'deleteFace',
             'extrude',
             'hole',
+            'hollow',
             'mirror',
             'pattern',
             'revolve',

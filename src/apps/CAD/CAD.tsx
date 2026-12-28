@@ -86,6 +86,7 @@ const CAD: WindowComponent = ({
         : {
             E: ignoreTyping(() => startFeature('extrude')),
             F: ignoreTyping(() => startFeature('fillet')),
+            H: ignoreTyping(() => startFeature('hollow')),
             I: ignoreTyping(toggleMeasuring),
             J: ignoreTyping(() => startFeature('assemble')),
             K: ignoreTyping(toggleSection),

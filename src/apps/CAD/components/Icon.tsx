@@ -168,6 +168,14 @@ const ICONS: Record<IconName, ComponentChildren> = {
       <path d="M12 2v3" {...ACCENT_LINE} />
     </>
   ),
+  hollow: (
+    <>
+      <path d="M4 7.5V17l8 4 8-4V7.5" />
+      <path d="M12 3.5l8 4-8 4-8-4z" />
+      <path d="M12 6l3.2 1.6L12 9.2 8.8 7.6z" {...ACCENT} {...ACCENT_LINE} />
+      <path d="M12 11.5V21" />
+    </>
+  ),
   horizontal: (
     <>
       <path d="M4 12h16" {...ACCENT_LINE} strokeWidth="2.4" />

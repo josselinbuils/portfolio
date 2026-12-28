@@ -49,11 +49,16 @@ import {
   isConstraintType,
 } from '../../utils/sketchConstraints';
 import { getClosedShapes } from '../../utils/sketchProfile';
-import { resolveEdge, resolveSameFace } from '../../utils/topologyRefs';
+import {
+  resolveEdge,
+  resolveOpenFace,
+  resolveSameFace,
+} from '../../utils/topologyRefs';
 import { AxisPicker } from './components/AxisPicker';
 import { DistanceArrow } from './components/DistanceArrow';
 import { ExtrusionArrows } from './components/ExtrusionArrows';
 import { HoleOverlay } from './components/HoleOverlay';
+import { HollowArrow } from './components/HollowArrow';
 import { LoadingStatus } from './components/LoadingStatus';
 import { MeasureOverlay } from './components/MeasureOverlay';
 import { MoveHandles } from './components/MoveHandles';
@@ -137,6 +142,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   const isLoaded = model !== undefined;
   const isPickingEdges = feature !== undefined && 'edges' in feature;
   const deletion = feature?.type === 'deleteFace' ? feature : undefined;
+  const hollow = feature?.type === 'hollow' ? feature : undefined;
   const assembly = feature?.type === 'assemble' ? feature : undefined;
   const combination = feature?.type === 'combine' ? feature : undefined;
   const holes = feature?.type === 'hole' ? feature : undefined;
@@ -396,6 +402,15 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
         }
       });
     }
+    hollow?.faces.forEach((ref) => {
+      const body = bodies.find(({ id }) => id === ref.bodyId);
+      const face = body && resolveOpenFace(ref, body);
+
+      // What is inside stays visible
+      face?.edges.forEach((index) =>
+        items.push({ bodyId: ref.bodyId, index, kind: 'edge' }),
+      );
+    });
     if (combination) {
       items.push(
         ...[combination.targetId, combination.toolId].map(
@@ -427,6 +442,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     combination,
     deletion,
     feature,
+    hollow,
     hovered,
     measurement,
     model,
@@ -463,6 +479,11 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     }
     if (deletion) {
       return 'Click the faces to delete, the ones around are extended until they meet';
+    }
+    if (hollow) {
+      return hollow.bodyId
+        ? 'Click the faces to leave open'
+        : 'Click the body to hollow, on a face to leave open';
     }
     if (missingPart && missingPart !== 'profile') {
       return PART_HINTS[missingPart];
@@ -590,7 +611,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     if (isPickingEdges) {
       return scene?.pick(event, 'edge');
     }
-    if (deletion) {
+    if (deletion || hollow) {
       return scene?.pick(event, 'surface');
     }
     if (assembly || pattern) {
@@ -732,6 +753,13 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
           onChange={(spacing, isFirst) =>
             updateDraft({ ...pattern, spacing }, !isFirst)
           }
+          scene={scene}
+        />
+      )}
+      {scene && hollow && (
+        <HollowArrow
+          bodies={pickableBodies ?? []}
+          hollow={hollow}
           scene={scene}
         />
       )}

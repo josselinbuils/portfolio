@@ -40,6 +40,7 @@ import {
   haveSameImport,
   haveSameShapes,
   isVisible,
+  toggleFace,
   toggleProfile,
   usesSketch,
 } from '../utils/features';
@@ -908,21 +909,14 @@ export function selectItem(
     return;
   }
 
-  if (item && feature?.type === 'deleteFace') {
-    const { faces } = feature;
+  if (item && feature && 'faces' in feature) {
     const ref =
       item.kind === 'face'
         ? createSeatRef(item, model?.pickableBodies ?? [])
         : undefined;
 
     if (ref) {
-      const others = faces.filter(
-        ({ bodyId, index }) => bodyId !== ref.bodyId || index !== ref.index,
-      );
-      updateDraft({
-        ...feature,
-        faces: others.length < faces.length ? others : [...faces, ref],
-      });
+      updateDraft(toggleFace(feature, ref));
     }
     return;
   }
@@ -1491,6 +1485,7 @@ function getFinishedDraft(): Feature | undefined {
     history.present.includes(draft.present) ||
     (feature.type === 'sketch' && feature.shapes.length === 0) ||
     ('edges' in feature && feature.edges.length === 0) ||
+    (feature.type === 'hollow' && feature.bodyId === '') ||
     (feature.type === 'deleteFace' && feature.faces.length === 0) ||
     (feature.type === 'hole' &&
       feature.holes.length === 0 &&

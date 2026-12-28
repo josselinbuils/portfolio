@@ -46,6 +46,65 @@ describe('applyFeature', () => {
     setOC(await initOpenCascade({ print: () => {} }));
   });
 
+  it('keeps the walls of a hollow body once it has changed', async () => {
+    const createBlock = (height: number): FeatureOf<'box'> => ({
+      depth: 30,
+      height,
+      id: 'block',
+      name: 'Block',
+      operation: 'new',
+      targetId: '',
+      type: 'box',
+      width: 40,
+      x: 0,
+      y: 0,
+      z: 0,
+    });
+    const hole: Feature = {
+      diameter: 6,
+      height: 100,
+      id: 'hole',
+      name: 'Hole',
+      operation: 'cut',
+      targetId: 'block',
+      type: 'cylinder',
+      x: 5,
+      y: 0,
+      z: 0,
+    };
+    const getBody = async (features: Feature[]) =>
+      (await rebuild(features)).at(-1)!.state.bodies.get('block')!;
+    const mesh = meshShape(await getBody([createBlock(20)]));
+    const index = mesh.faces.findIndex(({ normal }) => normal?.[2] === 1);
+    const hollow: Feature = {
+      bodyId: 'block',
+      faces: [
+        createSeatRef({ bodyId: 'block', index, kind: 'face' }, [
+          { ...mesh, id: 'block' },
+        ])!,
+      ],
+      id: 'hollow',
+      name: 'Hollow',
+      thickness: 2,
+      type: 'hollow',
+    };
+    const getEmptied = async (features: Feature[]) =>
+      measureVolume(await getBody(features)) -
+      measureVolume(await getBody([...features, hollow]));
+
+    expect(await getEmptied([createBlock(20)])).toBeCloseTo(36 * 26 * 18, 3);
+    expect(await getEmptied([createBlock(30)])).toBeCloseTo(36 * 26 * 28, 3);
+    // The open face is no longer the same, but it is still at the same height
+    expect(await getEmptied([createBlock(20), hole])).toBeCloseTo(
+      (36 * 26 - 25 * Math.PI) * 18,
+      3,
+    );
+    // The hole comes after
+    expect(getErrors(await rebuild([createBlock(20), hollow, hole]))).toEqual(
+      [],
+    );
+  });
+
   it('leaves nothing where a slanted face is cut', async () => {
     const wedge: Feature[] = [
       {

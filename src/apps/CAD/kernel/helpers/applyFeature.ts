@@ -35,7 +35,11 @@ import { getAxisPoints, isOwnAxis } from '../../utils/sketchEntities';
 import { doFilletsFit } from '../../utils/sketchFillets';
 import { getClosedShapes, getFilledOutlines } from '../../utils/sketchProfile';
 import { createEquation, solveSketch } from '../../utils/sketchSolver';
-import { resolveFace, resolveSameFace } from '../../utils/topologyRefs';
+import {
+  resolveFace,
+  resolveOpenFace,
+  resolveSameFace,
+} from '../../utils/topologyRefs';
 import { assemble, getSeat, type MovableShape, type Move } from './assemble';
 import { createHoles } from './createHoles';
 import { deleteFaces } from './deleteFaces';
@@ -43,6 +47,7 @@ import { drawOutlines } from './drawOutlines';
 import { FeatureError } from './FeatureError';
 import { getMovedIds } from './getMovedIds';
 import { getPivot } from './getPivot';
+import { hollowBody } from './hollowBody/hollowBody';
 import { type ImportedSolid } from './ImportedSolid';
 import { importFile } from './importFile';
 import { meshShape } from './meshShape';
@@ -248,6 +253,24 @@ export async function applyFeature(
           solids: [...holes.values()].flat(),
           targetId,
         }),
+      };
+    }
+
+    case 'hollow': {
+      const { bodyId, faces, thickness } = feature;
+
+      if (bodyId === '') {
+        return state;
+      }
+      const body = getBody(state, bodyId);
+      const openFaces = getFaces(body, faces, resolveOpenFace);
+
+      return {
+        ...state,
+        bodies: new Map(state.bodies).set(
+          bodyId,
+          hollowBody(body, openFaces, thickness),
+        ),
       };
     }
 
@@ -627,12 +650,16 @@ function getFace(body: Shape3D, ref: FaceRef): Face {
 }
 
 /** Hash codes of faces, flat or not. */
-function getFaces(body: Shape3D, refs: SeatRef[]): Set<number> {
+function getFaces(
+  body: Shape3D,
+  refs: SeatRef[],
+  resolve = resolveSameFace,
+): Set<number> {
   const mesh = meshShape(body);
 
   return new Set(
     refs.map((ref) => {
-      const face = resolveSameFace(ref, mesh);
+      const face = resolve(ref, mesh);
 
       if (!face) {
         throw new FeatureError(
