@@ -55,6 +55,7 @@ export const FEATURE_LABELS: Record<FeatureType, string> = {
   scale: 'Scale',
   sketch: 'Sketch',
   sphere: 'Sphere',
+  thread: 'Thread',
 };
 
 /** Of what would go wrong on a 3D printer. */

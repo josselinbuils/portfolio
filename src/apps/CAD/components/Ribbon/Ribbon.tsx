@@ -69,6 +69,7 @@ const MODIFICATION_TOOLS: FeatureTool[] = [
   { key: 'H', type: 'hollow' },
   { type: 'combine' },
   { label: 'Hole', type: 'hole' },
+  { type: 'thread' },
   { type: 'scale' },
 ];
 const REPETITION_TOOLS: FeatureTool[] = [

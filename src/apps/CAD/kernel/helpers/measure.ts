@@ -9,7 +9,6 @@ import {
   makeVertex,
   measureArea,
   measureLength,
-  measureVolume,
   type Shape3D,
 } from 'replicad';
 
@@ -20,6 +19,7 @@ import {
   type MeasuredItem,
 } from '../../types/Measure';
 import { add, dot, subtract } from '../../utils/plane';
+import { getVolume } from './getVolume';
 import { meshShape } from './meshShape';
 
 /** Longer than any part, for an axis to go through it. */
@@ -62,7 +62,7 @@ export function getPart(
       measure: {
         area: measureArea(body),
         size: subtract(max, min),
-        volume: Math.abs(measureVolume(body)),
+        volume: getVolume(body),
       },
       shape: body,
     };

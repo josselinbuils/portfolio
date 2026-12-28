@@ -15,6 +15,7 @@ import { type Selection } from '../types/Selection';
 import { haveSameImport, usesSketch } from '../utils/features';
 import { createSelectedHoles } from '../utils/holes';
 import { getHoleRadius } from '../utils/screws';
+import { placeThread } from '../utils/threads';
 import {
   createEdgeRefs,
   createFaceRef,
@@ -258,6 +259,25 @@ export function createFeature(
     case 'scale':
       requireBodies(bodies, 1);
       return { ...base, bodyId: movedId, factor: 1, isWhole: true, type };
+
+    case 'thread': {
+      requireBodies(bodies, 1);
+      const thread: FeatureOf<'thread'> = {
+        ...base,
+        isFlipped: false,
+        isLeftHanded: false,
+        isWhole: true,
+        length: 10,
+        pitch: 1,
+        play: 0.4,
+        type,
+      };
+      return (
+        bodyItems
+          .map((item) => placeThread(thread, item, bodies))
+          .find((item) => item !== undefined) ?? thread
+      );
+    }
   }
 }
 

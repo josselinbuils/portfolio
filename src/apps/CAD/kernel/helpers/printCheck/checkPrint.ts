@@ -1,4 +1,4 @@
-import { measureVolume, type Shape3D } from 'replicad';
+import { type Shape3D } from 'replicad';
 
 import { type Point3 } from '../../../types/Feature';
 import { type BodyMesh } from '../../../types/Model';
@@ -8,6 +8,7 @@ import {
   type PrintSide,
 } from '../../../types/PrintReport';
 import { add, cross, normalise, subtract } from '../../../utils/plane';
+import { getVolume } from '../getVolume';
 import { meshShape } from '../meshShape';
 import { findBestSides } from './findBestSides';
 import { findOverhangs, type Overhang } from './findOverhangs';
@@ -66,7 +67,7 @@ export function checkPrint(
     supportArea: overhangs.reduce((sum, { area }) => sum + area, 0),
     supports: findSupports(printMesh, bed, overhangs),
     ...findThinWalls(walls, MIN_LINES * nozzle - PRECISION),
-    volume: Math.abs(measureVolume(shape)),
+    volume: getVolume(shape),
   };
 }
 

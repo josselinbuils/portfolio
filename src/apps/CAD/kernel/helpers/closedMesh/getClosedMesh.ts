@@ -6,7 +6,6 @@ import {
   type Face,
   getOC,
   measureArea,
-  measureVolume,
   type Shape3D,
 } from 'replicad';
 
@@ -14,6 +13,7 @@ import { type Point3 } from '../../../types/Feature';
 import { cross, dot, subtract } from '../../../utils/plane';
 import { explore } from '../explore';
 import { getHashCode } from '../getHashCode';
+import { getVolume } from '../getVolume';
 import { getToleranceSteps, type MeshOptions } from '../meshFaces';
 import { fillOutline } from './fillOutline';
 import {
@@ -122,11 +122,18 @@ function getMesh(shape: Shape3D, options: MeshOptions): ClosedMesh {
     triangles = [...faces.values()].flat();
     isExact &&= getBoundary(getSides(triangles)).length === 0;
   }
-  const volumeError = getVolume(triangles, points) - measureVolume(shape);
+  const volumeError = getMeshVolume(triangles, points) - getVolume(shape);
   isExact &&=
     Math.abs(volumeError) <= getArea(triangles, points) * options.tolerance;
 
   return { isExact, points, triangles };
+}
+
+function getMeshVolume(triangles: Triangle[], points: Point3[]): number {
+  return triangles.reduce((sum, triangle) => {
+    const [a, b, c] = triangle.map((index) => points[index]);
+    return sum + dot(a, cross(b, c)) / 6;
+  }, 0);
 }
 
 /** The lines around each face, which is on their left. */
@@ -173,11 +180,4 @@ function getPerimeter(outline: Segment[], points: Point3[]): number {
       sum + Math.hypot(...subtract(points[to], points[from])),
     0,
   );
-}
-
-function getVolume(triangles: Triangle[], points: Point3[]): number {
-  return triangles.reduce((sum, triangle) => {
-    const [a, b, c] = triangle.map((index) => points[index]);
-    return sum + dot(a, cross(b, c)) / 6;
-  }, 0);
 }

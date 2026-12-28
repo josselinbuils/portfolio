@@ -72,6 +72,7 @@ import {
 import { doFilletsFit } from '../utils/sketchFillets';
 import { isFillet } from '../utils/sketchSizes';
 import { isIndependent, solveSketch } from '../utils/sketchSolver';
+import { placeThread } from '../utils/threads';
 import {
   createEdgeRefs,
   createFaceRef,
@@ -950,6 +951,15 @@ export function selectItem(
     return;
   }
 
+  if (item && feature?.type === 'thread') {
+    const thread = placeThread(feature, item, model?.pickableBodies ?? []);
+
+    if (thread) {
+      updateDraft(thread);
+    }
+    return;
+  }
+
   if (item && feature?.type === 'mirror') {
     const plane = createFaceRef(item, model?.pickableBodies ?? []);
 
@@ -1492,7 +1502,8 @@ function getFinishedDraft(): Feature | undefined {
       !history.present.some(({ id }) => id === feature.id)) ||
     getMissingPart(feature) !== undefined ||
     (feature.type === 'combine' && !(feature.targetId && feature.toolId)) ||
-    (feature.type === 'assemble' && !(feature.from && feature.to));
+    (feature.type === 'assemble' && !(feature.from && feature.to)) ||
+    (feature.type === 'thread' && !feature.on);
 
   return isUseless ? undefined : feature;
 }

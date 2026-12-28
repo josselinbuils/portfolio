@@ -144,6 +144,20 @@ export type Feature = (
       throughAll: boolean;
       type: 'hole';
     }
+  | {
+      /** From the end that would not be chosen otherwise. */
+      isFlipped: boolean;
+      isLeftHanded: boolean;
+      /** As long as the cylinder, instead of the length. */
+      isWhole: boolean;
+      length: number;
+      /** Undefined as long as the user has not picked it. */
+      on?: SeatRef;
+      pitch: number;
+      /** Added to the diameter of a hole, as the printers make them too small. */
+      play: number;
+      type: 'thread';
+    }
   | { bodyIds: string[]; type: 'deleteBody' }
   | { faces: SeatRef[]; type: 'deleteFace' }
   | {

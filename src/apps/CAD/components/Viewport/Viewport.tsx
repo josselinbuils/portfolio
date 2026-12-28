@@ -49,6 +49,7 @@ import {
   isConstraintType,
 } from '../../utils/sketchConstraints';
 import { getClosedShapes } from '../../utils/sketchProfile';
+import { findRoundFace } from '../../utils/threads';
 import {
   resolveEdge,
   resolveOpenFace,
@@ -64,6 +65,7 @@ import { MeasureOverlay } from './components/MeasureOverlay';
 import { MoveHandles } from './components/MoveHandles';
 import { SectionArrow } from './components/SectionArrow';
 import { SketchOverlay } from './components/SketchOverlay';
+import { ThreadArrow } from './components/ThreadArrow';
 import { ViewCube } from './components/ViewCube';
 import { getExtrusionAxis } from './helpers/getExtrusionAxis';
 import { getPickedItems } from './helpers/getPickedItems';
@@ -148,6 +150,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   const holes = feature?.type === 'hole' ? feature : undefined;
   const mirror = feature?.type === 'mirror' ? feature : undefined;
   const pattern = feature?.type === 'pattern' ? feature : undefined;
+  const thread = feature?.type === 'thread' ? feature : undefined;
   // An assembly is picked where it is shown
   const pickableBodies = assembly ? undefined : model?.pickableBodies;
   const sketch = feature?.type === 'sketch' ? feature : undefined;
@@ -512,6 +515,11 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
         ? 'Drag the arrow to space the copies, or click a flat face to go away from it'
         : 'Click a round face or a round edge to turn around it';
     }
+    if (thread) {
+      return thread.on && !thread.isWhole
+        ? 'Drag the arrow to change its length, or click another cylinder'
+        : 'Click a cylinder, or the inside of a round hole';
+    }
     if (isSectionOpen) {
       return 'Drag the arrow to move the cut, or click a flat face';
     }
@@ -616,6 +624,9 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     }
     if (assembly || pattern) {
       return scene?.pick(event, 'seat');
+    }
+    if (thread) {
+      return findRoundFace(scene?.pick(event, 'seat'), pickableBodies ?? []);
     }
     if (holes || mirror || isSectionOpen || printedBodyId !== undefined) {
       return scene?.pick(event, 'face');
@@ -741,6 +752,9 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
           isPending={hovered !== undefined}
           scene={scene}
         />
+      )}
+      {scene && thread && (
+        <ThreadArrow bodies={pickableBodies} feature={thread} scene={scene} />
       )}
       {scene && section && isSectionOpen && (
         <SectionArrow scene={scene} section={section} />

@@ -4,7 +4,6 @@ import {
   makeBaseBox,
   makeCylinder,
   makeSphere,
-  measureVolume,
   type Shape3D,
 } from 'replicad';
 
@@ -42,11 +41,13 @@ import {
 } from '../../utils/topologyRefs';
 import { assemble, getSeat, type MovableShape, type Move } from './assemble';
 import { createHoles } from './createHoles';
+import { cutThread } from './cutThread/cutThread';
 import { deleteFaces } from './deleteFaces';
 import { drawOutlines } from './drawOutlines';
 import { FeatureError } from './FeatureError';
 import { getMovedIds } from './getMovedIds';
 import { getPivot } from './getPivot';
+import { getVolume } from './getVolume';
 import { hollowBody } from './hollowBody/hollowBody';
 import { type ImportedSolid } from './ImportedSolid';
 import { importFile } from './importFile';
@@ -429,6 +430,20 @@ export async function applyFeature(
           feature.z,
         ),
       );
+
+    case 'thread': {
+      const { on } = feature;
+
+      return on
+        ? {
+            ...state,
+            bodies: new Map(state.bodies).set(
+              on.bodyId,
+              cutThread(getBody(state, on.bodyId), feature),
+            ),
+          }
+        : state;
+    }
   }
 }
 
@@ -793,10 +808,6 @@ function getSweptProfiles(
       : fromSketch({ profiles, sketchId }),
     ...otherProfiles.map(fromSketch),
   ];
-}
-
-function getVolume(shape: Shape3D): number {
-  return Math.abs(measureVolume(shape));
 }
 
 function joinSolids(solids: Shape3D[]): Shape3D {

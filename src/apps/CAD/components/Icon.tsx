@@ -366,6 +366,12 @@ const ICONS: Record<IconName, ComponentChildren> = {
       <path d="M3 7.5h18" {...ACCENT_LINE} />
     </>
   ),
+  thread: (
+    <>
+      <path d="M8 3h8v18H8z" {...ACCENT} />
+      <path d="M6 9l12-3.5M6 14.2l12-3.5M6 19.4l12-3.5" {...ACCENT_LINE} />
+    </>
+  ),
   trim: (
     <>
       <path d="M8.2 8.2L20 19M8.2 15.8L20 5" />

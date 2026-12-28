@@ -46,6 +46,7 @@ const HINTS: Partial<Record<FeatureType, string>> = {
     'These walls do not fit in the body. Try another thickness, or other open faces.',
   import: 'This file could not be read.',
   revolve: 'The sketch must stay on one side of the axis.',
+  thread: 'This thread cannot be made here. Try another pitch.',
 };
 
 let steps: TimelineStep<KernelState>[] = [];
@@ -144,6 +145,7 @@ const kernel = {
             'mirror',
             'pattern',
             'revolve',
+            'thread',
           ].includes(draft.type))
           ? meshBodies(previousBodies, features)
           : undefined,

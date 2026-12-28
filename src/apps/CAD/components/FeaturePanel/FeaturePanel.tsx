@@ -31,6 +31,7 @@ import { PanelTitle } from './components/PanelTitle';
 import { PlaneField } from './components/PlaneField';
 import { PrintPanel } from './components/PrintPanel';
 import { SectionPanel } from './components/SectionPanel';
+import { ThreadFields } from './components/ThreadFields';
 import { BASE_PLANES, MIN_LENGTH } from './constants';
 import classes from './FeaturePanel.module.css';
 
@@ -89,6 +90,7 @@ const NUMBERS: Record<FeatureType, NumberConfig[]> = {
   scale: [{ key: 'factor', label: 'Factor', max: 1000, min: 0.001, unit: '' }],
   sketch: [],
   sphere: [DIAMETER, ...POSITION],
+  thread: [],
 };
 
 const LAYOUTS = [
@@ -338,6 +340,7 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
           />
         )}
       {feature.type === 'hole' && <HoleFields feature={feature} />}
+      {feature.type === 'thread' && <ThreadFields feature={feature} />}
       {feature.type === 'mirror' && (
         <PlaneField
           onChange={(plane) => updateDraft({ ...feature, plane })}
