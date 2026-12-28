@@ -10,7 +10,7 @@ import { type ProfileSelection } from '../types/Selection';
 import { replaceSketch } from './moveProfiles';
 import { getDefaultProfiles } from './sketchProfile';
 
-const LABELS = ['bodyLooks', 'bodyNames', 'name'];
+const LABELS = ['bodyLooks', 'bodyNames', 'name', 'printFaces'];
 
 /** Timeline with the feature being created or edited, if any. */
 export function applyDraft(features: Feature[], draft?: Feature): Feature[] {

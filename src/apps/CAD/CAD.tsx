@@ -28,6 +28,7 @@ import {
   startFeature,
   toggleConstruction,
   toggleMeasuring,
+  togglePrintCheck,
   toggleSection,
   undoLast,
 } from './store/actions';
@@ -89,6 +90,7 @@ const CAD: WindowComponent = ({
             J: ignoreTyping(() => startFeature('assemble')),
             K: ignoreTyping(toggleSection),
             M: ignoreTyping(() => startFeature('move')),
+            P: ignoreTyping(togglePrintCheck),
             S: ignoreTyping(() => startFeature('sketch')),
           }),
     },

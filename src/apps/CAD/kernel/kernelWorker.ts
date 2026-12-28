@@ -10,6 +10,7 @@ import {
 } from '../types/Feature';
 import { type Measure, type MeasuredItem } from '../types/Measure';
 import { type Body, type Model, type Plane } from '../types/Model';
+import { type PrintReport } from '../types/PrintReport';
 import { type Progress } from '../types/Progress';
 import { getBodyName } from '../utils/features';
 import {
@@ -29,6 +30,7 @@ import { getMovedIds } from './helpers/getMovedIds';
 import { getPivot } from './helpers/getPivot';
 import { measure } from './helpers/measure';
 import { meshShape } from './helpers/meshShape';
+import { checkPrint } from './helpers/printCheck/checkPrint';
 import { rebuildTimeline, type TimelineStep } from './helpers/rebuildTimeline';
 
 const HINTS: Partial<Record<FeatureType, string>> = {
@@ -42,6 +44,17 @@ const HINTS: Partial<Record<FeatureType, string>> = {
 let steps: TimelineStep<KernelState>[] = [];
 
 const kernel = {
+  /** Undefined when the body no longer exists. */
+  checkPrint(
+    bodyId: string,
+    nozzle: number,
+    down?: Point3,
+  ): Promise<PrintReport | undefined> {
+    const body = getState(steps).bodies.get(bodyId);
+
+    return Promise.resolve(body && checkPrint(body, nozzle, down));
+  },
+
   /** Gives a shorter timeline with the same bodies, or the same one. */
   async cleanUp(features: Feature[]): Promise<Feature[]> {
     await updateSteps(features);

@@ -28,6 +28,7 @@ import { MeasurePanel } from './components/MeasurePanel';
 import { MoreFields } from './components/MoreFields';
 import { PanelTitle } from './components/PanelTitle';
 import { PlaneField } from './components/PlaneField';
+import { PrintPanel } from './components/PrintPanel';
 import { SectionPanel } from './components/SectionPanel';
 import { BASE_PLANES, MIN_LENGTH } from './constants';
 import classes from './FeaturePanel.module.css';
@@ -110,6 +111,7 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
     measurement,
     model,
     paintedBodyId,
+    printedBodyId,
     section,
   } = useCADStore();
   const feature = draft?.present;
@@ -156,6 +158,9 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
   }
   if (paintedBodyId !== undefined) {
     return <LookPanel bodyId={paintedBodyId} />;
+  }
+  if (printedBodyId !== undefined) {
+    return <PrintPanel />;
   }
   if (!feature || feature.type === 'import' || feature.type === 'sketch') {
     return null;

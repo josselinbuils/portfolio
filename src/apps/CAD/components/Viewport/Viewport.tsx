@@ -65,6 +65,7 @@ import { getTolerance } from './helpers/getTolerance';
 import { isTouch } from './helpers/isTouch';
 import { type Highlight, type PickResult, Scene3D } from './helpers/Scene3D';
 import { useFingers } from './hooks/useFingers';
+import { usePrintCheck } from './hooks/usePrintCheck';
 import { useSection } from './hooks/useSection';
 import { useSketchEditor } from './hooks/useSketchEditor';
 import classes from './Viewport.module.css';
@@ -112,6 +113,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     measurement,
     model,
     paintedBodyId,
+    printedBodyId,
     section,
     selection,
     sketchTool,
@@ -310,12 +312,14 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     [cutPlane, isSectionOpen, mirrorPlane, model, scene],
   );
 
+  const printView = usePrintCheck(scene);
+
   const areSketchesOnTop =
     sketchPlane !== undefined || profileSketch !== undefined;
 
   useEffect(
-    () => scene?.setSketches(sketches, areSketchesOnTop),
-    [areSketchesOnTop, scene, sketches],
+    () => scene?.setSketches(printView ? [] : sketches, areSketchesOnTop),
+    [areSketchesOnTop, printView, scene, sketches],
   );
 
   useEffect(
@@ -359,7 +363,9 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   }, [features, history, isBusy, isLoaded, scene, sketchId]);
 
   useEffect(() => {
-    const bodies = pickableBodies ?? model?.bodies ?? [];
+    const bodies = printView
+      ? [printView.shownBody.body]
+      : (pickableBodies ?? model?.bodies ?? []);
     const chosenItems: PickResult[] = measurement?.items ?? selection;
     const items = chosenItems.filter(isHighlighted);
 
@@ -421,6 +427,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     model,
     pattern,
     pickableBodies,
+    printView,
     scene,
     selection,
   ]);
@@ -504,6 +511,9 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
         ? 'Click a body, then another one to measure between them'
         : 'Click a face, an edge or a corner, then another one to measure between them';
     }
+    if (printedBodyId !== undefined) {
+      return 'Click the flat face that lies on the bed';
+    }
     if (isPickingColor) {
       return 'Click the body to take the color of';
     }
@@ -573,7 +583,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     if (assembly || pattern) {
       return scene?.pick(event, 'seat');
     }
-    if (mirror || isSectionOpen) {
+    if (mirror || isSectionOpen || printedBodyId !== undefined) {
       return scene?.pick(event, 'face');
     }
     if (missingPart === 'start') {

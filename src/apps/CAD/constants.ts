@@ -55,6 +55,9 @@ export const FEATURE_LABELS: Record<FeatureType, string> = {
   sphere: 'Sphere',
 };
 
+/** Of what would go wrong on a 3D printer. */
+export const PRINT_COLORS = { overhang: '#e0452f', thinWall: '#a855f7' };
+
 export type Material = {
   /** The bodies keep their own color when there is none. */
   color?: string;

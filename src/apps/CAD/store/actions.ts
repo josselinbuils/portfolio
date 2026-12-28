@@ -16,6 +16,7 @@ import {
   type BasePlane,
   type BodyLook,
   type EdgeRef,
+  type FaceRef,
   type Feature,
   type FeatureOf,
   type FileFormat,
@@ -43,6 +44,7 @@ import {
   usesSketch,
 } from '../utils/features';
 import { replaceSketch } from '../utils/moveProfiles';
+import { findLowestFace, getPrintDirection } from '../utils/printFaces';
 import { getSampleDocument } from '../utils/projectClient';
 import { getProjectionKey } from '../utils/projectEdge';
 import { roundCorner } from '../utils/roundCorner';
@@ -89,6 +91,7 @@ import {
   getDocumentLink,
   startDocument,
 } from './documentLinks';
+import { getPrintedBody } from './getPrintedBody';
 import { inferConstraints } from './inferConstraints';
 import { EMPTY_MODEL, isImporting } from './isLoading';
 import { pickPart } from './pickPart';
@@ -116,6 +119,8 @@ const IDLE = {
   message: undefined,
   notice: undefined,
   paintedBodyId: undefined,
+  printCheck: undefined,
+  printedBodyId: undefined,
 };
 
 const { getState, setState } = useCADStore;
@@ -354,8 +359,8 @@ export function confirmDraft(): void {
   const feature = getFinishedDraft();
 
   if (!draft) {
-    // A look is already changed: only its panel is left to close
-    setState({ paintedBodyId: undefined });
+    // A look or a side to print on is already changed: only its panel is left to close
+    setState({ paintedBodyId: undefined, printedBodyId: undefined });
     return;
   }
   if (!feature) {
@@ -481,6 +486,7 @@ export function escape(): void {
     isSectionOpen,
     measurement,
     paintedBodyId,
+    printedBodyId,
     selectedConstraintIndex,
     selectedEntities,
     sketchTool,
@@ -507,7 +513,8 @@ export function escape(): void {
     isPickingPlane ||
     isSectionOpen ||
     measurement ||
-    paintedBodyId !== undefined
+    paintedBodyId !== undefined ||
+    printedBodyId !== undefined
   ) {
     cancelDraft();
   } else if (isImporting(getState())) {
@@ -523,7 +530,10 @@ export function escape(): void {
   }
 }
 
-/** Exports the visible bodies together, under the name of the project if it has one, or a single body. */
+/**
+ * Exports the visible bodies together, under the name of the project if it has one,
+ * or a single body. They lie on their chosen sides in the files to print.
+ */
 export async function exportDocument(
   format: FileFormat,
   { bodyId, projectName }: { bodyId?: string; projectName?: string } = {},
@@ -531,10 +541,11 @@ export async function exportDocument(
   const { history, model, toggledIds } = getState();
   const features = history.present;
   const bodies = (model?.bodies ?? [])
-    .map(({ id }, index) => ({
-      ...getBodyLook(features, id, index),
-      id,
-      name: getBodyName(features, id),
+    .map((body, index) => ({
+      ...getBodyLook(features, body.id, index),
+      down: getPrintDirection(features, body),
+      id: body.id,
+      name: getBodyName(features, body.id),
     }))
     .filter(({ id }) =>
       bodyId ? id === bodyId : isVisible(features, toggledIds, id),
@@ -597,6 +608,26 @@ export async function insertFiles(): Promise<void> {
   for (const file of await pickFiles(IMPORT_EXTENSIONS)) {
     await importFile(file);
   }
+}
+
+/** Chooses the side of a body that is printed on the bed. */
+export function layOnFace(bodyId: string, index: number): void {
+  const bodies = getState().model?.bodies ?? [];
+  const body = bodies.find(({ id }) => id === bodyId);
+  const normal = body?.faces.at(index)?.normal;
+  const lowestIndex = body && normal && findLowestFace(body, normal);
+
+  if (lowestIndex === undefined) {
+    setState({
+      message: 'It cannot lie on this face: another part of it is lower.',
+    });
+    return;
+  }
+  setState({ message: undefined });
+  setPrintFace(
+    bodyId,
+    createFaceRef({ bodyId, index: lowestIndex, kind: 'face' }, bodies),
+  );
 }
 
 /** Undoing goes back to the previous document. */
@@ -786,9 +817,19 @@ export function selectItem(
     measurement,
     model,
     paintedBodyId,
+    printedBodyId,
     selection,
   } = getState();
   const feature = draft?.present;
+
+  if (printedBodyId !== undefined) {
+    if (item?.kind === 'face') {
+      layOnFace(item.bodyId, item.index);
+    } else if (item && 'bodyId' in item) {
+      setState({ message: undefined, printedBodyId: item.bodyId });
+    }
+    return;
+  }
 
   if (paintedBodyId !== undefined) {
     if (item && 'bodyId' in item) {
@@ -990,6 +1031,19 @@ export function setBodyLook(
   );
 }
 
+/** Side that a body is printed on. Without a face, it is exported as it is. */
+export function setPrintFace(bodyId: string, face?: FaceRef): void {
+  changeCreator(bodyId, ({ printFaces, ...feature }) => {
+    const { [bodyId]: _, ...others } = printFaces ?? {};
+    const newFaces = face ? { ...others, [bodyId]: face } : others;
+
+    return {
+      ...feature,
+      ...(Object.keys(newFaces).length > 0 && { printFaces: newFaces }),
+    };
+  });
+}
+
 /** Gives its value to the size being edited, which stays selected if it was. */
 export function setSizeValue(value: number): void {
   const { draft, editedSize, selectedConstraintIndex } = getState();
@@ -1158,6 +1212,34 @@ export function togglePainting(bodyId: string): void {
 
 export function togglePickingColor(): void {
   setState(({ isPickingColor }) => ({ isPickingColor: !isPickingColor }));
+}
+
+/** Lays the selected body on the bed, on the selected face if there is one. */
+export function togglePrintCheck(): void {
+  const state = getState();
+
+  if (state.printedBodyId !== undefined) {
+    cancelDraft();
+    return;
+  }
+  confirmDraft();
+  const item = state.selection.find(({ kind }) => kind !== 'profile');
+  const bodyId = item && 'bodyId' in item ? item.bodyId : undefined;
+  const body = getPrintedBody({ ...getState(), printedBodyId: bodyId });
+
+  if (!body) {
+    setState({ message: 'There is no visible body to check.' });
+    return;
+  }
+  setState({
+    ...IDLE,
+    printedBodyId: body.id,
+    selectedFeatureId: undefined,
+    selection: [],
+  });
+  if (item?.kind === 'face' && body.faces[item.index]?.normal) {
+    layOnFace(body.id, item.index);
+  }
 }
 
 /** The bodies stay cut once the panel is closed. */

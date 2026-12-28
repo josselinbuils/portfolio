@@ -38,6 +38,7 @@ export const Browser: FunctionComponent = () => {
     isPickingPlane,
     isSectionOpen,
     paintedBodyId,
+    printedBodyId,
     selection,
     toggledIds,
   } = useCADStore();
@@ -55,6 +56,7 @@ export const Browser: FunctionComponent = () => {
       // Also when a part of it is selected in the 3D view
       isSelected:
         paintedBodyId === id ||
+        printedBodyId === id ||
         selection.some((item) => item.kind !== 'profile' && item.bodyId === id),
       isVisible: isVisible(features, toggledIds, id),
       name: getBodyName(features, id),

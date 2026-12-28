@@ -2,8 +2,11 @@ import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 
 import { exportDocument, exportProject } from '../../store/actions';
+import { getVisibleBodies } from '../../store/getVisibleBodies';
 import { getCurrentProject } from '../../store/projectActions';
+import { useCADStore } from '../../store/useCADStore';
 import { type FileFormat } from '../../types/Feature';
+import { getPrintDirection } from '../../utils/printFaces';
 import { PROJECT_EXTENSION } from '../../utils/savedDocument';
 import { Icon } from '../Icon';
 import { PopoverItem, PopoverMenu } from '../PopoverMenu/PopoverMenu';
@@ -19,6 +22,8 @@ export type ExportButtonProps = {
 
 const USES: {
   formats: { format: FileFormat; note: string }[];
+  /** Whether the bodies lie on the sides chosen in the print check. */
+  isLaid?: boolean;
   title: string;
 }[] = [
   {
@@ -26,6 +31,7 @@ const USES: {
       { format: '3mf', note: 'With the colors, for a recent slicer' },
       { format: 'stl', note: 'Shapes only, read by every slicer' },
     ],
+    isLaid: true,
     title: 'To print',
   },
   {
@@ -49,9 +55,12 @@ export const ExportButton: FunctionComponent<ExportButtonProps> = ({
     label={label}
     title={title}
   >
-    {USES.map(({ formats, title: use }) => (
+    {USES.map(({ formats, isLaid = false, title: use }) => (
       <section key={use}>
-        <h2 className={classes.use}>{use}</h2>
+        <h2 className={classes.use}>
+          {use}
+          {isLaid && <LaidNote bodyId={bodyId} />}
+        </h2>
         {formats.map(({ format, note }) => (
           <PopoverItem
             detail={`.${format}`}
@@ -85,3 +94,22 @@ export const ExportButton: FunctionComponent<ExportButtonProps> = ({
     )}
   </PopoverMenu>
 );
+
+const LaidNote: FunctionComponent<Pick<ExportButtonProps, 'bodyId'>> = ({
+  bodyId,
+}) => {
+  const isShown = useCADStore((state) => {
+    const { history, model } = state;
+
+    return (
+      // Each body has this button
+      history.present.some(({ printFaces }) => printFaces) &&
+      (bodyId === undefined
+        ? getVisibleBodies(state)
+        : (model?.bodies ?? []).filter(({ id }) => id === bodyId)
+      ).some((body) => getPrintDirection(history.present, body))
+    );
+  });
+
+  return isShown && ', laid on the bed';
+};

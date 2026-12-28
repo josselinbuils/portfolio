@@ -11,6 +11,7 @@ export type IconName =
   | 'line'
   | 'measure'
   | 'picture'
+  | 'printCheck'
   | 'project'
   | 'projectFile'
   | 'rectangle'
@@ -247,6 +248,13 @@ const ICONS: Record<IconName, ComponentChildren> = {
         {...ACCENT}
         {...ACCENT_LINE}
       />
+    </>
+  ),
+  printCheck: (
+    <>
+      <path d="M8.5 3h7v3.5L12 10 8.5 6.5z" />
+      <path d="M6 13.5h12V18H6z" {...ACCENT} {...ACCENT_LINE} />
+      <path d="M3 21h18" />
     </>
   ),
   project: (

@@ -8,7 +8,7 @@ import {
 import initOpenCascade from 'replicad-opencascadejs';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { type FileFormat } from '../../types/Feature';
+import { type FileFormat, type Point3 } from '../../types/Feature';
 import { exportBodies, type ExportedBody } from './exportBodies';
 import { importFile } from './importFile';
 
@@ -135,6 +135,51 @@ describe('exportBodies', () => {
       { faceCount: 6, look: undefined, name: undefined },
       { faceCount: 6, look: undefined, name: undefined },
     ]);
+  });
+
+  it('lays the bodies side by side on their chosen sides', async () => {
+    const plate = () => makeBaseBox(10, 20, 2).translate(5, 6, 7);
+    const getBounds = async (format: FileFormat, down?: Point3) => {
+      const file = await exportBodies(
+        format,
+        [{ down, shape: plate() }, { shape: plate() }].map((body) => ({
+          color: '#a7b6c8',
+          material: 'plastic',
+          name: 'Plate',
+          ...body,
+        })),
+      );
+      const data = Buffer.from(await file.arrayBuffer()).toString('base64');
+
+      return (await importFile(format, `data:;base64,${data}`)).map(
+        ({ solid }) =>
+          solid.boundingBox.bounds.map((point) =>
+            point.map((value) => Math.round(value * 1000) / 1000 + 0),
+          ),
+      );
+    };
+    const usualBounds = [
+      [0, -4, 7],
+      [10, 16, 9],
+    ];
+    const laidBounds = [
+      [
+        [-10, -1, 0],
+        [10, 1, 10],
+      ],
+      [
+        [20, -10, 0],
+        [30, 10, 2],
+      ],
+    ];
+
+    expect(await getBounds('stl', [1, 0, 0])).toEqual(laidBounds);
+    expect(await getBounds('3mf', [1, 0, 0])).toEqual(laidBounds);
+    expect(await getBounds('step', [1, 0, 0])).toEqual([
+      usualBounds,
+      usualBounds,
+    ]);
+    expect(await getBounds('3mf')).toEqual([usualBounds, usualBounds]);
   });
 
   it.each<FileFormat>(['3mf', 'step', 'stl'])(

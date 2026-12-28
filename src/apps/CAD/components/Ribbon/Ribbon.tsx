@@ -30,6 +30,7 @@ import {
   startFeature,
   toggleConstruction,
   toggleMeasuring,
+  togglePrintCheck,
   toggleSection,
   undoLast,
 } from '../../store/actions';
@@ -100,6 +101,7 @@ export const Ribbon: FunctionComponent = () => {
     history,
     isPickingPlane,
     measurement,
+    printedBodyId,
     section,
     selectedEntities,
     sketchTool,
@@ -256,6 +258,16 @@ export const Ribbon: FunctionComponent = () => {
               >
                 <Icon name="section" />
                 Section
+              </button>
+              <button
+                aria-pressed={printedBodyId !== undefined}
+                className={classes.tool}
+                onClick={togglePrintCheck}
+                title="Print check: see what would go wrong on a 3D printer (P)"
+                type="button"
+              >
+                <Icon name="printCheck" />
+                Print check
               </button>
             </Group>
           </>

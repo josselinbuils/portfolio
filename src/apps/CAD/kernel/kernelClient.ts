@@ -10,6 +10,7 @@ let nextId = 0;
 let worker: Worker | undefined;
 
 export const kernelClient: Kernel = {
+  checkPrint: async (...args) => exec('checkPrint', args),
   cleanUp: async (...args) => exec('cleanUp', args),
   exportFile: async (...args) => exec('exportFile', args),
   findRounding: async (...args) => exec('findRounding', args),

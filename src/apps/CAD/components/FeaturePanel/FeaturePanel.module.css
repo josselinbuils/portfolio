@@ -85,6 +85,15 @@
   }
 }
 
+/* Of what has this color in the view */
+.mark {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  margin-right: var(--spacing-8);
+  border-radius: var(--radius-2);
+}
+
 .more {
   summary {
     cursor: pointer;

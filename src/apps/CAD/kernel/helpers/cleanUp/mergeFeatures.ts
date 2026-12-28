@@ -18,6 +18,7 @@ const OWN_KEYS = [
   'name',
   'operation',
   'otherProfiles',
+  'printFaces',
   'profiles',
   'sketchId',
   'targetId',

@@ -96,7 +96,8 @@ function replaceRefs<Value>(
   return Object.fromEntries(
     Object.entries(value).map(([key, item]: [string, unknown]) => [
       key,
-      replaceRefs(item, replace),
+      // Faces of the finished bodies, not of what the feature is applied to
+      key === 'printFaces' ? item : replaceRefs(item, replace),
     ]),
   ) as Value;
 }

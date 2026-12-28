@@ -30,12 +30,14 @@ import {
   selectEntity,
   selectItem,
   setBodyLook,
+  setPrintFace,
   setSketch,
   startFeature,
   startSketch,
   toggleConstruction,
   togglePainting,
   togglePickingColor,
+  togglePrintCheck,
   toggleVisibility,
   trimEdge,
   undoLast,
@@ -51,6 +53,11 @@ const rebuild = vi.hoisted(() =>
 const cleanUpFeatures = vi.hoisted(() =>
   vi.fn<(features: Feature[]) => Promise<Feature[]>>(),
 );
+const exportFile = vi.hoisted(() =>
+  vi.fn<(...args: unknown[]) => Promise<Blob>>(() =>
+    Promise.resolve(new Blob()),
+  ),
+);
 const stopKernel = vi.hoisted(() => vi.fn<() => void>());
 
 const download = vi.hoisted(() => vi.fn<(filename: string) => void>());
@@ -58,7 +65,7 @@ const download = vi.hoisted(() => vi.fn<(filename: string) => void>());
 vi.mock('../kernel/kernelClient', () => ({
   kernelClient: {
     cleanUp: cleanUpFeatures,
-    exportFile: () => Promise.resolve(new Blob()),
+    exportFile,
     rebuild,
   },
   stopKernel,
@@ -375,6 +382,70 @@ describe('actions', () => {
 
       expect(useCADStore.getState().history).toBe(history);
     });
+  });
+
+  it('chooses the side a body is printed on, which can be undone', async () => {
+    const createBody = (id: string): Body => ({
+      edges: [],
+      // Its bottom, then a step above it
+      faces: [0, 5].map((height, index) => ({
+        center: [0, 0, height],
+        count: 0,
+        edges: [],
+        hashCode: index,
+        normal: [0, 0, index === 0 ? -1 : 1],
+        start: 0,
+      })),
+      id,
+      lines: new Float32Array(),
+      normals: new Float32Array(),
+      triangles: new Uint32Array(),
+      vertices: new Float32Array([0, 0, 0, 0, 0, 9]),
+    });
+    const file: Feature = {
+      data: '',
+      format: 'step',
+      id: 'file',
+      name: 'Box',
+      type: 'import',
+    };
+    const getFile = () => useCADStore.getState().history.present[0];
+    openDocument([file]);
+    await vi.waitUntil(() => !useCADStore.getState().isBusy);
+    useCADStore.setState({
+      model: { bodies: [createBody('file'), createBody('file/2')] } as Model,
+      selection: [{ bodyId: 'file/2', index: 0, kind: 'face' }],
+    });
+    rebuild.mockClear();
+
+    togglePrintCheck();
+    expect(useCADStore.getState().printedBodyId).toBe('file/2');
+    expect(getFile().printFaces).toMatchObject({ 'file/2': { index: 0 } });
+
+    // Another part of it would be under the bed
+    selectItem({ bodyId: 'file/2', index: 1, kind: 'face' }, false);
+    expect(useCADStore.getState().message).toContain('lower');
+    expect(getFile().printFaces).toMatchObject({ 'file/2': { index: 0 } });
+
+    exportFile.mockClear();
+    await exportDocument('stl');
+    expect(exportFile.mock.lastCall?.[1]).toMatchObject([
+      { down: undefined, id: 'file' },
+      { down: [0, 0, -1], id: 'file/2' },
+    ]);
+
+    setPrintFace('file/2');
+    expect(JSON.stringify(getFile())).toBe(JSON.stringify(file));
+    undoLast();
+    expect(getFile().printFaces).toBeDefined();
+    undoLast();
+    expect(getFile()).toBe(file);
+
+    selectItem({ bodyId: 'file', kind: 'body' }, false);
+    expect(useCADStore.getState().printedBodyId).toBe('file');
+    escape();
+    expect(useCADStore.getState().printedBodyId).toBeUndefined();
+    expect(rebuild).not.toHaveBeenCalled();
   });
 
   describe('looks', () => {

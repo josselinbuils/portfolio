@@ -11,7 +11,8 @@ import {
   type SketchSize,
 } from '../types/Feature';
 import { type Measure, type MeasuredItem } from '../types/Measure';
-import { type Model } from '../types/Model';
+import { type Body, type Model } from '../types/Model';
+import { type PrintProblem, type PrintReport } from '../types/PrintReport';
 import { type Selection } from '../types/Selection';
 import { loadDocument, type SavedDocument } from '../utils/savedDocument';
 import { type ConstraintType } from '../utils/sketchConstraints';
@@ -21,6 +22,8 @@ import { SAMPLE_FEATURES } from './sampleFeatures';
 
 /** Only the sample still has a polyline, the sketches are drawn with lines. */
 export type DrawingTool = Exclude<SketchShape['type'], 'polyline'>;
+
+export type PrintCheck = PrintReport & { body: Body };
 
 export type Section = {
   isFlipped: boolean;
@@ -60,8 +63,14 @@ type CADState = {
   model?: Model;
   /** What was done, until the document changes. */
   notice?: string;
+  /** Of the printer, in millimetres. */
+  nozzle: number;
   /** Body whose look is being changed. */
   paintedBodyId?: string;
+  /** The last report, with the body it is about. */
+  printCheck?: PrintCheck;
+  /** Body that is checked before being printed, only while the tool is open. */
+  printedBodyId?: string;
   /** Hides a part of the bodies, which are not changed. */
   section?: Section;
   selectedConstraintIndex?: number;
@@ -69,6 +78,8 @@ type CADState = {
   selectedEntities: SketchEntity[];
   selectedFeatureId?: string;
   selection: Selection[];
+  /** Turns the view to what would go wrong. Undefined while no body is checked. */
+  showPrintProblem?: (problem: PrintProblem) => void;
   sketchTool: SketchTool;
   /** Undefined while there is no 3D view. */
   takePicture?: () => Promise<Blob | undefined>;
@@ -90,6 +101,7 @@ export const useCADStore = create<CADState>(() => ({
   isSectionOpen: false,
   isSelectingBodies: false,
   isWireframe: false,
+  nozzle: 0.4,
   selectedEntities: [],
   selection: [],
   sketchTool: 'select',

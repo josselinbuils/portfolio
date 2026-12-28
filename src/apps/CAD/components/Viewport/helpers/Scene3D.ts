@@ -40,6 +40,7 @@ import {
   type MeshGroup,
   type Plane,
 } from '../../../types/Model';
+import { type PrintProblem } from '../../../types/PrintReport';
 import {
   type BodySelection,
   type ProfileSelection,
@@ -54,6 +55,11 @@ import { BodyMaterials } from './BodyMaterials';
 import { BodyEdges, BodyFaces } from './createBodyObjects';
 import { createGrid, getGridStep } from './createGrid';
 import { createGuide } from './createGuide';
+import {
+  createPrintObjects,
+  printMaterials,
+  type PrintView,
+} from './createPrintView';
 import { createCap, createStencilMaterials, getOutline } from './createSection';
 import { createSketchObject } from './createSketchObject';
 import { getPlaneMatrix } from './getPlaneMatrix';
@@ -79,9 +85,14 @@ const EMPTY_VIEW_SIZE = 60;
 const FACETS_MIN = 300;
 const FIT_MARGIN = 1.6;
 const LIGHT = { bodies: 1.3, environment: 0.38 };
+/** Between the camera and the vertical, when it turns to a part of a body. */
+const MAX_POLAR = 2.1;
+const MIN_POLAR = 0.6;
 const PICTURE_MARGIN = 1.1;
 const PICTURE_SIZE = { height: 240, width: 320 };
 const POINT_TOLERANCE_PX = 9;
+/** How much closer than the whole body. */
+const PROBLEM_ZOOM = 2;
 
 /** Where the camera looks from, at what, and how close. */
 export type CameraView = { angles: ViewAngles; target: Vector3; zoom: number };
@@ -223,6 +234,8 @@ export class Scene3D {
   private readonly pickableMaterial = new MeshBasicMaterial({
     side: DoubleSide,
   });
+  private readonly print = new Group();
+  private printView?: PrintView;
   /** The last ones, which take longer than the other picks. */
   private projections?: Projections & { body: Body; key: string };
   private readonly raycaster = new Raycaster();
@@ -235,6 +248,7 @@ export class Scene3D {
     color: '#18202a',
     linewidth: 2,
   });
+  /** Follows the body that lies on the bed. */
   private sectionPlane?: Plane;
   private shownBodies: ShownBody[] = [];
   private readonly sketches = new Group();
@@ -247,6 +261,9 @@ export class Scene3D {
   private readonly stencilMaterials = createStencilMaterials();
   /** Share the geometry of the bodies. */
   private readonly stencils = new Group();
+  /** What is shown when no body lies on the bed. */
+  private usualBodies: Parameters<Scene3D['setBodies']> = [[], [], false];
+  private usualSectionPlane?: Plane;
 
   constructor(private readonly container: HTMLElement) {
     this.renderer = new WebGLRenderer({
@@ -289,6 +306,7 @@ export class Scene3D {
       this.stencils,
       this.section,
       this.guide,
+      this.print,
       this.sketches,
       this.highlights,
     );
@@ -387,6 +405,29 @@ export class Scene3D {
 
   goHome(): void {
     this.fit(getViewDirection(HOME_VIEW));
+  }
+
+  /** Turns to a part of the bodies, a little from the side when it faces the ground or the sky. */
+  lookAt({ normal, point }: PrintProblem): void {
+    const { angles, zoom } = this.frame(
+      this.getBodiesBox(),
+      getViewAngles(normal),
+      {
+        height: this.container.clientHeight,
+        width: this.container.clientWidth,
+      },
+      FIT_MARGIN / PROBLEM_ZOOM,
+    );
+    const isVertical = Math.hypot(normal[0], normal[1]) < 0.1;
+
+    this.setView({
+      angles: {
+        azimuth: isVertical ? this.getView().angles.azimuth : angles.azimuth,
+        polar: Math.min(Math.max(angles.polar, MIN_POLAR), MAX_POLAR),
+      },
+      target: new Vector3(...point),
+      zoom,
+    });
   }
 
   /** The sketches are the ones whose profiles can be picked. */
@@ -557,10 +598,14 @@ export class Scene3D {
   }
 
   setBodies(
-    bodies: ShownBody[],
-    pickableBodies: Body[],
+    allBodies: ShownBody[],
+    allPickableBodies: Body[],
     isWireframe: boolean,
   ): void {
+    const bodies = this.printView ? [this.printView.shownBody] : allBodies;
+    const pickableBodies = this.printView ? [] : allPickableBodies;
+    this.usualBodies = [allBodies, allPickableBodies, isWireframe];
+
     clear(this.bodies);
     clear(this.pickableBodies);
     this.bodyMaterials.freeUnused();
@@ -589,7 +634,7 @@ export class Scene3D {
       );
     }
     this.edgeMaterial.color.set(isWireframe ? '#a7b6c8' : '#18202a');
-    this.setSection(this.sectionPlane);
+    this.setSection(this.usualSectionPlane);
   }
 
   /** Shows a plane around the bodies. */
@@ -641,10 +686,27 @@ export class Scene3D {
     this.requestRender();
   }
 
+  /** Replaces the bodies by the one to print, on its bed. */
+  setPrintView(printView: PrintView | undefined): void {
+    clear(this.print);
+
+    if (printView) {
+      this.print.add(...createPrintObjects(printView));
+    }
+    this.grid.visible = !printView;
+    this.printView = printView;
+    this.setBodies(...this.usualBodies);
+  }
+
   /** Hides what is on the side that the normal of the plane points to. */
-  setSection(plane: Plane | undefined): void {
+  setSection(usualPlane: Plane | undefined): void {
+    const plane =
+      usualPlane && this.printView
+        ? this.printView.layPlane(usualPlane)
+        : usualPlane;
     const clippingPlanes = plane ? [toMathPlane(plane).negate()] : null;
     this.sectionPlane = plane;
+    this.usualSectionPlane = usualPlane;
     this.stencils.clear();
     clear(this.section);
 
@@ -652,6 +714,7 @@ export class Scene3D {
     [
       ...this.stencilMaterials,
       ...Object.values(this.highlightMaterials),
+      ...Object.values(printMaterials),
       this.edgeMaterial,
       this.facetEdgeMaterial,
     ].forEach((material) => {
@@ -813,6 +876,15 @@ export class Scene3D {
 
   /** The bodies alone, or the sketches when there is none, always from the same side. */
   async takePicture(): Promise<Blob | undefined> {
+    const { printView } = this;
+
+    if (printView) {
+      this.setPrintView(undefined);
+      const picture = this.takePicture();
+      this.setPrintView(printView);
+
+      return picture;
+    }
     const { height, width } = PICTURE_SIZE;
     const subject =
       this.bodies.children.length > 0 ? this.bodies : this.sketches;

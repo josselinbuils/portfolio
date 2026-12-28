@@ -153,6 +153,8 @@ export type Feature = (
   bodyNames?: Record<string, string>;
   id: string;
   name: string;
+  /** Flat face that each body lies on when it is printed. */
+  printFaces?: Record<string, FaceRef>;
   suppressed?: boolean;
 };
 
