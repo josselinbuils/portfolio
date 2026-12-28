@@ -12,7 +12,6 @@ import { type MusicList } from '../interfaces/MusicList';
 import baseClasses from '../Music.module.css';
 import { loadMusics } from '../utils/loadMusics';
 import { AudioContext } from './AudioProvider/AudioProvider';
-import { Search, type SearchProps } from './Search';
 
 const ORDERS = [
   { name: 'all', value: 'popularity_total' },
@@ -20,24 +19,21 @@ const ORDERS = [
   { name: 'week', value: 'popularity_week' },
 ];
 
-export type PlaylistProps = Pick<Design, 'classes'> &
-  Pick<SearchProps, 'onSearch'> & { musicList: MusicList };
+export type PlaylistProps = Pick<Design, 'classes'> & {
+  musicList: MusicList;
+};
 
 export const Playlist: FunctionComponent<PlaylistProps> = ({
   classes,
   musicList,
-  onSearch,
 }) => {
   const { audioController, audioState } = use(AudioContext);
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
   const [musics, setMusics] = useState<Music[]>([]);
-  const [ranking, setRanking] = useState(ORDERS[0].value);
+  const [jamendoOrder, setJamendoOrder] = useState(ORDERS[0].value);
   const [loading, setLoading] = useState(true);
   const currentMusic = audioState?.currentMusic;
-  const isSearch = musicList.search !== undefined;
-  // The rankings are the ones of the stations
-  const jamendoOrder = isSearch ? ORDERS[0].value : ranking;
 
   useEffect(() => {
     setFailed(false);
@@ -79,26 +75,19 @@ export const Playlist: FunctionComponent<PlaylistProps> = ({
       <h3 className={classes.listName}>
         <span>{musicList.name}</span>
       </h3>
-      <Search
-        classes={classes}
-        onSearch={onSearch}
-        search={musicList.search ?? ''}
-      />
-      {!isSearch && (
-        <div aria-label="Ranking" className={classes.orders} role="group">
-          {ORDERS.map(({ name, value }) => (
-            <button
-              aria-pressed={value === ranking}
-              className={classes.order}
-              key={value}
-              onClick={() => setRanking(value)}
-              type="button"
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-      )}
+      <div aria-label="Ranking" className={classes.orders} role="group">
+        {ORDERS.map(({ name, value }) => (
+          <button
+            aria-pressed={value === jamendoOrder}
+            className={classes.order}
+            key={value}
+            onClick={() => setJamendoOrder(value)}
+            type="button"
+          >
+            {name}
+          </button>
+        ))}
+      </div>
       <ol className={classes.musics}>
         {failed && (
           <li className={baseClasses.notice}>
@@ -110,11 +99,6 @@ export const Playlist: FunctionComponent<PlaylistProps> = ({
             >
               Retry
             </button>
-          </li>
-        )}
-        {!failed && !loading && musics.length === 0 && (
-          <li className={baseClasses.notice}>
-            <span role="status">No music found.</span>
           </li>
         )}
         {musics.map((music) => (

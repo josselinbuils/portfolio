@@ -5,16 +5,13 @@ import { type Music } from '../interfaces/Music';
 import { type MusicList } from '../interfaces/MusicList';
 
 export async function loadMusics(
-  { jamendoTag, search }: MusicList,
+  { jamendoTag }: MusicList,
   jamendoOrder: string,
 ): Promise<Music[]> {
   const params = new URLSearchParams({ order: jamendoOrder });
 
   if (jamendoTag) {
     params.set('tag', jamendoTag);
-  }
-  if (search) {
-    params.set('search', search);
   }
   const response = await fetch(`${getBaseURL()}/api/Music/tracks?${params}`);
 

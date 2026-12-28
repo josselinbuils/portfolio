@@ -1,5 +1,5 @@
 import cn from 'classnames';
-import { useMemo, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 
 import { Window } from '@/platform/components/Window/Window';
 import { type WindowComponent } from '@/platform/components/Window/WindowComponent';
@@ -11,7 +11,6 @@ import { Display } from './components/Display';
 import { Playlist } from './components/Playlist';
 import { Stations } from './components/Stations';
 import { ThemePicker } from './components/ThemePicker';
-import { type MusicList } from './interfaces/MusicList';
 import baseClasses from './Music.module.css';
 import { musicLists } from './musicLists';
 import { findTheme } from './utils/findTheme';
@@ -19,12 +18,7 @@ import { findTheme } from './utils/findTheme';
 const Music: WindowComponent = ({ windowRef, ...injectedWindowProps }) => {
   const [themeId, setThemeId] = useStoredState('mp3-player-theme');
   const { design, skin } = findTheme(themeId);
-  const [search, setSearch] = useState('');
-  const [station, setStation] = useState(musicLists[0]);
-  const activeMusicList = useMemo<MusicList>(
-    () => (search ? { jamendoTag: '', name: 'Results', search } : station),
-    [search, station],
-  );
+  const [activeMusicList, setActiveMusicList] = useState(musicLists[0]);
   const { classes, hasVolumeKnob, minHeight, minWidth } = design;
 
   return (
@@ -52,16 +46,9 @@ const Music: WindowComponent = ({ windowRef, ...injectedWindowProps }) => {
           <Stations
             activeMusicList={activeMusicList}
             classes={classes}
-            onSelect={(newStation) => {
-              setSearch('');
-              setStation(newStation);
-            }}
+            onSelect={setActiveMusicList}
           />
-          <Playlist
-            classes={classes}
-            musicList={activeMusicList}
-            onSearch={setSearch}
-          />
+          <Playlist classes={classes} musicList={activeMusicList} />
           <a
             className={classes.jamendoLink}
             href="https://www.jamendo.com"

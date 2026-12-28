@@ -652,16 +652,6 @@
   }
 }
 
-.search {
-  font-family: VT323, monospace;
-  font-size: 2rem;
-  flex: 0 0 auto;
-  height: 3rem;
-  color: var(--lcd);
-  background: var(--lcd-bg);
-  box-shadow: var(--inset);
-}
-
 .orders {
   display: flex;
   order: 1;
@@ -691,11 +681,6 @@
   box-shadow: var(--inset);
   scrollbar-color: color-mix(in srgb, var(--lcd) 60%, var(--lcd-bg))
     var(--lcd-bg);
-
-  /* Leaves its row to the link without the rankings */
-  .search + & {
-    margin-bottom: 3.8rem;
-  }
 }
 
 .music {
@@ -819,10 +804,6 @@
 
   .orders {
     flex-wrap: wrap;
-  }
-
-  .search + .musics {
-    margin-bottom: 0;
   }
 
   .jamendoLink {

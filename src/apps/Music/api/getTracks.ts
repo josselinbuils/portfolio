@@ -4,7 +4,6 @@ import { config } from '@/platform/api/config';
 import { HTTP_BAD_REQUEST } from '@/platform/api/constants';
 import { HttpError } from '@/platform/api/HttpError';
 
-import { SEARCH_MAX_LENGTH } from '../constants';
 import { type Music } from '../interfaces/Music';
 import { JAMENDO_BOOSTS } from './interfaces/JamendoBoost';
 import { JAMENDO_ORDERS } from './interfaces/JamendoOrder';
@@ -15,7 +14,7 @@ import { requestJamendoAPI } from './utils/requestJamendoAPI';
 const TAG_REGEX = /^[\w-]+$/;
 
 export async function getTracks(req: Request): Promise<Music[]> {
-  const { order, search, tag } = req.query;
+  const { order, tag } = req.query;
 
   const jamendoParameters: JamendoTrackParameters = {
     audioformat: 'mp32',
@@ -32,19 +31,6 @@ export async function getTracks(req: Request): Promise<Music[]> {
     jamendoParameters.tags = tag;
   }
 
-  if (search !== undefined) {
-    if (
-      typeof search !== 'string' ||
-      search.trim() === '' ||
-      search.length > SEARCH_MAX_LENGTH
-    ) {
-      throw new HttpError(HTTP_BAD_REQUEST, 'Invalid search');
-    }
-    jamendoParameters.search = matchAllWords(search);
-    // Jamendo leaves the singles out by default
-    jamendoParameters.type = 'single albumtrack';
-  }
-
   if (order !== undefined) {
     // An order would replace the relevance of the tags, which boost only
     // weights. It accepts fewer values, and gives another list at each request.
@@ -56,16 +42,6 @@ export async function getTracks(req: Request): Promise<Music[]> {
   }
 
   return formatTracks(await requestJamendoAPI('/tracks', jamendoParameters));
-}
-
-/** Jamendo looks for any of the words otherwise. */
-function matchAllWords(search: string): string {
-  const words = search
-    .toLowerCase()
-    .match(/[\p{L}\p{M}\p{N}'’]+/gu)
-    ?.filter((word) => word !== 'and' && word !== 'or');
-
-  return words?.length ? words.join(' AND ') : search;
 }
 
 function parseEnum<T extends string>(
