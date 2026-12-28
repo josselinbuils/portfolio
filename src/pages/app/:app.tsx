@@ -1,6 +1,6 @@
 import { type FunctionComponent } from 'preact';
 
-import { OperatingSystem } from '@/platform/components/OperatingSystem';
+import { OperatingSystem } from '@/platform/components/OperatingSystem/OperatingSystem';
 
 const AppPage: FunctionComponent = () => {
   const lazyApp =

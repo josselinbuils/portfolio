@@ -36,6 +36,13 @@ const TILE_KEYS: Record<string, Tile | undefined> = {
   ArrowUp: 'full',
 };
 
+export type WindowLayout = {
+  /** Out of its tile, and once it is shown. */
+  box?: Box;
+  minimized?: boolean;
+  tile?: Tile;
+};
+
 export type WindowProps = PropsWithChildren & {
   active: boolean;
   className?: string;
@@ -51,7 +58,8 @@ export type WindowProps = PropsWithChildren & {
   onSelect: (id: number) => void;
   onUnselect: (id: number) => void;
   resizable?: boolean;
-  startMaximized?: boolean;
+  /** Its smallest size in the middle by default. */
+  startLayout?: WindowLayout;
   title: string;
   titleBarContent?: ComponentChildren;
   titleClassName?: string;
@@ -75,6 +83,7 @@ export class Window extends Component<WindowProps, WindowState> {
 
   private contentRatio?: number;
   private readonly contentRef = createRef<HTMLElement>();
+  private hasBeenActive = false;
   private readonly initialStyle: Box<string>;
   /** Boxes to give back to the window once it is shown, or out of its tile. */
   private readonly lastBoxes: { minimize?: Box; tile?: Box } = {};
@@ -105,22 +114,41 @@ export class Window extends Component<WindowProps, WindowState> {
   }
 
   override componentDidMount(): void {
-    const { keepContentRatio, minHeight, minWidth, startMaximized } =
-      this.props;
+    const {
+      active,
+      id,
+      keepContentRatio,
+      minHeight,
+      minWidth,
+      onUnselect,
+      startLayout: { box, minimized, tile } = {},
+    } = this.props;
 
     if (keepContentRatio) {
       const { height, width } = this.getContentSize();
       this.contentRatio = width / height;
     }
 
-    if (startMaximized) {
-      this.lastBoxes.tile = this.getBox();
-      this.setStyle(TILE_STYLES.full);
-      this.setState({ tile: 'full' });
+    if (box !== undefined) {
+      this.setBox(box);
+      this.setPosition(box.left, box.top);
     } else {
       this.setSize(minWidth, minHeight);
     }
-    this.focus();
+
+    if (tile !== undefined) {
+      this.lastBoxes.tile = this.getBox();
+      this.setStyle(TILE_STYLES[tile]);
+      this.setState({ tile });
+    }
+
+    if (minimized) {
+      this.minimize();
+      this.visible = false;
+      onUnselect(id);
+    } else if (active) {
+      this.focus();
+    }
   }
 
   override componentDidUpdate(prevProps: WindowProps): void {
@@ -134,8 +162,13 @@ export class Window extends Component<WindowProps, WindowState> {
       props.visibleAreaSize !== prevProps.visibleAreaSize &&
       !state.minimized
     ) {
-      const { height, width } = this.getBox();
-      this.keepInVisibleArea(width, height);
+      const { height, left, top, width } = this.getBox();
+
+      if (prevProps.visibleAreaSize === undefined) {
+        this.setPosition(left, top);
+      } else {
+        this.keepInVisibleArea(width, height);
+      }
     }
     if (
       props.maxHeight !== prevProps.maxHeight ||
@@ -162,19 +195,19 @@ export class Window extends Component<WindowProps, WindowState> {
     }
   }
 
-  hide(): void {
-    const { props } = this;
+  getLayout(): WindowLayout {
+    const { lastBoxes, state } = this;
+    const { minimized, tile } = state;
+    const box =
+      lastBoxes.tile ?? (minimized ? lastBoxes.minimize : this.getBox());
 
+    return { box, minimized, tile };
+  }
+
+  hide(): void {
     if (this.visible && this.windowRef.current !== null) {
       this.animate(
-        () => {
-          this.lastBoxes.minimize = this.getBox();
-          this.setState({ minimized: true });
-          this.setSize(0, 0, true);
-          if (props.minimizedTopPosition !== undefined) {
-            this.setPosition(60, props.minimizedTopPosition);
-          }
-        },
+        () => this.minimize(),
         () => {
           this.visible = false;
         },
@@ -213,6 +246,7 @@ export class Window extends Component<WindowProps, WindowState> {
 
     const { animated, minimized, moving, nextTile, resizing, tile } = state;
     const frozen = animated || moving || resizing;
+    this.hasBeenActive ||= active;
 
     return (
       <>
@@ -256,6 +290,8 @@ export class Window extends Component<WindowProps, WindowState> {
           />
           <main
             className={cn(classes.content, { [classes.frozen]: frozen })}
+            // Some apps take the focus once they are loaded
+            inert={!this.hasBeenActive}
             ref={contentRef}
           >
             {children}
@@ -534,6 +570,18 @@ export class Window extends Component<WindowProps, WindowState> {
   private leaveTile(): void {
     delete this.lastBoxes.tile;
     this.setState({ tile: undefined });
+  }
+
+  private minimize(): void {
+    const { minimizedTopPosition } = this.props;
+
+    this.lastBoxes.minimize = this.getBox();
+    this.setState({ minimized: true });
+    this.setSize(0, 0, true);
+
+    if (minimizedTopPosition !== undefined) {
+      this.setPosition(60, minimizedTopPosition);
+    }
   }
 
   private setBox(box: Partial<Box>): void {
