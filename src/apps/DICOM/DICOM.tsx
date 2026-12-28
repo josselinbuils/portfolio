@@ -1,8 +1,11 @@
+import cn from 'classnames';
 import { useState } from 'preact/hooks';
 
 import { Select } from '@/platform/components/Select/Select';
 import { Window } from '@/platform/components/Window/Window';
 import { type WindowComponent } from '@/platform/components/Window/WindowComponent';
+import { MOBILE_BREAKPOINT_PX } from '@/platform/constants';
+import { useMediaQuery } from '@/platform/hooks/useMediaQuery';
 import { useStoredState } from '@/platform/hooks/useStoredState';
 
 import { SelectDataset } from './components/SelectDataset/SelectDataset';
@@ -24,10 +27,18 @@ const DICOM: WindowComponent = ({
   const [descriptor, setDescriptor] = useState<DatasetDescriptor>();
   const [errorMessage, setErrorMessage] = useState<string>();
   const [layoutId, setLayoutId] = useStoredState('dicom-viewer-layout');
+  const [titleBar, setTitleBar] = useState<HTMLElement | null>(null);
   const [viewport, setViewport] = useState<Viewport>();
+  const isCompact = useMediaQuery(`(max-width: ${MOBILE_BREAKPOINT_PX}px)`);
   const { descriptors, reload } = useDatasetList(setErrorMessage);
   const hasWebGPU = useHasWebGPU();
   const layout = layouts.find(({ id }) => id === layoutId) ?? layouts[0];
+  const hasOwnBar = viewport !== undefined && layout.hasOwnBar;
+  const layoutChoice = {
+    onChange: setLayoutId,
+    options: layouts.map(({ id, name }) => ({ label: name, value: id })),
+    value: layout.id,
+  };
 
   function openDataset(dataset: Dataset): void {
     try {
@@ -87,9 +98,12 @@ const DICOM: WindowComponent = ({
           <layout.Component
             active={active}
             descriptors={descriptors ?? []}
+            isCompact={isCompact}
+            layoutChoice={layoutChoice}
             onDatasetSelect={selectDataset}
             onError={setErrorMessage}
             onViewportChange={changeViewport}
+            titleBar={titleBar}
             viewport={viewport}
           />
         )}
@@ -102,28 +116,33 @@ const DICOM: WindowComponent = ({
     );
   }
 
+  function renderTitleBarContent() {
+    if (!viewport) {
+      return undefined;
+    }
+    if (hasOwnBar) {
+      return isCompact ? undefined : (
+        <div className={classes.barContainer} ref={setTitleBar} />
+      );
+    }
+    return (
+      <Select
+        className={classes.layoutSelect}
+        label="Layout"
+        {...layoutChoice}
+      />
+    );
+  }
+
   return (
     <Window
       active={active}
-      className={classes.window}
+      className={cn(classes.window, { [classes.withOwnBar]: hasOwnBar })}
       minHeight={640}
       minWidth={1000}
       ref={windowRef}
       title="DICOM"
-      titleBarContent={
-        viewport && (
-          <Select
-            className={classes.layoutSelect}
-            label="Layout"
-            onChange={setLayoutId}
-            options={layouts.map(({ id, name }) => ({
-              label: name,
-              value: id,
-            }))}
-            value={layout.id}
-          />
-        )
-      }
+      titleBarContent={renderTitleBarContent()}
       titleClassName={classes.titleBar}
       {...injectedWindowProps}
     >

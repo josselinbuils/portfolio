@@ -4,7 +4,7 @@ const NEMA_CREDIT = 'NEMA sample images';
 const NLM_CREDIT =
   'Courtesy of the U.S. National Library of Medicine, Visible Human Project. May not reflect the most current or accurate data available from NLM.';
 
-/** By dataset name, shown under the dataset. */
+/** By dataset name, shown with the dataset. */
 export const DATASET_CREDITS: Partial<Record<string, string>> = {
   BR3DFSE: NEMA_CREDIT,
   BRAINSAG: NEMA_CREDIT,

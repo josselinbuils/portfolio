@@ -1,11 +1,5 @@
-.button {
-  strong {
-    font-weight: 600;
-  }
-
-  svg {
-    font-size: 1rem;
-  }
+.icon {
+  font-size: 1rem;
 }
 
 .list {
@@ -14,23 +8,13 @@
 }
 
 .menu {
-  position: absolute;
-  box-sizing: border-box;
-  overflow-y: auto;
   width: 44.8rem;
   max-height: 60vh;
-  margin: 1rem 0;
   padding: 1.4rem;
-  color: inherit;
-  border: none;
-  border-radius: 1rem;
-  background: var(--dv-surface);
-  box-shadow: 0 1.6rem 4rem rgb(0 0 0 / 70%);
-  position-area: bottom span-right;
-  position-try-fallbacks:
-    flip-inline,
-    flip-block,
-    flip-block flip-inline;
+}
+
+.name {
+  font-weight: 600;
 }
 
 @container (max-width: 500px) {

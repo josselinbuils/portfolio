@@ -1,13 +1,12 @@
 import { faChevronDown } from '@fortawesome/free-solid-svg-icons/faChevronDown';
 import { type FunctionComponent } from 'preact';
-import { useId } from 'preact/hooks';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
 
 import { type DatasetDescriptor } from '../interfaces/DatasetDescriptor';
-import { Button } from './Button';
 import { DatasetList, type DatasetListProps } from './DatasetList/DatasetList';
 import classes from './DatasetMenu.module.css';
+import { PopoverButton } from './PopoverButton';
 
 export type DatasetMenuProps = Pick<
   DatasetListProps,
@@ -21,22 +20,20 @@ export const DatasetMenu: FunctionComponent<DatasetMenuProps> = ({
   descriptors,
   name,
   onSelect,
-}) => {
-  const listId = useId();
-
-  return (
-    <>
-      <Button className={classes.button} popovertarget={listId}>
-        <strong>{name}</strong>
-        <FontAwesomeIcon icon={faChevronDown} />
-      </Button>
-      <div className={classes.menu} id={listId} popover="auto">
-        <DatasetList
-          className={classes.list}
-          descriptors={descriptors}
-          onSelect={onSelect}
-        />
-      </div>
-    </>
-  );
-};
+}) => (
+  <PopoverButton
+    button={
+      <>
+        <strong className={classes.name}>{name}</strong>
+        <FontAwesomeIcon className={classes.icon} icon={faChevronDown} />
+      </>
+    }
+    className={classes.menu}
+  >
+    <DatasetList
+      className={classes.list}
+      descriptors={descriptors}
+      onSelect={onSelect}
+    />
+  </PopoverButton>
+);

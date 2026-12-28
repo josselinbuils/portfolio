@@ -1,3 +1,4 @@
+import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 import { useMemo } from 'preact/hooks';
 
@@ -40,8 +41,10 @@ export const Contrast: FunctionComponent<ContrastProps> = ({
   }, [viewport]);
 
   return (
-    <section className={classes.contrast}>
-      <h2>Contrast</h2>
+    <section
+      aria-label="Contrast"
+      className={cn(classes.panel, classes.contrast)}
+    >
       <div className={classes.presets}>
         {presets.map(({ name, thumbnail, windowCenter, windowWidth }) => (
           <button

@@ -5,6 +5,7 @@ import { faArrowsUpDown } from '@fortawesome/free-solid-svg-icons/faArrowsUpDown
 import { faRuler } from '@fortawesome/free-solid-svg-icons/faRuler';
 import { faSearch } from '@fortawesome/free-solid-svg-icons/faSearch';
 import { faSyncAlt } from '@fortawesome/free-solid-svg-icons/faSyncAlt';
+import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
@@ -15,13 +16,15 @@ import { type Viewport } from '../../../models/Viewport';
 import classes from '../ReadingRoom.module.css';
 
 const BUTTON_HINTS: Partial<Record<MouseTool, string>> = {
-  paging: 'Wheel',
-  pan: 'Middle',
+  paging: 'wheel',
+  pan: 'middle button',
 };
 
 const TOOLS: {
   icon: IconDefinition;
   isAvailable?: (viewport: Viewport) => boolean;
+  /** Two fingers do it with any tool. */
+  isForMouse?: boolean;
   label: string;
   shortcut: string;
   tool: MouseTool;
@@ -56,8 +59,20 @@ const TOOLS: {
     shortcut: 'M',
     tool: 'measure',
   },
-  { icon: faArrowsAlt, label: 'Pan', shortcut: 'P', tool: 'pan' },
-  { icon: faSearch, label: 'Zoom', shortcut: 'Z', tool: 'zoom' },
+  {
+    icon: faArrowsAlt,
+    isForMouse: true,
+    label: 'Pan',
+    shortcut: 'P',
+    tool: 'pan',
+  },
+  {
+    icon: faSearch,
+    isForMouse: true,
+    label: 'Zoom',
+    shortcut: 'Z',
+    tool: 'zoom',
+  },
 ];
 
 export type ToolboxProps = {
@@ -90,30 +105,36 @@ export const Toolbox: FunctionComponent<ToolboxProps> = ({
   );
 
   return (
-    <section>
-      <h2>Mouse</h2>
-      <div className={classes.tools}>
-        {tools.map(({ icon, label, shortcut, tool }) => (
+    <div
+      aria-label="Tools"
+      className={cn(classes.panel, classes.tools, {
+        // The only tool left would be the current one
+        [classes.forMouse]: viewport.is3D(),
+      })}
+      role="group"
+    >
+      {tools.map(({ icon, isForMouse, label, shortcut, tool }) => {
+        const hint = tool === right ? 'right button' : BUTTON_HINTS[tool];
+
+        return (
           <button
             aria-keyshortcuts={shortcut}
+            aria-label={label}
             aria-pressed={tool === left}
+            className={cn({ [classes.forMouse]: isForMouse })}
             key={tool}
             onClick={() => onSelect({ left: tool })}
             onContextMenu={(event) => {
               event.preventDefault();
               onSelect({ right: tool });
             }}
-            title={`${label} (${shortcut}), right click to use it with the right button`}
+            title={`${label} (${[shortcut, hint].filter(Boolean).join(', ')})\nRight click to use it with the right button`}
             type="button"
           >
             <FontAwesomeIcon icon={icon} />
-            <span>{label}</span>
-            <span className={classes.hint}>
-              {tool === right ? 'Right' : (BUTTON_HINTS[tool] ?? shortcut)}
-            </span>
           </button>
-        ))}
-      </div>
-    </section>
+        );
+      })}
+    </div>
   );
 };
