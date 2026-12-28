@@ -1,4 +1,5 @@
 import {
+  compoundShapes,
   makeBaseBox,
   makeCylinder,
   measureVolume,
@@ -9,6 +10,8 @@ import initOpenCascade from 'replicad-opencascadejs';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { type FileFormat, type Point3 } from '../../types/Feature';
+import { getBoundary, getSides } from './closedMesh/getBoundary';
+import { getClosedMesh } from './closedMesh/getClosedMesh';
 import { exportBodies, type ExportedBody } from './exportBodies';
 import { importFile } from './importFile';
 
@@ -21,7 +24,7 @@ describe('exportBodies', () => {
     format: FileFormat,
     bodies: (Partial<ExportedBody> & { shape: Shape3D })[],
   ) => {
-    const file = await exportBodies(
+    const { file } = await exportBodies(
       format,
       bodies.map((body) => ({
         color: '#a7b6c8',
@@ -140,7 +143,7 @@ describe('exportBodies', () => {
   it('lays the bodies side by side on their chosen sides', async () => {
     const plate = () => makeBaseBox(10, 20, 2).translate(5, 6, 7);
     const getBounds = async (format: FileFormat, down?: Point3) => {
-      const file = await exportBodies(
+      const { file } = await exportBodies(
         format,
         [{ down, shape: plate() }, { shape: plate() }].map((body) => ({
           color: '#a7b6c8',
@@ -196,4 +199,35 @@ describe('exportBodies', () => {
       });
     },
   );
+
+  it('closes a body with a face too narrow for the kernel to mesh it', () => {
+    // The step between the two cylinders, which touch on one side, is a crescent
+    const shape = makeCylinder(30, 10).fuse(
+      makeCylinder(30.03, 10, [0.03, 0, 10]),
+    );
+    const { isExact, points, triangles } = getClosedMesh(shape, {
+      angularTolerance: 0.1,
+      tolerance: 0.01,
+    });
+    expect(isExact).toBe(true);
+    expect(getBoundary(getSides(triangles))).toEqual([]);
+    expect(new Set(points.map(String)).size).toBe(points.length);
+  });
+
+  it('warns about a body that cannot be closed', async () => {
+    const bodies = [
+      makeBaseBox(1, 1, 1).faces.slice(1),
+      [makeBaseBox(1, 1, 1)],
+    ];
+    const { warning } = await exportBodies(
+      'stl',
+      bodies.map((shapes, index) => ({
+        color: '#a7b6c8',
+        material: 'plastic',
+        name: `Body ${index + 1}`,
+        shape: compoundShapes(shapes) as Shape3D,
+      })),
+    );
+    expect(warning).toMatch(/^Body 1 could not be meshed properly/);
+  });
 });

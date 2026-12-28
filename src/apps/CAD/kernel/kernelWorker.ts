@@ -23,7 +23,11 @@ import {
 import { getSeat } from './helpers/assemble';
 import { cleanUpTimeline } from './helpers/cleanUp/cleanUpTimeline';
 import { deleteUnusedShapes } from './helpers/deleteUnusedShapes';
-import { exportBodies, type ExportedBody } from './helpers/exportBodies';
+import {
+  exportBodies,
+  type ExportedBody,
+  type ExportedFile,
+} from './helpers/exportBodies';
 import { FeatureError } from './helpers/FeatureError';
 import { findRounding } from './helpers/findRounding';
 import { getMovedIds } from './helpers/getMovedIds';
@@ -67,7 +71,7 @@ const kernel = {
   async exportFile(
     format: FileFormat,
     bodies: (ExportedBody & { id: string })[],
-  ): Promise<Blob> {
+  ): Promise<ExportedFile> {
     const shapes = getState(steps).bodies;
 
     return exportBodies(

@@ -54,8 +54,8 @@ const cleanUpFeatures = vi.hoisted(() =>
   vi.fn<(features: Feature[]) => Promise<Feature[]>>(),
 );
 const exportFile = vi.hoisted(() =>
-  vi.fn<(...args: unknown[]) => Promise<Blob>>(() =>
-    Promise.resolve(new Blob()),
+  vi.fn<(...args: unknown[]) => Promise<{ file: Blob; warning?: string }>>(() =>
+    Promise.resolve({ file: new Blob() }),
   ),
 );
 const stopKernel = vi.hoisted(() => vi.fn<() => void>());
@@ -468,11 +468,13 @@ describe('actions', () => {
     expect(getFile().printFaces).toMatchObject({ 'file/2': { index: 0 } });
 
     exportFile.mockClear();
+    exportFile.mockResolvedValueOnce({ file: new Blob(), warning: 'Holes' });
     await exportDocument('stl');
     expect(exportFile.mock.lastCall?.[1]).toMatchObject([
       { down: undefined, id: 'file' },
       { down: [0, 0, -1], id: 'file/2' },
     ]);
+    expect(useCADStore.getState().message).toBe('Holes');
 
     setPrintFace('file/2');
     expect(JSON.stringify(getFile())).toBe(JSON.stringify(file));

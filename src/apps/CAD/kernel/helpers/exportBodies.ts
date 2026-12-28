@@ -1,10 +1,4 @@
-import {
-  cast,
-  compoundShapes,
-  exportSTEP,
-  type Shape3D,
-  Transformation,
-} from 'replicad';
+import { cast, exportSTEP, type Shape3D, Transformation } from 'replicad';
 
 import { MATERIALS } from '../../constants';
 import {
@@ -13,14 +7,22 @@ import {
   type Point3,
 } from '../../types/Feature';
 import { add, getPlaneAxes } from '../../utils/plane';
+import { getClosedMesh } from './closedMesh/getClosedMesh';
 import { meshFaces } from './meshFaces';
 import { getBed } from './printCheck/getBed';
 import { write3MF } from './threeMF/write3MF';
+import { writeSTL } from './writeSTL';
 
 export type ExportedBody = Required<BodyLook> & {
   /** Side that is printed on the bed. The body stays as it is when no body has one. */
   down?: Point3;
   name: string;
+};
+
+export type ExportedFile = {
+  file: Blob;
+  /** What the user has to know about the file. */
+  warning?: string;
 };
 
 type ExportedShape = ExportedBody & { shape: Shape3D };
@@ -34,39 +36,37 @@ const MESH_OPTIONS = { angularTolerance: 0.1, tolerance: 0.01 };
 export async function exportBodies(
   format: FileFormat,
   allBodies: ExportedShape[],
-): Promise<Blob> {
-  const isPrinted =
-    format !== 'step' && allBodies.some(({ down }) => down !== undefined);
-  const bodies = isPrinted ? layOnBed(allBodies) : allBodies;
-
-  switch (format) {
-    case '3mf':
-      return write3MF(
-        bodies.map(({ shape, ...body }) => ({
-          ...body,
-          mesh: meshFaces(shape, MESH_OPTIONS).mesh,
-        })),
-      );
-    case 'step':
-      return fixColors(
-        exportSTEP(
-          bodies.map(({ color, material, name, shape }) => ({
-            alpha: MATERIALS[material].opacity,
-            color,
-            name,
-            shape,
-          })),
-        ),
-      );
-    case 'stl': {
-      const shape = compoundShapes(bodies.map((body) => body.shape.clone()));
-
-      return shape.blobSTL({
-        ...meshFaces(shape, MESH_OPTIONS).options,
-        binary: true,
-      });
-    }
+): Promise<ExportedFile> {
+  if (format === 'step') {
+    const file = exportSTEP(
+      allBodies.map(({ color, material, name, shape }) => ({
+        alpha: MATERIALS[material].opacity,
+        color,
+        name,
+        shape,
+      })),
+    );
+    return { file: await fixColors(file) };
   }
+  const isPrinted = allBodies.some(({ down }) => down !== undefined);
+  const bodies = (isPrinted ? layOnBed(allBodies) : allBodies).map(
+    ({ shape, ...body }) => ({
+      ...body,
+      mesh: getClosedMesh(shape, MESH_OPTIONS),
+    }),
+  );
+  const wrongBodies = bodies.filter(({ mesh }) => !mesh.isExact);
+
+  return {
+    file:
+      format === '3mf'
+        ? await write3MF(bodies)
+        : writeSTL(bodies.map(({ mesh }) => mesh)),
+    warning:
+      wrongBodies.length > 0
+        ? `${wrongBodies.map(({ name }) => name).join(', ')} could not be meshed properly: check the file in your slicer, or export it as STEP.`
+        : undefined,
+  };
 }
 
 /** The colors are lighter in the file, as the kernel gets them as linear ones. */

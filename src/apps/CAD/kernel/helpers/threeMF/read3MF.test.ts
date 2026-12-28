@@ -198,21 +198,28 @@ describe('read3MF', () => {
     );
   });
 
-  it('writes the shared points once', async () => {
+  it('reads the file that is written', async () => {
     const file = await write3MF([
       {
         color: '#112233',
         material: 'plastic',
         mesh: {
-          triangles: [0, 1, 2, 3, 4, 5, 0, 1, 3],
-          vertices: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0, 1e-9, 0, 1, 0, 0, 0, 1],
+          points: [
+            [0, 0, 0],
+            [1, 0, 0],
+            [0, 1, 0],
+            [0, 0, 1],
+          ],
+          triangles: [
+            [0, 1, 2],
+            [0, 2, 3],
+          ],
         },
         name: 'Body',
       },
     ]);
     const [{ coordinates }] = await read3MF(await file.arrayBuffer());
 
-    // The last triangle has the same point twice
     expect([...coordinates]).toEqual([
       0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1,
     ]);

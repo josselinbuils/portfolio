@@ -571,9 +571,13 @@ export async function exportDocument(
   setState({ isBusy: true });
 
   try {
-    const file = await kernelClient.exportFile(format, bodies);
+    const { file, warning } = await kernelClient.exportFile(format, bodies);
     const name = bodyId ? undefined : projectName;
     download(`${name ?? getFileName(bodies)}.${format}`, file);
+
+    if (warning) {
+      setState({ message: warning });
+    }
   } catch (error) {
     showError(error);
   }

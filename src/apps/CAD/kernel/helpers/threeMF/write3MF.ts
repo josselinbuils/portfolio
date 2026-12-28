@@ -1,18 +1,14 @@
 import { MATERIALS } from '../../../constants';
+import { type ClosedMesh } from '../closedMesh/getClosedMesh';
 import { type ExportedBody } from '../exportBodies';
 import { loadZip } from './loadZip';
 
-/** The points can be there several times. */
-export type ExportedMesh = { triangles: number[]; vertices: number[] };
-
-/** The faces of a body share the points that are the same at this precision. */
-const DIGITS = 5;
 const NAMESPACE = 'http://schemas.openxmlformats.org/package/2006';
 const XML = '<?xml version="1.0" encoding="UTF-8"?>\n';
 
 /** One object per body, with its name, its color and its material. */
 export async function write3MF(
-  bodies: (ExportedBody & { mesh: ExportedMesh })[],
+  bodies: (ExportedBody & { mesh: Pick<ClosedMesh, 'points' | 'triangles'> })[],
 ): Promise<Blob> {
   const { strToU8, zipSync } = await loadZip();
   const materials = bodies.map(({ color, material }) => {
@@ -67,36 +63,15 @@ function escapeText(text: string): string {
   );
 }
 
-function writeMesh({ triangles, vertices }: ExportedMesh): string {
-  const indices = new Map<string, number>();
-  const newIndices: number[] = [];
-  let result = '<mesh><vertices>';
-
-  for (let start = 0; start < vertices.length; start += 3) {
-    const [x, y, z] = vertices
-      .slice(start, start + 3)
-      // Without the sign of a zero
-      .map((value) => Number(value.toFixed(DIGITS)) + 0);
-    const vertex = `<vertex x="${x}" y="${y}" z="${z}"/>`;
-    let index = indices.get(vertex);
-
-    if (index === undefined) {
-      index = indices.size;
-      indices.set(vertex, index);
-      result += vertex;
-    }
-    newIndices.push(index);
-  }
-  result += '</vertices><triangles>';
-
-  for (let start = 0; start < triangles.length; start += 3) {
-    const [a, b, c] = triangles
-      .slice(start, start + 3)
-      .map((index) => newIndices[index]);
-
-    if (a !== b && b !== c && c !== a) {
-      result += `<triangle v1="${a}" v2="${b}" v3="${c}"/>`;
-    }
-  }
-  return `${result}</triangles></mesh>`;
+function writeMesh({
+  points,
+  triangles,
+}: Pick<ClosedMesh, 'points' | 'triangles'>): string {
+  const vertices = points.map(
+    ([x, y, z]) => `<vertex x="${x}" y="${y}" z="${z}"/>`,
+  );
+  const items = triangles.map(
+    ([a, b, c]) => `<triangle v1="${a}" v2="${b}" v3="${c}"/>`,
+  );
+  return `<mesh><vertices>${vertices.join('')}</vertices><triangles>${items.join('')}</triangles></mesh>`;
 }
