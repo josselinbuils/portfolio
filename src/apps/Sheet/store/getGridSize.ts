@@ -8,7 +8,7 @@ export type GridSize = { columns: number; rows: number };
 
 /** Up to Z. */
 const COLUMNS_MIN = 26;
-const ROWS_MIN = 1000;
+const ROWS_MIN = 999;
 
 /** Rows and columns that a sheet shows: a first part, and more if something is beyond. */
 export function getGridSize(sheet: Sheet): GridSize {

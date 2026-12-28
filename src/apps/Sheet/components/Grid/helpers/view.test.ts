@@ -18,17 +18,33 @@ describe('view', () => {
     rows: new Map(),
   } as unknown as Sheet;
   // Headers of 48 by 32 pixels
-  const view = createView({} as Workbook, sheet, {
+  const viewport = {
     height: 432,
     scrollLeft: 250,
     scrollTop: 1000,
     width: 848,
-  });
+  };
+  const size = { columns: 26, rows: 999 };
+  const view = createView({} as Workbook, sheet, viewport, 1, 1, size);
 
   it('finds the cell at a point, frozen or not', () => {
     expect(getCellAt(view, 54, 40)).toEqual({ column: 0, row: 0 });
     expect(getCellAt(view, 154, 60)).toEqual({ column: 2, row: 51 });
     expect(getCellAt(view, 0, 0)).toEqual({ column: 0, row: 0 });
+  });
+
+  it('keeps the width of the headers when it scrolls', () => {
+    const getHeaderWidths = (rows: number) =>
+      [0, 25_000].map(
+        (scrollTop) =>
+          createView({} as Workbook, sheet, { ...viewport, scrollTop }, 1, 1, {
+            columns: 26,
+            rows,
+          }).headerWidth,
+      );
+
+    expect(getHeaderWidths(999)).toEqual([48, 48]);
+    expect(getHeaderWidths(1500)).toEqual([56, 56]);
   });
 
   it('gives the visible cells of each pane', () => {

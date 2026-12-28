@@ -75,10 +75,10 @@ export function createView(
   const scrollLeft = Math.round(viewport.scrollLeft * pixelRatio) * pixel;
   const scrollTop = Math.round(viewport.scrollTop * pixelRatio) * pixel;
   const width = viewport.width / zoom;
-  const lastRow = Math.min(rows.getIndex(scrollTop + height), size.rows - 1);
+  // The same for all the rows, so that the columns do not move
   const headerWidth = roundUp(
     Math.max(
-      String(lastRow + 1).length * DIGIT_WIDTH + HEADER_PADDING,
+      String(size.rows).length * DIGIT_WIDTH + HEADER_PADDING,
       HEADER_MIN_WIDTH,
     ),
     pixel,

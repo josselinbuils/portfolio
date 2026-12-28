@@ -11,8 +11,8 @@ describe('getGridSize', () => {
     rows: new Map(),
   } as unknown as Sheet;
 
-  it('stops at Z and 1000 by default', () => {
-    expect(getGridSize(emptySheet)).toEqual({ columns: 26, rows: 1000 });
+  it('stops at Z and 999 by default', () => {
+    expect(getGridSize(emptySheet)).toEqual({ columns: 26, rows: 999 });
   });
 
   it('goes as far as the cells and the merges, but for the whole lines', () => {
@@ -44,6 +44,6 @@ describe('getGridSize', () => {
           { ...change, axis: 'row', count: 3, type: 'insert' },
         ],
       }),
-    ).toEqual({ columns: 28, rows: 1003 });
+    ).toEqual({ columns: 28, rows: 1002 });
   });
 });
