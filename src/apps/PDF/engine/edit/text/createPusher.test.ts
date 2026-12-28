@@ -92,10 +92,10 @@ describe('createPusher', () => {
         const { file } = await methods.saveFile();
         methods.openFile(new Uint8Array(await file.arrayBuffer()));
       },
-      start: async (options?: TextStart) => {
+      start: async (options?: TextStart, part = 'chapel') => {
         const line = methods
           .getTextLines(0)
-          .find((other) => getText(other).includes('chapel'))!;
+          .find((other) => getText(other).includes(part))!;
         const { lines } = await methods.startTextEdit(0, line.id, options);
         const text = lines.map(getText).join('');
 
@@ -170,6 +170,98 @@ describe('createPusher', () => {
     expect(footer).toBe(places.footer);
     expect((next - places.next) % SPACING).toBe(0);
     expect(next).toBeGreaterThan(places.next);
+  });
+
+  it('wraps a line alone at the edge of its column, with what is under it', async () => {
+    const { draw, getPlaces, methods, start } = await setup();
+    const before = draw();
+    const places = getPlaces();
+    const type = await start({}, 'We stop');
+    const text = `${NEXT} `;
+
+    // As a line that goes on to the right while it fits
+    expect((await type(0)).lines).toHaveLength(1);
+    const edit = await methods.updateTextEdit({ text: text.repeat(3) });
+    expect(edit.lines.map(({ width }) => width < 260)).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(edit.notice).toBeUndefined();
+    expect(getPlaces()).toMatchObject({
+      beside: places.beside,
+      fields: places.fields.map((y) => y + 2 * SPACING),
+      footer: places.footer,
+      next: places.next,
+    });
+    methods.finishTextEdit();
+    methods.undo();
+    expect(comparePictures(before, draw())).toBe(0);
+  });
+
+  it('moves what is under an added text once the blank under it is full', async () => {
+    const { draw, getPlaces, methods, reopen } = await setup();
+    const before = draw();
+    const places = getPlaces();
+    const type = (count: number) =>
+      methods.updateTextEdit({ text: Array(count).fill('A note').join('\n') });
+    const style = {
+      color: '#000000',
+      font: 'sans',
+      isBold: false,
+      isItalic: false,
+      size: 10,
+    } as const;
+
+    await methods.startNewText(0, { x: 20, y: 112 }, style);
+    await type(1);
+    expect(getPlaces()).toEqual(places);
+    await type(3);
+    expect(getPlaces()).toEqual(places);
+    const edit = await type(6);
+    const shift = getPlaces().fields[0] - places.fields[0];
+
+    expect(edit.notice).toBeUndefined();
+    expect(shift).toBeGreaterThan(SPACING);
+    expect(shift).toBeLessThan(4 * SPACING);
+    expect(getPlaces()).toEqual({
+      ...places,
+      fields: places.fields.map((y) => y + shift),
+    });
+    methods.finishTextEdit();
+
+    // The lines that it has when the typing starts have their place
+    const line = methods
+      .getTextLines(0)
+      .find((other) => getText(other).includes('A note'))!;
+    await methods.startTextEdit(0, line.id);
+    await type(7);
+    expect(getPlaces().fields[0] - places.fields[0]).toBe(shift + SPACING);
+    methods.finishTextEdit();
+    const after = draw();
+    await reopen();
+    expect(comparePictures(after, draw())).toBe(0);
+    expect(comparePictures(before, after)).toBeGreaterThan(0);
+  });
+
+  it('moves nothing under a text that is added over another one', async () => {
+    const { getPlaces, methods } = await setup();
+    const places = getPlaces();
+
+    await methods.startNewText(
+      0,
+      { x: 40, y: 98 },
+      {
+        color: '#000000',
+        font: 'sans',
+        isBold: false,
+        isItalic: false,
+        size: 10,
+      },
+    );
+    const edit = await methods.updateTextEdit({ text: 'A\nB\nC\nD\nE\nF' });
+    expect(edit.notice).toBeUndefined();
+    expect(getPlaces()).toEqual(places);
   });
 
   it('moves nothing when the page is not simple, or when it has to stay', async () => {

@@ -4,19 +4,20 @@ import { type TextLine } from '../../../types/Text';
 import { invert, transformPoint } from '../../core/geometry';
 import { type PageObjectHandle } from '../../core/handles';
 import { createAnnotationMover } from '../../document/annotations/createAnnotationMover';
+import { type MovePlace, setMove } from '../../document/links/movedPlaces';
 import { createObjectMover } from '../content/createObjectMover';
 import { type PageContent } from '../content/PageContent';
 import { type PageText } from '../content/readPageText';
 import { canMove } from '../content/transformObject';
-import { findFollowing } from './helpers/findFollowing';
-import { type Paragraph } from './helpers/findParagraph';
-import { getLetterBox, readPlacedItems } from './helpers/readPlacedItems';
+import { findFollowing, type PlacedParagraph } from './helpers/findFollowing';
+import { findPlaceRoom } from './helpers/findPlaceRoom';
+import { readPlacedItems } from './helpers/readPlacedItems';
 
 /** Moves what is under a paragraph. */
 export type Pusher = {
   /** How far to move it when the paragraph is higher by `growth`: less when there is not enough room, by whole lines. */
   getShift: (growth: number) => number;
-  /** Whether the paragraph then goes over some of it, where it was pushed to. */
+  /** Whether the paragraph then goes over some of it, for lack of room under it. */
   isOver: (growth: number) => boolean;
   /** Puts it at a distance from where it was at first, in points. */
   push: (shift: number) => void;
@@ -29,14 +30,14 @@ const TOLERANCE = 0.5;
 
 /**
  * Nothing when the page is not simple enough for what is under the paragraph
- * to move safely. The places of its rows are from `line`, and `objects` are the
- * ones that the page draws without it.
+ * to move safely. The text and the objects are those of the page without it,
+ * the upright texts being in the direction of `line`.
  */
 export function createPusher(
   content: PageContent,
   text: PageText,
   line: TextLine,
-  { end, rows, spacing, start }: Paragraph,
+  paragraph: PlacedParagraph,
   objects: PageObjectHandle[],
 ): Pusher | undefined {
   const { engine, page, pdfium } = content;
@@ -44,28 +45,10 @@ export function createPusher(
   if (Math.abs(line.angle) > MAX_ANGLE) {
     return undefined;
   }
-  const lastRow = rows[rows.length - 1];
-  const x = Math.min(start, rows[0].start);
-  const { y } = getLetterBox(line, rows[0]);
-  const { height, y: lastY } = getLetterBox(line, lastRow);
-  const items = readPlacedItems(
-    content,
-    text,
-    line,
-    rows.map((row) => row.line),
-    objects,
-  );
-  const bottom = lastY + height;
-  const rooms = findFollowing(
-    {
-      baseline: line.y + lastRow.baseline,
-      box: { height: bottom - y, width: end - x, x: line.x + x, y },
-      size: lastRow.size,
-      spacing,
-    },
-    items,
-    page.box,
-  );
+  const { box: ownBox, kind, spacing } = paragraph;
+  const items = readPlacedItems(content, text, line, objects);
+  const bottom = ownBox.y + ownBox.height;
+  const rooms = findFollowing(paragraph, items, page.box);
 
   if (!rooms) {
     return undefined;
@@ -111,14 +94,52 @@ export function createPusher(
       room,
     })),
   ];
+  const things = items.filter(({ type }) => type !== 'mark');
+  const nextY = Math.min(
+    ...things.filter((item) => rooms.has(item)).map(({ box }) => box.y),
+  );
+  // An added text first takes the blank that it was put in, but for a line
+  const blank = kind === 'added' ? Math.max(0, nextY - bottom - spacing) : 0;
+  const stops = [
+    { box: ownBox, room: 0 },
+    ...things
+      // Neither the turned texts nor what is behind the paragraph
+      .filter(
+        ({ box, line: row, type }) =>
+          (row || type === 'drawing') &&
+          (box.y > ownBox.y || box.y + box.height < bottom),
+      )
+      .map((item) => ({ box: item.box, room: rooms.get(item) ?? 0 })),
+  ];
   let current = 0;
+
+  const getVector = (distance: number): Point => ({
+    x: (below.x - origin.x) * distance,
+    y: (below.y - origin.y) * distance,
+  });
+  const movePlace: MovePlace = ({ x, y }) => {
+    const shown = transformPoint(page.matrix, { x: x ?? 0, y });
+    const vector = getVector(
+      Math.min(
+        current,
+        findPlaceRoom(stops, {
+          x: x === undefined ? undefined : shown.x,
+          y: shown.y,
+        }),
+      ),
+    );
+    return { x: x === undefined ? undefined : x + vector.x, y: y + vector.y };
+  };
+
+  const hasRoom = (growth: number) => growth - blank <= maxShift + TOLERANCE;
 
   return {
     getShift: (growth) =>
-      growth <= maxShift + TOLERANCE
-        ? Math.max(0, growth)
+      hasRoom(growth)
+        ? Math.max(0, growth - blank)
         : Math.floor((maxShift + TOLERANCE) / spacing) * spacing,
     isOver: (growth) =>
+      !hasRoom(growth) &&
       rooms
         .entries()
         .some(
@@ -129,15 +150,11 @@ export function createPusher(
       if (shift === current) {
         return;
       }
-      movers.forEach(({ move, room }) => {
-        const distance = Math.min(shift, room);
-
-        move({
-          x: (below.x - origin.x) * distance,
-          y: (below.y - origin.y) * distance,
-        });
-      });
+      movers.forEach(({ move, room }) =>
+        move(getVector(Math.min(shift, room))),
+      );
       current = shift;
+      setMove(engine.document, page.id, movePlace, shift > 0);
     },
   };
 }

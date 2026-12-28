@@ -35,6 +35,7 @@ import { isPastEdge } from './helpers/isPastEdge';
 import { isVisible } from './helpers/isVisible';
 import { joinRows, type OwnRow } from './helpers/joinRows';
 import { LetterFinder } from './helpers/LetterFinder';
+import { placeParagraph } from './helpers/placeParagraph';
 import { ASCENT, DESCENT } from './helpers/readPlacedItems';
 import { type Row } from './helpers/readRows';
 import { TextLinks } from './helpers/TextLinks';
@@ -110,6 +111,8 @@ export class LineSession implements TextSession {
 
   private readonly ownStyle: TextStyle;
 
+  private readonly paragraph?: Paragraph;
+
   /** Created once the paragraph gets longer. `null` when what is under it has to stay. */
   private pusher?: null | Pusher;
 
@@ -133,16 +136,16 @@ export class LineSession implements TextSession {
     private readonly fonts: DocumentFonts,
     private readonly line: TextLine,
     private readonly stepId: StepId,
-    private readonly paragraph?: Paragraph,
+    ownParagraph?: Paragraph,
     isWrapped = true,
     canPush = true,
   ) {
-    const lines = paragraph?.rows.map((row) => row.line) ?? [line];
+    const lines = ownParagraph?.rows.map((row) => row.line) ?? [line];
 
     lines.forEach((item) => checkLine(content, text, item));
     this.separated = separateLines(content, text, lines);
 
-    if (!paragraph && !isVisible(content, this.separated, line)) {
+    if (lines.length === 1 && !isVisible(content, this.separated, line)) {
       throw new Error('This text is not visible and cannot be changed.');
     }
     const units = lines.map((item) =>
@@ -177,40 +180,22 @@ export class LineSession implements TextSession {
     const { fallbackScale, matrix, object, size } = mainLook;
     const [, , c, d] = multiply(matrix, content.page.matrix);
 
-    this.pusher = canPush ? undefined : null;
     this.info = fonts.getInfo(mainLook.font);
     this.spaceWidth =
-      (paragraph?.alignment === 'justify'
+      (lines.length > 1 && ownParagraph?.alignment === 'justify'
         ? getUsualSpace(units, this.getOwnSpaceWidth(mainLook))
         : getSpaceWidth(units.flat(), line.height)) ??
       this.getOwnSpaceWidth(mainLook) ??
       DEFAULT_SPACE * fallbackScale.x * mainLook.size * mainLook.scale;
 
-    if (paragraph) {
-      const { alignment, end, rows, start } = paragraph;
-      const x = {
-        center: (start + end) / 2,
-        justify: start,
-        left: start,
-        right: end,
-      };
-
-      this.anchor = { x: x[alignment], y: rows[0].baseline };
-      this.rows = joinRows(
-        units,
-        this.spaceWidth,
-        text.lines.map((item) => getText(item)).join('\n'),
-      );
-    } else {
-      this.anchor = toFramePoint(
-        line,
-        transformPoint(multiply(this.looks[0].matrix, content.page.matrix), {
-          x: 0,
-          y: 0,
-        }),
-      );
-      this.rows = [{ units: units[0] }];
-    }
+    this.rows =
+      lines.length > 1
+        ? joinRows(
+            units,
+            this.spaceWidth,
+            text.lines.map((item) => getText(item)).join('\n'),
+          )
+        : [{ units: units[0] }];
     this.units = this.rows.flatMap((row) => row.units);
     this.rows.slice(0, -1).forEach((row) => {
       const unit = row.units[row.units.length - 1];
@@ -230,11 +215,38 @@ export class LineSession implements TextSession {
       this.follower,
     );
 
+    this.paragraph = ownParagraph;
+    this.pusher = canPush ? undefined : null;
+
+    // A line alone rather goes on to the right than over what is under it
+    if (lines.length === 1 && !this.getPusher()) {
+      this.paragraph = undefined;
+    }
+    const { paragraph } = this;
+
     if (paragraph) {
+      const { alignment, end, rows, start } = paragraph;
+      const x = {
+        center: (start + end) / 2,
+        justify: start,
+        left: start,
+        right: end,
+      };
+
+      this.anchor = { x: x[alignment], y: rows[0].baseline };
+
       if (this.looks.some((look) => isCut(content.pdfium, look.object))) {
         throw new Error('This text is cut by the edges of an area.');
       }
       checkParagraph(content, lines, this.getOtherObjects());
+    } else {
+      this.anchor = toFramePoint(
+        line,
+        transformPoint(multiply(this.looks[0].matrix, content.page.matrix), {
+          x: 0,
+          y: 0,
+        }),
+      );
     }
     this.ownLetters = this.units.flatMap((unit) =>
       unit.letters.map((letter, index) => ({ index, text: letter, unit })),
@@ -324,17 +336,8 @@ export class LineSession implements TextSession {
     const lines = this.createLines(rows, usedStyle);
     const growth = this.getGrowth(rows.length, usedStyle);
 
-    if (this.paragraph && this.pusher === undefined && growth > MAX_SHIFT) {
-      this.pusher =
-        createPusher(
-          content,
-          this.text,
-          this.line,
-          this.paragraph,
-          this.getOtherObjects(),
-        ) ?? null;
-    }
-    const { pusher, state: previousState } = this;
+    const pusher = growth > MAX_SHIFT ? this.getPusher() : this.pusher;
+    const { state: previousState } = this;
     const state: State = {
       edit: {
         canBreak: false,
@@ -721,6 +724,29 @@ export class LineSession implements TextSession {
       : this.fonts.getWidth(font, code) * size * scale;
   }
 
+  private getPusher(): null | Pusher {
+    const { content, line, paragraph, text } = this;
+
+    if (this.pusher === undefined) {
+      const ownLines = new Set(paragraph?.rows.map((row) => row.line));
+
+      this.pusher =
+        (paragraph &&
+          createPusher(
+            content,
+            {
+              ...text,
+              lines: text.lines.filter((other) => !ownLines.has(other)),
+            },
+            line,
+            placeParagraph(line, paragraph),
+            this.getOtherObjects(),
+          )) ??
+        null;
+    }
+    return this.pusher;
+  }
+
   /** The look of what was where a letter is typed. */
   private getReplacedLook(
     matches: (number | undefined)[],
@@ -828,14 +854,22 @@ export class LineSession implements TextSession {
   ): PieceRow[] {
     const { anchor, line, lineSpaces, paragraph, spaceWidth } = this;
 
+    const layOutAlone = (): PieceRow[] => [
+      {
+        index: 0,
+        pieces,
+        start: 0,
+        starts: layoutLine(this.units, pieces, line.height, spaceWidth),
+      },
+    ];
+
     if (!paragraph) {
-      const starts = layoutLine(this.units, pieces, line.height, spaceWidth);
-      return [{ index: 0, pieces, start: 0, starts }];
+      return layOutAlone();
     }
     const { alignment, end, hasMarker, start } = paragraph;
     const scale = size / this.ownStyle.size;
 
-    return wrapPieces(pieces, {
+    const newRows = wrapPieces(pieces, {
       alignment,
       end: anchor.x + (end - anchor.x) / scale,
       hasMarker,
@@ -844,7 +878,13 @@ export class LineSession implements TextSession {
       rows,
       spaceWidth,
       start: anchor.x + (start - anchor.x) / scale,
-    }).map((row) => ({
+    });
+
+    // A line that still fits keeps its own gaps
+    if (paragraph.rows.length === 1 && newRows.length === 1) {
+      return layOutAlone();
+    }
+    return newRows.map((row) => ({
       ...row,
       // Those that are no longer at the end of a line
       pieces: row.pieces.map((piece, index) => {

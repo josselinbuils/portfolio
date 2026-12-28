@@ -9,7 +9,11 @@ import { invert, type Matrix, multiply, toFrame } from '../../core/geometry';
 import { type FontHandle, type PageObjectHandle } from '../../core/handles';
 import { createText } from '../content/createText';
 import { type PageContent, readMatrix } from '../content/PageContent';
-import { type PageText, readFontSize } from '../content/readPageText';
+import {
+  type PageText,
+  readFontSize,
+  readPageText,
+} from '../content/readPageText';
 import {
   markBlockRow,
   readBlockRow,
@@ -20,7 +24,9 @@ import {
   type FallbackFont,
   getFallbackFontName,
 } from '../fonts/loadFallbackFont';
+import { createPusher, type Pusher } from './createPusher';
 import { isPastEdge } from './helpers/isPastEdge';
+import { ASCENT, DESCENT } from './helpers/readPlacedItems';
 import { getTextColor, setTextColor } from './textColor';
 import { type TextChanges, type TextSession } from './TextSession';
 import { toLetters } from './toLetters';
@@ -51,6 +57,8 @@ type State = {
   edit: TextEdit;
   /** Those that the page draws. */
   objects: PageObjectHandle[];
+  /** How far what is under the text went down. */
+  shift: number;
 };
 
 /** Of the fonts that come with the app, for a size of 1. */
@@ -68,12 +76,21 @@ export class BlockSession implements TextSession {
 
   private readonly otherObjects: PageObjectHandle[];
 
+  /** Created once the text has more rows. `null` when what is under it has to stay. */
+  private pusher?: null | Pusher;
+
+  /** When the typing starts. */
+  private readonly rowCount: number;
+
   private constructor(
     private readonly content: PageContent,
     private readonly fonts: DocumentFonts,
     private readonly stepId: StepId,
     private state: State,
+    canPush = true,
   ) {
+    this.pusher = canPush ? undefined : null;
+    this.rowCount = state.block.rows.length;
     const objects = content.readObjects();
     const index = objects.findIndex((object) => state.objects.includes(object));
 
@@ -89,6 +106,7 @@ export class BlockSession implements TextSession {
     point: Point,
     style: TextStyle,
     stepId: StepId,
+    canPush?: boolean,
   ): Promise<BlockSession> {
     const numbers = [...readBlockRows(content).values()].map(
       ({ block }) => block,
@@ -103,11 +121,18 @@ export class BlockSession implements TextSession {
       style: { ...style, font: getFamily(style) },
     };
 
-    return new BlockSession(content, fonts, stepId, {
-      block,
-      edit: createEdit(content, block, await layOut(content, fonts, block)),
-      objects: [],
-    });
+    return new BlockSession(
+      content,
+      fonts,
+      stepId,
+      {
+        block,
+        edit: createEdit(content, block, await layOut(content, fonts, block)),
+        objects: [],
+        shift: 0,
+      },
+      canPush,
+    );
   }
 
   /** Nothing if the line was not added by the app. */
@@ -117,6 +142,7 @@ export class BlockSession implements TextSession {
     fonts: DocumentFonts,
     line: TextLine,
     stepId: StepId,
+    canPush?: boolean,
   ): Promise<BlockSession | undefined> {
     const { page, pdfium } = content;
     const object = text.glyphs.get(line)?.find(Boolean)?.object;
@@ -161,11 +187,18 @@ export class BlockSession implements TextSession {
       },
     };
 
-    return new BlockSession(content, fonts, stepId, {
-      block,
-      edit: createEdit(content, block, await layOut(content, fonts, block)),
-      objects: objects.map(([rowObject]) => rowObject),
-    });
+    return new BlockSession(
+      content,
+      fonts,
+      stepId,
+      {
+        block,
+        edit: createEdit(content, block, await layOut(content, fonts, block)),
+        objects: objects.map(([rowObject]) => rowObject),
+        shift: 0,
+      },
+      canPush,
+    );
   }
 
   getEdit(): TextEdit {
@@ -192,10 +225,15 @@ export class BlockSession implements TextSession {
     ) {
       throw new Error('This text changed in the meantime. Click on it again.');
     }
-    const state = {
+    const edit = createEdit(content, newBlock, layout);
+    const growth =
+      (newBlock.rows.length - this.rowCount) * ROW_HEIGHT * newBlock.style.size;
+    const pusher = growth > 0 ? this.getPusher(edit) : this.pusher;
+    const state: State = {
       block: newBlock,
-      edit: createEdit(content, newBlock, layout),
+      edit,
       objects: createObjects(content, newBlock, layout),
+      shift: pusher?.getShift(growth) ?? 0,
     };
 
     content.setReplacedId(previousState.objects, state.objects);
@@ -205,13 +243,56 @@ export class BlockSession implements TextSession {
       {
         redo: () => {
           this.state = state;
+          pusher?.push(state.shift);
         },
         undo: () => {
           this.state = previousState;
+          pusher?.push(previousState.shift);
         },
       },
     );
-    return state.edit;
+    if (pusher?.isOver(growth)) {
+      edit.notice ??=
+        'There is no room left under the text: its new lines go over what is there.';
+    }
+    return edit;
+  }
+
+  /** From the first lines of the new text, with the width of all of them. */
+  private getPusher({ lines, style: { font, size } }: TextEdit): null | Pusher {
+    const { content, otherObjects, rowCount, state } = this;
+
+    if (this.pusher === undefined) {
+      const [line] = lines;
+      const text = readPageText(content);
+      const isOwn = (other: TextLine) =>
+        text.glyphs
+          .get(other)
+          ?.every((glyph) => !glyph || state.objects.includes(glyph.object));
+      const spacing = ROW_HEIGHT * size;
+      const baseline = line.y + HEIGHTS[getFamily({ font })].ascent * size;
+
+      this.pusher =
+        createPusher(
+          content,
+          { ...text, lines: text.lines.filter((other) => !isOwn(other)) },
+          line,
+          {
+            baseline: baseline + (rowCount - 1) * spacing,
+            box: {
+              height: (rowCount - 1) * spacing + (ASCENT + DESCENT) * size,
+              width: Math.max(...lines.map(({ width }) => width)),
+              x: line.x,
+              y: baseline - ASCENT * size,
+            },
+            kind: 'added',
+            size,
+            spacing,
+          },
+          otherObjects,
+        ) ?? null;
+    }
+    return this.pusher;
   }
 }
 
@@ -287,7 +368,7 @@ function getBaseline(family: FallbackFont['family'], row: number): number {
   return HEIGHTS[family].ascent + row * ROW_HEIGHT;
 }
 
-function getFamily({ font }: TextStyle): FallbackFont['family'] {
+function getFamily({ font }: Pick<TextStyle, 'font'>): FallbackFont['family'] {
   return font === 'original' ? 'sans' : font;
 }
 

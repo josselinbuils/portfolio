@@ -39,16 +39,11 @@ export function getLetterBox(
   };
 }
 
-/**
- * All that is on a page but for some lines, `objects` being the ones that it
- * draws without them. The others are upright if they go in the same direction
- * as `origin`.
- */
+/** All that these texts and objects of a page draw. The texts that go in the same direction as `origin` are upright. */
 export function readPlacedItems(
   content: PageContent,
   text: PageText,
   origin: TextLine,
-  lines: TextLine[],
   objects: PageObjectHandle[],
 ): PageItem[] {
   const { pdfium } = content;
@@ -56,31 +51,29 @@ export function readPlacedItems(
   const rows = new Map(
     readRows(content, text, origin).map((row) => [row.line, row]),
   );
-  const textItems = text.lines
-    .filter((line) => !lines.includes(line))
-    .map((line): PageItem => {
-      const row = rows.get(line);
-      const ownObjects = new Set(
-        text.glyphs
-          .get(line)
-          ?.flatMap((glyph) =>
-            glyph
-              ? (formChildren.get(glyph.object)?.forms[0] ?? glyph.object)
-              : [],
-          ),
-      );
+  const textItems = text.lines.map((line): PageItem => {
+    const row = rows.get(line);
+    const ownObjects = new Set(
+      text.glyphs
+        .get(line)
+        ?.flatMap((glyph) =>
+          glyph
+            ? (formChildren.get(glyph.object)?.forms[0] ?? glyph.object)
+            : [],
+        ),
+    );
 
-      return {
-        box: row ? getLetterBox(origin, row) : getFrameBox(line),
-        line: row && {
-          baseline: origin.y + row.baseline,
-          size: row.size,
-          text: row.text,
-        },
-        objects: [...ownObjects],
-        type: 'text',
-      };
-    });
+    return {
+      box: row ? getLetterBox(origin, row) : getFrameBox(line),
+      line: row && {
+        baseline: origin.y + row.baseline,
+        size: row.size,
+        text: row.text,
+      },
+      objects: [...ownObjects],
+      type: 'text',
+    };
+  });
   const textObjects = new Set(textItems.flatMap((item) => item.objects));
 
   return [

@@ -1,6 +1,7 @@
 import { type PageId } from '../../types/Page';
 import { type DocumentHandle } from '../core/handles';
 import { type PDFDocument } from '../core/PDFDocument';
+import { type MovePlace } from './links/movedPlaces';
 
 /** What PDFium does not know of the open document, by number of object or of page. */
 export type PendingChanges = {
@@ -16,6 +17,8 @@ export type PendingChanges = {
   deletedAnnotations: Set<number>;
   /** How many times the value of a field was changed. */
   fieldChangeCount: number;
+  /** What went down on each page, in the order in which it did. */
+  moves: Map<PageId, Set<MovePlace>>;
   /** The words that each redaction removes, as phrases. */
   redactions: Set<string[][]>;
   /** The place of each field that was one object with it, once other places were added. */
@@ -41,6 +44,7 @@ export function getPendingChanges(document: PDFDocument): PendingChanges {
     copiedPages: new Map(),
     deletedAnnotations: new Set(),
     fieldChangeCount: 0,
+    moves: new Map(),
     redactions: new Set(),
     splitFields: new Map(),
   };

@@ -6,6 +6,7 @@ import { type DocumentFonts } from '../../fonts/DocumentFonts';
 import { type TextStart } from '../createTextEditor';
 import { LineSession } from '../LineSession';
 import { findParagraph } from './findParagraph';
+import { findSingleLine } from './findSingleLine';
 import { readRows } from './readRows';
 
 /** Of a paragraph, so that each key stays fast. */
@@ -31,9 +32,8 @@ export function openLine(
       isWrapped,
       canPush,
     );
-  const paragraph = isAlone
-    ? undefined
-    : findParagraph(readRows(content, text, line), line);
+  const rows = isAlone ? [] : readRows(content, text, line);
+  const paragraph = findParagraph(rows, line) ?? findSingleLine(rows, line);
   const letterCount =
     paragraph?.rows.reduce((sum, row) => sum + row.line.letters.length, 0) ?? 0;
 

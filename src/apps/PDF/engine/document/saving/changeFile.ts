@@ -1,5 +1,7 @@
+import { type MovePlace } from '../links/movedPlaces';
 import { findHolder, getPage } from './getPage';
 import { keepItems } from './keepItems';
+import { moveDestinations } from './moveDestinations';
 import { type ObjectFile } from './ObjectFile';
 import {
   type PDFDictionary,
@@ -28,6 +30,8 @@ export type FileChanges = {
   isFormChanged: boolean;
   /** Only some pages are kept, without the files attached to the document. */
   isPart: boolean;
+  /** For the pages where something went down. */
+  moves: Map<number, MovePlace>;
   /** The kept ones, in their new order. */
   pages: number[];
   removedAnnotations: Set<number>;
@@ -97,6 +101,9 @@ export function changeFile(file: ObjectFile, changes: FileChanges): void {
   }
   if (structure && removedPages.size + removedAnnotations.size > 0) {
     pruneStructure(file, structure, removedPages, removedAnnotations);
+  }
+  if (changes.moves.size > 0) {
+    moveDestinations(file, catalog, pages, changes.moves);
   }
   if (removedPages.size > 0) {
     removeDestinations(file, catalog, removedPages);

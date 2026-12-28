@@ -86,6 +86,7 @@ export type EditMethods = {
     pageId: PageId,
     point: Point,
     style: TextStyle,
+    options?: Pick<TextStart, 'canPush'>,
   ) => Promise<TextEdit>;
 
   /**

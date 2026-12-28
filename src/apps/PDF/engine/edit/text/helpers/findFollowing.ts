@@ -18,6 +18,11 @@ export type PlacedParagraph = {
   baseline: number;
   /** With the whole width of its lines. */
   box: Box;
+  /**
+   * More prudent for a text `added` by the app, that can be anywhere, and for a
+   * `line` of the file, that can also go on to the right.
+   */
+  kind?: 'added' | 'line';
   size: number;
   spacing: number;
 };
@@ -47,8 +52,14 @@ const SIZE_TOLERANCE = 0.03;
 const MAX_EXCESS = 0.3;
 /** Between two paragraphs, on top of the usual space between two lines. */
 const MIN_BLOCK_GAP = 0.25;
+/** Of the width of all the lines under a text, those of paragraphs. */
+const MIN_TEXT_PART = 0.6;
 /** Shorter lines are rather the ones of a list or of a table. */
 const MIN_WIDTH = 8;
+/** Of a list, when it is a text of its own. */
+const MARKER = /^(?:[^\p{L}\d]|\(?[\p{L}\d]{1,3}[.)]+)$/u;
+/** Between a label and what is written next to it. */
+const MAX_LABEL_GAP = 3;
 
 /** Such as on a map, that would take too long. */
 const MAX_THINGS = 5000;
@@ -72,7 +83,7 @@ export function findFollowing<Item extends PlacedItem>(
   items: Item[],
   page: Box,
 ): Map<Item, number> | undefined {
-  const { baseline, box, size, spacing } = paragraph;
+  const { baseline, box, kind, size, spacing } = paragraph;
   const bottom = getBottom(box);
   const things = items.filter(({ type }) => type !== 'mark');
   const isUnder = (item: PlacedItem) =>
@@ -110,12 +121,20 @@ export function findFollowing<Item extends PlacedItem>(
   }
   const footer = findFooter(under, paragraph, page);
   const others = things.filter((item) => !frames.includes(item));
+
+  if (kind && !isAlone(paragraph, others, page)) {
+    return undefined;
+  }
   const moved = findMoved(
     paragraph,
     under.filter((item) => !footer.includes(item)),
     others,
     obstacles,
   );
+
+  if (kind && moved && !isInText(paragraph, moved, others)) {
+    return undefined;
+  }
   const limit = Math.min(
     frame
       ? getBottom(frame) - size / 2
@@ -124,6 +143,19 @@ export function findFollowing<Item extends PlacedItem>(
   );
   const rooms = moved && getRooms(moved, limit, spacing);
 
+  if (kind === 'line' && rooms) {
+    const nextBox = { ...box, height: box.height + spacing };
+    const isBlocked = things.some(
+      (item) =>
+        !rooms.get(item) &&
+        isTouching(item.box, nextBox) &&
+        !isInside(nextBox, item.box),
+    );
+
+    if (isBlocked || (rooms.size === 0 && limit - bottom < spacing)) {
+      return undefined;
+    }
+  }
   if (rooms) {
     addMarks(rooms, paragraph, items, others);
   }
@@ -186,7 +218,10 @@ function canFollow(upper: PlacedLine, lower: PlacedLine): boolean {
 }
 
 /** The lines of the texts that are long enough to be on their own. */
-function findColumn(items: PlacedItem[]): PlacedItem[] {
+function findColumn(
+  items: PlacedItem[],
+  minLines = MIN_COLUMN_LINES,
+): PlacedItem[] {
   const lines = items
     .filter(({ box, line }) => line && box.width >= MIN_WIDTH * line.size)
     .toSorted((a, b) => a.box.y - b.box.y);
@@ -200,10 +235,10 @@ function findColumn(items: PlacedItem[]): PlacedItem[] {
     );
     const above = (previous && chains.get(previous)) ?? [];
 
-    chains.set(item, [...above.slice(1 - MIN_COLUMN_LINES), item]);
+    chains.set(item, [...above.slice(1 - minLines), item]);
   }
   return [...chains.values()]
-    .filter((chain) => chain.length >= MIN_COLUMN_LINES)
+    .filter((chain) => chain.length >= minLines)
     .flat();
 }
 
@@ -430,12 +465,60 @@ function isAligned(
   return items.length > 0 && alignedItems.length >= items.length * minPart;
 }
 
+/** Whether nothing is behind it nor right next to it, except another column or the marker of a list. */
+function isAlone(
+  { box, kind, size }: PlacedParagraph,
+  things: PlacedItem[],
+  page: Box,
+): boolean {
+  const gap = MAX_LABEL_GAP * size;
+  const near = { ...box, width: box.width + 2 * gap, x: box.x - gap };
+  const isBeside = (item: PlacedItem) =>
+    isTouching(item.box, near) ||
+    // Such as in a table
+    (kind === 'line' &&
+      item.line &&
+      isTouching(item.box, { ...box, width: page.width, x: page.x }));
+  const columns = [
+    things.filter((item) => getEnd(item.box) <= box.x + TOLERANCE),
+    things.filter((item) => item.box.x >= getEnd(box) - TOLERANCE),
+  ].flatMap(findColumn);
+
+  const isMarker = ({ box: { x }, line }: PlacedItem) =>
+    kind === 'line' && x < box.x && line && MARKER.test(line.text);
+
+  return things.every(
+    (item) => !isBeside(item) || columns.includes(item) || isMarker(item),
+  );
+}
+
 function isInside(inner: Box, outer: Box): boolean {
   return (
     inner.x >= outer.x - TOLERANCE &&
     inner.y >= outer.y - TOLERANCE &&
     getEnd(inner) <= getEnd(outer) + TOLERANCE &&
     getBottom(inner) <= getBottom(outer) + TOLERANCE
+  );
+}
+
+/** Whether it is above a text rather than a form or a table, and under another line for a text that was added. */
+function isInText(
+  { box, kind }: PlacedParagraph,
+  moved: PlacedItem[],
+  things: PlacedItem[],
+): boolean {
+  const lines = moved.filter((item) => item.line);
+  const column = findColumn(lines, 2);
+  const getWidth = (items: PlacedItem[]) =>
+    items.reduce((sum, item) => sum + item.box.width, 0);
+
+  return (
+    getWidth(lines.filter((item) => column.includes(item))) >=
+      getWidth(lines) * MIN_TEXT_PART &&
+    (kind === 'line' ||
+      things.some(
+        (item) => item.line && item.box.y < box.y && isOver(item.box, box),
+      ))
   );
 }
 

@@ -92,6 +92,20 @@ export function findParagraph(
     .at(0);
 }
 
+/** Whether a sentence goes from a line to the next. */
+export function isContinued(upper: Row, lower: Row): boolean {
+  return CONTINUED_START.test(lower.text) && !SENTENCE_END.test(upper.text);
+}
+
+/** Whether it is made of words that follow each other. */
+export function isPlain({ hasGap, isPart, text }: Row): boolean {
+  return !hasGap && !isPart && !LEADER.test(text) && !NO_SPACES.test(text);
+}
+
+export function startsWithMarker(text: string): boolean {
+  return [BULLET, DASH, NUMBER].some((marker) => marker.test(text));
+}
+
 function canFollow(upper: Row, lower: Row): boolean {
   const spacing = (lower.baseline - upper.baseline) / upper.size;
 
@@ -100,10 +114,7 @@ function canFollow(upper: Row, lower: Row): boolean {
     spacing >= MIN_SPACING &&
     spacing <= MAX_SPACING &&
     !upper.fonts.isDisjointFrom(lower.fonts) &&
-    ![upper, lower].some(
-      ({ hasGap, isPart, text }) =>
-        hasGap || isPart || LEADER.test(text) || NO_SPACES.test(text),
-    )
+    [upper, lower].every(isPlain)
   );
 }
 
@@ -302,10 +313,7 @@ function isProse(rows: Row[], isJustified: boolean): boolean {
   const smallWords = words.filter((word) => CONTINUED_START.test(word));
   const continuedCount = rows
     .slice(1)
-    .filter(
-      ({ text }, index) =>
-        CONTINUED_START.test(text) && !SENTENCE_END.test(rows[index].text),
-    ).length;
+    .filter((row, index) => isContinued(rows[index], row)).length;
 
   return (
     words.length >= tokens.length * MIN_WORDS_PART &&
@@ -413,9 +421,7 @@ function toParagraph(
       left: { end: isJustified ? end : getRaggedEnd(found, longRows), start },
       right: { end, start: end - width },
     }[alignment],
-    hasMarker: [BULLET, DASH, NUMBER].some((marker) =>
-      marker.test(found[0].text),
-    ),
+    hasMarker: startsWithMarker(found[0].text),
     rows: found,
     spacing: getMedian(getSpacings(found))!,
   };

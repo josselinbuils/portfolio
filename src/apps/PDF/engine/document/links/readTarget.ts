@@ -2,11 +2,13 @@ import { type LinkTarget } from '../../../types/Outline';
 import { type Engine } from '../../core/Engine';
 import { transformPoint } from '../../core/geometry';
 import { type ActionHandle } from '../../core/handles';
+import { getMovedPlace } from './movedPlaces';
 import { type Destination } from './readDestination';
 
 const ACTION_ADDRESS = 3;
 const ADDRESS_PROTOCOLS = ['http:', 'https:', 'mailto:'];
-const VIEW_XYZ = 1;
+/** The views whose first parameter is a place from the left: XYZ and FitR. */
+const LEFT_VIEWS = [1, 5];
 /** Index of the top of the view in its parameters. */
 const TOP_INDEXES: Partial<Record<number, number>> = {
   // XYZ
@@ -68,19 +70,19 @@ function getTop(
     const parameters = allocator.empty(16);
     const view = pdfium.FPDFDest_GetView(handle, count, parameters);
     const topIndex = TOP_INDEXES[view];
+    const isGiven = (index: number) =>
+      index < pdfium.readInts(count, 1)[0] &&
+      !(pdfium.EPDFDest_GetViewNullParams(handle) & (1 << index));
 
-    if (
-      topIndex === undefined ||
-      topIndex >= pdfium.readInts(count, 1)[0] ||
-      pdfium.EPDFDest_GetViewNullParams(handle) & (1 << topIndex)
-    ) {
+    if (topIndex === undefined || !isGiven(topIndex)) {
       return 0;
     }
     const values = pdfium.readFloats(parameters, 4);
-    const { y } = transformPoint(matrix, {
-      x: view === VIEW_XYZ ? values[0] : 0,
+    const place = getMovedPlace(document, page, {
+      x: LEFT_VIEWS.includes(view) && isGiven(0) ? values[0] : undefined,
       y: values[topIndex],
     });
+    const { y } = transformPoint(matrix, { x: place.x ?? 0, y: place.y });
     return Math.min(Math.max(0, y), box.height);
   });
 }

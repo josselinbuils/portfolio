@@ -13,7 +13,7 @@ import { type TextChanges, type TextSession } from './TextSession';
 export type TextEditor = ReturnType<typeof createTextEditor>;
 
 export type TextStart = {
-  /** Whether what is under a paragraph goes down when it gets longer, true by default. */
+  /** Whether what is under a text goes down when it gets longer, true by default. */
   canPush?: boolean;
   /** Only changes this line, even if it belongs to a paragraph. */
   isAlone?: boolean;
@@ -50,8 +50,14 @@ export function createTextEditor(engine: Engine) {
       const fonts = getDocumentFonts(engine);
       stepId--;
       session =
-        (await BlockSession.open(content, text, fonts, line, stepId)) ??
-        openLine(content, text, fonts, line, stepId, options);
+        (await BlockSession.open(
+          content,
+          text,
+          fonts,
+          line,
+          stepId,
+          options?.canPush,
+        )) ?? openLine(content, text, fonts, line, stepId, options);
       return session.getEdit();
     },
 
@@ -59,6 +65,7 @@ export function createTextEditor(engine: Engine) {
       pageId: PageId,
       point: Point,
       style: TextStyle,
+      { canPush }: Pick<TextStart, 'canPush'> = {},
     ): Promise<TextEdit> => {
       session = undefined;
       stepId--;
@@ -68,6 +75,7 @@ export function createTextEditor(engine: Engine) {
         point,
         style,
         stepId,
+        canPush,
       );
       return session.getEdit();
     },

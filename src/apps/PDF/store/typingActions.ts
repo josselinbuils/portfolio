@@ -66,6 +66,7 @@ export async function createText(
       // The middle of the text is under the pointer
       { x: point.x, y: point.y - style.size / 2 },
       style,
+      { canPush: canPush(app, pageId) },
     );
     app.setState({ tool: 'select' });
     return { edit, isNew: true, offset: 0, pageId };
@@ -176,12 +177,10 @@ export async function startTyping(
       if (!line) {
         return undefined;
       }
-      const { isWrapping, redactions } = app.getState();
       const edit = await app.engine.startTextEdit(pageId, line.id, {
-        // The areas to remove would no longer be on their text
-        canPush: !redactions.some((area) => area.pageId === pageId),
+        canPush: canPush(app, pageId),
         isAlone,
-        isWrapped: isWrapping,
+        isWrapped: app.getState().isWrapping,
       });
       const { lines } = edit;
       const isParagraph = edit.isWrapped !== undefined;
@@ -231,6 +230,11 @@ export async function updateTyping(
   if (edit && range) {
     app.getState().typing?.history.add(toTypingState(edit, range));
   }
+}
+
+/** The areas to remove would no longer be on their text. */
+function canPush({ getState }: PDFApp, pageId: PageId): boolean {
+  return !getState().redactions.some((area) => area.pageId === pageId);
 }
 
 /** Of a text, for the current version of its page. */

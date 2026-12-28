@@ -2,6 +2,7 @@ import { type PageId } from '../../../types/Page';
 import { type Engine } from '../../core/Engine';
 import { mapAnnotations } from '../annotations/mapAnnotations';
 import { getPendingChanges } from '../getPendingChanges';
+import { getMovedPlace } from '../links/movedPlaces';
 import { type Bookmark, readBookmarks } from '../links/readBookmarks';
 import { readLinkDestination } from '../links/readDestination';
 import { type FileChanges } from './changeFile';
@@ -19,6 +20,7 @@ export function getFileChanges(
     copiedPages,
     deletedAnnotations,
     fieldChangeCount,
+    moves,
   } = getPendingChanges(document);
   const pageCount = pdfium.FPDF_GetPageCount(document.handle);
   const removedPages = new Set(Array.from({ length: pageCount }).keys());
@@ -40,7 +42,12 @@ export function getFileChanges(
     return number;
   };
 
-  if (!isFormChanged && !isPart && deletedAnnotations.size === 0) {
+  if (
+    !isFormChanged &&
+    !isPart &&
+    deletedAnnotations.size === 0 &&
+    moves.size === 0
+  ) {
     return undefined;
   }
   return {
@@ -54,6 +61,12 @@ export function getFileChanges(
       removedPages.size > 0 ? getLinksTo(engine, removedPages, pageIds) : [],
     isFormChanged,
     isPart,
+    moves: new Map(
+      [...moves.keys()].map((id) => [
+        getNumber(id),
+        (place) => getMovedPlace(document, id, place),
+      ]),
+    ),
     pages: pageIds.map(getNumber),
     removedAnnotations: deletedAnnotations,
     removedBookmarks: new Set(

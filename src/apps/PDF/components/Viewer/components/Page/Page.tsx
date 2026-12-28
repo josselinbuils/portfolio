@@ -99,7 +99,7 @@ export const Page: FunctionComponent<PageProps> = memo(
         >
           {content && <TextLayer lines={content.lines} />}
           <MarkLayer pageId={page.id} />
-          {content && <LinkLayer links={content.links} />}
+          {content && <LinkLayer links={content.links} pageId={page.id} />}
           {content && <FieldLayer fields={content.fields} />}
           {hovered && !isHoveredSelected && tool !== 'read' && (
             <div
