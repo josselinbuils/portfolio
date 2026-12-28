@@ -120,9 +120,13 @@
 }
 
 .text {
-  display: block;
-  padding: 0.5em;
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0.5em;
   color: var(--cyan);
+
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 9;
 }
 
 @keyframes blink {
@@ -146,6 +150,10 @@
   .tiles,
   .tiles.preview {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .text {
+    -webkit-line-clamp: 7;
   }
 }
 
