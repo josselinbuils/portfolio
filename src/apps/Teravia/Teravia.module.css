@@ -9,6 +9,11 @@
 
   border-color: hsl(from var(--teravia-background) h s calc(l - 5));
   background: var(--teravia-background);
+
+  /* The game goes to the edges of the screen */
+  @media (max-width: 1024px) {
+    border: none;
+  }
 }
 
 .iframe {

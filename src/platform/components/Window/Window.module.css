@@ -123,6 +123,10 @@
     width: 100% !important;
     height: 100% !important;
     border-radius: 0 !important;
+
+    .content {
+      border-radius: 0;
+    }
   }
 
   .nextTile,
