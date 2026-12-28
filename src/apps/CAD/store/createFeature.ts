@@ -12,6 +12,7 @@ import {
 } from '../types/Feature';
 import { type Body } from '../types/Model';
 import { type Selection } from '../types/Selection';
+import { createCut } from '../utils/cutAxis';
 import { haveSameImport, usesSketch } from '../utils/features';
 import { createSelectedHoles } from '../utils/holes';
 import { getHoleRadius } from '../utils/screws';
@@ -61,6 +62,9 @@ export function createFeature(
   const profileItems = selection.filter((item) => item.kind === 'profile');
   const selectedBodyIds = [...new Set(bodyItems.map(({ bodyId }) => bodyId))];
   const bodyId = selectedBodyIds.at(0) ?? bodies.at(-1)?.id ?? '';
+  // Without a doubt on the body, there is no need to click it
+  const pickedBodyId =
+    selectedBodyIds.at(0) ?? (bodies.length === 1 ? bodyId : '');
   const newBody: SolidResult = {
     operation: 'new',
     ...(selectedBodyIds.length > 1 && {
@@ -182,24 +186,34 @@ export function createFeature(
       };
     }
 
-    case 'hollow': {
+    case 'hollow':
       requireBodies(bodies, 1);
-      // Without a doubt on the body, only its open faces are left to click
-      const hollowId =
-        selectedBodyIds.at(0) ?? (bodies.length === 1 ? bodyId : '');
-
       return {
         ...base,
-        bodyId: hollowId,
+        bodyId: pickedBodyId,
         faces: bodyItems.flatMap((item) =>
-          item.kind === 'face' && item.bodyId === hollowId
+          item.kind === 'face' && item.bodyId === pickedBodyId
             ? (createSeatRef(item, bodies) ?? [])
             : [],
         ),
         thickness: 2,
         type,
       };
-    }
+
+    case 'lid':
+      requireBodies(bodies, 1);
+      return {
+        ...base,
+        ...createCut(
+          { bodyId: pickedBodyId, plane: findFace(selection, bodies) ?? 'XY' },
+          bodies,
+        ),
+        gap: 0.2,
+        join: 'lip',
+        lip: 4,
+        pin: 5,
+        type,
+      };
 
     case 'mirror': {
       requireBodies(bodies, 1);

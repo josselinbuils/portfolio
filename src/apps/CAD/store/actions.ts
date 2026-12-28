@@ -30,6 +30,7 @@ import { type MeasuredItem } from '../types/Measure';
 import { type Body } from '../types/Model';
 import { type Sample } from '../types/Project';
 import { type Selection } from '../types/Selection';
+import { createCut } from '../utils/cutAxis';
 import { getMissingPart } from '../utils/extrusion';
 import {
   applyDraft,
@@ -960,6 +961,20 @@ export function selectItem(
     return;
   }
 
+  if (item && item.kind !== 'profile' && feature?.type === 'lid') {
+    const bodies = model?.pickableBodies ?? [];
+    const { bodyId } = item;
+    // Another body is cut in the same direction
+    const face =
+      bodyId === feature.bodyId ? createFaceRef(item, bodies) : undefined;
+
+    updateDraft({
+      ...feature,
+      ...createCut({ bodyId, plane: face ?? feature.plane }, bodies, feature),
+    });
+    return;
+  }
+
   if (item && feature?.type === 'mirror') {
     const plane = createFaceRef(item, model?.pickableBodies ?? []);
 
@@ -1495,7 +1510,8 @@ function getFinishedDraft(): Feature | undefined {
     history.present.includes(draft.present) ||
     (feature.type === 'sketch' && feature.shapes.length === 0) ||
     ('edges' in feature && feature.edges.length === 0) ||
-    (feature.type === 'hollow' && feature.bodyId === '') ||
+    ((feature.type === 'hollow' || feature.type === 'lid') &&
+      feature.bodyId === '') ||
     (feature.type === 'deleteFace' && feature.faces.length === 0) ||
     (feature.type === 'hole' &&
       feature.holes.length === 0 &&

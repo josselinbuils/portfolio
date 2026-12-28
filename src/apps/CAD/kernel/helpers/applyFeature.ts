@@ -22,6 +22,7 @@ import {
   type SolidResult,
 } from '../../types/Feature';
 import { type BodyLabels, type Plane } from '../../types/Model';
+import { getCutAxis, getCutPlane } from '../../utils/cutAxis';
 import { getMissingPart } from '../../utils/extrusion';
 import { moveProfiles } from '../../utils/moveProfiles';
 import {
@@ -57,6 +58,7 @@ import { projectExactEdge } from './projectExactEdge';
 import { roundEdges } from './roundEdges';
 import { addRoundings, findEdges, getEdges, type Rounding } from './roundings';
 import { runBoolean } from './runBoolean';
+import { splitBody } from './splitBody/splitBody';
 import {
   extrudeProfile,
   getBodyAxis,
@@ -294,6 +296,34 @@ export async function applyFeature(
           getLabels(id, items),
         ),
       };
+    }
+
+    case 'lid': {
+      const { bodyId, height, id, plane } = feature;
+
+      if (bodyId === '') {
+        return state;
+      }
+      const body = getBody(state, bodyId);
+      const { normal } = resolvePlane(state, { offset: 0, plane });
+      const axis = getCutAxis(meshShape(body), normal);
+
+      if (height <= 0 || height >= axis.length) {
+        throw new FeatureError(
+          `The cut is out of the body, which is ${axis.length.toFixed(1)} mm high there.`,
+        );
+      }
+      const [box, ...others] = splitBody(body, {
+        ...feature,
+        plane: getCutPlane(axis, height),
+      });
+
+      return addSolids(
+        { ...state, bodies: new Map(state.bodies).set(bodyId, box) },
+        id,
+        others,
+        { operation: 'new', targetId: bodyId },
+      );
     }
 
     case 'mirror': {

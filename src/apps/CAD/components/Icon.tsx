@@ -188,6 +188,13 @@ const ICONS: Record<IconName, ComponentChildren> = {
       <path d="M18 14v7M14.5 17.5h7" {...ACCENT_LINE} strokeWidth="2.2" />
     </>
   ),
+  lid: (
+    <>
+      <path d="M4 13v6h16v-6" />
+      <path d="M6.5 13V9.5h11V13" {...ACCENT_LINE} />
+      <path d="M4 9.5V5h16v4.5z" {...ACCENT} {...ACCENT_LINE} />
+    </>
+  ),
   line: (
     <>
       <path d="M5 19L19 5" {...ACCENT_LINE} />

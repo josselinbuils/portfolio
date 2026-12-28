@@ -28,6 +28,7 @@ import { getShownBodies } from '../../store/getShownBodies';
 import { type SketchTool, useCADStore } from '../../store/useCADStore';
 import { type Plane } from '../../types/Model';
 import { type BodySelection } from '../../types/Selection';
+import { findCutAxis, getCutPlane } from '../../utils/cutAxis';
 import {
   getMissingPart,
   getSideExtent,
@@ -60,6 +61,7 @@ import { DistanceArrow } from './components/DistanceArrow';
 import { ExtrusionArrows } from './components/ExtrusionArrows';
 import { HoleOverlay } from './components/HoleOverlay';
 import { HollowArrow } from './components/HollowArrow';
+import { LidArrow } from './components/LidArrow';
 import { LoadingStatus } from './components/LoadingStatus';
 import { MeasureOverlay } from './components/MeasureOverlay';
 import { MoveHandles } from './components/MoveHandles';
@@ -145,6 +147,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   const isPickingEdges = feature !== undefined && 'edges' in feature;
   const deletion = feature?.type === 'deleteFace' ? feature : undefined;
   const hollow = feature?.type === 'hollow' ? feature : undefined;
+  const lid = feature?.type === 'lid' ? feature : undefined;
   const assembly = feature?.type === 'assemble' ? feature : undefined;
   const combination = feature?.type === 'combine' ? feature : undefined;
   const holes = feature?.type === 'hole' ? feature : undefined;
@@ -313,6 +316,10 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   }, [features, isWireframe, pickableBodies, scene, shownBodies, toggledIds]);
 
   const mirrorPlane = mirror?.plane;
+  const lidAxis = useMemo(
+    () => lid && findCutAxis(lid, pickableBodies ?? []),
+    [lid, pickableBodies],
+  );
 
   useEffect(
     () =>
@@ -321,9 +328,9 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
           ? createPlane(mirrorPlane)
           : isSectionOpen
             ? cutPlane
-            : undefined,
+            : lid && lidAxis && getCutPlane(lidAxis, lid.height),
       ),
-    [cutPlane, isSectionOpen, mirrorPlane, model, scene],
+    [cutPlane, isSectionOpen, lid, lidAxis, mirrorPlane, model, scene],
   );
 
   const printView = usePrintCheck(scene);
@@ -488,6 +495,11 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
         ? 'Click the faces to leave open'
         : 'Click the body to hollow, on a face to leave open';
     }
+    if (lid) {
+      return lid.bodyId
+        ? 'Drag the arrow, or click a face to cut along it'
+        : 'Click the body to cut';
+    }
     if (missingPart && missingPart !== 'profile') {
       return PART_HINTS[missingPart];
     }
@@ -619,7 +631,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     if (isPickingEdges) {
       return scene?.pick(event, 'edge');
     }
-    if (deletion || hollow) {
+    if (deletion || hollow || lid) {
       return scene?.pick(event, 'surface');
     }
     if (assembly || pattern) {
@@ -776,6 +788,9 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
           hollow={hollow}
           scene={scene}
         />
+      )}
+      {scene && lid && lidAxis && (
+        <LidArrow axis={lidAxis} lid={lid} scene={scene} />
       )}
       {scene && assembly && model?.axis && (
         <DistanceArrow

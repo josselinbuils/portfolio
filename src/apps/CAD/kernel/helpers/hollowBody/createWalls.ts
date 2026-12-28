@@ -22,6 +22,13 @@ import {
 import { type Point3 } from '../../../types/Feature';
 import { add, cross, dot, normalise, subtract } from '../../../utils/plane';
 import { combineShapes, isValid } from '../runBoolean';
+import {
+  getJoints,
+  getSide,
+  type Joint,
+  mergeGroups,
+  MIN_ANGLE,
+} from './getJoints';
 
 /** Evenly spread on a sphere. */
 const DIRECTIONS = Array.from({ length: 60 }, (_, index): Point3 => {
@@ -31,8 +38,6 @@ const DIRECTIONS = Array.from({ length: 60 }, (_, index): Point3 => {
 
   return [radius * Math.cos(angle), radius * Math.sin(angle), z];
 });
-/** Sine of the angle under which two faces go on from each other. */
-const MIN_ANGLE = 1e-3;
 /** Where the curvature of a face is measured, between its bounds. */
 const POSITIONS = [0.2, 0.5, 0.8];
 
@@ -51,16 +56,6 @@ type Corner = {
   point: Point3;
   /** Of the edges that end there. */
   tangents: Point3[];
-};
-
-/** Edge between two faces. */
-type Joint = { edges: Edge[]; faces: Face[]; isSmooth: boolean; sides: Side[] };
-
-/** Where an edge is on one of its two faces. */
-type Side = {
-  /** Goes away from the edge, on the face. */
-  inward: Point3;
-  normal: Point3;
 };
 
 /** Creates solids that cover the walls, inside the faces of a body. */
@@ -277,66 +272,15 @@ function getCircle(
   return result;
 }
 
-/** Finds the edges between two faces. */
-function getJoints(faces: Face[]): Joint[] {
-  const items = faces.flatMap((face) =>
-    face.edges.map((edge) => ({ edge, face })),
-  );
-
-  return [...Map.groupBy(items, ({ edge }) => edge.hashCode).values()].flatMap(
-    (shared) => {
-      const both = shared.map(({ face }) => face);
-
-      // A round face may be on both sides of an edge
-      if (both.length !== 2 || both[0] === both[1]) {
-        return [];
-      }
-      const sides = shared.map(({ edge, face }) => getSide(face, edge, 0.5));
-
-      return [
-        {
-          edges: shared.map(({ edge }) => edge),
-          faces: both,
-          isSmooth:
-            Math.hypot(...subtract(sides[0].normal, sides[1].normal)) <
-            MIN_ANGLE,
-          sides,
-        },
-      ];
-    },
-  );
-}
-
-function getSide(face: Face, edge: Edge, position: number): Side {
-  const { TopAbs_Orientation } = getOC();
-  const normal = normalise(face.normalAt(edge.pointAt(position)).toTuple());
-  const inward = normalise(cross(normal, edge.tangentAt(position).toTuple()));
-  const isReversed =
-    (edge.wrapped.Orientation() as unknown) ===
-    TopAbs_Orientation.TopAbs_REVERSED;
-
-  return { inward: add([0, 0, 0], inward, isReversed ? -1 : 1), normal };
-}
-
 /** Groups the faces that go on from each other. */
 function groupFaces(faces: Face[], joints: Joint[]): Face[][] {
   const inner = joints.filter((joint) =>
     joint.faces.every((face) => faces.includes(face)),
   );
-  const groups = inner
-    .filter(({ isSmooth }) => isSmooth)
-    .reduce(
-      (result, { faces: both }) => {
-        const isTouching = (group: Face[]) =>
-          both.some((face) => group.includes(face));
-
-        return [
-          ...result.filter((group) => !isTouching(group)),
-          result.filter(isTouching).flat(),
-        ];
-      },
-      faces.map((face) => [face]),
-    );
+  const groups = mergeGroups(
+    faces,
+    inner.filter(({ isSmooth }) => isSmooth).map((joint) => joint.faces),
+  );
 
   return groups.flatMap((group) => {
     const own = inner.filter((joint) =>

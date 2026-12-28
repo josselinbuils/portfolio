@@ -166,6 +166,30 @@ describe('features', () => {
     ).toEqual(['Box.step', 'Lid', 'Box.step (3)', 'Body']);
   });
 
+  it('names the parts of a cut body after it', () => {
+    const lid: FeatureOf<'lid'> = {
+      bodyId: 'file/2',
+      gap: 0.2,
+      height: 10,
+      id: 'cut',
+      join: 'lip',
+      lip: 4,
+      name: 'Box and lid 1',
+      pin: 5,
+      plane: 'XY',
+      type: 'lid',
+    };
+
+    expect(getBodyName([file, { ...lid, bodyId: 'file' }], 'cut')).toBe(
+      'Box.step lid',
+    );
+    expect(
+      ['cut', 'cut/2', 'cut/3'].map((id) =>
+        getBodyName([file, { ...lid, join: 'pins' }], id),
+      ),
+    ).toEqual(['Lid part 2', 'Lid pin 1', 'Lid pin 2']);
+  });
+
   it('completes the look of a body', () => {
     const ids = ['file', 'file/2', 'file/3', 'file/4', 'file/5', 'other'];
 

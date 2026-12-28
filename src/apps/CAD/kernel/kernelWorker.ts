@@ -45,6 +45,7 @@ const HINTS: Partial<Record<FeatureType, string>> = {
   hollow:
     'These walls do not fit in the body. Try another thickness, or other open faces.',
   import: 'This file could not be read.',
+  lid: 'The body could not be cut there. Try another height.',
   revolve: 'The sketch must stay on one side of the axis.',
   thread: 'This thread cannot be made here. Try another pitch.',
 };
@@ -142,6 +143,7 @@ const kernel = {
             'extrude',
             'hole',
             'hollow',
+            'lid',
             'mirror',
             'pattern',
             'revolve',

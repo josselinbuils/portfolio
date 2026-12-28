@@ -67,6 +67,7 @@ const MODIFICATION_TOOLS: FeatureTool[] = [
   { key: 'F', type: 'fillet' },
   { type: 'chamfer' },
   { key: 'H', type: 'hollow' },
+  { label: 'Lid', type: 'lid' },
   { type: 'combine' },
   { label: 'Hole', type: 'hole' },
   { type: 'thread' },

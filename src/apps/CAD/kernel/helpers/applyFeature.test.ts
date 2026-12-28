@@ -46,20 +46,21 @@ describe('applyFeature', () => {
     setOC(await initOpenCascade({ print: () => {} }));
   });
 
+  const createBlock = (height: number): FeatureOf<'box'> => ({
+    depth: 30,
+    height,
+    id: 'block',
+    name: 'Block',
+    operation: 'new',
+    targetId: '',
+    type: 'box',
+    width: 40,
+    x: 0,
+    y: 0,
+    z: 0,
+  });
+
   it('keeps the walls of a hollow body once it has changed', async () => {
-    const createBlock = (height: number): FeatureOf<'box'> => ({
-      depth: 30,
-      height,
-      id: 'block',
-      name: 'Block',
-      operation: 'new',
-      targetId: '',
-      type: 'box',
-      width: 40,
-      x: 0,
-      y: 0,
-      z: 0,
-    });
     const hole: Feature = {
       diameter: 6,
       height: 100,
@@ -103,6 +104,46 @@ describe('applyFeature', () => {
     expect(getErrors(await rebuild([createBlock(20), hollow, hole]))).toEqual(
       [],
     );
+  });
+
+  it('cuts a body into a box and its lid', async () => {
+    const lid: FeatureOf<'lid'> = {
+      bodyId: 'block',
+      gap: 0.2,
+      height: 15,
+      id: 'lid',
+      join: 'none',
+      lip: 4,
+      name: 'Lid',
+      pin: 5,
+      plane: 'XY',
+      type: 'lid',
+    };
+    const getVolumes = async (features: Feature[]) =>
+      [...(await rebuild(features)).at(-1)!.state.bodies].map(([id, body]) => [
+        id,
+        Math.round(measureVolume(body)),
+      ]);
+
+    expect(await getVolumes([createBlock(20), lid])).toEqual([
+      ['block', 40 * 30 * 15],
+      ['lid', 40 * 30 * 5],
+    ]);
+    expect(await getVolumes([createBlock(30), lid])).toEqual([
+      ['block', 40 * 30 * 15],
+      ['lid', 40 * 30 * 15],
+    ]);
+    expect(
+      (
+        await getVolumes([
+          createBlock(20),
+          { ...lid, height: 20, join: 'pins', plane: 'YZ' },
+        ])
+      ).map(([id]) => id),
+    ).toEqual(['block', 'lid', 'lid/2', 'lid/3']);
+    expect(getErrors(await rebuild([createBlock(10), lid]))).toEqual([
+      'Lid: The cut is out of the body, which is 10.0 mm high there.',
+    ]);
   });
 
   it('leaves nothing where a slanted face is cut', async () => {

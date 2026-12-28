@@ -54,6 +54,14 @@ export function getBodyName(features: Feature[], bodyId: string): string {
   if (feature?.bodyNames?.[bodyId]) {
     return feature.bodyNames[bodyId];
   }
+  if (feature?.type === 'lid') {
+    const cutName = getBodyName(features, feature.bodyId);
+
+    if (number) {
+      return `${cutName} pin ${Number(number) - 1}`;
+    }
+    return feature.join === 'lip' ? `${cutName} lid` : `${cutName} part 2`;
+  }
   return number ? `${name} (${number})` : name;
 }
 

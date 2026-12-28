@@ -169,6 +169,22 @@ export type Feature = (
       thickness: number;
       type: 'hollow';
     }
+  | {
+      /** Empty as long as the user has not picked it. */
+      bodyId: string;
+      /** Around the lip or the pins, and at their end. */
+      gap: number;
+      /** Of the cut, from the lowest point of the body. */
+      height: number;
+      join: 'lip' | 'none' | 'pins';
+      /** Height of the lip. */
+      lip: number;
+      /** Diameter of the pins. */
+      pin: number;
+      /** The lid is on the side that its normal points to. */
+      plane: BasePlane | FaceRef;
+      type: 'lid';
+    }
   | (SketchContent & {
       offset: number;
       plane: BasePlane | FaceRef;

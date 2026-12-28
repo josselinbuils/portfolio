@@ -15,6 +15,7 @@ import {
   type FeatureType,
   type RevolveAxis,
 } from '../../types/Feature';
+import { createCut } from '../../utils/cutAxis';
 import { isOnFace } from '../../utils/extrusion';
 import { getBodyName, haveSameImport } from '../../utils/features';
 import { formatMeasure } from '../../utils/formatMeasure';
@@ -74,6 +75,12 @@ const NUMBERS: Record<FeatureType, NumberConfig[]> = {
   hole: [],
   hollow: [{ key: 'thickness', label: 'Thickness', min: MIN_LENGTH }],
   import: [],
+  lid: [
+    { key: 'height', label: 'Cut at', min: MIN_LENGTH },
+    { key: 'lip', label: 'Lip', min: MIN_LENGTH },
+    { key: 'pin', label: 'Pins', min: MIN_LENGTH },
+    { key: 'gap', label: 'Gap', min: 0 },
+  ],
   mirror: [],
   move: [
     ...POSITION,
@@ -91,6 +98,18 @@ const NUMBERS: Record<FeatureType, NumberConfig[]> = {
   sketch: [],
   sphere: [DIAMETER, ...POSITION],
   thread: [],
+};
+
+const JOINS = [
+  ['lip', 'Lip'],
+  ['pins', 'Pins'],
+  ['none', 'None'],
+];
+
+const JOIN_NUMBERS = {
+  lip: ['height', 'lip', 'gap'],
+  none: ['height'],
+  pins: ['height', 'pin', 'gap'],
 };
 
 const LAYOUTS = [
@@ -325,6 +344,8 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
               ...feature,
               bodyId,
               ...('faces' in feature && { faces: [] }),
+              ...(feature.type === 'lid' &&
+                createCut({ bodyId, plane: feature.plane }, bodies, feature)),
             })
           }
           options={getBodyOptions(feature.bodyId)}
@@ -346,6 +367,29 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
           onChange={(plane) => updateDraft({ ...feature, plane })}
           plane={feature.plane}
         />
+      )}
+      {feature.type === 'lid' && (
+        <>
+          <PlaneField
+            onChange={(plane) =>
+              updateDraft({
+                ...feature,
+                ...createCut(
+                  { bodyId: feature.bodyId, plane },
+                  bodies,
+                  feature,
+                ),
+              })
+            }
+            plane={feature.plane}
+          />
+          <SelectField
+            label="Join"
+            onChange={(value) => setValue('join', value)}
+            options={JOINS}
+            value={feature.join}
+          />
+        </>
       )}
       {feature.type === 'pattern' && (
         <>
@@ -537,6 +581,8 @@ function getOperations({ type }: Feature): string[][] {
 
 function isNumberUsed(feature: Feature, key: string): boolean {
   switch (feature.type) {
+    case 'lid':
+      return JOIN_NUMBERS[feature.join].includes(key);
     case 'pattern':
       return key !== (feature.layout === 'row' ? 'angle' : 'spacing');
     default:
