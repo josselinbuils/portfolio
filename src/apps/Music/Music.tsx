@@ -25,7 +25,7 @@ const Music: WindowComponent = ({ windowRef, ...injectedWindowProps }) => {
     () => (search ? { jamendoTag: '', name: 'Results', search } : station),
     [search, station],
   );
-  const { classes, minHeight, minWidth } = design;
+  const { classes, hasVolumeKnob, minHeight, minWidth } = design;
 
   return (
     <Window
@@ -44,7 +44,11 @@ const Music: WindowComponent = ({ windowRef, ...injectedWindowProps }) => {
       <AudioProvider>
         <div className={cn(baseClasses.player, classes.player)}>
           <Display classes={classes} />
-          <Controls active={injectedWindowProps.active} classes={classes} />
+          <Controls
+            active={injectedWindowProps.active}
+            classes={classes}
+            hasVolumeKnob={hasVolumeKnob}
+          />
           <Stations
             activeMusicList={activeMusicList}
             classes={classes}

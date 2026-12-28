@@ -51,6 +51,7 @@ export const designs: Design[] = [
   },
   {
     classes: headUnit,
+    hasVolumeKnob: true,
     id: 'headUnit',
     minHeight: 640,
     minWidth: 950,

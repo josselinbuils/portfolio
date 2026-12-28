@@ -167,7 +167,7 @@
   font-family: 'Varela Round', sans-serif;
   font-size: 1.6rem;
   display: grid;
-  grid-template: minmax(0, 1fr) 11.6rem / 17.2rem 5.2rem minmax(0, 1fr) 10.8rem;
+  grid-template: minmax(0, 1fr) 11.6rem / 17.2rem 5.2rem minmax(0, 1fr) 17rem;
   padding: 0 1.4rem 1.4rem;
   gap: 1.2rem;
 
@@ -342,7 +342,7 @@
   grid-area: 2 / 1 / 3 / 5;
   grid-template:
     3.6rem 3.6rem 3rem / 6.2rem 9.6rem 6.2rem minmax(0, 1fr)
-    10.8rem;
+    8.1rem 8.1rem;
   gap: 0.6rem 0.8rem;
 }
 
@@ -369,7 +369,7 @@
 .shuffle,
 .repeat {
   z-index: 0;
-  grid-column: 5;
+  grid-row: 2;
   height: 3.6rem;
   border-radius: 1.8rem;
 
@@ -384,19 +384,22 @@
   }
 }
 
-.player:has(.volume) {
-  --volume-width: 15rem;
+.shuffle {
+  grid-column: 5;
 }
 
-/* On the right of the seek bar */
+.repeat {
+  grid-column: 6;
+}
+
 .volume {
-  z-index: 2;
-  align-self: end;
-  grid-area: 3 / 4;
-  justify-self: end;
-  width: 13rem;
-  margin: 0 2.8rem 0.8rem 0;
+  box-sizing: border-box;
+  grid-area: 1 / 5 / 2 / 7;
+  height: 3.6rem;
+  padding: 0 1.4rem 0 0.5rem;
   gap: 0.8rem;
+  border-radius: 1.8rem;
+  background: var(--lcd-bg);
 }
 
 .mute {
@@ -490,7 +493,6 @@
 .seekBar {
   grid-column: 1 / 4;
   height: 2.4rem;
-  margin-right: var(--volume-width, 0);
 }
 
 .seekBar,
@@ -591,12 +593,7 @@
 
   .volume {
     grid-area: 3 / 1 / 4 / 5;
-    justify-self: stretch;
-    width: auto;
-    margin: 0.6rem 0 0;
-    padding: 0.6rem 1.4rem;
-    border-radius: 2rem;
-    background: var(--lcd-bg);
+    margin-top: 0.6rem;
   }
 
   .previous,
@@ -607,7 +604,11 @@
 
   .shuffle,
   .repeat {
-    grid-column: 4;
+    grid-area: 1 / 4;
+  }
+
+  .repeat {
+    grid-row: 2;
   }
 
   .stations {

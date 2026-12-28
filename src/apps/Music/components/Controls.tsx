@@ -11,13 +11,16 @@ import { useKeyMap } from '@/platform/hooks/useKeyMap';
 
 import { type Design } from '../interfaces/Design';
 import { AudioContext } from './AudioProvider/AudioProvider';
-import { Volume } from './Volume';
+import { Volume } from './Volume/Volume';
 
-export type ControlsProps = Pick<Design, 'classes'> & { active: boolean };
+export type ControlsProps = Pick<Design, 'classes' | 'hasVolumeKnob'> & {
+  active: boolean;
+};
 
 export const Controls: FunctionComponent<ControlsProps> = ({
   active,
   classes,
+  hasVolumeKnob,
 }) => {
   const { audioController, audioState } = use(AudioContext);
 
@@ -93,7 +96,7 @@ export const Controls: FunctionComponent<ControlsProps> = ({
       >
         Repeat
       </button>
-      <Volume classes={classes} />
+      <Volume classes={classes} hasVolumeKnob={hasVolumeKnob} />
     </div>
   );
 };

@@ -2,20 +2,25 @@ import { faVolumeHigh } from '@fortawesome/free-solid-svg-icons/faVolumeHigh';
 import { faVolumeLow } from '@fortawesome/free-solid-svg-icons/faVolumeLow';
 import { faVolumeXmark } from '@fortawesome/free-solid-svg-icons/faVolumeXmark';
 import cn from 'classnames';
-import { type FunctionComponent } from 'preact';
+import { type FunctionComponent, type TargetedPointerEvent } from 'preact';
 import { use } from 'preact/compat';
 import { useEffect, useState } from 'preact/hooks';
 
+import { followPointer } from '@/apps/shared/utils/followPointer';
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
 import { useStoredState } from '@/platform/hooks/useStoredState';
 
-import { type Design } from '../interfaces/Design';
-import baseClasses from '../Music.module.css';
-import { AudioContext } from './AudioProvider/AudioProvider';
+import { type Design } from '../../interfaces/Design';
+import baseClasses from '../../Music.module.css';
+import { AudioContext } from '../AudioProvider/AudioProvider';
+import { getKnobLevel } from './helpers/getKnobLevel';
 
-export type VolumeProps = Pick<Design, 'classes'>;
+export type VolumeProps = Pick<Design, 'classes' | 'hasVolumeKnob'>;
 
-export const Volume: FunctionComponent<VolumeProps> = ({ classes }) => {
+export const Volume: FunctionComponent<VolumeProps> = ({
+  classes,
+  hasVolumeKnob,
+}) => {
   const { audioController } = use(AudioContext);
   const [settable, setSettable] = useState(true);
   const [muted, setMuted] = useStoredState('mp3-player-muted');
@@ -44,6 +49,28 @@ export const Volume: FunctionComponent<VolumeProps> = ({ classes }) => {
     setMuted(String(newLevel === 0));
   }
 
+  function turnKnob(downEvent: TargetedPointerEvent<HTMLElement>): void {
+    const { height, left, top, width } =
+      downEvent.currentTarget.getBoundingClientRect();
+    let lastLevel: number | undefined;
+
+    const turn = ({ clientX, clientY }: PointerEvent): void => {
+      const newLevel = getKnobLevel(
+        clientX - left - width / 2,
+        clientY - top - height / 2,
+      );
+
+      // Stops at both ends
+      if (lastLevel === undefined || Math.abs(newLevel - lastLevel) <= 50) {
+        lastLevel = newLevel;
+        changeLevel(newLevel);
+      }
+    };
+
+    turn(downEvent);
+    followPointer(downEvent, turn);
+  }
+
   if (!settable) {
     return null;
   }
@@ -67,7 +94,11 @@ export const Volume: FunctionComponent<VolumeProps> = ({ classes }) => {
           }
         />
       </button>
-      <div className={classes.level} style={{ '--progress': level / 100 }}>
+      <div
+        className={classes.level}
+        onPointerDown={hasVolumeKnob ? turnKnob : undefined}
+        style={{ '--progress': level / 100 }}
+      >
         <input
           aria-label="Volume"
           aria-valuetext={`${level}%`}
