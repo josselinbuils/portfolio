@@ -71,7 +71,7 @@
 
   /* Their width also limits their height on the wide screens */
   &.preview {
-    grid-template-columns: repeat(4, minmax(0, 27em));
+    grid-template-columns: repeat(7, minmax(0, 27em));
   }
 
   .title {
@@ -143,6 +143,37 @@
 
   to {
     clip-path: inset(0 0 calc(100% - 100cqh));
+  }
+}
+
+/* A row only has as many tiles as it can show at their full width, and 4 at least */
+@container (width < 196em) {
+  .tiles.preview {
+    grid-template-columns: repeat(6, minmax(0, 27em));
+  }
+
+  .tiles.row li:nth-child(n + 7) {
+    display: none;
+  }
+}
+
+@container (width < 168em) {
+  .tiles.preview {
+    grid-template-columns: repeat(5, minmax(0, 27em));
+  }
+
+  .tiles.row li:nth-child(n + 6) {
+    display: none;
+  }
+}
+
+@container (width < 140em) {
+  .tiles.preview {
+    grid-template-columns: repeat(4, minmax(0, 27em));
+  }
+
+  .tiles.row li:nth-child(n + 5) {
+    display: none;
   }
 }
 

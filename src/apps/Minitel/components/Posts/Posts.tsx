@@ -11,6 +11,8 @@ import { Tile } from './components/Tile';
 import classes from './Posts.module.css';
 
 const PREVIEW_COUNTS: Record<SiteId, number> = { hackernews: 7, reddit: 4 };
+/** Only the wide screens show more tiles than the count of their site. */
+const PREVIEW_MAX = 7;
 
 export type OpenPost = (
   posts: MinitelPost[],
@@ -86,13 +88,14 @@ export const Posts: FunctionComponent<PostsProps> = ({
         .filter(
           ({ post }) => !isBrief || !hasPictures || post.images.length > 0,
         )
-        .slice(0, PREVIEW_COUNTS[site]);
+        .slice(0, PREVIEW_MAX);
 
   return (
     <>
       <ul
         className={cn(hasPictures ? classes.tiles : classes.lines, {
           [classes.preview]: isPreview,
+          [classes.row]: !isWhole,
         })}
       >
         {shownItems.map(({ index, post }) => (
@@ -111,13 +114,17 @@ export const Posts: FunctionComponent<PostsProps> = ({
           </li>
         ))}
       </ul>
-      {words && shownItems.length < posts.length && (
+      {words && !isWhole && posts.length > PREVIEW_COUNTS[site] && (
         <button
           className={classes.all}
           onClick={({ currentTarget }) => {
             // The button goes away: the focus stays next to the new posts
-            currentTarget.previousElementSibling
-              ?.querySelector<HTMLElement>('li:last-child button')
+            Array.from(
+              currentTarget.previousElementSibling?.querySelectorAll(
+                'button',
+              ) ?? [],
+            )
+              .findLast((button) => button.checkVisibility())
               ?.focus();
             setIsWhole(true);
           }}
