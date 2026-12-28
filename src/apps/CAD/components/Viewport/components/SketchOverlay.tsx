@@ -157,6 +157,7 @@ export const SketchOverlay: FunctionComponent<SketchOverlayProps> = ({
         size === editedSize?.size ? (
           <SizeField
             key={`edited-${index}`}
+            min={0.01}
             size={size}
             style={getStyle(label)}
           />

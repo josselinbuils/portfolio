@@ -1,0 +1,35 @@
+.hole.hole {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1.4rem;
+  height: 1.4rem;
+  cursor: grab;
+  transition: none;
+  border: 0.2rem solid white;
+  border-radius: 50%;
+  background: rgb(20 40 60 / 60%);
+  box-shadow: 0 0 0.3rem black;
+
+  &:active {
+    cursor: grabbing;
+  }
+
+  &:hover,
+  &[aria-pressed='true'] {
+    border-color: var(--cad-accent);
+  }
+}
+
+.pending.pending {
+  box-sizing: border-box;
+  pointer-events: none;
+  opacity: 0.8;
+}
+
+/* Easier to grab with a finger */
+:not([data-precise]) > .hole::before {
+  position: absolute;
+  inset: -1.2rem;
+  content: '';
+}

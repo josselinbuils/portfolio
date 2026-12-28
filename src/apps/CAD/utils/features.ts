@@ -171,8 +171,15 @@ export function toggleTarget<Type extends SolidResult>(
   return { ...feature, otherTargetIds: otherIds, targetId: newTargetId };
 }
 
-/** Tells whether a solid is made from a sketch. */
+/** Tells whether a solid is made from a sketch, or holes are placed from it. */
 export function usesSketch(feature: Feature, sketchId: string): boolean {
+  if (feature.type === 'hole') {
+    return feature.holes.some(({ sizes }) =>
+      sizes?.some(
+        ({ from }) => 'sketchId' in from && from.sketchId === sketchId,
+      ),
+    );
+  }
   return (
     'sketchId' in feature &&
     [feature, ...(feature.otherProfiles ?? [])].some(

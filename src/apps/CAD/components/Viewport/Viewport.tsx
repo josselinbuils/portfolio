@@ -53,6 +53,7 @@ import { resolveEdge, resolveSameFace } from '../../utils/topologyRefs';
 import { AxisPicker } from './components/AxisPicker';
 import { DistanceArrow } from './components/DistanceArrow';
 import { ExtrusionArrows } from './components/ExtrusionArrows';
+import { HoleOverlay } from './components/HoleOverlay';
 import { LoadingStatus } from './components/LoadingStatus';
 import { MeasureOverlay } from './components/MeasureOverlay';
 import { MoveHandles } from './components/MoveHandles';
@@ -65,6 +66,7 @@ import { getTolerance } from './helpers/getTolerance';
 import { isTouch } from './helpers/isTouch';
 import { type Highlight, type PickResult, Scene3D } from './helpers/Scene3D';
 import { useFingers } from './hooks/useFingers';
+import { useHoleEditor } from './hooks/useHoleEditor';
 import { usePrintCheck } from './hooks/usePrintCheck';
 import { useSection } from './hooks/useSection';
 import { useSketchEditor } from './hooks/useSketchEditor';
@@ -137,6 +139,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   const deletion = feature?.type === 'deleteFace' ? feature : undefined;
   const assembly = feature?.type === 'assemble' ? feature : undefined;
   const combination = feature?.type === 'combine' ? feature : undefined;
+  const holes = feature?.type === 'hole' ? feature : undefined;
   const mirror = feature?.type === 'mirror' ? feature : undefined;
   const pattern = feature?.type === 'pattern' ? feature : undefined;
   // An assembly is picked where it is shown
@@ -262,6 +265,8 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
       toggledIds,
     ],
   );
+
+  const holeEditor = useHoleEditor(scene, holes, pickableBodies, sketches);
 
   // For the projects saved online
   useEffect(() => {
@@ -475,6 +480,9 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
         ? 'Click the other body'
         : 'Click the body to keep, then the other one';
     }
+    if (holes) {
+      return 'Click a flat face for each hole, or drag a hole to move it';
+    }
     if (mirror) {
       return 'Click the flat face to mirror by, or choose a plane';
     }
@@ -537,6 +545,9 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
       if (JSON.stringify(result) !== JSON.stringify(hovered)) {
         setHovered(result);
       }
+      if (holes) {
+        holeEditor.movePointer(event, result);
+      }
     }
   }
 
@@ -563,6 +574,8 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
         } else if (result?.kind === 'face') {
           startSketch(result);
         }
+      } else if (holes) {
+        holeEditor.placeHole(event, result);
       } else if (result?.kind !== 'plane') {
         selectItem(result, isAdding(event));
       }
@@ -583,7 +596,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     if (assembly || pattern) {
       return scene?.pick(event, 'seat');
     }
-    if (mirror || isSectionOpen || printedBodyId !== undefined) {
+    if (holes || mirror || isSectionOpen || printedBodyId !== undefined) {
       return scene?.pick(event, 'face');
     }
     if (missingPart === 'start') {
@@ -697,6 +710,14 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
           distances={[]}
           hovered={hovered}
           items={pickedPoints}
+          scene={scene}
+        />
+      )}
+      {scene && holes && (
+        <HoleOverlay
+          editor={holeEditor}
+          feature={holes}
+          isPending={hovered !== undefined}
           scene={scene}
         />
       )}

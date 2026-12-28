@@ -133,6 +133,17 @@ export type Feature = (
       type: 'scale';
     }
   | { edges: EdgeRef[]; size: number; type: 'chamfer' | 'fillet' }
+  | {
+      /** From the face to the end of the hole, unless it goes through the body. */
+      depth: number;
+      holes: Hole[];
+      kind: HoleKind;
+      /** Added to the sizes of the screw, as the printers make the holes too small. */
+      play: number;
+      screw: ScrewSize;
+      throughAll: boolean;
+      type: 'hole';
+    }
   | { bodyIds: string[]; type: 'deleteBody' }
   | { faces: SeatRef[]; type: 'deleteFace' }
   | (SketchContent & {
@@ -166,6 +177,27 @@ export type FeatureOf<Type extends FeatureType> = Extract<
 export type FeatureType = Feature['type'];
 
 export type FileFormat = '3mf' | 'step' | 'stl';
+
+/** Where a hole starts on a flat face. */
+export type Hole = {
+  face: FaceRef;
+  /** On the plane of the face, once what it is placed from no longer exists. */
+  point: Point2;
+  sizes?: [HoleSize, HoleSize];
+};
+
+export type HoleKind =
+  'counterbore' | 'countersunk' | 'insert' | 'nut' | 'plain';
+
+/**
+ * Distance of a hole from a straight edge. From a round edge or from a point of a
+ * sketch, the first one is horizontal and the second one is vertical.
+ */
+export type HoleSize = {
+  /** Its sign is the side of the hole. */
+  distance: number;
+  from: EdgeRef | SketchPointRef;
+};
 
 export type MaterialId =
   | 'aluminium'
@@ -201,6 +233,8 @@ export type Position = { x: number; y: number; z: number };
  */
 export type RevolveAxis =
   'horizontal' | 'vertical' | SeatRef | SketchEntity | SketchLineRef;
+
+export type ScrewSize = 'M2' | 'M2.5' | 'M3' | 'M4' | 'M5';
 
 /** Any face, or the edge of a circle: where a body can be assembled. */
 export type SeatRef = EdgeRef & {
@@ -246,6 +280,9 @@ export type SketchEntity = {
 
 /** Line of a sketch that is not the one of the profile. */
 export type SketchLineRef = SketchEntity & { sketchId: string };
+
+/** The count is the one of the shapes of the sketch. */
+export type SketchPointRef = SketchEntity & { count: number; sketchId: string };
 
 /** What a solid is made from. */
 export type SketchProfile = {

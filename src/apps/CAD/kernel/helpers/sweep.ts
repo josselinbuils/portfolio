@@ -1,5 +1,4 @@
 import {
-  type AnyShape,
   basicFaceExtrusion,
   cast,
   compoundShapes,
@@ -30,6 +29,7 @@ import {
 } from '../../utils/plane';
 import { resolveCorner, resolveSeat } from '../../utils/topologyRefs';
 import { FeatureError } from './FeatureError';
+import { getBoxCorners } from './getBoxCorners';
 import { getPart } from './measure';
 import { meshShape } from './meshShape';
 import { isValid } from './runBoolean';
@@ -231,15 +231,6 @@ function findPart(ref: SeatRef, bodies: Bodies) {
     );
   }
   return { mesh, part: getPart(bodies, { bodyId, index, kind })! };
-}
-
-/** Corners of the box around a shape. */
-function getBoxCorners({ boundingBox }: AnyShape): Point3[] {
-  const { bounds } = boundingBox;
-
-  return bounds.flatMap(([x]) =>
-    bounds.flatMap(([, y]) => bounds.map(([, , z]): Point3 => [x, y, z])),
-  );
 }
 
 function getCorner(ref: CornerRef, bodies: Bodies): Point3 {

@@ -1,5 +1,3 @@
-import type { TopoDS_Shape } from 'replicad-opencascadejs';
-
 import {
   type Face,
   Plane as KernelPlane,
@@ -24,7 +22,7 @@ import {
   type SketchShape,
   type SolidResult,
 } from '../../types/Feature';
-import { type BodyLabels, type MeshEdge, type Plane } from '../../types/Model';
+import { type BodyLabels, type Plane } from '../../types/Model';
 import { getMissingPart } from '../../utils/extrusion';
 import { moveProfiles } from '../../utils/moveProfiles';
 import {
@@ -33,27 +31,23 @@ import {
   getPlaneAxes,
   planeToWorld,
 } from '../../utils/plane';
-import { projectPoints } from '../../utils/projectEdge';
 import { getAxisPoints, isOwnAxis } from '../../utils/sketchEntities';
 import { doFilletsFit } from '../../utils/sketchFillets';
 import { getClosedShapes, getFilledOutlines } from '../../utils/sketchProfile';
 import { createEquation, solveSketch } from '../../utils/sketchSolver';
-import {
-  resolveEdge,
-  resolveFace,
-  resolveSameFace,
-} from '../../utils/topologyRefs';
+import { resolveFace, resolveSameFace } from '../../utils/topologyRefs';
 import { assemble, getSeat, type MovableShape, type Move } from './assemble';
+import { createHoles } from './createHoles';
 import { deleteFaces } from './deleteFaces';
 import { drawOutlines } from './drawOutlines';
 import { FeatureError } from './FeatureError';
-import { getExactEdge } from './getExactEdge';
 import { getMovedIds } from './getMovedIds';
 import { getPivot } from './getPivot';
 import { type ImportedSolid } from './ImportedSolid';
 import { importFile } from './importFile';
 import { meshShape } from './meshShape';
 import { moveMesh } from './moveMesh';
+import { projectExactEdge } from './projectExactEdge';
 import { roundEdges } from './roundEdges';
 import { addRoundings, findEdges, getEdges, type Rounding } from './roundings';
 import { runBoolean } from './runBoolean';
@@ -65,8 +59,6 @@ import {
 } from './sweep';
 
 const MIN_VOLUME = 1e-6;
-/** Precise enough for the solids made from the edges of a body to match its faces. */
-const PROJECTION_PRECISION = 1e9;
 
 export type KernelState = {
   bodies: ReadonlyMap<string, Shape3D>;
@@ -228,6 +220,35 @@ export async function applyFeature(
           ),
         ),
       );
+    }
+
+    case 'hole': {
+      const holes = createHoles(state, feature);
+      const [targetId, ...otherTargetIds] = holes.keys();
+
+      if (holes.size === 0) {
+        return state;
+      }
+      return {
+        ...state,
+        bodies: new Map([
+          ...state.bodies,
+          ...[...holes].map(
+            ([bodyId, solids]) =>
+              [
+                bodyId,
+                combine([getBody(state, bodyId)], joinSolids(solids), 'cut')[0],
+              ] as const,
+          ),
+        ]),
+        tools: new Map(state.tools).set(feature.id, {
+          operation: 'cut',
+          otherTargetIds,
+          roundings: [],
+          solids: [...holes.values()].flat(),
+          targetId,
+        }),
+      };
     }
 
     case 'import': {
@@ -537,15 +558,7 @@ function followBodies(
   const movedShapes = shapes.map((shape) => {
     const { source } = shape;
     const body = source && bodies.get(source.bodyId);
-    const edge = body && resolveEdge(source, meshShape(body));
-    const projection =
-      edge &&
-      projectPoints(
-        getExactEdge(getEdge(body, edge), edge.count / 2),
-        plane,
-        PROJECTION_PRECISION,
-        shape,
-      );
+    const projection = body && projectExactEdge(body, source, plane, shape);
 
     // Stays where it was once its edge no longer exists
     return projection?.type === shape.type
@@ -605,10 +618,6 @@ function getBody({ bodies }: KernelState, id: string): Shape3D {
 /** The first body of a feature has its id, the next ones are numbered. */
 function getBodyId(featureId: string, index: number): string {
   return index > 0 ? `${featureId}/${index + 1}` : featureId;
-}
-
-function getEdge(body: Shape3D, { hashCode }: MeshEdge): TopoDS_Shape {
-  return body.edges.find((edge) => edge.hashCode === hashCode)!.wrapped;
 }
 
 function getFace(body: Shape3D, ref: FaceRef): Face {

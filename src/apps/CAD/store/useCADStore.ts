@@ -77,6 +77,8 @@ type CADState = {
   /** Parts of the edited sketch. */
   selectedEntities: SketchEntity[];
   selectedFeatureId?: string;
+  /** Among the ones of the step being edited. */
+  selectedHoleIndex?: number;
   selection: Selection[];
   /** Turns the view to what would go wrong. Undefined while no body is checked. */
   showPrintProblem?: (problem: PrintProblem) => void;

@@ -121,6 +121,7 @@ const IDLE = {
   paintedBodyId: undefined,
   printCheck: undefined,
   printedBodyId: undefined,
+  selectedHoleIndex: undefined,
 };
 
 const { getState, setState } = useCADStore;
@@ -367,7 +368,10 @@ export function confirmDraft(): void {
     setState(IDLE);
     return;
   }
-  if (feature.type === 'deleteBody' && feature.bodyIds.length === 0) {
+  if (
+    (feature.type === 'deleteBody' && feature.bodyIds.length === 0) ||
+    (feature.type === 'hole' && feature.holes.length === 0)
+  ) {
     setState(IDLE);
     deleteFeature(feature.id);
     return;
@@ -427,18 +431,27 @@ export function deleteFeature(featureId: string): void {
   });
 }
 
-/** Deletes the selected feature, the selected bodies, or what is selected in the edited sketch. */
+/** Deletes the selected feature or bodies, or what is selected in the edited sketch or holes. */
 export function deleteSelected(): void {
   const {
     draft,
     selectedConstraintIndex,
     selectedEntities,
     selectedFeatureId,
+    selectedHoleIndex,
     selection,
   } = getState();
   const feature = draft?.present;
 
-  if (feature?.type === 'sketch') {
+  if (feature?.type === 'hole') {
+    if (selectedHoleIndex !== undefined) {
+      setState({ editedSize: undefined, selectedHoleIndex: undefined });
+      updateDraft({
+        ...feature,
+        holes: feature.holes.toSpliced(selectedHoleIndex, 1),
+      });
+    }
+  } else if (feature?.type === 'sketch') {
     if (selectedConstraintIndex !== undefined) {
       updateSketch({
         constraints: feature.constraints?.toSpliced(selectedConstraintIndex, 1),
@@ -1475,6 +1488,9 @@ function getFinishedDraft(): Feature | undefined {
     (feature.type === 'sketch' && feature.shapes.length === 0) ||
     ('edges' in feature && feature.edges.length === 0) ||
     (feature.type === 'deleteFace' && feature.faces.length === 0) ||
+    (feature.type === 'hole' &&
+      feature.holes.length === 0 &&
+      !history.present.some(({ id }) => id === feature.id)) ||
     getMissingPart(feature) !== undefined ||
     (feature.type === 'combine' && !(feature.targetId && feature.toolId)) ||
     (feature.type === 'assemble' && !(feature.from && feature.to));
@@ -1641,6 +1657,9 @@ function startDraft(feature: Feature): void {
   setState({
     ...IDLE,
     draft: createHistory(feature),
+    // A single hole shows where it is at once
+    selectedHoleIndex:
+      feature.type === 'hole' && feature.holes.length === 1 ? 0 : undefined,
     selection: [],
     sketchTool: 'select',
   });

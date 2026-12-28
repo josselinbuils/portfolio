@@ -10,6 +10,8 @@ type Move = FeatureOf<'move'>;
 type Rounding = FeatureOf<'chamfer' | 'fillet'>;
 type Sweep = FeatureOf<'extrude' | 'revolve'>;
 
+const HOLE_KEYS = ['depth', 'kind', 'play', 'screw', 'throughAll'] as const;
+
 /** What two features that can be merged may have different. */
 const OWN_KEYS = [
   'bodyLooks',
@@ -115,6 +117,11 @@ function merge(
   if (isRounding(first) && isRounding(second)) {
     return first.size === second.size
       ? { ...first, edges: [...first.edges, ...second.edges] }
+      : undefined;
+  }
+  if (first.type === 'hole' && second.type === 'hole') {
+    return HOLE_KEYS.every((key) => first[key] === second[key])
+      ? { ...first, holes: [...first.holes, ...second.holes] }
       : undefined;
   }
   if (first.type === 'move' && second.type === 'move') {

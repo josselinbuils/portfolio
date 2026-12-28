@@ -250,6 +250,46 @@ describe('actions', () => {
     });
   });
 
+  it('removes the selected hole, and leaves out a step without holes', () => {
+    const face = {
+      bodyId: 'box',
+      center: [0, 0, 0] as [number, number, number],
+      count: 6,
+      index: 0,
+      normal: [0, 0, 1] as [number, number, number],
+    };
+    const holes: FeatureOf<'hole'> = {
+      depth: 10,
+      holes: [
+        { face, point: [1, 0] },
+        { face, point: [2, 0] },
+      ],
+      id: 'holes',
+      kind: 'plain',
+      name: 'Holes',
+      play: 0.4,
+      screw: 'M3',
+      throughAll: true,
+      type: 'hole',
+    };
+    openDocument([holes]);
+    editFeature('holes');
+    deleteSelected();
+    expect(useCADStore.getState().draft?.present).toEqual(holes);
+
+    useCADStore.setState({ selectedHoleIndex: 0 });
+    deleteSelected();
+    expect(useCADStore.getState()).toMatchObject({
+      draft: { present: { holes: [{ point: [2, 0] }] } },
+      selectedHoleIndex: undefined,
+    });
+
+    useCADStore.setState({ selectedHoleIndex: 0 });
+    deleteSelected();
+    confirmDraft();
+    expect(useCADStore.getState().history.present).toEqual([]);
+  });
+
   it('hides the bodies of a document as soon as another one is opened', async () => {
     const body: Body = {
       edges: [],

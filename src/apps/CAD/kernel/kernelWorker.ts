@@ -37,6 +37,7 @@ const HINTS: Partial<Record<FeatureType, string>> = {
   chamfer: 'The chamfer does not fit on these edges. Try a smaller distance.',
   deleteFace: 'The faces around could not be extended. Try with other faces.',
   fillet: 'The fillet does not fit on these edges. Try a smaller radius.',
+  hole: 'The holes could not be cut. Try to move them.',
   import: 'This file could not be read.',
   revolve: 'The sketch must stay on one side of the axis.',
 };
@@ -132,6 +133,7 @@ const kernel = {
             'combine',
             'deleteFace',
             'extrude',
+            'hole',
             'mirror',
             'pattern',
             'revolve',

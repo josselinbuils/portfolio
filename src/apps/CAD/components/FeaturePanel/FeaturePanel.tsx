@@ -23,6 +23,7 @@ import fieldClasses from '../Field.module.css';
 import { NumberField } from '../NumberField';
 import { SelectField } from '../SelectField';
 import { ExtentFields } from './components/ExtentFields';
+import { HoleFields } from './components/HoleFields';
 import { LookPanel } from './components/LookPanel';
 import { MeasurePanel } from './components/MeasurePanel';
 import { MoreFields } from './components/MoreFields';
@@ -69,6 +70,7 @@ const NUMBERS: Record<FeatureType, NumberConfig[]> = {
   deleteFace: [],
   extrude: [],
   fillet: [{ key: 'size', label: 'Radius', min: MIN_LENGTH }],
+  hole: [],
   import: [],
   mirror: [],
   move: [
@@ -326,6 +328,7 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
             value={('isWhole' in feature && feature.isWhole) || false}
           />
         )}
+      {feature.type === 'hole' && <HoleFields feature={feature} />}
       {feature.type === 'mirror' && (
         <PlaneField
           onChange={(plane) => updateDraft({ ...feature, plane })}

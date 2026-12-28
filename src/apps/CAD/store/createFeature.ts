@@ -13,6 +13,8 @@ import {
 import { type Body } from '../types/Model';
 import { type Selection } from '../types/Selection';
 import { haveSameImport, usesSketch } from '../utils/features';
+import { createSelectedHoles } from '../utils/holes';
+import { getHoleRadius } from '../utils/screws';
 import {
   createEdgeRefs,
   createFaceRef,
@@ -161,6 +163,24 @@ export function createFeature(
       });
     }
 
+    case 'hole': {
+      requireBodies(bodies, 1);
+      const settings = {
+        ...base,
+        depth: 10,
+        kind: 'plain',
+        play: 0.4,
+        screw: 'M3',
+        throughAll: true,
+        type,
+      } as const;
+
+      return {
+        ...settings,
+        holes: createSelectedHoles(bodyItems, bodies, getHoleRadius(settings)),
+      };
+    }
+
     case 'mirror': {
       requireBodies(bodies, 1);
       const plane = findFace(selection, bodies);
@@ -244,7 +264,8 @@ export function getFeatureName(type: FeatureType, features: Feature[]): string {
 export function isRepeatable(feature: Feature): boolean {
   return (
     !feature.suppressed &&
-    (feature.type === 'pattern' ||
+    (feature.type === 'hole' ||
+      feature.type === 'pattern' ||
       'edges' in feature ||
       ('targetId' in feature &&
         feature.type !== 'combine' &&

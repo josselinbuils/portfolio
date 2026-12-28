@@ -65,6 +65,7 @@ const MODIFICATION_TOOLS: FeatureTool[] = [
   { key: 'F', type: 'fillet' },
   { type: 'chamfer' },
   { type: 'combine' },
+  { type: 'hole' },
   { type: 'scale' },
 ];
 const REPETITION_TOOLS: FeatureTool[] = [

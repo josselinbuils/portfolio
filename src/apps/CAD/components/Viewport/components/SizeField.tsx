@@ -8,10 +8,17 @@ import { isAngle } from '../../../utils/sketchSizes';
 import { formatNumber } from '../helpers/sketchShapes';
 import classes from './SketchOverlay.module.css';
 
-export type SizeFieldProps = { size: SketchSize; style: CSSProperties };
+export type SizeFieldProps = {
+  min?: number;
+  onChange?: (value: number) => void;
+  size: SketchSize;
+  style: CSSProperties;
+};
 
 /** Takes the place of the text of a size to type its value. */
 export const SizeField: FunctionComponent<SizeFieldProps> = ({
+  min,
+  onChange = setSizeValue,
   size,
   style,
 }) => {
@@ -32,10 +39,10 @@ export const SizeField: FunctionComponent<SizeFieldProps> = ({
         aria-label="Size"
         defaultValue={formatNumber(size.value)}
         max={isAngle(size) ? 179.9 : undefined}
-        min={0.01}
+        min={min}
         onBlur={({ currentTarget }) => {
           if (currentTarget.validity.valid) {
-            setSizeValue(Number(currentTarget.value));
+            onChange(Number(currentTarget.value));
           } else {
             escape();
           }
