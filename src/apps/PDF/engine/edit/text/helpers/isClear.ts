@@ -14,9 +14,13 @@ const TOLERANCE = 1;
 /**
  * Whether the text of an area can move in it without leaving something behind,
  * such as a line under a word: the page draws there a single colour, or things
- * that go further on all sides.
+ * that go further on all sides. A text behind is at least `minTextHeight` high.
  */
-export function isClear(content: PageContent, area: Box): boolean {
+export function isClear(
+  content: PageContent,
+  area: Box,
+  minTextHeight = 0,
+): boolean {
   const { page, pdfium } = content;
   const { pixels } = drawPage(pdfium, page, SCALE, area);
   const colors = new Uint32Array(pixels.buffer);
@@ -42,7 +46,12 @@ export function isClear(content: PageContent, area: Box): boolean {
         matrix ? multiply(matrix, page.matrix) : page.matrix,
       );
 
-      return !areTouching(box, inner) || isInside(inner, box);
+      return (
+        !areTouching(box, inner) ||
+        (isInside(inner, box) &&
+          (box.height >= minTextHeight ||
+            pdfium.FPDFPageObj_GetType(object) !== OBJECT_TYPE.text))
+      );
     });
 }
 

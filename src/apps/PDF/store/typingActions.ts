@@ -176,9 +176,12 @@ export async function startTyping(
       if (!line) {
         return undefined;
       }
+      const { isWrapping, redactions } = app.getState();
       const edit = await app.engine.startTextEdit(pageId, line.id, {
+        // The areas to remove would no longer be on their text
+        canPush: !redactions.some((area) => area.pageId === pageId),
         isAlone,
-        isWrapped: app.getState().isWrapping,
+        isWrapped: isWrapping,
       });
       const { lines } = edit;
       const isParagraph = edit.isWrapped !== undefined;

@@ -18,10 +18,19 @@ export function openLine(
   fonts: DocumentFonts,
   line: TextLine,
   stepId: StepId,
-  { isAlone = false, isWrapped }: TextStart = {},
+  { canPush, isAlone = false, isWrapped }: TextStart = {},
 ): LineSession {
   const open = (paragraph?: ReturnType<typeof findParagraph>) =>
-    new LineSession(content, text, fonts, line, stepId, paragraph, isWrapped);
+    new LineSession(
+      content,
+      text,
+      fonts,
+      line,
+      stepId,
+      paragraph,
+      isWrapped,
+      canPush,
+    );
   const paragraph = isAlone
     ? undefined
     : findParagraph(readRows(content, text, line), line);

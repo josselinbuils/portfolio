@@ -23,6 +23,7 @@ import { type PageText } from '../content/readPageText';
 import { type SeparatedLines, separateLines } from '../content/separateLines';
 import { type DocumentFonts, type FontInfo } from '../fonts/DocumentFonts';
 import { alignLetters } from './alignLetters';
+import { createPusher, type Pusher } from './createPusher';
 import { checkLine } from './helpers/checkLine';
 import { checkParagraph } from './helpers/checkParagraph';
 import { type Paragraph } from './helpers/findParagraph';
@@ -34,6 +35,7 @@ import { isPastEdge } from './helpers/isPastEdge';
 import { isVisible } from './helpers/isVisible';
 import { joinRows, type OwnRow } from './helpers/joinRows';
 import { LetterFinder } from './helpers/LetterFinder';
+import { ASCENT, DESCENT } from './helpers/readPlacedItems';
 import { type Row } from './helpers/readRows';
 import { TextLinks } from './helpers/TextLinks';
 import { TextUnderlines } from './helpers/TextUnderlines';
@@ -63,6 +65,8 @@ type State = {
   /** Those that the page draws. */
   objects: PageObjectHandle[];
   rowEnds: RowEnd[];
+  /** How far what is under the paragraph went down. */
+  shift: number;
   /** `font` is the one that was asked, even if the file has no bold for it. */
   style: TextStyle;
 };
@@ -71,9 +75,6 @@ type State = {
 const DEFAULT_SPACE = 0.25;
 /** In points. */
 const MAX_SHIFT = 1e-3;
-/** Of the letters of a new line, from its baseline, compared to their size. */
-const ASCENT = 0.75;
-const DESCENT = 0.2;
 
 /**
  * A text of the file, whose letters that stay the same are not touched: a line,
@@ -84,8 +85,8 @@ export class LineSession implements TextSession {
   /** What stays at its place when the size changes. */
   private readonly anchor: Point;
 
-  /** For each line that the paragraph does not have in the file, whether something is already there. */
-  private readonly coveredRows = new Map<number, boolean>();
+  /** For each line that the paragraph does not have in the file, whether something is already there, after each shift. */
+  private readonly coveredRows = new Map<string, boolean>();
 
   private readonly createdObjects = new Map<string, PageObjectHandle>();
 
@@ -109,6 +110,9 @@ export class LineSession implements TextSession {
 
   private readonly ownStyle: TextStyle;
 
+  /** Created once the paragraph gets longer. `null` when what is under it has to stay. */
+  private pusher?: null | Pusher;
+
   private readonly rowEnds: RowEnd[];
 
   private readonly rows: OwnRow[];
@@ -125,12 +129,13 @@ export class LineSession implements TextSession {
 
   constructor(
     private readonly content: PageContent,
-    text: PageText,
+    private readonly text: PageText,
     private readonly fonts: DocumentFonts,
     private readonly line: TextLine,
     private readonly stepId: StepId,
     private readonly paragraph?: Paragraph,
     isWrapped = true,
+    canPush = true,
   ) {
     const lines = paragraph?.rows.map((row) => row.line) ?? [line];
 
@@ -172,6 +177,7 @@ export class LineSession implements TextSession {
     const { fallbackScale, matrix, object, size } = mainLook;
     const [, , c, d] = multiply(matrix, content.page.matrix);
 
+    this.pusher = canPush ? undefined : null;
     this.info = fonts.getInfo(mainLook.font);
     this.spaceWidth =
       (paragraph?.alignment === 'justify'
@@ -270,6 +276,7 @@ export class LineSession implements TextSession {
       links: this.links.rectangles,
       objects: content.readObjects(),
       rowEnds: this.rowEnds,
+      shift: 0,
       style: this.ownStyle,
     };
   }
@@ -315,13 +322,25 @@ export class LineSession implements TextSession {
       (object) => newObjects.get(object) ?? underlines.get(object) ?? [object],
     );
     const lines = this.createLines(rows, usedStyle);
-    const state = {
+    const growth = this.getGrowth(rows.length, usedStyle);
+
+    if (this.paragraph && this.pusher === undefined && growth > MAX_SHIFT) {
+      this.pusher =
+        createPusher(
+          content,
+          this.text,
+          this.line,
+          this.paragraph,
+          this.getOtherObjects(),
+        ) ?? null;
+    }
+    const { pusher, state: previousState } = this;
+    const state: State = {
       edit: {
         canBreak: false,
         fontName: this.info.name,
         isWrapped: this.paragraph && isWrapped,
         lines,
-        notice: this.getNotice(lines, pieces, usedStyle),
         style: usedStyle,
       },
       isWrapped,
@@ -331,20 +350,24 @@ export class LineSession implements TextSession {
       ),
       objects,
       rowEnds,
+      shift: pusher?.getShift(growth) ?? 0,
       style: wantedStyle,
     };
-    const { state: previousState } = this;
 
     content.change(objects, this.stepId, {
       redo: () => {
         this.state = state;
         this.links.write(state.links);
+        pusher?.push(state.shift);
       },
       undo: () => {
         this.state = previousState;
         this.links.write(previousState.links);
+        pusher?.push(previousState.shift);
       },
     });
+    // It depends on what the page now looks like
+    state.edit.notice = this.getNotice(lines, pieces, usedStyle, growth);
     return state.edit;
   }
 
@@ -620,11 +643,29 @@ export class LineSession implements TextSession {
     ];
   }
 
+  /** How much lower the paragraph ends than in the file. */
+  private getGrowth(rowCount: number, { size }: TextStyle): number {
+    const { ownStyle, paragraph } = this;
+
+    if (!paragraph) {
+      return 0;
+    }
+    const baseline = this.getBaseline(rowCount - 1);
+    const { y } = this.scalePlace({ x: 0, y: baseline }, size / ownStyle.size);
+
+    return (
+      y -
+      this.getBaseline(paragraph.rows.length - 1) +
+      DESCENT * (size - ownStyle.size)
+    );
+  }
+
   /** Tells which letters had to be taken from another font. */
   private getNotice(
     lines: TextLine[],
     pieces: Piece[],
     { font }: TextStyle,
+    growth: number,
   ): string | undefined {
     const letters = new Set(
       pieces.flatMap((piece) =>
@@ -643,9 +684,18 @@ export class LineSession implements TextSession {
     if (isPastEdge(page, lines) && !isPastEdge(page, ownLines)) {
       return 'The text goes past the edge of the page.';
     }
-    return lines.some((_, index) => this.isCovered(index))
-      ? 'The paragraph has more lines, which go over what is under it.'
-      : undefined;
+    if (
+      growth <= this.state.shift ||
+      !(
+        this.pusher?.isOver(growth) ||
+        lines.some((_, index) => this.isCovered(index))
+      )
+    ) {
+      return undefined;
+    }
+    return this.pusher
+      ? 'There is no room left under the paragraph: its new lines go over what is there.'
+      : 'The paragraph has more lines, which go over what is under it.';
   }
 
   /** Those that the page draws without the text and what goes with it. */
@@ -711,12 +761,13 @@ export class LineSession implements TextSession {
 
   /** Whether a line that the paragraph does not have in the file goes over something. */
   private isCovered(rowIndex: number): boolean {
-    const { content, coveredRows, line, paragraph } = this;
+    const { content, coveredRows, line, paragraph, state } = this;
 
     if (!paragraph || rowIndex < paragraph.rows.length) {
       return false;
     }
-    let isCovered = coveredRows.get(rowIndex);
+    const key = `${rowIndex} ${state.shift}`;
+    let isCovered = coveredRows.get(key);
 
     if (isCovered === undefined) {
       const { end, rows, start } = paragraph;
@@ -734,9 +785,10 @@ export class LineSession implements TextSession {
             height: (ASCENT + DESCENT) * size,
             width: end - start,
           }),
+          2 * size,
         ),
       );
-      coveredRows.set(rowIndex, isCovered);
+      coveredRows.set(key, isCovered);
     }
     return isCovered;
   }

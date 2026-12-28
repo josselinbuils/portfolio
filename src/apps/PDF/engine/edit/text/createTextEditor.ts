@@ -13,6 +13,8 @@ import { type TextChanges, type TextSession } from './TextSession';
 export type TextEditor = ReturnType<typeof createTextEditor>;
 
 export type TextStart = {
+  /** Whether what is under a paragraph goes down when it gets longer, true by default. */
+  canPush?: boolean;
   /** Only changes this line, even if it belongs to a paragraph. */
   isAlone?: boolean;
   /** As in `TextEdit`, true by default. */

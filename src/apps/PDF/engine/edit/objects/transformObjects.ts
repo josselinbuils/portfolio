@@ -7,13 +7,12 @@ import {
   type Matrix,
   multiply,
 } from '../../core/geometry';
-import { hasPattern } from '../content/objectMemory';
 import {
   OBJECT_TYPE,
   type PageContent,
   readMatrix,
 } from '../content/PageContent';
-import { transformObject } from '../content/transformObject';
+import { canMove, transformObject } from '../content/transformObject';
 import { findObjects } from './findObjects';
 
 /** Moves, resizes and turns some objects as what takes a frame to another one. */
@@ -24,17 +23,10 @@ export function transformObjects(
   to: Frame,
   stepId?: StepId,
 ): void {
-  const { engine, page, pdfium } = content;
+  const { page, pdfium } = content;
   const { objects, selected } = findObjects(content, ids);
 
-  if (
-    selected.some(
-      (object) =>
-        pdfium.FPDFPageObj_GetType(object) !== OBJECT_TYPE.picture &&
-        pdfium.FPDFPageObj_GetType(object) !== OBJECT_TYPE.form &&
-        hasPattern(pdfium, engine.document.handle, object),
-    )
-  ) {
+  if (!selected.every((object) => canMove(content, object))) {
     throw new Error(
       'This drawing is filled with a pattern that would not move with it.',
     );

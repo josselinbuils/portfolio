@@ -50,46 +50,59 @@ export function changeAnnotation(
   changes: AnnotationChanges,
   stepId?: StepId,
 ): void {
-  const { document, pdfium } = engine;
+  const { document } = engine;
 
   const { isAppearanceWritten, isRedrawn, next, previous, wasOriginal } =
     openAnnotation(engine, pageId, id, (annotation) =>
       getChange(engine, pageId, annotation, changes),
     );
 
-  const write = (
-    annotation: AnnotationHandle,
-    from: AnnotationProperties,
-    to: AnnotationProperties,
-    isOriginal: boolean,
-  ) => {
-    if (isAppearanceWritten) {
-      keepAppearance(engine, annotation);
-    }
-    writeAnnotationProperties(pdfium, annotation, to, from);
-
-    if (isAppearanceWritten && isOriginal) {
-      restoreAppearance(engine, annotation);
-    } else if (isAppearanceWritten) {
-      pdfium.EPDFAnnot_ClearRectangleDifferences(annotation);
-      pdfium.EPDFAnnot_GenerateAppearance(annotation);
-    }
-  };
-
   document.journal.apply(
     {
       pages: [pageId],
       redo: () =>
         openAnnotation(engine, pageId, id, (annotation) =>
-          write(annotation, previous, next, wasOriginal && !isRedrawn),
+          writeAnnotation(engine, annotation, previous, next, {
+            isAppearanceWritten,
+            isOriginal: wasOriginal && !isRedrawn,
+          }),
         ),
       undo: () =>
         openAnnotation(engine, pageId, id, (annotation) =>
-          write(annotation, next, previous, wasOriginal),
+          writeAnnotation(engine, annotation, next, previous, {
+            isAppearanceWritten,
+            isOriginal: wasOriginal,
+          }),
         ),
     },
     stepId,
   );
+}
+
+/** `isOriginal` tells whether it then looks as in the file. */
+export function writeAnnotation(
+  engine: Engine,
+  annotation: AnnotationHandle,
+  from: AnnotationProperties,
+  to: AnnotationProperties,
+  {
+    isAppearanceWritten,
+    isOriginal,
+  }: Pick<Change, 'isAppearanceWritten'> & { isOriginal: boolean },
+): void {
+  const { pdfium } = engine;
+
+  if (isAppearanceWritten) {
+    keepAppearance(engine, annotation);
+  }
+  writeAnnotationProperties(pdfium, annotation, to, from);
+
+  if (isAppearanceWritten && isOriginal) {
+    restoreAppearance(engine, annotation);
+  } else if (isAppearanceWritten) {
+    pdfium.EPDFAnnot_ClearRectangleDifferences(annotation);
+    pdfium.EPDFAnnot_GenerateAppearance(annotation);
+  }
 }
 
 /** The lines are thick: the space around their points stays the same. */

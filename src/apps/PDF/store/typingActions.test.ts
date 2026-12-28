@@ -52,6 +52,7 @@ describe('typingActions', () => {
         },
       },
       pages: [{ id: 4, version: 0 }],
+      redactions: [],
       selection: { ids: [7], pageId: 4, type: 'objects' },
       styles: { text: { size: 12 } },
       textLook: {},

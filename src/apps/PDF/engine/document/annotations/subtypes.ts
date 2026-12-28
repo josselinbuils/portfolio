@@ -3,7 +3,9 @@ import { type NewAnnotation } from '../../../types/Annotation';
 export const SUBTYPE_FREE_TEXT = 3;
 export const SUBTYPE_LINE = 4;
 export const SUBTYPE_LINK = 2;
+export const SUBTYPE_POPUP = 16;
 export const SUBTYPE_STAMP = 13;
+export const SUBTYPE_WIDGET = 20;
 
 /** The numbers that PDFium gives to the kinds of annotations. */
 export const SUBTYPES: Record<NewAnnotation['type'], number> = {
@@ -18,9 +20,6 @@ export const SUBTYPES: Record<NewAnnotation['type'], number> = {
   strikeout: 12,
   underline: 10,
 };
-
-const POPUP = 16;
-const WIDGET = 20;
 
 /** Kinds that are drawn from their points, by what holds these points. */
 const POINTS_KEYS: Partial<Record<number, PointsKey>> = {
@@ -47,5 +46,5 @@ export function isDrawnInRectangle(subtype: number): boolean {
 
 /** The links, the fields and the windows of the notes are shown in another way. */
 export function isListed(subtype: number): boolean {
-  return ![POPUP, SUBTYPE_LINK, WIDGET].includes(subtype);
+  return ![SUBTYPE_LINK, SUBTYPE_POPUP, SUBTYPE_WIDGET].includes(subtype);
 }
