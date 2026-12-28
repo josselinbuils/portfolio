@@ -29,6 +29,8 @@ const IMAGE_TYPES: Record<string, string> = {
 };
 
 const ANCHORS = ['absoluteAnchor', 'oneCellAnchor', 'twoCellAnchor'];
+/** The second one is for the kinds that came with Excel 2016. */
+const CHART_RELATIONS = ['chart', 'chartEx'];
 
 /** In the order of the file: the id of an object is its rank. */
 export function getAnchors(drawing: XmlNode): XmlNode[] {
@@ -109,7 +111,9 @@ export async function readObjects(
     const id = getChartId(anchor);
     const { target = '', type } =
       relations.find((relation) => relation.id === id) ?? {};
-    const part = type === 'chart' ? parts.get(target) : undefined;
+    const part = CHART_RELATIONS.includes(type ?? '')
+      ? parts.get(target)
+      : undefined;
 
     try {
       return part && { source: await readPart(part) };
@@ -142,7 +146,8 @@ export async function readObjects(
           ? ('chart' as const)
           : ('other' as const);
 
-      const text = findAll(anchor, 'txBody')
+      const text = getContents(anchor)
+        .flatMap((content) => findAll(content, 'txBody'))
         .flatMap((body) => findAll(body, 'p'))
         .map((line) => findAll(line, 't').map(getText).join(''))
         .join('\n')

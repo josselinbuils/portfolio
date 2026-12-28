@@ -33,11 +33,12 @@ const SCREEN_MARGIN = 45;
 
 const { getState, setState } = useSheetStore;
 
-/** Whether it is a chart that the app draws. */
+/** Whether it is a chart whose format the app can change. */
 export function canEditChart({ chart }: SheetObject): boolean {
   const { theme } = getState().history.present.workbook;
+  const drawnChart = chart && readChart(chart, theme);
 
-  return chart !== undefined && readChart(chart, theme) !== undefined;
+  return drawnChart !== undefined && !drawnChart.isExtended;
 }
 
 /** The one of the shown sheet, unless the cells were selected since. */

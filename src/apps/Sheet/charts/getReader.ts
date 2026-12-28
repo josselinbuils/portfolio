@@ -14,6 +14,8 @@ export type ChartData = {
 export type ChartItem = {
   /** Text or boolean, which counts as 0 among numbers unlike an empty cell or an error. */
   isText?: boolean;
+  /** Text of each cell when there are several ones, from the widest level. */
+  levels?: readonly string[];
   text: string;
   /** Only for a number. */
   value?: number;
@@ -109,24 +111,28 @@ function getIndexes(first: number, last: number): number[] {
 
 function readCache(
   { usesDates1904 }: Workbook,
-  { cache, format = 'General' }: ChartReference,
+  { cache, format = 'General', levels }: ChartReference,
 ): ChartData {
   return {
     format,
-    items: cache.map((content) =>
+    items: cache.map((content, index) =>
       typeof content === 'number'
         ? {
             text: formatValue(content, format, { usesDates1904 }).text,
             value: content,
           }
-        : { isText: content !== undefined, text: content ?? '' },
+        : {
+            isText: content !== undefined,
+            levels: levels?.[index],
+            text: content ?? '',
+          },
     ),
   };
 }
 
 function readCells(
   workbook: Workbook,
-  { formula }: ChartReference,
+  { formula, isInColumns }: ChartReference,
   hasHiddenCells: boolean,
 ): ChartData | undefined {
   const cells = formula === undefined ? [] : findCells(workbook, formula);
@@ -146,7 +152,7 @@ function readCells(
     const used = getUsedRange(sheet);
     const bottom = Math.min(range.bottom, used.bottom + EMPTY_CELLS_MAX);
     const right = Math.min(range.right, used.right + EMPTY_CELLS_MAX);
-    const isRow = right - range.left > bottom - range.top;
+    const isRow = isInColumns ?? right - range.left > bottom - range.top;
     const lines = isRow
       ? getIndexes(range.left, right)
       : getIndexes(range.top, bottom);
@@ -179,6 +185,9 @@ function readCells(
           .filter(Boolean)
           .join(' '),
         ...(['boolean', 'string'].includes(typeof value) && { isText: true }),
+        ...(displays.length > 1 && {
+          levels: displays.map(({ text }) => text),
+        }),
         ...(displays.length === 1 && typeof value === 'number' && { value }),
       });
     }

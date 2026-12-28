@@ -6,24 +6,40 @@ import { drawAxes, drawGridLines } from './helpers/drawAxes';
 import { drawLabels, type LabelOptions } from './helpers/drawLabels';
 import { drawMarker } from './helpers/drawMarker';
 import { drawPies } from './helpers/drawPies';
+import { drawRadar } from './helpers/drawRadar';
+import { drawLayerNames, drawWalls } from './helpers/drawRelief';
 import { drawSeries } from './helpers/drawSeries';
+import { drawShape } from './helpers/drawShape';
+import { drawSunburst } from './helpers/drawSunburst';
+import { drawSurface } from './helpers/drawSurface';
+import { drawTreemap } from './helpers/drawTreemap';
+import { drawTrendLines } from './helpers/drawTrendLines';
 import {
   layoutLegend,
   LEGEND_KEY,
   type LegendEntry,
 } from './helpers/layoutLegend';
 import { layoutPlot } from './helpers/layoutPlot';
-import { applyStroke, resolveStroke } from './helpers/looks';
+import { applyStroke } from './helpers/looks';
 import {
   createTextBlock,
   drawTextBlock,
   type FormatNumber,
   getChartTitle,
 } from './helpers/texts';
-import { type Chart, type Shape } from './types';
+import { type Chart, type ChartGroup } from './types';
 
 const BACKGROUND = '#ffffff';
 const BORDER = '#868686';
+/** Of the kinds that are not drawn between axes. */
+const DRAWERS: Partial<Record<ChartGroup['kind'], typeof drawPies>> = {
+  doughnut: drawPies,
+  pie: drawPies,
+  radar: drawRadar,
+  sunburst: drawSunburst,
+  surface: drawSurface,
+  treemap: drawTreemap,
+};
 const GAP = 8;
 const TITLE_LINES_MAX = 3;
 const TITLE_WIDTH = 0.9;
@@ -42,6 +58,7 @@ export function drawChart(
 
   const formatNumber: FormatNumber = (value, format) =>
     formatValue(value, format, { usesDates1904 }).text;
+  const labelOptions: LabelOptions = { formatNumber, read, size };
 
   context.save();
   context.beginPath();
@@ -79,7 +96,7 @@ export function drawChart(
     }
   }
   if (legend) {
-    const { entries, rect } = layoutLegend(chart, legend, read, area, size);
+    const { entries, rect } = layoutLegend(chart, legend, area, labelOptions);
 
     entries.forEach((entry) => {
       drawLegendEntry(context, entry);
@@ -94,18 +111,20 @@ export function drawChart(
       );
     }
   }
-  const { frames, plot } = layoutPlot(chart, {
+  const { frames, plot, relief } = layoutPlot(chart, {
+    ...labelOptions,
     area,
-    formatNumber,
-    read,
-    size,
     usesDates1904,
   });
 
-  if (frames.length > 0) {
-    drawShape(context, chart.plot, plot, null, null);
+  if (relief) {
+    drawWalls(context, frames, plot, relief);
+  } else {
+    if (frames.length > 0) {
+      drawShape(context, chart.plot, plot, null, null);
+    }
+    drawGridLines(context, frames, plot);
   }
-  drawGridLines(context, frames, plot);
 
   const places = frames.flatMap((frame) =>
     frame.groups.map((data) => ({
@@ -114,17 +133,20 @@ export function drawChart(
     })),
   );
 
-  const labelOptions: LabelOptions = { formatNumber, read, size };
-
   drawAxes(context, frames, plot, size);
+
+  if (relief) {
+    drawLayerNames(context, plot, relief);
+  }
+  frames.forEach((frame) => {
+    drawTrendLines(context, frame, plot, labelOptions);
+  });
   places.forEach(({ group, items }) => {
     drawLabels(context, group, items, labelOptions);
   });
-  groups
-    .filter(({ kind }) => kind === 'doughnut' || kind === 'pie')
-    .forEach((group) => {
-      drawPies(context, chart, group, plot, labelOptions);
-    });
+  groups.forEach((group) => {
+    DRAWERS[group.kind]?.(context, chart, group, plot, labelOptions);
+  });
   context.restore();
 }
 
@@ -154,24 +176,6 @@ function drawLegendEntry(
   drawTextBlock(context, block, x + (hasLine ? line : square) + gap, y, {
     align: 'left',
   });
-}
-
-function drawShape(
-  context: CanvasRenderingContext2D,
-  shape: Shape,
-  { height, width, x, y }: Rect,
-  defaultFill: null | string,
-  defaultStroke: null | string,
-): void {
-  const fill = shape.fill === undefined ? defaultFill : shape.fill;
-
-  if (fill !== null) {
-    context.fillStyle = fill;
-    context.fillRect(x, y, width, height);
-  }
-  if (applyStroke(context, resolveStroke(shape.stroke, defaultStroke))) {
-    context.strokeRect(x + 0.5, y + 0.5, width - 1, height - 1);
-  }
 }
 
 /** Leaves the rest of an area to the plot. */

@@ -3,14 +3,29 @@ import {
   findAll,
   findChild,
   getText,
-  isTrue,
   parseXml,
   type XmlNode,
 } from '../file/helpers/xml';
 import { type Theme } from '../types/Theme';
 import { type SheetChart } from '../types/Workbook';
 import { createPalette } from './helpers/createPalette';
-import { readFont, readShape } from './helpers/readShape';
+import { readExtendedChart } from './helpers/readExtendedChart';
+import {
+  findChildren,
+  getCachedNumber,
+  getNumber,
+  getValue,
+  isOn,
+  POINTS_MAX,
+  readFormat,
+  readOffset,
+  readRichFont,
+  readRichText,
+  readTextFont,
+} from './helpers/readNode';
+import { readRelief } from './helpers/readRelief';
+import { readShape } from './helpers/readShape';
+import { readTrendLine } from './helpers/readTrendLine';
 import {
   type Chart,
   type ChartAxis,
@@ -24,24 +39,27 @@ import {
   type ChartReference,
   type ChartSeries,
   type ChartTitle,
+  type Stroke,
 } from './types';
 
-/** The ones in relief are drawn flat. */
 const KINDS: Record<string, ChartGroup['kind']> = {
   area3DChart: 'area',
   areaChart: 'area',
   bar3DChart: 'bar',
   barChart: 'bar',
+  bubbleChart: 'bubble',
   doughnutChart: 'doughnut',
   line3DChart: 'line',
   lineChart: 'line',
   pie3DChart: 'pie',
   pieChart: 'pie',
+  radarChart: 'radar',
   scatterChart: 'scatter',
+  stockChart: 'line',
+  surface3DChart: 'surface',
+  surfaceChart: 'surface',
 };
 const DEFAULT_THEME = readTheme();
-/** Of a series, whatever a damaged file says. */
-const POINTS_MAX = 100_000;
 const POINTS_TO_PIXELS = 4 / 3;
 const LEGEND_POSITIONS: Record<string, ChartLegend['position']> = {
   b: 'bottom',
@@ -54,6 +72,7 @@ const SHOWN_PARTS = [
   ['showCatName', 'category'],
   ['showVal', 'value'],
   ['showPercent', 'percent'],
+  ['showBubbleSize', 'size'],
 ] as const;
 
 const charts = new WeakMap<SheetChart, { chart?: Chart }>();
@@ -81,48 +100,18 @@ export function readChart(
   return result.chart;
 }
 
-function findChildren(node: undefined | XmlNode, name: string): XmlNode[] {
-  return node?.children.filter((child) => child.name === name) ?? [];
-}
-
-function getCachedNumber(text: string): number | undefined {
-  const value = Number(text);
-
-  return text === '' || Number.isNaN(value) ? undefined : value;
-}
-
 function getExplosion(node: XmlNode): number | undefined {
   const explosion = getNumber(node, 'explosion');
 
   return explosion === undefined ? undefined : explosion / 100;
 }
 
-function getNumber(
-  node: undefined | XmlNode,
-  name: string,
-): number | undefined {
-  const value = getValue(node, name);
-
-  return value === undefined || value === '' ? undefined : Number(value);
-}
-
-function getValue(node: undefined | XmlNode, name: string): string | undefined {
-  return findChild(node, name)?.attributes.get('val');
-}
-
-/** An element without a value is true. */
-function isOn(
-  node: undefined | XmlNode,
-  name: string,
-  defaultValue = false,
-): boolean {
-  const child = findChild(node, name);
-
-  return child ? isTrue(child.attributes.get('val') ?? '1') : defaultValue;
-}
-
 function parseChart(source: string, theme: Theme): Chart | undefined {
   const root = parseXml(source);
+
+  if (findChild(root, 'chartData')) {
+    return readExtendedChart(root, theme);
+  }
   const node = findChild(root, 'chart');
   const plotArea = findChild(node, 'plotArea');
   const groups = findGroups(plotArea);
@@ -169,6 +158,7 @@ function parseChart(source: string, theme: Theme): Chart | undefined {
       ...readShape(plotShape, theme),
       layout: readLayout(plotArea),
     },
+    relief: node && readRelief(node, groups, theme),
     title: title ? readTitle(title, theme, titleFont) : automaticTitle,
   };
 }
@@ -176,7 +166,6 @@ function parseChart(source: string, theme: Theme): Chart | undefined {
 function readAxis(node: XmlNode, theme: Theme, font: ChartFont): ChartAxis {
   const scaling = findChild(node, 'scaling');
   const crossing = getValue(node, 'crosses');
-  const format = findChild(node, 'numFmt')?.attributes;
   const gridLine = findChild(node, 'majorGridlines');
   const isDate = node.name === 'dateAx';
   const isValue = node.name === 'valAx';
@@ -197,12 +186,11 @@ function readAxis(node: XmlNode, theme: Theme, font: ChartFont): ChartAxis {
       ? ((getValue(node, 'baseTimeUnit') as ChartAxis['dateUnit']) ?? 'auto')
       : undefined,
     font: readTextFont(findChild(node, 'txPr'), theme, font),
-    format: isTrue(format?.get('sourceLinked'))
-      ? undefined
-      : format?.get('formatCode'),
+    format: readFormat(node),
     gridLine: gridLine && readShape(findChild(gridLine, 'spPr'), theme).stroke,
     hasMiddlePoints: getValue(node, 'crossBetween') !== 'midCat',
     isDeleted: isOn(node, 'delete'),
+    isDepth: node.name === 'serAx',
     isHorizontal: position === 'b' || position === 't',
     isReversed: getValue(scaling, 'orientation') === 'maxMin',
     isValue,
@@ -226,37 +214,71 @@ function readGroup(node: XmlNode, theme: Theme, font: ChartFont): ChartGroup {
   const isPie = kind === 'pie' || kind === 'doughnut';
   const labels = readLabels(findChild(node, 'dLbls'), theme, font);
   const series = findChildren(node, 'ser');
+  const radarStyle = getValue(node, 'radarStyle');
   // The lines only have marks when their group does, unless they are in relief
   const hasMarkers =
-    kind === 'scatter' || (node.name === 'lineChart' && isOn(node, 'marker'));
+    kind === 'scatter' ||
+    node.name === 'stockChart' ||
+    radarStyle === 'marker' ||
+    (node.name === 'lineChart' && isOn(node, 'marker'));
+  const isStacked = grouping === 'percentStacked' || grouping === 'stacked';
+  const isInRelief = node.name.includes('3D');
+  const readLine = (name: string): Stroke | undefined => {
+    const line = findChild(node, name);
+
+    return line && readShape(findChild(line, 'spPr'), theme).stroke;
+  };
+  const upDownBars = findChild(node, 'upDownBars');
 
   return {
     axisIds: findChildren(node, 'axId').map(
       ({ attributes }) => attributes.get('val') ?? '',
     ),
+    bands: new Map(
+      findChildren(findChild(node, 'bandFmts'), 'bandFmt').map((band) => [
+        getNumber(band, 'idx') ?? 0,
+        readShape(findChild(band, 'spPr'), theme),
+      ]),
+    ),
+    bubbles: {
+      areNegativesShown: isOn(node, 'showNegBubbles'),
+      areWidths: getValue(node, 'sizeRepresents') === 'w',
+      scale: (getNumber(node, 'bubbleScale') ?? 100) / 100,
+    },
+    dropLine: readLine('dropLines'),
     firstAngle: getNumber(node, 'firstSliceAng') ?? 0,
     gap: (getNumber(node, 'gapWidth') ?? 150) / 100,
-    grouping:
-      grouping === 'percentStacked' || grouping === 'stacked'
-        ? grouping
-        : 'clustered',
+    gapDepth: (getNumber(node, 'gapDepth') ?? 150) / 100,
+    grouping: isStacked ? grouping : 'clustered',
+    highLowLine: readLine('hiLowLines'),
     holeSize: (getNumber(node, 'holeSize') ?? 50) / 100,
+    // The lines in relief are ribbons
+    isFilled: radarStyle === 'filled' || node.name === 'line3DChart',
     isHorizontal: getValue(node, 'barDir') === 'bar',
+    isInDepth:
+      isInRelief && (grouping === 'standard' || (!grouping && kind !== 'bar')),
+    isWireframe: isOn(node, 'wireframe'),
     kind,
     overlap:
       (getNumber(node, 'overlap') ??
         // The bars in relief have none, and are always over each other
-        (node.name === 'bar3DChart' && grouping?.includes('tacked')
-          ? 100
-          : 0)) / 100,
-    series: series
-      .map((item) => readSeries(item, theme, font, { hasMarkers, labels }))
-      .map((item) =>
-        node.name === 'line3DChart'
-          ? // They are ribbons, without borders
-            { ...item, stroke: { ...item.stroke, color: item.fill } }
-          : item,
+        (isInRelief && isStacked ? 100 : 0)) / 100,
+    series: series.map((item) =>
+      readSeries(item, theme, font, {
+        hasMarkers,
+        // Excel has none over series that are on each other
+        hasTrendLines: !isStacked && !isInRelief,
+        labels,
+      }),
+    ),
+    upDownBars: upDownBars && {
+      down: readShape(
+        findChild(findChild(upDownBars, 'downBars'), 'spPr'),
+        theme,
       ),
+      gap: (getNumber(upDownBars, 'gapWidth') ?? 150) / 100,
+      up: readShape(findChild(findChild(upDownBars, 'upBars'), 'spPr'), theme),
+    },
     variesColors:
       (isPie || (kind === 'bar' && series.length === 1)) &&
       isOn(node, 'varyColors', isPie),
@@ -272,12 +294,6 @@ function readLabels(
     isOn(node, name) ? [part] : [],
   );
   const rich = findChild(findChild(node, 'tx'), 'rich');
-  const format = findChild(node, 'numFmt')?.attributes;
-  const layout = findChild(findChild(node, 'layout'), 'manualLayout');
-  const readOffset = (name: 'x' | 'y'): number =>
-    getValue(layout, `${name}Mode`) === 'edge'
-      ? 0
-      : (getNumber(layout, name) ?? 0);
 
   if (!node || isOn(node, 'delete') || (shown.length === 0 && !rich)) {
     return undefined;
@@ -286,10 +302,8 @@ function readLabels(
     font: rich
       ? readRichFont(rich, theme, font)
       : readTextFont(findChild(node, 'txPr'), theme, font),
-    format: isTrue(format?.get('sourceLinked'))
-      ? undefined
-      : format?.get('formatCode'),
-    offset: { x: readOffset('x'), y: readOffset('y') },
+    format: readFormat(node),
+    offset: readOffset(node),
     position: getValue(node, 'dLblPos'),
     separator: getText(findChild(node, 'separator')) || ', ',
     shown,
@@ -412,36 +426,19 @@ function readReference(node: undefined | XmlNode): ChartReference | undefined {
   };
 }
 
-function readRichFont(node: XmlNode, theme: Theme, font: ChartFont): ChartFont {
-  const run = findAll(node, 'r').at(0);
-
-  return readFont(
-    findChild(run, 'rPr'),
-    theme,
-    readFont(findAll(node, 'defRPr').at(0), theme, font),
-  );
-}
-
-function readRichText(node: XmlNode): string {
-  return findChildren(node, 'p')
-    .map((line) =>
-      line.children
-        .map((child) =>
-          child.name === 'br' ? '\n' : getText(findChild(child, 't')),
-        )
-        .join(''),
-    )
-    .join('\n');
-}
-
 function readSeries(
   node: XmlNode,
   theme: Theme,
   font: ChartFont,
   {
     hasMarkers,
+    hasTrendLines,
     labels,
-  }: { hasMarkers: boolean; labels: ChartLabels | undefined },
+  }: {
+    hasMarkers: boolean;
+    hasTrendLines: boolean;
+    labels: ChartLabels | undefined;
+  },
 ): ChartSeries {
   const labelsNode = findChild(node, 'dLbls');
   const ownLabels = labelsNode ? readLabels(labelsNode, theme, font) : labels;
@@ -453,6 +450,7 @@ function readSeries(
     ),
     explosion: getExplosion(node),
     index: getNumber(node, 'idx') ?? 0,
+    invertsNegatives: isOn(node, 'invertIfNegative'),
     isSmooth: isOn(node, 'smooth'),
     labels: ownLabels,
     marker: readMarker(findChild(node, 'marker'), theme, hasMarkers),
@@ -469,6 +467,12 @@ function readSeries(
         readPoint(point, theme, hasMarkers),
       ]),
     ),
+    sizes: readReference(findChild(node, 'bubbleSize')),
+    trendLines: hasTrendLines
+      ? findChildren(node, 'trendline').map((line) =>
+          readTrendLine(line, theme, font),
+        )
+      : [],
     values: readReference(findChild(node, 'val') ?? findChild(node, 'yVal')),
   };
 }
@@ -478,15 +482,6 @@ function readStyle(root: XmlNode): number | undefined {
   const value = findAll(root, 'style').at(0)?.attributes.get('val');
 
   return value === undefined ? undefined : Number(value) % 100;
-}
-
-/** From the properties of a text. */
-function readTextFont(
-  node: undefined | XmlNode,
-  theme: Theme,
-  font: ChartFont,
-): ChartFont {
-  return node ? readFont(findAll(node, 'defRPr').at(0), theme, font) : font;
 }
 
 function readTitle(node: XmlNode, theme: Theme, font: ChartFont): ChartTitle {

@@ -8,6 +8,8 @@ export type Slots = {
   /** Place of a point from its rank in its series, undefined if it has none. */
   getSlot: (index: number) => number | undefined;
   getText: (slot: number) => string;
+  /** Value of the first place for a trend line: a day, or 1. */
+  origin: number;
 };
 
 type DateUnit = 'days' | 'months' | 'years';
@@ -20,6 +22,8 @@ const SLOTS_MAX = 40_000;
 export function createSlots(
   categories: readonly ChartItem[],
   pointCount: number,
+  /** Places after the last category. */
+  extraCount: number,
   dateUnit: ChartAxis['dateUnit'],
   formatNumber: (value: number, item?: ChartItem) => string,
   usesDates1904: boolean,
@@ -53,7 +57,7 @@ export function createSlots(
       );
 
       return {
-        count,
+        count: count + extraCount,
         getSlot: (index) => slots.at(index),
         getText: (slot) => {
           const item = items.get(slot);
@@ -62,13 +66,15 @@ export function createSlots(
             ? getItemText(item, slot)
             : formatNumber(toDate(first + slot, unit, usesDates1904));
         },
+        origin: unit === 'days' ? first : 1,
       };
     }
   }
   return {
-    count: Math.max(categories.length, pointCount, 1),
+    count: Math.max(categories.length, pointCount, 1) + extraCount,
     getSlot: (index) => index,
     getText: (slot) => getItemText(categories[slot], slot),
+    origin: 1,
   };
 }
 

@@ -55,49 +55,24 @@ const WIDTH_MIN = 100;
 
 /** Undefined if the point shows nothing. */
 export function createLabel(
-  { data, index, item, share }: Omit<LabelPlace, 'rect'>,
-  { formatNumber, read, size }: LabelOptions,
+  place: Omit<LabelPlace, 'rect'>,
+  options: LabelOptions,
 ): Label | undefined {
-  const { categories, series } = data;
-  const labels = series.pointLabels.has(index)
-    ? series.pointLabels.get(index)
-    : series.labels;
+  const { labels, text } = getLabelText(place, options) ?? {};
+  const { size } = options;
 
-  if (!labels) {
-    return undefined;
-  }
-  const { font, format, offset, position, separator, shown, text } = labels;
-  const texts: Record<ChartLabels['shown'][number], () => string> = {
-    category: () => categories.at(index)?.text ?? String(index + 1),
-    percent: () =>
-      share === undefined
-        ? ''
-        : formatNumber(
-            share,
-            format === undefined || shown.includes('value') ? '0%' : format,
-          ),
-    series: () => getSeriesName(read, series),
-    value: () =>
-      format === undefined || item.value === undefined
-        ? item.text
-        : formatNumber(item.value, format),
-  };
-  const content =
-    text ??
-    shown
-      .map((part) => texts[part]())
-      .filter(Boolean)
-      .join(separator);
-
-  return content
+  return labels && text
     ? {
         block: createTextBlock(
-          content,
-          font,
+          text,
+          labels.font,
           Math.max(size.width * WIDTH_MAX, WIDTH_MIN),
         ),
-        offset: { x: offset.x * size.width, y: offset.y * size.height },
-        position,
+        offset: {
+          x: labels.offset.x * size.width,
+          y: labels.offset.y * size.height,
+        },
+        position: labels.position,
       }
     : undefined;
 }
@@ -145,4 +120,45 @@ export function drawLabels(
         y * (rect.height / 2 + sense * (GAP / 2 + block.height / 2)),
     );
   }
+}
+
+export function getLabelText(
+  { data, index, item, share }: Omit<LabelPlace, 'rect'>,
+  { formatNumber, read }: Pick<LabelOptions, 'formatNumber' | 'read'>,
+): { labels: ChartLabels; text: string } | undefined {
+  const { categories, series, sizes } = data;
+  const labels = series.pointLabels.has(index)
+    ? series.pointLabels.get(index)
+    : series.labels;
+
+  if (!labels) {
+    return undefined;
+  }
+  const { format, separator, shown, text } = labels;
+  const texts: Record<ChartLabels['shown'][number], () => string> = {
+    category: () => categories.at(index)?.text ?? String(index + 1),
+    percent: () =>
+      share === undefined
+        ? ''
+        : formatNumber(
+            share,
+            format === undefined || shown.includes('value') ? '0%' : format,
+          ),
+    series: () => getSeriesName(read, series),
+    size: () => sizes.at(index)?.text ?? '',
+    value: () =>
+      format === undefined || item.value === undefined
+        ? item.text
+        : formatNumber(item.value, format),
+  };
+
+  return {
+    labels,
+    text:
+      text ??
+      shown
+        .map((part) => texts[part]())
+        .filter(Boolean)
+        .join(separator),
+  };
 }

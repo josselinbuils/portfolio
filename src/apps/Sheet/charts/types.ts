@@ -11,8 +11,12 @@ export type Chart = Shape & {
   getColor: (index: number) => string;
   groups: readonly ChartGroup[];
   hasHiddenCells: boolean;
+  /** Whether it is in the recent format of some kinds, that the app only draws. */
+  isExtended?: boolean;
   legend?: ChartLegend;
   plot: Shape & { layout?: ChartLayout };
+  /** Only for the charts in three dimensions. */
+  relief?: ChartRelief;
   title?: ChartTitle;
 };
 
@@ -30,6 +34,8 @@ export type ChartAxis = {
   /** Whether the points are between its marks. */
   hasMiddlePoints: boolean;
   isDeleted: boolean;
+  /** Whether it has the names of the series that are behind each other. */
+  isDepth: boolean;
   isHorizontal: boolean;
   isReversed: boolean;
   isValue: boolean;
@@ -55,18 +61,54 @@ export type ChartFont = Pick<
 /** Series drawn the same way, on the same axes. */
 export type ChartGroup = {
   axisIds: readonly string[];
+  /** Looks of the bands of a surface, from the lowest one. */
+  bands?: ReadonlyMap<number, Shape>;
+  /** Only for bubbles. */
+  bubbles?: {
+    areNegativesShown: boolean;
+    /** Whether the values are widths instead of areas. */
+    areWidths: boolean;
+    scale: number;
+  };
+  /** From the points of a line to the axis. */
+  dropLine?: Stroke;
   /** Of the first slice, clockwise from the top, in degrees. */
   firstAngle: number;
   /** Between the categories, as a share of the width of a bar. */
   gap: number;
+  /** Between the series that are behind each other, as a share of their depth. */
+  gapDepth: number;
   grouping: 'clustered' | 'percentStacked' | 'stacked';
+  /** Between the extreme values of a category. */
+  highLowLine?: Stroke;
   /** Share of a doughnut. */
   holeSize: number;
+  /** Whether what would be lines has an area. */
+  isFilled: boolean;
   isHorizontal: boolean;
-  kind: 'area' | 'bar' | 'doughnut' | 'line' | 'pie' | 'scatter';
+  /** Whether the series are behind each other. */
+  isInDepth: boolean;
+  /** Whether a surface only has its lines. */
+  isWireframe?: boolean;
+  kind:
+    | 'area'
+    | 'bar'
+    | 'bubble'
+    | 'doughnut'
+    | 'line'
+    | 'pie'
+    | 'radar'
+    | 'scatter'
+    | 'sunburst'
+    | 'surface'
+    | 'treemap';
   /** Share of a bar that the next one covers. */
   overlap: number;
+  /** Where a treemap has the names of what holds other tiles. */
+  parentLabels?: 'banner' | 'none' | 'overlapping';
   series: readonly ChartSeries[];
+  /** Between the first and the last series. */
+  upDownBars?: { down: Shape; gap: number; up: Shape };
   /** Whether each point has its own color. */
   variesColors: boolean;
 };
@@ -79,7 +121,7 @@ export type ChartLabels = {
   /** Such as outEnd, in the words of the format. */
   position?: string;
   separator: string;
-  shown: readonly ('category' | 'percent' | 'series' | 'value')[];
+  shown: readonly ('category' | 'percent' | 'series' | 'size' | 'value')[];
   /** Instead of what is shown. */
   text?: string;
 };
@@ -122,6 +164,23 @@ export type ChartReference = {
   cache: readonly (number | string | undefined)[];
   format?: string;
   formula?: string;
+  /** Whether each item is a column, found from the size of the cells if missing. */
+  isInColumns?: boolean;
+  /** What the cache had for each cell of an item, from the widest level. */
+  levels?: readonly (readonly string[])[];
+};
+
+/** How a chart in three dimensions is seen. */
+export type ChartRelief = {
+  backWall: Shape;
+  /** As a share of the one that gives square bars. */
+  depth: number;
+  floor: Shape;
+  /** As a share of the width, found from the room if missing. */
+  height?: number;
+  sideWall: Shape;
+  /** Turns of the view, in degrees. */
+  turns: { around: number; over: number };
 };
 
 export type ChartSeries = Shape & {
@@ -130,6 +189,8 @@ export type ChartSeries = Shape & {
   explosion?: number;
   /** For the automatic color. */
   index: number;
+  /** Whether the negative bubbles are empty. */
+  invertsNegatives: boolean;
   isSmooth: boolean;
   labels?: ChartLabels;
   marker: ChartMarker;
@@ -137,6 +198,9 @@ export type ChartSeries = Shape & {
   /** Labels of some points, undefined for the ones that have none. */
   pointLabels: ReadonlyMap<number, ChartLabels | undefined>;
   points: ReadonlyMap<number, ChartPoint>;
+  /** Only for bubbles. */
+  sizes?: ChartReference;
+  trendLines: readonly TrendLine[];
   values?: ChartReference;
 };
 
@@ -158,4 +222,32 @@ export type Stroke = {
   dash?: readonly number[];
   /** In pixels. */
   width?: number;
+};
+
+export type TrendLine = {
+  /** How far it goes before the first point and after the last one, in units of the axis. */
+  backward: number;
+  font: ChartFont;
+  format?: string;
+  forward: number;
+  hasDetermination: boolean;
+  hasEquation: boolean;
+  /** Where it has to cross the vertical axis. */
+  intercept?: number;
+  kind:
+    | 'exponential'
+    | 'linear'
+    | 'logarithmic'
+    | 'movingAverage'
+    | 'polynomial'
+    | 'power';
+  /** Found from its kind if missing. */
+  name?: string;
+  /** Of the equation from its usual place, in shares of the size of the chart. */
+  offset: { x: number; y: number };
+  /** Of a polynomial. */
+  order: number;
+  /** Number of points of a moving average. */
+  period: number;
+  stroke: Stroke;
 };

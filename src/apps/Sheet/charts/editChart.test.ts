@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import { parseXml } from '../file/helpers/xml';
-import { getKind, setKind, setLegend, setSeries, setTitle } from './editChart';
+import {
+  getKind,
+  getOtherKind,
+  setKind,
+  setLegend,
+  setSeries,
+  setTitle,
+} from './editChart';
 import {
   CHART_KINDS,
   type ChartKind,
@@ -126,5 +133,39 @@ describe('editChart', () => {
       legend: undefined,
       title: undefined,
     });
+  });
+
+  it('changes the kinds that cannot be chosen, but not their cells', () => {
+    const source = createChart('Scatter', createFormulas(2), true)
+      .replaceAll('scatterChart', 'bubbleChart')
+      .replaceAll('</c:yVal>', '</c:yVal><c:bubbleSize/>');
+
+    expect(getKind(source)).toBeUndefined();
+    expect(getOtherKind(source)).toBe('Bubble');
+    expect(setSeries(source, createFormulas(3), true)).toBe(source);
+
+    const newSource = setKind(source, 'Column', true);
+
+    expect(getKind(newSource)).toBe('Column');
+    expect(getOtherKind(newSource)).toBeUndefined();
+    expect(newSource).not.toContain('bubble');
+    expect(read(newSource).groups[0].series[0].values?.formula).toBe(
+      'Tea!$B$2:$B$4',
+    );
+  });
+
+  it('keeps the trend lines where they are allowed', () => {
+    const source = createChart('Column', createFormulas(1), true).replace(
+      '<c:cat>',
+      '<c:trendline><c:trendlineType val="log"/></c:trendline><c:cat>',
+    );
+    const getTrends = (kind: ChartKind) =>
+      setKind(source, kind, true).match(/<c:trendline>/g)?.length ?? 0;
+
+    expect(getTrends('Line')).toBe(1);
+    expect(getTrends('Bar')).toBe(1);
+    expect(getTrends('Stacked column')).toBe(0);
+    expect(getTrends('Stacked area')).toBe(0);
+    expect(getTrends('Pie')).toBe(0);
   });
 });

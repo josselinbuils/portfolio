@@ -1,8 +1,11 @@
 import { type Rect } from '../../components/Grid/helpers/view';
-import { type ChartReader } from '../getReader';
-import { type Chart, type ChartGroup, type ChartLegend } from '../types';
-import { getLook, type Look } from './looks';
+import { type Chart, type ChartLegend } from '../types';
+import { type LabelOptions } from './drawLabels';
+import { getLook, isLineGroup, type Look, resolveStroke } from './looks';
+import { readSurface } from './readSurface';
+import { readTree } from './readTree';
 import { createTextBlock, getSeriesName, type TextBlock } from './texts';
+import { getTrendName, TREND_COLOR } from './trendTexts';
 
 export type LegendEntry = {
   block: TextBlock;
@@ -12,6 +15,8 @@ export type LegendEntry = {
   x: number;
   y: number;
 };
+
+type Entry = Pick<LegendEntry, 'hasLine' | 'look'> & { text: string };
 
 /** Of the key of an entry. */
 export const LEGEND_KEY = { gap: 5, line: 26, square: 8 };
@@ -25,11 +30,11 @@ const PART_MAX = { height: 0.4, width: 0.45 };
 export function layoutLegend(
   chart: Chart,
   legend: ChartLegend,
-  read: ChartReader,
   area: Rect,
-  size: { height: number; width: number },
+  options: LabelOptions,
 ): { entries: LegendEntry[]; rect: Rect } {
   const { layout, position } = legend;
+  const { size } = options;
   const isColumn = position === 'left' || position === 'right';
   const width =
     layout?.width === undefined
@@ -41,7 +46,7 @@ export function layoutLegend(
     layout?.height === undefined
       ? area.height * (isColumn ? 1 : PART_MAX.height)
       : layout.height * size.height;
-  const contents = getEntries(chart, read).filter(
+  const contents = getEntries(chart, options).filter(
     (_, index) => !legend.hiddenEntries.has(index),
   );
 
@@ -51,8 +56,7 @@ export function layoutLegend(
   const lines: (Omit<LegendEntry, 'x' | 'y'> & { width: number })[][] = [];
   let lineWidth = Infinity;
 
-  for (const { group, look, text } of contents) {
-    const hasLine = group.kind === 'line' || group.kind === 'scatter';
+  for (const { hasLine, look, text } of contents) {
     const keyWidth =
       (hasLine ? LEGEND_KEY.line : LEGEND_KEY.square) + LEGEND_KEY.gap;
     const block = createTextBlock(text, legend.font, width - keyWidth, 1);
@@ -117,37 +121,66 @@ export function layoutLegend(
   };
 }
 
-/** One per series, or per point when each one has its own color. */
-function getEntries(
-  chart: Chart,
-  read: ChartReader,
-): { group: ChartGroup; look: Look; text: string }[] {
-  return chart.groups.flatMap((group) => {
+/** One per series, per point when each one has its own color, or per part of the kinds that have a single look. The trend lines are the last ones. */
+function getEntries(chart: Chart, options: LabelOptions): Entry[] {
+  const { read } = options;
+  const entries = chart.groups.flatMap((group): Entry[] => {
     const [firstSeries] = group.series;
+    const hasLine = isLineGroup(group);
+
+    if (group.kind === 'surface') {
+      return readSurface(chart, group, options).bands.map((band) => ({
+        ...band,
+        hasLine,
+      }));
+    }
+    if (group.kind === 'sunburst' || group.kind === 'treemap') {
+      const { branches, getNodeLook } = readTree(chart, group, options);
+
+      return branches
+        .toSorted((a, b) => a.branch - b.branch)
+        .map((branch) => ({
+          hasLine,
+          look: getNodeLook(branch),
+          text: branch.name,
+        }));
+    }
 
     if (group.variesColors && group.series.length > 0) {
       const categories = read(firstSeries.categories).items;
 
       return read(firstSeries.values).items.map((_, index) => ({
-        group,
+        hasLine,
         look: getLook(chart, group, firstSeries, index),
         text: categories.at(index)?.text ?? String(index + 1),
       }));
     }
     return group.series.map((series) => ({
-      group,
+      hasLine,
       look: getLook(chart, group, series),
       text: getSeriesName(read, series),
     }));
   });
+  const trendEntries = chart.groups.flatMap(({ series: allSeries }) =>
+    allSeries.flatMap((series) =>
+      series.trendLines.map((line) => ({
+        hasLine: true,
+        look: { fill: null, stroke: resolveStroke(line.stroke, TREND_COLOR) },
+        text: getTrendName(line, getSeriesName(read, series)),
+      })),
+    ),
+  );
+
+  return [...entries, ...trendEntries];
 }
 
 /** Whether the first series is at the bottom. */
 function isStackedUp({ groups }: Chart): boolean {
   return groups.every(
     ({ grouping, isHorizontal, kind }) =>
-      grouping !== 'clustered' &&
-      !isHorizontal &&
-      (kind === 'area' || kind === 'bar'),
+      kind === 'surface' ||
+      (grouping !== 'clustered' &&
+        !isHorizontal &&
+        (kind === 'area' || kind === 'bar')),
   );
 }

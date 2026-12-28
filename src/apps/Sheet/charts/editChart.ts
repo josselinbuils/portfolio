@@ -90,6 +90,14 @@ const SERIES_ELEMENTS = [
   'shape',
   'extLst',
 ];
+/** The ones that are drawn but that cannot be chosen, by element. */
+const OTHER_KINDS: Partial<Record<string, string>> = {
+  bubbleChart: 'Bubble',
+  radarChart: 'Radar',
+  stockChart: 'Stock',
+  surface3DChart: 'Surface',
+  surfaceChart: 'Surface',
+};
 const RELIEF_ELEMENTS = ['backWall', 'floor', 'sideWall', 'view3D'];
 
 /** Undefined for the kinds that cannot be chosen, such as a combination. */
@@ -118,6 +126,13 @@ export function getKind(source: string): ChartKind | undefined {
     : undefined;
 }
 
+/** Name of a kind whose series are not made like the ones of the kinds that can be chosen. */
+export function getOtherKind(source: string): string | undefined {
+  return findGroups(findPlotArea(parseXml(source)))
+    .map(({ name }) => OTHER_KINDS[name])
+    .find(Boolean);
+}
+
 /** Keeps the texts, the colors and the axes. */
 export function setKind(
   source: string,
@@ -132,7 +147,8 @@ export function setKind(
   if (!chart || !plotArea || groups.length === 0 || getKind(source) === kind) {
     return source;
   }
-  const { element, isHorizontal = false } = getKindDetails(kind);
+  const { element, grouping, isHorizontal = false } = getKindDetails(kind);
+  const hasTrendLines = !isRound(kind) && !grouping?.includes('tacked');
   const [firstGroup] = groups;
   const isSameElement =
     groups.length === 1 && firstGroup.name.replace('3D', '') === element;
@@ -147,15 +163,18 @@ export function setKind(
   const series = groups.flatMap((group) =>
     findSeries(group).map((item) =>
       isSameElement
-        ? getLabelsXml(item)
-        : convertSeries(item, kind, hasTheme, root),
+        ? getSeriesXml(item, hasTrendLines)
+        : convertSeries(item, kind, hasTheme, hasTrendLines, root),
     ),
   );
   const oldChildren = Object.fromEntries(
-    firstGroup.children.map((child) => [
-      child.name,
-      child.name === 'dLbls' ? getLabelsXml(child) : getXml(child),
-    ]),
+    firstGroup.children
+      // The lines and the bars of a stock chart would hide the new series
+      .filter(() => firstGroup.name !== 'stockChart')
+      .map((child) => [
+        child.name,
+        child.name === 'dLbls' ? getLabelsXml(child) : getXml(child),
+      ]),
   );
   const text = setPrefix(
     createGroup(
@@ -237,7 +256,7 @@ export function setSeries(
   );
   const [firstGroup] = groups;
 
-  if (!plotArea || groups.length === 0) {
+  if (!plotArea || groups.length === 0 || getOtherKind(source)) {
     return source;
   }
   const newSeries = series.slice(oldSeries.length);
@@ -385,7 +404,7 @@ function convertAxes(
       node.name !== 'serAx' &&
       ids.includes(getValue(node, 'axId') ?? ''),
   );
-  const wasScatter = group.name === 'scatterChart';
+  const wasScatter = ['bubbleChart', 'scatterChart'].includes(group.name);
   const isCategoryAxis = (node: XmlNode): boolean =>
     wasScatter
       ? ['b', 't'].includes(getValue(node, 'axPos') ?? '')
@@ -425,6 +444,7 @@ function convertSeries(
   node: XmlNode,
   kind: ChartKind,
   hasTheme: boolean,
+  hasTrendLines: boolean,
   root: XmlNode,
 ): string {
   const { element } = getKindDetails(kind);
@@ -468,7 +488,14 @@ function convertSeries(
   };
   const [categoryName, valueName] = getDataNames(element);
 
-  return `<c:ser><c:idx val="${index}"/><c:order val="${getValue(node, 'order') ?? index}"/>${get('tx')}${looks}${get('dLbls')}${getData(
+  return `<c:ser><c:idx val="${index}"/><c:order val="${getValue(node, 'order') ?? index}"/>${get('tx')}${looks}${get('dLbls')}${
+    hasTrendLines
+      ? node.children
+          .filter(({ name }) => name === 'trendline')
+          .map(getXml)
+          .join('')
+      : ''
+  }${getData(
     ['cat', 'xVal'],
     categoryName,
   )}${getData(['val', 'yVal'], valueName)}${
@@ -513,6 +540,15 @@ function getLabelsXml(node: XmlNode): string {
   return xml.includes('dLblPos')
     ? xml.replaceAll(/<(\w+:)?dLblPos\b[^>]*?(?:\/>|>[^<]*<\/\1dLblPos>)/g, '')
     : xml;
+}
+
+/** Of a series that stays in the same kind of group. */
+function getSeriesXml(node: XmlNode, hasTrendLines: boolean): string {
+  const xml = getLabelsXml(node);
+
+  return hasTrendLines
+    ? xml
+    : xml.replaceAll(/<(\w+:)?trendline>[^]*?<\/\1trendline>/g, '');
 }
 
 function getValue(node: undefined | XmlNode, name: string): string | undefined {

@@ -11,6 +11,8 @@ export type ScaleOptions = {
   hasZero: boolean;
   isReversed: boolean;
   logBase?: number;
+  /** Added at both ends, as a share of the values. */
+  margin?: number;
   max?: number;
   min?: number;
   step?: number;
@@ -26,7 +28,14 @@ const TICK_COUNT_MAX = 100;
 /** Axis with rounded steps around some values, as Excel does. */
 export function createScale(
   values: Iterable<number>,
-  { hasZero, isReversed, logBase, tickCount, ...fixed }: ScaleOptions,
+  {
+    hasZero,
+    isReversed,
+    logBase,
+    margin = 0.05,
+    tickCount,
+    ...fixed
+  }: ScaleOptions,
 ): Scale {
   let low = Infinity;
   let high = -Infinity;
@@ -70,7 +79,7 @@ export function createScale(
     low * high > 0 &&
     high - low < SMALL_VARIATION * Math.max(Math.abs(low), Math.abs(high));
   const getMargin = (isTowardsZero: boolean): number =>
-    (high - low) * (isFarFromZero && isTowardsZero ? 0.5 : 0.05);
+    (high - low) * (isFarFromZero && isTowardsZero ? 0.5 : margin);
 
   if (!isFarFromZero) {
     low = Math.min(low, 0);

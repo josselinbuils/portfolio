@@ -4,6 +4,8 @@ import { type Chart, type ChartGroup, type ChartSeries } from '../types';
 export type SeriesData = {
   categories: readonly ChartItem[];
   series: ChartSeries;
+  /** Only for bubbles. */
+  sizes: readonly ChartItem[];
   spans: readonly (Span | undefined)[];
 };
 
@@ -41,6 +43,7 @@ export function getSpans(
   return series.map((item, rank) => ({
     categories: read(item.categories).items,
     series: item,
+    sizes: read(item.sizes).items,
     spans: allItems[rank].map((point, index): Span | undefined => {
       const value = getValue(point);
 

@@ -10,6 +10,7 @@ import {
 } from '../../charts/chartCells';
 import {
   getKind,
+  getOtherKind,
   setKind,
   setLegend,
   setSeries,
@@ -70,6 +71,7 @@ export const ChartPanel: FunctionComponent<ChartPanelProps> = ({ onDone }) => {
   const cells = getChartCells(workbook, chart);
   const hasTheme = workbook.theme !== undefined;
   const kind = getKind(sheetChart.source);
+  const otherKind = getOtherKind(sheetChart.source);
   const legend = Object.keys(LEGEND_POSITIONS).find(
     (name) => name.toLowerCase() === (chart.legend?.position ?? 'none'),
   );
@@ -107,19 +109,25 @@ export const ChartPanel: FunctionComponent<ChartPanelProps> = ({ onDone }) => {
             onDone();
           }}
           options={KINDS}
-          value={kind ?? (chart.groups.length > 1 ? 'Combination' : 'Other')}
+          value={
+            kind ??
+            otherKind ??
+            (chart.groups.length > 1 ? 'Combination' : 'Other')
+          }
         />
       </Field>
-      <Field label="Cells">
-        <TextField
-          label="Cells"
-          onCommit={changeCells}
-          onDone={onDone}
-          placeholder="A1:B10"
-          value={cells ? getCellsText(cells, sheet) : ''}
-        />
-      </Field>
-      {cells && (
+      {!otherKind && (
+        <Field label="Cells">
+          <TextField
+            label="Cells"
+            onCommit={changeCells}
+            onDone={onDone}
+            placeholder="A1:B10"
+            value={cells ? getCellsText(cells, sheet) : ''}
+          />
+        </Field>
+      )}
+      {!otherKind && cells && (
         <Field label="Series in">
           <Select
             label="Series in"

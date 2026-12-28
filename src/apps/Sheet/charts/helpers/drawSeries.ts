@@ -1,15 +1,19 @@
 import { type Rect } from '../../components/Grid/helpers/view';
-import { type Chart } from '../types';
+import { type Chart, type ChartGroup } from '../types';
+import { drawBubbles } from './drawBubbles';
 import { type LabelPlace } from './drawLabels';
 import { drawMarker } from './drawMarker';
+import { drawRangeLines, drawUpDownBars } from './drawRanges';
+import { drawBlock, drawBox, drawRibbon, shift } from './drawRelief';
+import { getPoint } from './getPoint';
+import { type SeriesData } from './getSpans';
 import { type Frame, type GroupData } from './layoutPlot';
 import { applyStroke, getLook, type Look, type ResolvedStroke } from './looks';
-
-type Point = { x: number; y: number };
 
 const DRAWERS = {
   area: drawAreas,
   bar: drawBars,
+  bubble: drawBubbles,
   line: drawLines,
   scatter: drawLines,
 };
@@ -27,17 +31,20 @@ export function drawSeries(
   // The marks and the ends of the lines go a little over the edges
   const margin = kind === 'area' || kind === 'bar' ? 0 : LINE_MARGIN;
   const draw = DRAWERS[kind as keyof typeof DRAWERS];
+  const { x: right, y: top } = frame.relief?.depth ?? { x: 0, y: 0 };
 
   context.save();
   context.beginPath();
   context.rect(
     plot.x - margin,
-    plot.y - margin,
-    plot.width + 2 * margin,
-    plot.height + 2 * margin,
+    plot.y - margin - top,
+    plot.width + 2 * margin + right,
+    plot.height + 2 * margin + top,
   );
   context.clip();
+  drawRangeLines(context, frame, data, plot);
   const places = draw(context, chart, frame, data, plot);
+  drawUpDownBars(context, frame, data, plot);
   context.restore();
 
   return places;
@@ -50,9 +57,12 @@ function drawAreas(
   { group, series: allSeries }: GroupData,
   plot: Rect,
 ): LabelPlace[] {
-  return allSeries.flatMap((data) => {
+  const { relief } = frame;
+
+  return getOrder(group, allSeries).flatMap((data) => {
     const { categories, series, spans } = data;
-    const { fill, stroke } = getLook(chart, group, series);
+    const look = getLook(chart, group, series);
+    const { fill, stroke } = look;
     const places = spans.flatMap((span, index) => {
       const ratio = frame.getCategoryRatio(index, categories.at(index));
 
@@ -68,19 +78,32 @@ function drawAreas(
         : [];
     });
 
-    context.beginPath();
-    places.forEach(({ top }) => context.lineTo(top.x, top.y));
-    places
-      .toReversed()
-      .forEach(({ bottom }) => context.lineTo(bottom.x, bottom.y));
-    context.closePath();
+    if (relief) {
+      const sorted = places.toSorted((a, b) => a.top.x - b.top.x);
 
-    if (fill !== null) {
-      context.fillStyle = fill;
-      context.fill();
-    }
-    if (applyStroke(context, stroke)) {
-      context.stroke();
+      drawBlock(
+        context,
+        sorted.map(({ top }) => top),
+        sorted.map(({ bottom }) => bottom),
+        look,
+        relief,
+        relief.getLayer(allSeries.indexOf(data)),
+      );
+    } else {
+      context.beginPath();
+      places.forEach(({ top }) => context.lineTo(top.x, top.y));
+      places
+        .toReversed()
+        .forEach(({ bottom }) => context.lineTo(bottom.x, bottom.y));
+      context.closePath();
+
+      if (fill !== null) {
+        context.fillStyle = fill;
+        context.fill();
+      }
+      if (applyStroke(context, stroke)) {
+        context.stroke();
+      }
     }
     return places.map(({ bottom, index, span, top }) => ({
       data,
@@ -98,12 +121,13 @@ function drawBars(
   { group, series: allSeries }: GroupData,
   plot: Rect,
 ): LabelPlace[] {
-  const { direction, getCategoryRatio, isTurned, slotSize } = frame;
-  const { gap, overlap } = group;
-  const count = allSeries.length;
+  const { direction, getCategoryRatio, isTurned, relief, slotSize } = frame;
+  const { gap, isInDepth, overlap } = group;
+  const count = isInDepth ? 1 : allSeries.length;
   const size = slotSize / (count - (count - 1) * overlap + gap);
 
-  return allSeries.flatMap((data, rank) => {
+  const places = getOrder(group, allSeries).flatMap((data) => {
+    const rank = isInDepth ? 0 : allSeries.indexOf(data);
     const offset = (gap / 2 + rank * (1 - overlap)) * size - slotSize / 2;
 
     return data.spans.flatMap((span, index) => {
@@ -121,15 +145,7 @@ function drawBars(
         x: Math.min(first.x, last.x),
         y: Math.min(first.y, last.y),
       };
-      const { fill, stroke } = getLook(chart, group, data.series, index);
 
-      if (fill !== null) {
-        context.fillStyle = fill;
-        context.fillRect(rect.x, rect.y, rect.width, rect.height);
-      }
-      if (applyStroke(context, stroke) && rect.height * rect.width > 0) {
-        context.strokeRect(rect.x, rect.y, rect.width, rect.height);
-      }
       return [
         {
           data,
@@ -147,6 +163,60 @@ function drawBars(
       ];
     });
   });
+
+  if (relief) {
+    return drawBoxes(
+      context,
+      chart,
+      { isTurned, relief },
+      { group, series: allSeries },
+      places,
+    );
+  }
+  places.forEach(({ data, index, rect }) => {
+    const { fill, stroke } = getLook(chart, group, data.series, index);
+
+    if (fill !== null) {
+      context.fillStyle = fill;
+      context.fillRect(rect.x, rect.y, rect.width, rect.height);
+    }
+    if (applyStroke(context, stroke) && rect.height * rect.width > 0) {
+      context.strokeRect(rect.x, rect.y, rect.width, rect.height);
+    }
+  });
+  return places;
+}
+
+/** Draws the bars that others hide before them. */
+function drawBoxes(
+  context: CanvasRenderingContext2D,
+  chart: Chart,
+  { isTurned, relief }: Pick<Required<Frame>, 'isTurned' | 'relief'>,
+  { group, series }: GroupData,
+  places: readonly LabelPlace[],
+): LabelPlace[] {
+  return places
+    .map((place) => ({
+      layer: relief.getLayer(series.indexOf(place.data)),
+      place,
+    }))
+    .toSorted((a, b) => {
+      const x = a.place.rect.x - b.place.rect.x;
+      const y = b.place.rect.y - a.place.rect.y;
+
+      return b.layer.start - a.layer.start || (isTurned ? y || x : x || y);
+    })
+    .map(({ layer, place }) => {
+      const { data, index, rect } = place;
+      const look = getLook(chart, group, data.series, index);
+
+      drawBox(context, rect, look, relief, layer);
+
+      return {
+        ...place,
+        rect: { ...rect, ...shift(rect, relief.depth, layer.start) },
+      };
+    });
 }
 
 function drawLines(
@@ -156,7 +226,9 @@ function drawLines(
   { group, series: allSeries }: GroupData,
   plot: Rect,
 ): LabelPlace[] {
-  return allSeries.flatMap((data) => {
+  const { relief } = frame;
+
+  return getOrder(group, allSeries).flatMap((data) => {
     const { categories, series, spans } = data;
     const places = spans.flatMap((span, index) => {
       const ratio = frame.getCategoryRatio(index, categories.at(index));
@@ -169,6 +241,34 @@ function drawLines(
     const look = getLook(chart, group, series);
     const getPointLook = (index: number): Look =>
       series.points.has(index) ? getLook(chart, group, series, index) : look;
+
+    if (relief) {
+      const layer = relief.getLayer(allSeries.indexOf(data));
+
+      places.slice(1).forEach(({ index, point }, rank) => {
+        const previous = places[rank];
+
+        if (index === previous.index + 1 || chart.blanks === 'span') {
+          drawRibbon(
+            context,
+            [previous.point, point],
+            getPointLook(index),
+            relief,
+            layer,
+          );
+        }
+      });
+      return places.map(({ index, point, span }) => ({
+        data,
+        index,
+        item: span.item,
+        rect: {
+          ...shift(point, relief.depth, layer.start),
+          height: 0,
+          width: 0,
+        },
+      }));
+    }
     let stroke: ResolvedStroke | undefined;
 
     context.lineJoin = 'round';
@@ -225,16 +325,10 @@ function drawLines(
   });
 }
 
-function getPoint(
-  { isTurned, valueScale }: Frame,
-  plot: Rect,
-  categoryRatio: number,
-  value: number,
-): Point {
-  const valueRatio = valueScale.getRatio(value);
-  const [x, y] = isTurned
-    ? [valueRatio, categoryRatio]
-    : [categoryRatio, valueRatio];
-
-  return { x: plot.x + x * plot.width, y: plot.y + (1 - y) * plot.height };
+/** Of the drawing: the first series is in front of the others. */
+function getOrder(
+  { isInDepth }: ChartGroup,
+  series: readonly SeriesData[],
+): readonly SeriesData[] {
+  return isInDepth ? series.toReversed() : series;
 }

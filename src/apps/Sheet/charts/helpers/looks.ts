@@ -44,16 +44,16 @@ export function applyStroke(
 /** Of a point if its index is given. */
 export function getLook(
   { getColor }: Pick<Chart, 'getColor'>,
-  { kind, variesColors }: ChartGroup,
+  group: ChartGroup,
   series: ChartSeries,
   pointIndex?: number,
 ): Look {
   const point =
     pointIndex === undefined ? undefined : series.points.get(pointIndex);
   const color = getColor(
-    variesColors && pointIndex !== undefined ? pointIndex : series.index,
+    group.variesColors && pointIndex !== undefined ? pointIndex : series.index,
   );
-  const isLine = kind === 'line' || kind === 'scatter';
+  const isLine = isLineGroup(group);
   const stroke = resolveStroke(
     { ...series.stroke, ...removeUnset(point?.stroke) },
     isLine ? color : null,
@@ -81,6 +81,11 @@ export function getLook(
     },
     stroke,
   };
+}
+
+/** Whether its series only have a line and marks. */
+export function isLineGroup({ isFilled, kind }: ChartGroup): boolean {
+  return !isFilled && ['line', 'radar', 'scatter'].includes(kind);
 }
 
 export function resolveStroke(

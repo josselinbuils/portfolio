@@ -2,14 +2,21 @@ import { type Rect } from '../../components/Grid/helpers/view';
 import { getLineHeight } from '../../store/utils/text';
 import { type ChartItem, type ChartReader } from '../getReader';
 import { type Chart, type ChartAxis, type ChartGroup } from '../types';
+import {
+  createBubbleSizer,
+  type GetBubbleRadius,
+  getBubbleRadiusMax,
+} from './bubbles';
 import { createScale, type Scale } from './createScale';
 import { createSlots } from './createSlots';
 import { getSpans, type SeriesData } from './getSpans';
+import { getTrendCurves, type TrendCurve } from './getTrendCurves';
 import {
   type AxisLabels,
   type LabelSource,
   layoutLabels,
 } from './layoutLabels';
+import { getFront, layoutRelief, type ReliefLayout } from './layoutRelief';
 import {
   createTextBlock,
   type FormatNumber,
@@ -36,13 +43,19 @@ export type Frame = {
   axes: readonly AxisLayout[];
   /** Of the categories along their axis. */
   direction: -1 | 1;
+  /** Only for bubbles. */
+  getBubbleRadius: GetBubbleRadius;
   /** Middle of a category, or place of a value along the first axis of a scatter chart. */
   getCategoryRatio: (index: number, category: ChartItem | undefined) => number;
+  /** Of a value along the first axis, which is the rank of a category from 1. */
+  getTrendRatio: (x: number) => number;
   groups: readonly GroupData[];
   /** Whether the bars go from left to right. */
   isTurned: boolean;
+  relief?: ReliefLayout;
   /** Share of the axis that a category takes. */
   slotSize: number;
+  trendCurves: readonly TrendCurve[];
   valueScale: Scale;
 };
 
@@ -61,12 +74,25 @@ export type PlotOptions = {
   usesDates1904: boolean;
 };
 
-type FrameOptions = PlotOptions & { plot: Rect };
+type FrameOptions = PlotOptions & {
+  plot: Rect;
+  relief: ReliefLayout | undefined;
+};
 
+/** Whatever a damaged file says. */
+const EXTRA_SLOTS_MAX = 1000;
 const FIRST_TICK_COUNT = 5;
 /** Between the axis, its labels and its title. */
 export const AXIS_GAP = 6;
 
+/** Kinds that are drawn between axes. */
+const FRAMED_KINDS: ChartGroup['kind'][] = [
+  'area',
+  'bar',
+  'bubble',
+  'line',
+  'scatter',
+];
 const PASS_COUNT = 3;
 /** Whatever the size of the labels. */
 const PLOT_MIN = 20;
@@ -78,7 +104,7 @@ const TICK_COUNT_MAX = 10;
 export function layoutPlot(
   chart: Chart,
   options: PlotOptions,
-): { frames: Frame[]; plot: Rect } {
+): { frames: Frame[]; plot: Rect; relief?: ReliefLayout } {
   const { area, size } = options;
   const { layout } = chart.plot;
   const manualRect =
@@ -91,28 +117,31 @@ export function layoutPlot(
         }
       : undefined;
   const pairs = createPairs(chart, options.read);
+  const room = manualRect ?? area;
+  const relief = layoutRelief(chart, pairs.at(0)?.groups, room, options.read);
+  const front = relief ? getFront(relief, room) : room;
   const createFrames = (plot: Rect): Frame[] =>
-    pairs.map((pair) => createFrame(pair, { ...options, plot }));
+    pairs.map((pair) => createFrame(pair, { ...options, plot, relief }));
 
   if (manualRect && layout?.isInner) {
-    return { frames: createFrames(manualRect), plot: manualRect };
+    return { frames: createFrames(front), plot: front, relief };
   }
-  let plot = manualRect ?? area;
+  let plot = front;
   let frames = createFrames(plot);
 
   for (let pass = 1; pass < PASS_COUNT; pass++) {
-    plot = shrink(manualRect ?? area, plot, frames);
+    plot = shrink(front, plot, frames);
     frames = createFrames(plot);
   }
-  return { frames, plot };
+  return { frames, plot, relief };
 }
 
 function createFrame(
   { categoryAxis, groups, valueAxis }: ReturnType<typeof createPairs>[number],
   options: FrameOptions,
 ): Frame {
-  const { area, formatNumber, plot, read, usesDates1904 } = options;
-  const isScatter = groups[0].group.kind === 'scatter';
+  const { area, formatNumber, plot, read, relief, usesDates1904 } = options;
+  const isScatter = hasTwoValueAxes(groups[0].group);
   const isTurned = groups.some(({ group }) => group.isHorizontal);
   const hasBars = groups.some(({ group }) => group.kind === 'bar');
   const hasZero = hasBars || groups.some(({ group }) => group.kind === 'area');
@@ -201,9 +230,10 @@ function createFrame(
 
   function createAxisScale(
     axis: ChartAxis | undefined,
-    values: number[],
+    values: readonly number[],
     isHorizontal: boolean,
     format: string,
+    margin?: number,
   ): Scale {
     const isShare = isPercent && axis === valueAxis;
     const create = (tickCount: number): Scale =>
@@ -211,6 +241,8 @@ function createFrame(
         hasZero: hasZero && axis === valueAxis,
         isReversed: axis?.isReversed ?? false,
         logBase: axis?.logBase,
+        // Excel only leaves some room over the values of the flat charts
+        margin: relief ? 0 : margin,
         max: axis?.max ?? (isShare ? 1 : undefined),
         min:
           axis?.min ??
@@ -235,21 +267,84 @@ function createFrame(
     return create(getLength(isHorizontal) / labelLength);
   }
 
-  const valueScale = createAxisScale(
-    valueAxis,
-    allSeries.flatMap(({ spans }) =>
-      spans.flatMap((span) => (span ? [span.end] : [])),
+  /** With room for the bubbles, whose size does not depend on the values. */
+  function createRoomyScale(
+    ...[axis, values, isHorizontal, format]: Parameters<typeof createAxisScale>
+  ): Scale {
+    const scale = createAxisScale(axis, values, isHorizontal, format);
+
+    if (bubbleRadius === 0) {
+      return scale;
+    }
+    const room =
+      (bubbleRadius / getLength(isHorizontal)) * (scale.max - scale.min);
+
+    return createAxisScale(
+      axis,
+      [
+        ...values.flatMap((value) => [value - room, value + room]),
+        ...(scale.min <= 0 && scale.max >= 0 ? [0] : []),
+      ],
+      isHorizontal,
+      format,
+      0,
+    );
+  }
+
+  const bubbleRadius = getBubbleRadiusMax(groups, plot);
+  const getBubbleRadius = createBubbleSizer(groups, bubbleRadius);
+  const forward = Math.max(
+    0,
+    ...allSeries.flatMap(({ series }) =>
+      series.trendLines.map((line) => line.forward),
     ),
+  );
+  const slots = createSlots(
+    categories,
+    Math.max(0, ...allSeries.map(({ spans }) => spans.length)),
+    // There is already room for the half of a category after the last one
+    Math.min(Math.max(Math.ceil(forward - 0.5), 0), EXTRA_SLOTS_MAX),
+    categoryAxis?.dateUnit,
+    (value, item) =>
+      item && !categoryAxis?.format
+        ? item.text
+        : formatNumber(value, categoryFormat),
+    usesDates1904,
+  );
+  const trendCurves = allSeries.flatMap((item) =>
+    getTrendCurves(item, (index, category) => {
+      const slot = slots.getSlot(index);
+
+      return isScatter
+        ? getX(index, category)
+        : slot === undefined
+          ? undefined
+          : slot + slots.origin;
+    }),
+  );
+  const valueScale = createRoomyScale(
+    valueAxis,
+    [
+      ...allSeries.flatMap(({ spans }) =>
+        spans.flatMap((span) => (span ? [span.end] : [])),
+      ),
+      ...trendCurves.flatMap(({ points }) => points.map(({ y }) => y)),
+    ],
     isTurned,
     valueFormat,
   );
 
   if (isScatter) {
-    const scale = createAxisScale(
+    const scale = createRoomyScale(
       categoryAxis,
-      allSeries.flatMap((item) =>
-        item.spans.map((_, index) => getX(index, item.categories.at(index))),
-      ),
+      [
+        ...allSeries.flatMap((item) =>
+          item.spans.map((_, index) => getX(index, item.categories.at(index))),
+        ),
+        ...trendCurves.flatMap(({ points }) =>
+          [points.at(0), points.at(-1)].flatMap((point) => point?.x ?? []),
+        ),
+      ],
       true,
       categoryFormat,
     );
@@ -273,24 +368,17 @@ function createFrame(
     return {
       axes,
       direction: 1,
+      getBubbleRadius,
       getCategoryRatio: (index, category) =>
         scale.getRatio(getX(index, category)),
+      getTrendRatio: scale.getRatio,
       groups,
       isTurned,
       slotSize: 0,
+      trendCurves,
       valueScale,
     };
   }
-  const slots = createSlots(
-    categories,
-    Math.max(0, ...allSeries.map(({ spans }) => spans.length)),
-    categoryAxis?.dateUnit,
-    (value, item) =>
-      item && !categoryAxis?.format
-        ? item.text
-        : formatNumber(value, categoryFormat),
-    usesDates1904,
-  );
   const isReversed = categoryAxis?.isReversed ?? false;
   // Without them, the first and the last points are at the ends of the axis
   const hasMargins =
@@ -332,10 +420,14 @@ function createFrame(
   return {
     axes,
     direction: isReversed ? -1 : 1,
+    getBubbleRadius,
     getCategoryRatio: (index) => getSlotRatio(slots.getSlot(index) ?? NaN),
+    getTrendRatio: (x) => getSlotRatio(x - slots.origin),
     groups,
     isTurned,
+    relief,
     slotSize,
+    trendCurves,
     valueScale,
   };
 }
@@ -351,14 +443,15 @@ function createPairs({ axes, blanks, groups }: Chart, read: ChartReader) {
   >();
 
   for (const group of groups) {
-    if (group.kind === 'doughnut' || group.kind === 'pie') {
+    if (!FRAMED_KINDS.includes(group.kind)) {
       continue;
     }
     const groupAxes = group.axisIds.flatMap((id) => axes.get(id) ?? []);
-    const isScatter = group.kind === 'scatter';
-    const categoryAxis = groupAxes.find((axis) =>
-      isScatter ? axis.isHorizontal : !axis.isValue,
-    );
+    const isScatter = hasTwoValueAxes(group);
+    const categoryAxis = isScatter
+      ? // Some libraries place both of them at the left
+        (groupAxes.find((axis) => axis.isHorizontal) ?? groupAxes.at(0))
+      : groupAxes.find((axis) => !axis.isValue && !axis.isDepth);
     const valueAxis = groupAxes.find(
       (axis) => axis !== categoryAxis && axis.isValue,
     );
@@ -398,6 +491,10 @@ function getCrossRatio(
 /** The points without a number are placed by their rank. */
 function getX(index: number, category: ChartItem | undefined): number {
   return category?.value ?? index + 1;
+}
+
+function hasTwoValueAxes({ kind }: ChartGroup): boolean {
+  return kind === 'bubble' || kind === 'scatter';
 }
 
 /** The part of an area that the axes leave. */
