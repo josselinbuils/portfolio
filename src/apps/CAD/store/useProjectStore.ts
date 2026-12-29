@@ -13,7 +13,17 @@ export type OpenedVersion = {
 
 export type ProjectDialog =
   | { kind: 'conflict'; version: UnsentVersion }
-  | { kind: 'copy' | 'create' | 'projects' }
+  | { kind: 'copy' | 'projects' }
+  | {
+      kind: 'create';
+      /** What was asked before saving. */
+      next?: () => unknown;
+    }
+  | {
+      kind: 'leave';
+      /** Replaces the open document. */
+      next: () => unknown;
+    }
   | { kind: 'rename' | 'versions'; projectId: string }
   | {
       kind: 'signIn';

@@ -2,6 +2,7 @@ import { type FunctionComponent } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 
 import { openSample } from '../../../store/actions';
+import { leaveDocument } from '../../../store/projectActions';
 import { type Sample } from '../../../types/Project';
 import { getSamplePictureUrl, getSamples } from '../../../utils/projectClient';
 import { Modal } from '../../Modal/Modal';
@@ -38,7 +39,7 @@ export const SamplesDialog: FunctionComponent<SamplesDialogProps> = ({
               className={classes.sample}
               onClick={() => {
                 onClose();
-                void openSample(sample);
+                leaveDocument(() => openSample(sample));
               }}
               type="button"
             >

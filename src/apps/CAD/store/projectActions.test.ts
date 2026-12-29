@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { commit } from '@/apps/shared/utils/history';
+
+import { type Feature } from '../types/Feature';
 import { type Project } from '../types/Project';
 import { serialiseDocument } from '../utils/savedDocument';
 import { openDocument, undoLast } from './actions';
@@ -8,6 +11,7 @@ import {
   createCurrentProject,
   getCurrentProject,
   isCurrentProjectSaved,
+  leaveDocument,
   moveProject,
   openProject,
   saveAnyway,
@@ -246,6 +250,83 @@ describe('projectActions', () => {
     await saveProject();
     expect(server.versions).toHaveLength(4);
     expect(server.versions[3]).toBe(otherDocument);
+  });
+
+  describe('leaving a document', () => {
+    const sketch: Feature = {
+      id: 'sketch',
+      name: 'Sketch 1',
+      offset: 0,
+      plane: 'XY',
+      shapes: [],
+      type: 'sketch',
+    };
+    const change = () =>
+      useCADStore.setState(({ history }) => ({
+        history: commit(history, [...history.present, sketch]),
+      }));
+    const getKind = () => useProjectStore.getState().dialog?.kind;
+
+    it('only asks when something would be lost', () => {
+      const next = vi.fn<() => void>();
+      leaveDocument(next);
+      expect(next).toHaveBeenCalledTimes(1);
+
+      change();
+      leaveDocument(next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(useProjectStore.getState().dialog).toEqual({
+        kind: 'leave',
+        next,
+      });
+      expect(storage.get('cad-editor-project')).toBe('{"isSaved":false}');
+
+      undoLast();
+      leaveDocument(next);
+      expect(next).toHaveBeenCalledTimes(2);
+    });
+
+    it('goes on once the visitors have the file', async () => {
+      const next = vi.fn<() => void>();
+      change();
+      await saveProject(next);
+      expect(next).toHaveBeenCalledTimes(1);
+
+      leaveDocument(next);
+      expect(next).toHaveBeenCalledTimes(2);
+    });
+
+    it('goes on once the project has a name, or is saved again', async () => {
+      startServer();
+      await signIn('password', true);
+      const next = vi.fn<() => void>();
+      change();
+      await saveProject(next);
+      expect(getKind()).toBe('create');
+      expect(next).not.toHaveBeenCalled();
+
+      await createCurrentProject('Box', false);
+      expect(next).toHaveBeenCalledTimes(1);
+
+      toggle('a');
+      leaveDocument(next);
+      expect(getKind()).toBe('leave');
+      expect(next).toHaveBeenCalledTimes(1);
+
+      await saveProject(next);
+      expect(next).toHaveBeenCalledTimes(2);
+    });
+
+    it('stays when another computer has changed the project', async () => {
+      const { versions } = await startProject();
+      versions.push(serialiseDocument({ features: [], toggledIds: ['b'] }));
+      toggle('a');
+      const next = vi.fn<() => void>();
+      await saveProject(next);
+      await vi.waitUntil(() => getKind() === 'conflict');
+
+      expect(next).not.toHaveBeenCalled();
+    });
   });
 
   it('shows the new order at once, and the previous one when the server refuses it', async () => {

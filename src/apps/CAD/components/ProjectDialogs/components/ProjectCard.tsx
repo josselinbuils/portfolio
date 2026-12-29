@@ -15,6 +15,7 @@ import { showError } from '../../../store/actions';
 import {
   changeProject,
   copyProject,
+  leaveDocument,
   openProject,
 } from '../../../store/projectActions';
 import { useProjectStore } from '../../../store/useProjectStore';
@@ -69,7 +70,7 @@ export const ProjectCard: FunctionComponent<ProjectCardProps> = ({
         disabled={isRunning}
         onClick={() => {
           onClose();
-          openProject(project).catch(showError);
+          leaveDocument(() => openProject(project).catch(showError));
         }}
         title={`Open ${name}`}
         type="button"

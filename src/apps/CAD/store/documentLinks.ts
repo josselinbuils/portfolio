@@ -4,6 +4,8 @@ import { type Feature } from '../types/Feature';
 export type DocumentLink = {
   /** Undefined when the document is not saved online. */
   projectId?: string;
+  /** The step that was opened or downloaded, unknown when it was changed before the page was loaded. */
+  savedFeatures?: Feature[];
 };
 
 const links = new WeakMap<Feature[], DocumentLink>();
@@ -27,7 +29,7 @@ export function startDocument(
   features: Feature[],
   projectId?: string,
 ): DocumentLink {
-  const link = { projectId };
+  const link = { projectId, savedFeatures: features };
   links.set(features, link);
   return link;
 }

@@ -606,16 +606,13 @@ export function exportProject(projectName?: string): void {
     `${projectName ?? (getFileName(names) || 'Project')}${PROJECT_EXTENSION}`,
     new Blob([serialiseCurrentDocument()]),
   );
+  getDocumentLink(history.present).savedFeatures = history.present;
 }
 
-/** Adds the content of a file to the document. A project replaces it, and a picture is traced in the edited sketch. */
+/** Adds the content of a file to the document. A picture is traced in the edited sketch. */
 export async function importFile(file: File): Promise<void> {
   if (file.type.startsWith('image/')) {
     await startPicture(file);
-    return;
-  }
-  if (isProject(file)) {
-    await openFile(file);
     return;
   }
   try {
@@ -635,6 +632,10 @@ export async function insertFiles(): Promise<void> {
   for (const file of await pickFiles(IMPORT_EXTENSIONS)) {
     await importFile(file);
   }
+}
+
+export function isProject({ name }: File): boolean {
+  return name.toLowerCase().endsWith(PROJECT_EXTENSION);
 }
 
 /** Chooses the side of a body that is printed on the bed. */
@@ -711,13 +712,9 @@ export async function openSample(sample: Sample): Promise<void> {
   }
 }
 
-/** Asks for a file to open. */
-export async function pickDocument(): Promise<void> {
-  const file = await pickFile(`${PROJECT_EXTENSION},${IMPORT_EXTENSIONS}`);
-
-  if (file) {
-    await openFile(file);
-  }
+/** Asks for a project, or for a file to open as a new one. */
+export function pickDocument(): Promise<File | undefined> {
+  return pickFile(`${PROJECT_EXTENSION},${IMPORT_EXTENSIONS}`);
 }
 
 /** Asks for a picture, whose outlines can then be placed in the edited sketch. */
@@ -1555,10 +1552,6 @@ function getTimeline(): Feature[] {
   return feature?.type === 'sketch'
     ? features.slice(0, features.indexOf(feature) + 1)
     : features;
-}
-
-function isProject({ name }: File): boolean {
-  return name.toLowerCase().endsWith(PROJECT_EXTENSION);
 }
 
 /** The default color of a body comes from its place among them. */

@@ -22,6 +22,8 @@ import {
   deleteSelected,
   escape,
   importFile,
+  isProject,
+  openFile,
   pickPicture,
   redoLast,
   selectSketchTool,
@@ -32,7 +34,7 @@ import {
   toggleSection,
   undoLast,
 } from './store/actions';
-import { saveProject } from './store/projectActions';
+import { leaveDocument, saveProject } from './store/projectActions';
 import { useCADStore } from './store/useCADStore';
 import { useProjectStore } from './store/useProjectStore';
 import { ignoreTyping } from './utils/ignoreTyping';
@@ -48,7 +50,13 @@ const CAD: WindowComponent = ({
   );
   const isSignedIn = useProjectStore((state) => state.isSignedIn);
   const { coverProps, dropProps, isDraggingFiles } = useFileDrop((files) =>
-    files.forEach((file) => void importFile(file)),
+    files.forEach((file) => {
+      if (isProject(file)) {
+        leaveDocument(() => openFile(file));
+      } else {
+        void importFile(file);
+      }
+    }),
   );
 
   useKernel();

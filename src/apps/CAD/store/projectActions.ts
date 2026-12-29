@@ -34,7 +34,8 @@ import {
 /** What is kept in the browser, with the document. */
 type SavedLink = Omit<OpenedVersion, 'json'> & {
   isSaved: boolean;
-  projectId: string;
+  /** Undefined when the document is not saved online. */
+  projectId?: string;
 };
 
 const LINK_KEY = 'cad-editor-project';
@@ -105,6 +106,7 @@ export async function createCurrentProject(
   name: string,
   isSample: boolean,
 ): Promise<void> {
+  const { dialog } = getState();
   const link = getDocumentLink(useCADStore.getState().history.present);
   const document = serialiseCurrentDocument();
   const project = await createProject({
@@ -122,6 +124,10 @@ export async function createCurrentProject(
     json: document,
     version: project.latestVersion,
   });
+
+  if (dialog?.kind === 'create') {
+    await dialog.next?.();
+  }
 }
 
 /** What the open document is on the server. Undefined when it is not there. */
@@ -137,6 +143,15 @@ export function isCurrentProjectSaved(projectId: string): boolean {
   return (
     getState().openedVersions[projectId]?.json === serialiseCurrentDocument()
   );
+}
+
+/** Replaces the open document, once told what to do with its changes when they are not saved. */
+export function leaveDocument(next: () => unknown): void {
+  if (hasUnsavedChanges()) {
+    setState({ dialog: { kind: 'leave', next } });
+  } else {
+    void next();
+  }
 }
 
 /** Only asks the server in the browsers of the owner. */
@@ -206,42 +221,47 @@ export async function saveAnyway(
   await sendVersions();
 }
 
-/** Online for the owner, in a file for the visitors. */
-export async function saveProject(): Promise<void> {
+/** Online for the owner, in a file for the visitors. Then does what comes next, unless it failed. */
+export async function saveProject(next?: () => unknown): Promise<void> {
   if (!getState().isSignedIn) {
     if (localStorage.getItem(SIGNED_IN_KEY) === null) {
       exportProject();
+      await next?.();
       return;
     }
     // The page may have been loaded without any connection
     await loadSession();
   }
   if (!getState().isSignedIn) {
-    setState({ dialog: { kind: 'signIn', next: saveProject } });
+    setState({
+      dialog: { kind: 'signIn', next: () => saveProject(next) },
+    });
     return;
   }
   const project = getCurrentProject();
 
   if (!project) {
-    setState({ dialog: { kind: 'create' } });
+    setState({ dialog: { kind: 'create', next } });
     return;
   }
   const { baseVersion, version } = getState().openedVersions[project.id] ?? {};
 
   // An older version becomes the last one, even without any change
   if (
-    version === baseVersion &&
-    isCurrentProjectSaved(project.id) &&
-    !unsentVersions.has(project.id)
+    version !== baseVersion ||
+    !isCurrentProjectSaved(project.id) ||
+    unsentVersions.has(project.id)
   ) {
-    return;
+    unsentVersions.set(project.id, {
+      document: serialiseCurrentDocument(),
+      picture: await takePicture(),
+      projectId: project.id,
+    });
+    await sendVersions();
   }
-  unsentVersions.set(project.id, {
-    document: serialiseCurrentDocument(),
-    picture: await takePicture(),
-    projectId: project.id,
-  });
-  await sendVersions();
+  if (!hasUnsavedChanges()) {
+    await next?.();
+  }
 }
 
 export async function signIn(
@@ -354,6 +374,25 @@ function handleSendError(error: unknown, version: UnsentVersion): void {
   }
 }
 
+/** Whether opening another document would lose something. */
+function hasUnsavedChanges(): boolean {
+  const { draft, history } = useCADStore.getState();
+  const features = history.present;
+  const { projectId, savedFeatures } = getDocumentLink(features);
+
+  if (projectId === undefined) {
+    return (
+      (features.length > 0 && features !== savedFeatures) ||
+      (draft !== undefined && draft.past.length > 0)
+    );
+  }
+  return (
+    !isCurrentProjectSaved(projectId) &&
+    // Sent later when it is offline
+    unsentVersions.get(projectId)?.document !== serialiseCurrentDocument()
+  );
+}
+
 /** Replaces a project. The new ones come last, and the new samples too, as on the server. */
 function keepProject(project: Project): void {
   setState(({ projects }) => {
@@ -386,8 +425,17 @@ function loadLink(): void {
 
     if (link) {
       const { baseVersion, isSaved, projectId, version } = link;
+      const documentLink = startDocument(
+        useCADStore.getState().history.present,
+        projectId,
+      );
 
-      startDocument(useCADStore.getState().history.present, projectId);
+      if (projectId === undefined) {
+        if (!isSaved) {
+          documentLink.savedFeatures = undefined;
+        }
+        return;
+      }
       keepVersion(projectId, {
         baseVersion,
         json: isSaved ? serialiseCurrentDocument() : undefined,
@@ -404,7 +452,10 @@ function saveLink(): void {
 
   try {
     if (projectId === undefined) {
-      localStorage.removeItem(LINK_KEY);
+      localStorage.setItem(
+        LINK_KEY,
+        JSON.stringify({ isSaved: !hasUnsavedChanges() }),
+      );
       return;
     }
     const openedVersion = getState().openedVersions[projectId];

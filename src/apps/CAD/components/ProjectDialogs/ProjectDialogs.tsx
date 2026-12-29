@@ -8,6 +8,7 @@ import {
 } from '../../store/projectActions';
 import { useProjectStore } from '../../store/useProjectStore';
 import { ConflictDialog } from './components/ConflictDialog';
+import { LeaveDialog } from './components/LeaveDialog';
 import { NameDialog } from './components/NameDialog';
 import { ProjectsDialog } from './components/ProjectsDialog';
 import { SignInDialog } from './components/SignInDialog';
@@ -54,6 +55,8 @@ export const ProjectDialogs: FunctionComponent = () => {
           title="Save online"
         />
       );
+    case 'leave':
+      return <LeaveDialog next={dialog.next} onClose={close} />;
     case 'projects':
       return <ProjectsDialog onClose={close} />;
     case 'rename': {

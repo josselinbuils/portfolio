@@ -23,6 +23,7 @@ import {
   confirmDraft,
   insertFiles,
   openDocument,
+  openFile,
   pickDocument,
   pickPicture,
   redoLast,
@@ -35,7 +36,7 @@ import {
   undoLast,
 } from '../../store/actions';
 import { type StartableType } from '../../store/createFeature';
-import { saveProject } from '../../store/projectActions';
+import { leaveDocument, saveProject } from '../../store/projectActions';
 import { type SketchTool, useCADStore } from '../../store/useCADStore';
 import { useProjectStore } from '../../store/useProjectStore';
 import {
@@ -337,7 +338,12 @@ export const Ribbon: FunctionComponent = () => {
         >
           <button
             className={classes.tool}
-            onClick={() => openDocument([])}
+            onClick={() =>
+              leaveDocument(() => {
+                openDocument([]);
+                startFeature('sketch');
+              })
+            }
             title="New document"
             type="button"
           >
@@ -346,7 +352,7 @@ export const Ribbon: FunctionComponent = () => {
           </button>
           <button
             className={classes.tool}
-            onClick={() => void pickDocument()}
+            onClick={() => void openPickedFile()}
             title="Open a project, or a STEP, STL or 3MF file as a new one"
             type="button"
           >
@@ -426,3 +432,11 @@ const Group: FunctionComponent<GroupProps> = ({
     {children}
   </div>
 );
+
+async function openPickedFile(): Promise<void> {
+  const file = await pickDocument();
+
+  if (file) {
+    leaveDocument(() => openFile(file));
+  }
+}

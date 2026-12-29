@@ -7,6 +7,7 @@ import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAweso
 import { showError } from '../../../store/actions';
 import {
   getCurrentProject,
+  leaveDocument,
   openProject,
   refreshProjects,
 } from '../../../store/projectActions';
@@ -81,7 +82,9 @@ export const VersionsDialog: FunctionComponent<VersionsDialogProps> = ({
                 disabled={isRunning}
                 onClick={() => {
                   onClose();
-                  openProject(project, number).catch(showError);
+                  leaveDocument(() =>
+                    openProject(project, number).catch(showError),
+                  );
                 }}
                 type="button"
               >
