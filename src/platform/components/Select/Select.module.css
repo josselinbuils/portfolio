@@ -6,6 +6,11 @@
   min-width: 0;
   height: var(--select-height, 2.6rem);
 
+  &:has(select:disabled) {
+    pointer-events: none;
+    opacity: 0.5;
+  }
+
   select {
     font: inherit;
     line-height: var(--select-height, 2.6rem);

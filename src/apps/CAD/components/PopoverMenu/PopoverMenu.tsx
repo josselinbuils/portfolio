@@ -9,6 +9,7 @@ import { useId, useRef, useState } from 'preact/hooks';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
+import { isTyping } from '@/platform/utils/isTyping';
 
 import classes from './PopoverMenu.module.css';
 
@@ -76,8 +77,8 @@ export const PopoverMenu: FunctionComponent<PopoverMenuProps> = ({
   // The keys are not shortcuts of the app while it is open
   useKeyMap(
     {
-      ArrowDown: () => moveFocus(menuRef.current!, 1),
-      ArrowUp: () => moveFocus(menuRef.current!, -1),
+      ArrowDown: (event) => moveFocus(event, menuRef.current!, 1),
+      ArrowUp: (event) => moveFocus(event, menuRef.current!, -1),
       // The browser closes it
       Escape: () => false,
     },
@@ -109,9 +110,19 @@ export const PopoverMenu: FunctionComponent<PopoverMenuProps> = ({
   );
 };
 
-function moveFocus(menu: HTMLElement, step: -1 | 1): void {
-  const items = [...menu.querySelectorAll('button')];
-  const index = items.indexOf(document.activeElement as HTMLButtonElement);
+function moveFocus(
+  event: KeyboardEvent,
+  menu: HTMLElement,
+  step: -1 | 1,
+): false | void {
+  // A list also has its own use of these keys
+  if (isTyping(event)) {
+    return false;
+  }
+  const items = [
+    ...menu.querySelectorAll<HTMLElement>('button, input, select:enabled'),
+  ];
+  const index = items.indexOf(document.activeElement as HTMLElement);
 
   // The last one comes before the first one
   items

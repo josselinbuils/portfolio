@@ -64,6 +64,13 @@ import { createCap, createStencilMaterials, getOutline } from './createSection';
 import { createSketchObject } from './createSketchObject';
 import { getPlaneMatrix } from './getPlaneMatrix';
 import { getTolerance } from './getTolerance';
+import { isTouch } from './isTouch';
+import {
+  DEFAULT_MOUSE_SETTINGS,
+  getMouseButtons,
+  getOrbitAction,
+  type MouseSettings,
+} from './mouseButtons';
 import { findShapeAt } from './sketchShapes';
 import {
   getViewAngles,
@@ -79,6 +86,8 @@ const BASE_PLANE_SIZE_PX = 130;
 /** Nothing further than this from the center of the view is drawn. */
 const CAMERA_DISTANCE = 10_000;
 const CUT_TOLERANCE = 1e-3;
+/** Dragging over 100 pixels then zooms about twice. */
+const DRAG_ZOOM_SPEED = 15;
 const EDGE_TOLERANCE_PX = 7;
 const EMPTY_VIEW_SIZE = 60;
 /** Number of small flat faces above which a body is seen as made of facets. */
@@ -226,9 +235,11 @@ export class Scene3D {
   };
   private readonly highlights = new Group();
   private isRenderRequested = false;
+  private isSketching = false;
   /** Lights the bodies from the camera. */
   private readonly light = new DirectionalLight('white');
   private readonly listeners = new Set<() => void>();
+  private mouseSettings = DEFAULT_MOUSE_SETTINGS;
   /** Bodies to pick on when they are not the displayed ones. */
   private readonly pickableBodies = new Group();
   private readonly pickableMaterial = new MeshBasicMaterial({
@@ -311,6 +322,10 @@ export class Scene3D {
       this.highlights,
     );
 
+    // Before the controls, which look at the button once it is pressed
+    this.renderer.domElement.addEventListener('pointerdown', (event) =>
+      this.prepareControls(event),
+    );
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.zoomToCursor = true;
     this.controls.minZoom = 0.05;
@@ -319,6 +334,9 @@ export class Scene3D {
     this.controls.addEventListener('start', () => {
       cancelAnimationFrame(this.animationId);
       this.goal = undefined;
+    });
+    this.controls.addEventListener('end', () => {
+      this.controls.zoomSpeed = 1;
     });
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -686,6 +704,10 @@ export class Scene3D {
     this.requestRender();
   }
 
+  setMouseSettings(settings: MouseSettings): void {
+    this.mouseSettings = settings;
+  }
+
   /** Replaces the bodies by the one to print, on its bed. */
   setPrintView(printView: PrintView | undefined): void {
     clear(this.print);
@@ -808,14 +830,9 @@ export class Scene3D {
 
   /** Lets the pointer draw instead of rotating the view when a plane is given. */
   setSketchPlane(plane: Plane | undefined): void {
+    this.isSketching = plane !== undefined;
     this.grid.matrixAutoUpdate = false;
     this.grid.matrix.copy(getPlaneMatrix(plane ?? createPlane('XY')));
-    this.controls.mouseButtons = {
-      LEFT: plane ? null : MOUSE.ROTATE,
-      // With Shift, rotates
-      MIDDLE: MOUSE.PAN,
-      RIGHT: MOUSE.PAN,
-    };
     this.controls.touches = {
       ONE: plane ? null : TOUCH.ROTATE,
       TWO: TOUCH.DOLLY_PAN,
@@ -1080,6 +1097,23 @@ export class Scene3D {
         item: { index, kind: 'profile', sketchId: id },
       };
     }
+  }
+
+  /** Gives the pressed button its action. */
+  private prepareControls(event: PointerEvent): void {
+    if (isTouch(event)) {
+      return;
+    }
+    const action = getOrbitAction(
+      event,
+      getMouseButtons(this.mouseSettings, this.isSketching),
+    );
+    this.controls.mouseButtons = {
+      LEFT: action,
+      MIDDLE: action,
+      RIGHT: action,
+    };
+    this.controls.zoomSpeed = action === MOUSE.DOLLY ? DRAG_ZOOM_SPEED : 1;
   }
 
   private requestRender(): void {

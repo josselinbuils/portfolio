@@ -64,6 +64,7 @@ import { HollowArrow } from './components/HollowArrow';
 import { LidArrow } from './components/LidArrow';
 import { LoadingStatus } from './components/LoadingStatus';
 import { MeasureOverlay } from './components/MeasureOverlay';
+import { MouseMenu } from './components/MouseMenu';
 import { MoveHandles } from './components/MoveHandles';
 import { SectionArrow } from './components/SectionArrow';
 import { SketchOverlay } from './components/SketchOverlay';
@@ -857,6 +858,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
         >
           <FontAwesomeIcon icon={faCube} />
         </button>
+        {scene && <MouseMenu scene={scene} />}
       </div>
       {hint && (
         <p className={classes.hint}>

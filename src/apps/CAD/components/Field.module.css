@@ -4,7 +4,7 @@
   margin: 0;
   color: var(--cad-text-muted);
 
-  grid-template-columns: 1fr 13rem;
+  grid-template-columns: 1fr var(--field-width, 13rem);
 
   --select-accent: var(--cad-accent);
   --select-bg: rgb(0 0 0 / 25%);

@@ -10,6 +10,7 @@ export type SelectProps = {
   acceptsOthers?: boolean;
   /** Can set the variables that start with --select. */
   className?: string;
+  disabled?: boolean;
   /** Font of each option, the one of the app if missing. */
   getFontFamily?: (value: string) => string;
   label: string;
@@ -21,6 +22,7 @@ export type SelectProps = {
 export const Select: FunctionComponent<SelectProps> = ({
   acceptsOthers = false,
   className,
+  disabled,
   getFontFamily,
   label,
   onChange,
@@ -30,6 +32,7 @@ export const Select: FunctionComponent<SelectProps> = ({
   <span className={cn(classes.select, className)}>
     <select
       aria-label={label}
+      disabled={disabled}
       onChange={({ currentTarget }) => {
         const newValue = currentTarget.value;
 
