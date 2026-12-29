@@ -60,9 +60,13 @@ describe('checkPrint', () => {
     ['a large hole', () => makeHole(30), 20 * 30 * Math.SQRT1_2],
     ['a short bridge', () => makeSlot(8), 0],
     ['a long bridge', () => makeSlot(16), 16 * 20],
-    ['a thin rim', () => makeArm(1.5, 20), 0],
+    ['a slanted bridge', () => makeSlot(8, 5).rotate(22), 0],
+    ['a thin rim', () => makeArm(0.8, 20), 0],
     // Narrow too, but only held by its end
     ['a pin', () => makeArm(8, 3), 8 * 3],
+    ['the bottom of a small hole', () => makeScrewHole(8, 0), 0],
+    ['a hole for the head of an M3 screw', () => makeScrewHole(6, 3.4), 19.2],
+    ['a hole for the head of an M5 screw', () => makeScrewHole(10, 5.5), 54.8],
   ])('tells whether %s needs supports', (_, makeShape, area) => {
     const { supportArea } = checkPrint(makeShape(), NOZZLE, DOWN);
 
@@ -123,7 +127,13 @@ describe('checkPrint', () => {
     return makeBox(20, 20, 20).chamfer(5);
   }
 
-  function makeSlot(width: number): Shape3D {
-    return makeBox(60, 20, 30).cut(makeBox(width, 60, 15));
+  /** From below, through a plate. */
+  function makeScrewHole(headDiameter: number, diameter: number): Shape3D {
+    const plate = makeBox(40, 40, 8).cut(makeCylinder(headDiameter / 2, 4));
+    return diameter > 0 ? plate.cut(makeCylinder(diameter / 2, 8)) : plate;
+  }
+
+  function makeSlot(width: number, depth = 20): Shape3D {
+    return makeBox(60, depth, 30).cut(makeBox(width, 60, 15));
   }
 });

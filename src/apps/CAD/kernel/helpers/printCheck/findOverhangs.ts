@@ -1,12 +1,12 @@
 import { type Point3 } from '../../../types/Feature';
 import { type Plane } from '../../../types/Model';
-import { dot, getPlaneAxes, subtract } from '../../../utils/plane';
+import { add, dot, getPlaneAxes, subtract } from '../../../utils/plane';
 import { getPoint, type PrintMesh } from './getPrintMesh';
 
 /** In millimetres. What is lower lies on the bed. */
 const BED_HEIGHT = 0.05;
 /** Directions a bridge is looked for in, over half a turn. */
-const DIRECTION_COUNT = 12;
+const DIRECTION_COUNT = 36;
 /** Of the normal, at 45°. A slope of exactly 45° holds by itself. */
 const MAX_COSINE = -Math.SQRT1_2 - 1e-3;
 /** The plastic is stretched between two walls up to this distance, in millimetres. */
@@ -14,7 +14,7 @@ const MAX_BRIDGE = 10;
 /** In square millimetres. */
 const MIN_AREA = 1;
 /** A rim that sticks out by less, in millimetres, holds by itself. */
-const MAX_RIM = 2;
+const MAX_RIM = 1;
 
 /** Triangles that hang in the air side by side. The area is the one seen from above. */
 export type Overhang = { area: number; triangles: number[] };
@@ -91,48 +91,40 @@ export function findOverhangs(mesh: PrintMesh, bed: Plane): Overhang[] {
   return overhangs.sort((a, b) => b.area - a.area);
 }
 
-function getBounds(ranges: number[][]): [number, number] {
-  let min = Infinity;
-  let max = -Infinity;
-
-  for (const [a, b] of ranges) {
-    min = Math.min(min, a, b);
-    max = Math.max(max, a, b);
-  }
-  return [min, max];
-}
-
-/** Narrow in a direction, with a wall under both of its ends. */
+/** Narrow in a direction, in which most of the lines of plastic go from a wall to another. */
 function isBridge(edges: Edge[], up: Point3): boolean {
   const { x, y } = getPlaneAxes({ normal: up });
 
+  const getDirection = (angle: number) =>
+    add(add([0, 0, 0], x, Math.cos(angle)), y, Math.sin(angle));
+
+  const getLength = (direction: Point3) => {
+    let min = Infinity;
+    let max = -Infinity;
+
+    // The edges go around, so each point starts one
+    for (const { from } of edges) {
+      const position = dot(from, direction);
+      min = Math.min(min, position);
+      max = Math.max(max, position);
+    }
+    return max - min;
+  };
+
   for (let step = 0; step < DIRECTION_COUNT; step++) {
     const angle = (step * Math.PI) / DIRECTION_COUNT;
-    const getPosition = (point: Point3, turn: number) =>
-      dot(point, x) * Math.cos(turn) + dot(point, y) * Math.sin(turn);
-    const lines = edges.map(({ from, isHeld, to }) => ({
-      isHeld,
-      sides: [from, to].map((point) => getPosition(point, angle + Math.PI / 2)),
-      spots: [from, to].map((point) => getPosition(point, angle)),
-    }));
-    const [first, last] = getBounds(lines.map(({ spots }) => spots));
-    const [left, right] = getBounds(lines.map(({ sides }) => sides));
-    const margin = (last - first) / 5;
 
-    if (last - first > MAX_BRIDGE) {
+    if (getLength(getDirection(angle)) > MAX_BRIDGE) {
       continue;
     }
-    const areEndsHeld = [
-      (spot: number) => spot <= first + margin,
-      (spot: number) => spot >= last - margin,
-    ].every(
-      (isAtEnd) =>
-        lines
-          .filter(({ isHeld, spots }) => isHeld && spots.every(isAtEnd))
-          .reduce((sum, { sides: [a, b] }) => sum + Math.abs(b - a), 0) >=
-        (right - left) / 2,
+    const side = getDirection(angle + Math.PI / 2);
+    // Of the lines that end in the air, like around the hole of a screw
+    const looseWidth = edges.reduce(
+      (sum, { from, isHeld, to }) =>
+        isHeld ? sum : sum + Math.abs(dot(subtract(to, from), side)),
+      0,
     );
-    if (areEndsHeld) {
+    if (looseWidth <= getLength(side) / 2) {
       return true;
     }
   }
