@@ -12,6 +12,7 @@ import {
   acquireSharedResources,
   releaseSharedResources,
 } from './utils/sharedResources';
+import { WebGPUPlaneRenderer } from './WebGPUPlaneRenderer';
 
 export class WebGPUFrameRenderer implements Renderer {
   private context?: GPUCanvasContext;
@@ -19,6 +20,8 @@ export class WebGPUFrameRenderer implements Renderer {
   private device?: GPUDevice;
   private lut?: VOILUT;
   private pipeline?: GPURenderPipeline;
+  /** For a tilted view. */
+  private planeRenderer?: WebGPUPlaneRenderer;
   private texture?: { id: string; instance: GPUTexture };
   private unsubscribeToViewportUpdates?: () => void;
 
@@ -28,12 +31,14 @@ export class WebGPUFrameRenderer implements Renderer {
     if (this.dataset !== undefined) {
       releaseSharedResources(this.dataset);
     }
+    this.planeRenderer?.destroy();
     this.texture?.instance.destroy();
     this.unsubscribeToViewportUpdates?.();
     delete this.context;
     delete this.dataset;
     delete this.device;
     delete this.pipeline;
+    delete this.planeRenderer;
     delete this.texture;
   }
 
@@ -94,9 +99,18 @@ export class WebGPUFrameRenderer implements Renderer {
         delete this.lut;
       }
     });
+
+    if (this.dataset.is3D) {
+      this.planeRenderer = new WebGPUPlaneRenderer(this.canvas);
+      await this.planeRenderer.init(viewport);
+    }
   }
 
   render(viewport: Viewport): void {
+    if (!viewport.showsFrame()) {
+      this.planeRenderer?.render(viewport);
+      return;
+    }
     if (
       this.context === undefined ||
       this.device === undefined ||

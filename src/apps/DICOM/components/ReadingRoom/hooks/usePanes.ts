@@ -12,18 +12,15 @@ const SHARED_PROPERTIES: string[] = [
 ] satisfies (keyof Viewport)[];
 
 /**
- * An oblique viewport comes first, before the straight planes linked to it. Any
- * other one is alone. Renders the component again each time a pane changes.
+ * A linked viewport comes first, before the straight planes linked to it. Any
+ * other one is alone, even tilted. Renders the component again each time a pane
+ * changes.
  */
 export function usePanes(viewport: Viewport): Viewport[] {
   const [panes, setPanes] = useState(() => createPanes(viewport));
   const [, update] = useReducer((count: number) => count + 1, 0);
 
-  if (
-    !panes.includes(viewport) ||
-    // Once turned, or straight again
-    (panes[0].viewType === 'oblique') !== panes.length > 1
-  ) {
+  if (!panes.includes(viewport)) {
     setPanes(createPanes(viewport));
   }
 
@@ -48,7 +45,7 @@ export function usePanes(viewport: Viewport): Viewport[] {
 }
 
 function createPanes(viewport: Viewport): Viewport[] {
-  if (viewport.viewType !== 'oblique') {
+  if (viewport.viewType !== 'linked') {
     return [viewport];
   }
   const { dataset, lutComponents, windowCenter, windowWidth } = viewport;

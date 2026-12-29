@@ -20,8 +20,8 @@ export const VIEW_TYPE_LABELS: Record<ViewType, string> = {
   cut: 'Cut',
   hologram: 'Hologram',
   layers: 'Layers',
+  linked: 'Linked',
   native: 'Native',
-  oblique: 'Oblique',
   peel: 'Peel',
   sagittal: 'Sagittal',
   skin: 'Skin',
@@ -63,11 +63,6 @@ export const DEPTHS: Partial<
     start: 'Skin',
   },
 };
-
-export const VIEW_TYPES_WITH_ROTATION: readonly ViewType[] = [
-  ...VIEW_TYPES_3D,
-  'oblique',
-];
 
 export const ZOOM_MAX = 5;
 export const ZOOM_MIN = 0.3;

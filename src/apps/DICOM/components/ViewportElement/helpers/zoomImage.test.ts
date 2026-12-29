@@ -41,7 +41,7 @@ describe('zoomImage', () => {
     });
   }
 
-  it.each(['native', 'coronal', 'oblique', 'bones'] satisfies ViewType[])(
+  it.each(['native', 'coronal', 'linked', 'bones'] satisfies ViewType[])(
     'keeps the image under the fingers on the %s view',
     (viewType) => {
       const viewport = createViewport(viewType);

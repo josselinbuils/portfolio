@@ -10,7 +10,7 @@ export function saveState(viewports: Viewport[]): () => void {
   }));
 
   const restorers = viewports.map((viewport) => {
-    const { camera, viewType, windowCenter, windowWidth } = viewport;
+    const { camera, windowCenter, windowWidth } = viewport;
     const { baseFieldOfView, eyePoint, fieldOfView, lookPoint, upVector } =
       camera;
 
@@ -22,7 +22,7 @@ export function saveState(viewports: Viewport[]): () => void {
         lookPoint,
         upVector,
       });
-      Object.assign(viewport, { viewType, windowCenter, windowWidth });
+      Object.assign(viewport, { windowCenter, windowWidth });
     };
   });
 

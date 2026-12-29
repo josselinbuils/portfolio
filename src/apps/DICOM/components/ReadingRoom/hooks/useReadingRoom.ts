@@ -26,7 +26,7 @@ export function useReadingRoom({
   const panes = usePanes(viewport);
   const [firstPane] = panes;
   const isLinked = panes.length > 1;
-  // The planes linked to an oblique slice belong to its view
+  // The planes linked to a tilted slice belong to its view
   const { viewType } = firstPane;
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const [selection, setSelection] = useState<ToolSelection>({

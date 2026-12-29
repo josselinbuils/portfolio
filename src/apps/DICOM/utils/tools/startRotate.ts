@@ -1,4 +1,3 @@
-import { VIEW_TYPES_WITH_ROTATION } from '../../constants';
 import { type Camera } from '../../models/Camera';
 import { type Viewport } from '../../models/Viewport';
 import { areFloatEquals } from '../areFloatEquals';
@@ -6,6 +5,7 @@ import { changePointSpace } from '../changePointSpace';
 import { getRotationMatrix } from '../math/getRotationMatrix';
 import { M3 } from '../math/Matrix3';
 import { V } from '../math/Vector';
+import { moveToPosition } from '../slices';
 
 export function startRotate(
   viewport: Viewport,
@@ -74,8 +74,9 @@ export function startRotate(
     camera.eyePoint = V(camera.lookPoint).sub(direction);
     camera.baseFieldOfView = volume.getOrientedDimensionMm(camera.upVector);
 
-    if (!VIEW_TYPES_WITH_ROTATION.includes(viewport.viewType)) {
-      viewport.viewType = 'oblique';
+    if (!viewport.is3D()) {
+      // The pivot of a cut may be out of the volume
+      moveToPosition(viewport, V(camera.lookPoint).dot(direction));
     }
 
     previousVector = currentVector;

@@ -51,7 +51,7 @@ export const Pane: FunctionComponent<PaneProps> = ({
     <section
       aria-label={label}
       className={cn(classes.pane, classes[viewport.viewType], {
-        [classes.linked]: isLinked,
+        [classes.grouped]: isLinked,
         [classes.main]: isMain,
         [classes.plane]: isPlane,
       })}

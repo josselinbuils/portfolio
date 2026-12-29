@@ -54,15 +54,8 @@ type ViewportSpaceCoordinates = {
 export function getRenderingProperties(
   viewport: Viewport,
 ): RenderingProperties | undefined {
-  const {
-    camera,
-    dataset,
-    height,
-    viewType,
-    width,
-    windowCenter,
-    windowWidth,
-  } = viewport;
+  const { camera, dataset, height, width, windowCenter, windowWidth } =
+    viewport;
 
   const leftLimit = Math.floor(windowCenter - windowWidth / 2);
   const rightLimit = Math.floor(windowCenter + windowWidth / 2);
@@ -72,7 +65,7 @@ export function getRenderingProperties(
   let viewportSpaceImageX0: number;
   let viewportSpaceImageY0: number;
 
-  if (viewType === 'native') {
+  if (viewport.showsFrame()) {
     const frame = dataset.findClosestFrame(camera.lookPoint);
     const { columns, imageCenter, pixelSpacing, rows } = frame;
     const lookPointViewport = changePointSpace(

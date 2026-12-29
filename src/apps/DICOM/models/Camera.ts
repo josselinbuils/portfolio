@@ -79,16 +79,16 @@ export class Camera extends Renderable implements CoordinateSpace {
         upVector = [0, Math.sin(CUT_ELEVATION), Math.cos(CUT_ELEVATION)];
         break;
 
-      case 'native':
-        throw new Error(`No default camera for this view type: ${viewType}`);
-
-      case 'oblique': {
+      case 'linked': {
         const [cosX, cosY] = OBLIQUE_TILTS.map(Math.cos);
         const [sinX, sinY] = OBLIQUE_TILTS.map(Math.sin);
         direction = [cosX * sinY, sinX, cosX * cosY];
         upVector = [sinX * sinY, -cosX, sinX * cosY];
         break;
       }
+
+      case 'native':
+        throw new Error(`No default camera for this view type: ${viewType}`);
 
       case 'sagittal':
         direction = [-1, 0, 0];
@@ -103,7 +103,7 @@ export class Camera extends Renderable implements CoordinateSpace {
     const baseFieldOfView = volume.getOrientedDimensionMm(upVector);
     // The corners of the volume are far from an oblique slice through its center
     const [visibleWidth, visibleHeight] = (
-      viewType === 'oblique'
+      viewType === 'linked'
         ? [
             [1, 0, 0],
             [0, 1, 0],

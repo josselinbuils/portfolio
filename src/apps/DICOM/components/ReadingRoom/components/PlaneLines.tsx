@@ -42,7 +42,7 @@ export const PlaneLines: FunctionComponent<PlaneLinesProps> = ({
     const angle = -Math.atan2(dy, dx) * DEGREES_PER_RADIAN;
 
     return (
-      <label className={cn(classes.handles, classes.oblique)}>
+      <label className={cn(classes.handles, classes.linked)}>
         <input
           aria-label={`Angle of the cut on ${VIEW_TYPE_LABELS[viewport.viewType]}`}
           max={90}

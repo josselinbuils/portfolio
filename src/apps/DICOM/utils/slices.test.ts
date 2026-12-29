@@ -84,7 +84,7 @@ describe('slices', () => {
       for (const viewType of ['axial', 'native'] as const) {
         expect(getSlices(switchViewType(xray, viewType)).index).toBe(15);
       }
-      const newAxial = switchViewType(switchViewType(xray, 'oblique'), 'axial');
+      const newAxial = switchViewType(switchViewType(xray, 'linked'), 'axial');
       expect(newAxial).toMatchObject(properties);
       expect(getSlices(newAxial).index).toBe(15);
       expect(getSlices(switchViewType(newAxial, 'coronal')).index).toBe(3);

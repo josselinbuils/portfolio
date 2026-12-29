@@ -102,12 +102,11 @@ export class Viewport extends Renderable implements CoordinateSpace {
 
   getImageZoom(): number {
     if (this.imageZoom === undefined) {
-      const sliceHeight =
-        this.viewType === 'native'
-          ? this.dataset.findClosestFrame(this.camera.lookPoint).rows
-          : (this.dataset.volume as Volume).getOrientedDimensionVoxels(
-              this.camera.upVector,
-            );
+      const sliceHeight = this.showsFrame()
+        ? this.dataset.findClosestFrame(this.camera.lookPoint).rows
+        : (this.dataset.volume as Volume).getOrientedDimensionVoxels(
+            this.camera.upVector,
+          );
 
       this.imageZoom =
         this.camera.baseFieldOfView / sliceHeight / this.getPixelSize();
@@ -160,5 +159,19 @@ export class Viewport extends Renderable implements CoordinateSpace {
 
   is3D() {
     return VIEW_TYPES_3D.includes(this.viewType);
+  }
+
+  /** Whether a frame is shown as it is: a tilted native view crosses several. */
+  showsFrame(): boolean {
+    const { camera, dataset, viewType } = this;
+    const [{ imageNormal, imageOrientation }] = dataset.frames;
+    const [, y, z] = camera.getWorldBasis();
+
+    return (
+      viewType === 'native' &&
+      (!dataset.is3D ||
+        (V(y).angle(imageOrientation[1]) === 0 &&
+          V(z).angle(imageNormal) === 0))
+    );
   }
 }

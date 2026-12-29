@@ -39,8 +39,7 @@ const TOOLS: {
   },
   {
     icon: faSyncAlt,
-    isAvailable: (viewport) =>
-      viewport.dataset.is3D && viewport.viewType !== 'native',
+    isAvailable: (viewport) => viewport.dataset.is3D,
     label: 'Rotate',
     shortcut: 'R',
     tool: 'rotate',

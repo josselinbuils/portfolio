@@ -5,7 +5,9 @@ import { type ViewType } from '../interfaces/ViewType';
 import { Dataset } from '../models/Dataset';
 import { DicomFrame } from '../models/DicomFrame';
 import { Viewport } from '../models/Viewport';
+import { getSlices, moveToSlice } from './slices';
 import { startTool } from './startTool';
+import { switchViewType } from './switchViewType';
 
 describe('startTool', () => {
   function createViewport(viewType: ViewType): Viewport {
@@ -124,6 +126,45 @@ describe('startTool', () => {
       expect(getState(viewport)).toEqual(state);
     },
   );
+
+  describe('when a slice is rotated', () => {
+    it.each(['native', 'axial', 'coronal', 'sagittal'] satisfies ViewType[])(
+      'tilts the %s view until it is asked again',
+      (viewType) => {
+        const viewport = createViewport(viewType);
+        const direction = [...viewport.camera.getDirection()];
+        const zoom = viewport.getImageZoom();
+        const state = getState(viewport);
+
+        startTool(putFinger(150), viewport, 'rotate');
+        moveFinger(153);
+
+        expect(viewport.viewType).toBe(viewType);
+        expect(viewport.camera.getDirection()).not.toEqual(direction);
+        expect(viewport.getImageZoom()).toBeCloseTo(zoom, 1);
+        expect(viewport.showsFrame()).toBe(false);
+        expect(getState(switchViewType(viewport, viewType))).toEqual(state);
+
+        putSecondFinger(1100);
+        expect(viewport.showsFrame()).toBe(viewType === 'native');
+      },
+    );
+
+    it('stays in the dataset', () => {
+      const viewport = createViewport('native');
+      startTool(putFinger(150), viewport, 'rotate');
+      moveFinger(180);
+      window.dispatchEvent(createEvent('pointerup', { pointerId: 1 }));
+      moveToSlice(viewport, Infinity);
+      expect(getSlices(viewport).index).toBe(getSlices(viewport).count - 1);
+
+      startTool(putFinger(180), viewport, 'rotate');
+      moveFinger(150);
+
+      const { count, index } = getSlices(viewport);
+      expect(index).toBeLessThan(count);
+    });
+  });
 
   it('keeps what the first finger did long before the second one', () => {
     const viewport = createViewport('axial');

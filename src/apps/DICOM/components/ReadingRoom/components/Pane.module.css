@@ -6,7 +6,7 @@
   isolation: isolate;
   container-type: inline-size;
 
-  &.linked {
+  &.grouped {
     border-top: 0.3rem solid var(--plane-color);
   }
 
@@ -72,7 +72,7 @@
   --plane-color: #4fb8ff;
 }
 
-.oblique {
+.linked {
   --plane-color: #ff8ae2;
 }
 
@@ -93,7 +93,7 @@
   opacity: 0.75;
   stroke: var(--plane-color);
 
-  &.oblique {
+  &.linked {
     opacity: 1;
     stroke-width: 2;
   }

@@ -55,7 +55,7 @@ describe('planes', () => {
   function setup() {
     const axial = createViewport('axial');
     const coronal = createViewport('coronal');
-    const cut = createViewport('oblique');
+    const cut = createViewport('linked');
     const planes = [axial, coronal, createViewport('sagittal')];
 
     function getCutAngle(plane: Viewport): number {
