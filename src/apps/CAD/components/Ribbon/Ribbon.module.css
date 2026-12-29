@@ -141,9 +141,21 @@
 }
 
 .shrinkable .tool {
-  @container (max-width: 100rem) {
+  @container (max-width: 111rem) {
     font-size: 0;
     min-width: 2.8rem;
+  }
+}
+
+.spaced {
+  padding: 0 var(--spacing-12);
+
+  @container (max-width: 136rem) {
+    padding: 0 var(--spacing-8);
+  }
+
+  @container (max-width: 100rem) {
+    padding: 0 var(--spacing-4);
   }
 }
 

@@ -44,7 +44,7 @@ export const ToolGroup: FunctionComponent<ToolGroupProps> = ({
   return (
     <div
       aria-label={label}
-      className={cn(classes.group, className)}
+      className={cn(classes.group, { [classes.spaced]: hasMenu }, className)}
       role="group"
     >
       {tools

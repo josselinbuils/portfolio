@@ -352,7 +352,6 @@ export const Ribbon: FunctionComponent = () => {
           [
             {
               icon: faFile,
-              isRare: true,
               label: 'New',
               onClick: () =>
                 leaveDocument(() => {
@@ -370,7 +369,6 @@ export const Ribbon: FunctionComponent = () => {
             isSignedIn
               ? {
                   icon: faCubes,
-                  isRare: true,
                   label: 'Projects',
                   onClick: () =>
                     useProjectStore.setState({ dialog: { kind: 'projects' } }),
@@ -378,7 +376,6 @@ export const Ribbon: FunctionComponent = () => {
                 }
               : {
                   icon: faShapes,
-                  isRare: true,
                   label: 'Samples',
                   onClick: () => setAreSamplesOpen(true),
                   title: 'Open a sample',
