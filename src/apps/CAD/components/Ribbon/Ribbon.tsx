@@ -74,11 +74,6 @@ const DRAWING_TOOLS: SketchToolItem[] = [
   { isRare: true, label: 'Spline', shortcut: 'S', tool: 'spline' },
   { isRare: true, label: 'Project', shortcut: 'P', tool: 'project' },
 ];
-const COMMON_CONSTRAINTS: ConstraintType[] = [
-  'coincident',
-  'horizontal',
-  'vertical',
-];
 const CONSTRAINTS: ConstraintType[] = [
   'horizontal',
   'coincident',
@@ -141,15 +136,6 @@ export const Ribbon: FunctionComponent = () => {
     isActive: sketchTool === tool,
     onClick: () => selectSketchTool(tool),
     ...item,
-  });
-
-  const createConstraintTool = (type: ConstraintType): Tool => ({
-    icon: <Icon name={type} />,
-    isActive: sketchTool === type,
-    isRare: !COMMON_CONSTRAINTS.includes(type),
-    label: CONSTRAINT_RULES[type].label,
-    onClick: () => addConstraint(type),
-    title: `${CONSTRAINT_RULES[type].label}: select ${CONSTRAINT_RULES[type].needs}`,
   });
 
   const getEndClass = (sketchClass: string) =>
@@ -217,29 +203,25 @@ export const Ribbon: FunctionComponent = () => {
                 shortcut: 'D',
                 tool: 'size',
               }),
-              ...(hasMenu
-                ? [...new Set([...COMMON_CONSTRAINTS, ...CONSTRAINTS])].map(
-                    createConstraintTool,
-                  )
-                : [
-                    <div className={classes.constraints} key="constraints">
-                      {CONSTRAINTS.map(createConstraintTool).map(
-                        ({ icon, isActive, label, onClick, title }) => (
-                          <button
-                            aria-label={label}
-                            aria-pressed={isActive}
-                            className={classes.constraint}
-                            key={label}
-                            onClick={onClick}
-                            title={title}
-                            type="button"
-                          >
-                            {icon}
-                          </button>
-                        ),
-                      )}
-                    </div>,
-                  ]),
+              <div className={classes.constraints} key="constraints">
+                {CONSTRAINTS.map((type) => {
+                  const { label, needs } = CONSTRAINT_RULES[type];
+
+                  return (
+                    <button
+                      aria-label={label}
+                      aria-pressed={sketchTool === type}
+                      className={classes.constraint}
+                      key={type}
+                      onClick={() => addConstraint(type)}
+                      title={`${label}: select ${needs}`}
+                      type="button"
+                    >
+                      <Icon name={type} />
+                    </button>
+                  );
+                })}
+              </div>,
             ])}
           </>
         ) : (
