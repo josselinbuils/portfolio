@@ -11,10 +11,10 @@ import { faShapes } from '@fortawesome/free-solid-svg-icons/faShapes';
 import { faXmark } from '@fortawesome/free-solid-svg-icons/faXmark';
 import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
-import { type PropsWithChildren } from 'preact/compat';
 import { useState } from 'preact/hooks';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
+import { useMediaQuery } from '@/platform/hooks/useMediaQuery';
 
 import { FEATURE_LABELS } from '../../constants';
 import {
@@ -49,46 +49,35 @@ import { ExportButton } from '../ExportButton/ExportButton';
 import { Icon } from '../Icon';
 import { AboutDialog } from './components/AboutDialog';
 import { SamplesDialog } from './components/SamplesDialog';
+import {
+  type Tool,
+  ToolGroup,
+  type ToolGroupProps,
+} from './components/ToolGroup';
 import classes from './Ribbon.module.css';
 
-type FeatureTool = {
-  key?: string;
-  /** Shorter than the name of the step. */
-  label?: string;
-  type: StartableType;
+type SketchToolItem = {
+  isRare?: boolean;
+  label: string;
+  shortcut: string;
+  tool: SketchTool;
 };
 
-type SketchToolItem = { key: string; label: string; tool: SketchTool };
+/** Fingers scroll through all the tools instead. */
+const MENU_QUERY = '(min-width: 600px) and (not (pointer: coarse))';
 
-const CREATION_TOOLS: FeatureTool[] = [
-  { key: 'S', type: 'sketch' },
-  { key: 'E', type: 'extrude' },
-  { type: 'revolve' },
-];
-const MODIFICATION_TOOLS: FeatureTool[] = [
-  { key: 'F', type: 'fillet' },
-  { type: 'chamfer' },
-  { key: 'H', type: 'hollow' },
-  { label: 'Lid', type: 'lid' },
-  { type: 'combine' },
-  { label: 'Hole', type: 'hole' },
-  { type: 'thread' },
-  { type: 'scale' },
-];
-const REPETITION_TOOLS: FeatureTool[] = [
-  { type: 'mirror' },
-  { type: 'pattern' },
-];
-const ASSEMBLY_TOOLS: FeatureTool[] = [
-  { key: 'M', type: 'move' },
-  { key: 'J', type: 'assemble' },
-];
 const DRAWING_TOOLS: SketchToolItem[] = [
-  { key: 'L', label: 'Line', tool: 'line' },
-  { key: 'R', label: 'Rectangle', tool: 'rectangle' },
-  { key: 'C', label: 'Circle', tool: 'circle' },
-  { key: 'U', label: 'Curve', tool: 'arc' },
-  { key: 'S', label: 'Spline', tool: 'spline' },
+  { label: 'Line', shortcut: 'L', tool: 'line' },
+  { label: 'Rectangle', shortcut: 'R', tool: 'rectangle' },
+  { label: 'Circle', shortcut: 'C', tool: 'circle' },
+  { isRare: true, label: 'Curve', shortcut: 'U', tool: 'arc' },
+  { isRare: true, label: 'Spline', shortcut: 'S', tool: 'spline' },
+  { isRare: true, label: 'Project', shortcut: 'P', tool: 'project' },
+];
+const COMMON_CONSTRAINTS: ConstraintType[] = [
+  'coincident',
+  'horizontal',
+  'vertical',
 ];
 const CONSTRAINTS: ConstraintType[] = [
   'horizontal',
@@ -118,6 +107,7 @@ export const Ribbon: FunctionComponent = () => {
   const isSignedIn = useProjectStore((state) => state.isSignedIn);
   const [areSamplesOpen, setAreSamplesOpen] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
+  const hasMenu = useMediaQuery(MENU_QUERY);
 
   const activeType = isPickingPlane ? 'sketch' : draft?.present.type;
   const isSketching = draft?.present.type === 'sketch';
@@ -127,304 +117,301 @@ export const Ribbon: FunctionComponent = () => {
       ? getShapes(draft.present.shapes, selectedEntities)
       : [];
 
-  function renderFeatureTools(tools: FeatureTool[]) {
-    return tools.map(({ key, label, type }) => (
-      <button
-        aria-pressed={activeType === type}
-        className={classes.tool}
-        key={type}
-        onClick={() => startFeature(type)}
-        title={key ? `${FEATURE_LABELS[type]} (${key})` : FEATURE_LABELS[type]}
-        type="button"
-      >
-        <Icon name={type} />
-        {label ?? FEATURE_LABELS[type]}
-      </button>
-    ));
-  }
+  const createFeatureTool = (
+    type: StartableType,
+    tool?: Partial<Tool>,
+  ): Tool => ({
+    icon: <Icon name={type} />,
+    isActive: activeType === type,
+    label: FEATURE_LABELS[type],
+    onClick: () => startFeature(type),
+    title: FEATURE_LABELS[type],
+    ...tool,
+  });
 
-  function renderSketchTool({ key, label, tool }: SketchToolItem) {
-    return (
-      <button
-        aria-pressed={sketchTool === tool}
-        className={classes.tool}
-        key={tool}
-        onClick={() => selectSketchTool(tool)}
-        title={`${label} (${key})`}
-        type="button"
-      >
-        <Icon name={tool} />
-        {label}
-      </button>
-    );
-  }
+  const rareCreationTools = [
+    createFeatureTool('hole', { isRare: true, label: 'Hole' }),
+    createFeatureTool('thread', { isRare: true }),
+    createFeatureTool('mirror', { isRare: true }),
+    createFeatureTool('pattern', { isRare: true }),
+  ];
+
+  const createSketchTool = ({ tool, ...item }: SketchToolItem): Tool => ({
+    icon: <Icon name={tool} />,
+    isActive: sketchTool === tool,
+    onClick: () => selectSketchTool(tool),
+    ...item,
+  });
+
+  const createConstraintTool = (type: ConstraintType): Tool => ({
+    icon: <Icon name={type} />,
+    isActive: sketchTool === type,
+    isRare: !COMMON_CONSTRAINTS.includes(type),
+    label: CONSTRAINT_RULES[type].label,
+    onClick: () => addConstraint(type),
+    title: `${CONSTRAINT_RULES[type].label}: select ${CONSTRAINT_RULES[type].needs}`,
+  });
+
+  const getEndClass = (sketchClass: string) =>
+    hasMenu
+      ? classes.shrinkable
+      : cn(classes.compact, isSketching && sketchClass);
+
+  const renderGroup = (
+    label: string,
+    tools: ToolGroupProps['tools'],
+    className?: string,
+  ) => (
+    <ToolGroup
+      className={className}
+      hasMenu={hasMenu}
+      label={label}
+      tools={tools}
+    />
+  );
 
   return (
     <div aria-label="CAD tools" className={classes.ribbon} role="toolbar">
       <div className={classes.tools}>
         {isSketching ? (
           <>
-            <Group label="Select">
-              {renderSketchTool({ key: 'V', label: 'Select', tool: 'select' })}
-            </Group>
-            <Group label="Draw">{DRAWING_TOOLS.map(renderSketchTool)}</Group>
-            <Group label="Reuse">
-              {renderSketchTool({
-                key: 'P',
-                label: 'Project',
-                tool: 'project',
-              })}
-              <button
-                aria-pressed={sketchTool === 'picture'}
-                className={classes.tool}
-                onClick={() => void pickPicture()}
-                title="Picture: trace what is not transparent in it (I)"
-                type="button"
-              >
-                <Icon name="picture" />
-                Picture
-              </button>
-            </Group>
-            <Group label="Modify">
-              {renderSketchTool({ key: 'F', label: 'Fillet', tool: 'fillet' })}
-              {renderSketchTool({ key: 'T', label: 'Trim', tool: 'trim' })}
-              <button
-                aria-pressed={
-                  selectedShapes.length > 0 && !selectedShapes.some(isUsed)
-                }
-                className={classes.tool}
-                onClick={toggleConstruction}
-                title="Construction (X)"
-                type="button"
-              >
-                <Icon name="construction" />
-                Construction
-              </button>
-            </Group>
-            <Group label="Constrain">
-              {renderSketchTool({
-                key: 'D',
+            {renderGroup('Select', [
+              createSketchTool({
+                label: 'Select',
+                shortcut: 'V',
+                tool: 'select',
+              }),
+            ])}
+            {renderGroup('Draw', [
+              ...DRAWING_TOOLS.map(createSketchTool),
+              {
+                icon: <Icon name="picture" />,
+                isActive: sketchTool === 'picture',
+                isRare: true,
+                label: 'Picture',
+                onClick: () => void pickPicture(),
+                shortcut: 'I',
+                title: 'Picture: trace what is not transparent in it',
+              },
+            ])}
+            {renderGroup('Modify', [
+              createSketchTool({
+                label: 'Fillet',
+                shortcut: 'F',
+                tool: 'fillet',
+              }),
+              createSketchTool({ label: 'Trim', shortcut: 'T', tool: 'trim' }),
+              {
+                icon: <Icon name="construction" />,
+                isActive:
+                  selectedShapes.length > 0 && !selectedShapes.some(isUsed),
+                isRare: true,
+                label: 'Construction',
+                onClick: toggleConstruction,
+                shortcut: 'X',
+              },
+            ])}
+            {renderGroup('Constrain', [
+              createSketchTool({
                 label: 'Dimension',
+                shortcut: 'D',
                 tool: 'size',
-              })}
-              <div className={classes.constraints}>
-                {CONSTRAINTS.map((type) => {
-                  const { label, needs } = CONSTRAINT_RULES[type];
-
-                  return (
-                    <button
-                      aria-label={label}
-                      aria-pressed={sketchTool === type}
-                      className={classes.constraint}
-                      key={type}
-                      onClick={() => addConstraint(type)}
-                      title={`${label}: select ${needs}`}
-                      type="button"
-                    >
-                      <Icon name={type} />
-                    </button>
-                  );
-                })}
-              </div>
-            </Group>
+              }),
+              ...(hasMenu
+                ? [...new Set([...COMMON_CONSTRAINTS, ...CONSTRAINTS])].map(
+                    createConstraintTool,
+                  )
+                : [
+                    <div className={classes.constraints} key="constraints">
+                      {CONSTRAINTS.map(createConstraintTool).map(
+                        ({ icon, isActive, label, onClick, title }) => (
+                          <button
+                            aria-label={label}
+                            aria-pressed={isActive}
+                            className={classes.constraint}
+                            key={label}
+                            onClick={onClick}
+                            title={title}
+                            type="button"
+                          >
+                            {icon}
+                          </button>
+                        ),
+                      )}
+                    </div>,
+                  ]),
+            ])}
           </>
         ) : (
           <>
-            <Group label="Select">
-              <button
-                aria-pressed={!isUsingTool(cadState)}
-                className={classes.tool}
-                onClick={cancelDraft}
-                title="Select (V)"
-                type="button"
-              >
-                <Icon name="select" />
-                Select
-              </button>
-            </Group>
-            <Group label="Create">{renderFeatureTools(CREATION_TOOLS)}</Group>
-            <Group label="Modify">
-              {renderFeatureTools(MODIFICATION_TOOLS)}
-            </Group>
-            <Group label="Repeat">{renderFeatureTools(REPETITION_TOOLS)}</Group>
-            <Group label="Assemble">
-              <button
-                className={classes.tool}
-                onClick={() => void insertFiles()}
-                title="Insert STEP, STL or 3MF files in this project. They can be dropped in the window too."
-                type="button"
-              >
-                <Icon name="import" />
-                Insert
-              </button>
-              {renderFeatureTools(ASSEMBLY_TOOLS)}
-            </Group>
-            <Group label="Inspect">
-              <button
-                aria-pressed={measurement !== undefined}
-                className={classes.tool}
-                onClick={toggleMeasuring}
-                title="Measure (I)"
-                type="button"
-              >
-                <Icon name="measure" />
-                Measure
-              </button>
-              <button
-                aria-pressed={section !== undefined}
-                className={classes.tool}
-                onClick={toggleSection}
-                title="Section: see inside the bodies (K)"
-                type="button"
-              >
-                <Icon name="section" />
-                Section
-              </button>
-              <button
-                aria-pressed={printedBodyId !== undefined}
-                className={classes.tool}
-                onClick={togglePrintCheck}
-                title="Print check: see what would go wrong on a 3D printer (P)"
-                type="button"
-              >
-                <Icon name="printCheck" />
-                Print check
-              </button>
-            </Group>
+            {renderGroup('Select', [
+              {
+                icon: <Icon name="select" />,
+                isActive: !isUsingTool(cadState),
+                label: 'Select',
+                onClick: cancelDraft,
+                shortcut: 'V',
+              },
+            ])}
+            {renderGroup('Create', [
+              createFeatureTool('sketch', { shortcut: 'S' }),
+              createFeatureTool('extrude', { shortcut: 'E' }),
+              createFeatureTool('revolve'),
+              ...(hasMenu ? rareCreationTools : []),
+            ])}
+            {renderGroup('Modify', [
+              createFeatureTool('fillet', { shortcut: 'F' }),
+              createFeatureTool('chamfer'),
+              createFeatureTool('hollow', { isRare: true, shortcut: 'H' }),
+              createFeatureTool('lid', { isRare: true, label: 'Lid' }),
+              createFeatureTool('combine', { isRare: true }),
+              createFeatureTool('scale', { isRare: true }),
+            ])}
+            {/* Further than the tools that are more used */}
+            {!hasMenu && renderGroup('Details', rareCreationTools)}
+            {renderGroup('Assemble', [
+              {
+                icon: <Icon name="import" />,
+                label: 'Insert',
+                onClick: () => void insertFiles(),
+                title:
+                  'Insert STEP, STL or 3MF files in this project. They can be dropped in the window too.',
+              },
+              createFeatureTool('move', { shortcut: 'M' }),
+              createFeatureTool('assemble', { shortcut: 'J' }),
+            ])}
+            {renderGroup('Inspect', [
+              {
+                icon: <Icon name="measure" />,
+                isActive: measurement !== undefined,
+                label: 'Measure',
+                onClick: toggleMeasuring,
+                shortcut: 'I',
+              },
+              {
+                icon: <Icon name="section" />,
+                isActive: section !== undefined,
+                label: 'Section',
+                onClick: toggleSection,
+                shortcut: 'K',
+                title: 'Section: see inside the bodies',
+              },
+              {
+                icon: <Icon name="printCheck" />,
+                isActive: printedBodyId !== undefined,
+                isRare: true,
+                label: 'Print check',
+                onClick: togglePrintCheck,
+                shortcut: 'P',
+                title: 'Print check: see what would go wrong on a 3D printer',
+              },
+            ])}
           </>
         )}
       </div>
-      {isSketching && (
-        <Group label="Sketch">
-          <button
-            className={cn(classes.tool, classes.finish)}
-            onClick={confirmDraft}
-            title="Finish the sketch (Enter)"
-            type="button"
-          >
-            <FontAwesomeIcon icon={faCheck} />
-            Finish
-          </button>
-          <button
-            className={classes.tool}
-            onClick={cancelDraft}
-            title="Cancel (Esc)"
-            type="button"
-          >
-            <FontAwesomeIcon icon={faXmark} />
-            Cancel
-          </button>
-        </Group>
-      )}
+      {isSketching &&
+        renderGroup('Sketch', [
+          {
+            className: classes.finish,
+            icon: faCheck,
+            label: 'Finish',
+            onClick: confirmDraft,
+            shortcut: 'Enter',
+            title: 'Finish the sketch',
+          },
+          {
+            icon: faXmark,
+            label: 'Cancel',
+            onClick: cancelDraft,
+            shortcut: 'Esc',
+          },
+        ])}
       <div className={classes.end}>
-        <Group
-          className={cn(classes.compact, {
-            [classes.tight]: isSketching,
-          })}
-          label="History"
-        >
-          <button
-            className={classes.tool}
-            disabled={past.length === 0}
-            onClick={undoLast}
-            title="Undo (⌘Z)"
-            type="button"
-          >
-            <FontAwesomeIcon icon={faRotateLeft} />
-            Undo
-          </button>
-          <button
-            className={classes.tool}
-            disabled={future.length === 0}
-            onClick={redoLast}
-            title="Redo (⌘⇧Z)"
-            type="button"
-          >
-            <FontAwesomeIcon icon={faRotateRight} />
-            Redo
-          </button>
-        </Group>
-        <Group
-          className={cn(classes.compact, {
-            [classes.optional]: isSketching,
-          })}
-          label="File"
-        >
-          <button
-            className={classes.tool}
-            onClick={() =>
-              leaveDocument(() => {
-                openDocument([]);
-                startFeature('sketch');
-              })
-            }
-            title="New document"
-            type="button"
-          >
-            <FontAwesomeIcon icon={faFile} />
-            New
-          </button>
-          <button
-            className={classes.tool}
-            onClick={() => void openPickedFile()}
-            title="Open a project, or a STEP, STL or 3MF file as a new one"
-            type="button"
-          >
-            <FontAwesomeIcon icon={faFolderOpen} />
-            Open
-          </button>
-          {isSignedIn ? (
-            <button
+        {renderGroup(
+          'History',
+          [
+            {
+              disabled: past.length === 0,
+              icon: faRotateLeft,
+              label: 'Undo',
+              onClick: undoLast,
+              shortcut: '⌘Z',
+            },
+            {
+              disabled: future.length === 0,
+              icon: faRotateRight,
+              label: 'Redo',
+              onClick: redoLast,
+              shortcut: '⌘⇧Z',
+            },
+          ],
+          getEndClass(classes.tight),
+        )}
+        {renderGroup(
+          'File',
+          [
+            {
+              icon: faFile,
+              isRare: true,
+              label: 'New',
+              onClick: () =>
+                leaveDocument(() => {
+                  openDocument([]);
+                  startFeature('sketch');
+                }),
+              title: 'New document',
+            },
+            {
+              icon: faFolderOpen,
+              label: 'Open',
+              onClick: () => void openPickedFile(),
+              title: 'Open a project, or a STEP, STL or 3MF file as a new one',
+            },
+            isSignedIn
+              ? {
+                  icon: faCubes,
+                  isRare: true,
+                  label: 'Projects',
+                  onClick: () =>
+                    useProjectStore.setState({ dialog: { kind: 'projects' } }),
+                  title: 'Your projects saved online, and the samples',
+                }
+              : {
+                  icon: faShapes,
+                  isRare: true,
+                  label: 'Samples',
+                  onClick: () => setAreSamplesOpen(true),
+                  title: 'Open a sample',
+                },
+            {
+              icon: faFloppyDisk,
+              label: 'Save',
+              onClick: () => void saveProject(),
+              shortcut: '⌘S',
+              title: isSignedIn ? 'Save online' : 'Save the project',
+            },
+            <ExportButton
               className={classes.tool}
-              onClick={() =>
-                useProjectStore.setState({ dialog: { kind: 'projects' } })
-              }
-              title="Your projects saved online, and the samples"
-              type="button"
+              key="export"
+              title="Export the visible bodies as STEP, STL or 3MF, or the project"
             >
-              <FontAwesomeIcon icon={faCubes} />
-              Projects
-            </button>
-          ) : (
-            <button
-              className={classes.tool}
-              onClick={() => setAreSamplesOpen(true)}
-              title="Open a sample"
-              type="button"
-            >
-              <FontAwesomeIcon icon={faShapes} />
-              Samples
-            </button>
-          )}
-          <button
-            className={classes.tool}
-            onClick={() => void saveProject()}
-            title={isSignedIn ? 'Save online (⌘S)' : 'Save the project (⌘S)'}
-            type="button"
-          >
-            <FontAwesomeIcon icon={faFloppyDisk} />
-            Save
-          </button>
-          <ExportButton
-            className={classes.tool}
-            title="Export the visible bodies as STEP, STL or 3MF, or the project"
-          >
-            <FontAwesomeIcon icon={faDownload} />
-            Export
-          </ExportButton>
-        </Group>
-        {!isSketching && (
-          <Group className={classes.compact} label="Help">
-            <button
-              className={classes.tool}
-              onClick={() => setIsAboutOpen(true)}
-              title="About, and licenses"
-              type="button"
-            >
-              <FontAwesomeIcon icon={faCircleInfo} />
-              About
-            </button>
-          </Group>
+              <FontAwesomeIcon icon={faDownload} />
+              Export
+            </ExportButton>,
+            // The tools of a sketch need its room
+            ...(isSketching && !hasMenu
+              ? []
+              : [
+                  {
+                    icon: faCircleInfo,
+                    isRare: true,
+                    label: 'About',
+                    onClick: () => setIsAboutOpen(true),
+                    title: 'About, and licenses',
+                  },
+                ]),
+          ],
+          getEndClass(classes.optional),
         )}
       </div>
       {isAboutOpen && <AboutDialog onClose={() => setIsAboutOpen(false)} />}
@@ -434,18 +421,6 @@ export const Ribbon: FunctionComponent = () => {
     </div>
   );
 };
-
-type GroupProps = PropsWithChildren<{ className?: string; label: string }>;
-
-const Group: FunctionComponent<GroupProps> = ({
-  children,
-  className,
-  label,
-}) => (
-  <div aria-label={label} className={cn(classes.group, className)} role="group">
-    {children}
-  </div>
-);
 
 async function openPickedFile(): Promise<void> {
   const file = await pickDocument();

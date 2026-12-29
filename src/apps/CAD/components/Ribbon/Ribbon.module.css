@@ -72,6 +72,31 @@
   }
 }
 
+.menu {
+  width: 20rem;
+
+  /* The CAD icons, whose box is larger than what they draw */
+  svg:not([class]) {
+    font-size: 1.8rem;
+    flex-shrink: 0;
+    margin: 0 -0.1rem;
+  }
+}
+
+.more {
+  width: 2.4rem;
+  height: 4.8rem;
+
+  &:has(+ :popover-open) {
+    background: rgb(255 255 255 / 9%);
+  }
+
+  /* The tool in use is in the menu */
+  &:has(+ * [aria-pressed='true']) {
+    color: var(--cad-accent);
+  }
+}
+
 .optional {
   /* The tools of a sketch need its room in a narrow window */
   @container (max-width: 125rem) {
@@ -112,6 +137,13 @@
       min-width: 4.2rem;
       height: 4.4rem;
     }
+  }
+}
+
+.shrinkable .tool {
+  @container (max-width: 100rem) {
+    font-size: 0;
+    min-width: 2.8rem;
   }
 }
 

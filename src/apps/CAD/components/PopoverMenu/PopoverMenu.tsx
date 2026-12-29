@@ -16,10 +16,13 @@ import classes from './PopoverMenu.module.css';
 export type PopoverItemProps = {
   detail?: ComponentChildren;
   icon: IconDefinition | JSX.Element;
+  /** Missing when it is not a mode. */
+  isActive?: boolean;
   isDangerous?: boolean;
   /** Under the text, next to a larger icon. */
   note?: string;
   onClick: () => void;
+  title?: string;
 };
 
 export type PopoverMenuProps = {
@@ -37,11 +40,14 @@ export const PopoverItem: FunctionComponent<PopoverItemProps> = ({
   children,
   detail,
   icon,
+  isActive,
   isDangerous = false,
   note,
   onClick,
+  title,
 }) => (
   <button
+    aria-pressed={isActive}
     className={cn(classes.item, {
       [classes.dangerous]: isDangerous,
       [classes.withNote]: note !== undefined,
@@ -50,6 +56,7 @@ export const PopoverItem: FunctionComponent<PopoverItemProps> = ({
       currentTarget.closest<HTMLElement>('[popover]')?.hidePopover();
       onClick();
     }}
+    title={title}
     type="button"
   >
     {'iconName' in icon ? <FontAwesomeIcon icon={icon} /> : icon}

@@ -34,6 +34,10 @@
     background: rgb(255 255 255 / 9%);
   }
 
+  &[aria-pressed='true'] {
+    color: var(--cad-accent);
+  }
+
   &:focus-visible {
     outline: 0.2rem solid var(--cad-accent);
     outline-offset: -0.2rem;
