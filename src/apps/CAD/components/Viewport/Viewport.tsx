@@ -356,7 +356,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
 
     if (scene && sketchPlane) {
       const view = scene.getView();
-      scene.fit(sketchPlane.normal, sketchPlane);
+      scene.goHome(sketchPlane);
 
       return () => scene.setView(view);
     }
@@ -468,7 +468,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
 
   useKeyMap(
     {
-      0: ignoreTyping(() => scene?.goHome()),
+      0: ignoreTyping(() => scene?.goHome(sketchPlane)),
       1: ignoreTyping(() => scene?.fit([0, -1, 0])),
       2: ignoreTyping(() => scene?.fit([0, 0, 1])),
       3: ignoreTyping(() => scene?.fit([1, 0, 0])),
@@ -824,7 +824,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
       )}
       <div aria-label="View" className={classes.navigation} role="toolbar">
         <button
-          onClick={() => scene?.goHome()}
+          onClick={() => scene?.goHome(sketchPlane)}
           title="Default view (0)"
           type="button"
         >

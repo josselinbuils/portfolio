@@ -421,8 +421,9 @@ export class Scene3D {
     );
   }
 
-  goHome(): void {
-    this.fit(getViewDirection(HOME_VIEW));
+  /** Faces the plane of a sketch when there is one. */
+  goHome(plane?: Plane): void {
+    this.fit(plane?.normal ?? getViewDirection(HOME_VIEW), plane);
   }
 
   /** Turns to a part of the bodies, a little from the side when it faces the ground or the sky. */
