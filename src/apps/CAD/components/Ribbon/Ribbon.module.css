@@ -148,17 +148,22 @@
 }
 
 .shrinkable .tool {
-  @container (max-width: 104rem) {
+  @container (max-width: 110rem) {
     font-size: 0;
-    min-width: 2.8rem;
   }
 }
 
 .spaced {
-  padding: 0 1rem;
+  padding: 0 0.6rem;
 
-  @container (max-width: 136rem) {
+  .tool {
+    min-width: 0;
     padding: 0 0.6rem;
+
+    /* Only the icons, to stay on one line */
+    @container (max-width: 98rem) {
+      font-size: 0;
+    }
   }
 }
 
