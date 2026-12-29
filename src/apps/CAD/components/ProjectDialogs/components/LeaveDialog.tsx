@@ -29,6 +29,7 @@ export const LeaveDialog: FunctionComponent<LeaveDialogProps> = ({
         Don’t save
       </button>
       <button
+        autofocus
         className={modalClasses.confirm}
         onClick={() => {
           onClose();

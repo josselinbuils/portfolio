@@ -98,6 +98,7 @@ import {
 import { getPrintedBody } from './getPrintedBody';
 import { inferConstraints } from './inferConstraints';
 import { EMPTY_MODEL, isImporting } from './isLoading';
+import { isUsingTool } from './isUsingTool';
 import { pickPart } from './pickPart';
 import { type Section, type SketchTool, useCADStore } from './useCADStore';
 import { followDownload } from './useProgressStore';
@@ -503,13 +504,10 @@ export function escape(): void {
   const {
     draft,
     editedSize,
+    history,
     isCleaningUp,
     isPickingColor,
-    isPickingPlane,
-    isSectionOpen,
     measurement,
-    paintedBodyId,
-    printedBodyId,
     selectedConstraintIndex,
     selectedEntities,
     sketchTool,
@@ -531,17 +529,14 @@ export function escape(): void {
     void measureItems([]);
   } else if (isPickingColor) {
     togglePickingColor();
-  } else if (
-    draft ||
-    isPickingPlane ||
-    isSectionOpen ||
-    measurement ||
-    paintedBodyId !== undefined ||
-    printedBodyId !== undefined
-  ) {
+  } else if (isUsingTool(getState())) {
     cancelDraft();
   } else if (isImporting(getState())) {
-    undoLast();
+    if (history.past.length > 0) {
+      undoLast();
+    } else {
+      openDocument([]);
+    }
     stopKernel('The import is stopped.');
   } else {
     setState({
@@ -658,17 +653,16 @@ export function layOnFace(bodyId: string, index: number): void {
   );
 }
 
-/** Undoing goes back to the previous document. */
+/** Undoing never goes back to the previous document. */
 export function openDocument(
   features: Feature[],
   toggledIds: string[] = [],
   projectId?: string,
 ): void {
-  confirmDraft();
   startDocument(features, projectId);
   setState({
     ...IDLE,
-    history: commit(getState().history, features),
+    history: createHistory(features),
     section: undefined,
     selectedFeatureId: undefined,
     selection: [],

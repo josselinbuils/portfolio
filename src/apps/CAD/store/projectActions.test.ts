@@ -164,13 +164,14 @@ describe('projectActions', () => {
     expect(isCurrentProjectSaved('project')).toBe(true);
   });
 
-  it('keeps the project of each document when undoing', async () => {
+  it('keeps the project of a document until another one is opened', async () => {
     await startProject();
-    openDocument([]);
-    expect(getCurrentProject()).toBeUndefined();
-
+    useCADStore.setState({ history: { future: [], past: [[]], present: [] } });
     undoLast();
     expect(getCurrentProject()?.id).toBe('project');
+
+    openDocument([]);
+    expect(getCurrentProject()).toBeUndefined();
   });
 
   it('asks for the password again when the session is over, then saves', async () => {

@@ -10,7 +10,7 @@
 
 .compact .tool {
   /* Only the icons, where it is enough for all the tools to fit on one line */
-  @container (max-width: 60rem) or ((min-width: 126rem) and (max-width: 160rem)) {
+  @container (max-width: 60rem) or ((min-width: 126rem) and (max-width: 172rem)) {
     font-size: 0;
     min-width: 2.8rem;
   }
@@ -59,6 +59,10 @@
   flex-shrink: 0;
   gap: 0.2rem;
   padding: 0 var(--spacing-8);
+
+  @container (max-width: 136rem) {
+    padding: 0 var(--spacing-4);
+  }
 
   & + &,
   .end > &,

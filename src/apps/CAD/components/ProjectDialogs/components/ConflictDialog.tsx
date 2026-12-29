@@ -29,7 +29,7 @@ export const ConflictDialog: FunctionComponent<ConflictDialogProps> = ({
       </p>
       <p className={modalClasses.note}>
         If you save yours, the other one stays in the versions. If you open the
-        other one, Undo brings yours back.
+        other one, your changes are lost.
       </p>
       {error && (
         <p className={modalClasses.error} role="alert">

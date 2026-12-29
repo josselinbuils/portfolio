@@ -36,6 +36,7 @@ import {
   undoLast,
 } from '../../store/actions';
 import { type StartableType } from '../../store/createFeature';
+import { isUsingTool } from '../../store/isUsingTool';
 import { leaveDocument, saveProject } from '../../store/projectActions';
 import { type SketchTool, useCADStore } from '../../store/useCADStore';
 import { useProjectStore } from '../../store/useProjectStore';
@@ -103,6 +104,7 @@ const CONSTRAINTS: ConstraintType[] = [
 ];
 
 export const Ribbon: FunctionComponent = () => {
+  const cadState = useCADStore();
   const {
     draft,
     history,
@@ -112,7 +114,7 @@ export const Ribbon: FunctionComponent = () => {
     section,
     selectedEntities,
     sketchTool,
-  } = useCADStore();
+  } = cadState;
   const isSignedIn = useProjectStore((state) => state.isSignedIn);
   const [areSamplesOpen, setAreSamplesOpen] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
@@ -228,6 +230,18 @@ export const Ribbon: FunctionComponent = () => {
           </>
         ) : (
           <>
+            <Group label="Select">
+              <button
+                aria-pressed={!isUsingTool(cadState)}
+                className={classes.tool}
+                onClick={cancelDraft}
+                title="Select (V)"
+                type="button"
+              >
+                <Icon name="select" />
+                Select
+              </button>
+            </Group>
             <Group label="Create">{renderFeatureTools(CREATION_TOOLS)}</Group>
             <Group label="Modify">
               {renderFeatureTools(MODIFICATION_TOOLS)}

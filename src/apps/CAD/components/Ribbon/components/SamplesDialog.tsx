@@ -25,12 +25,10 @@ export const SamplesDialog: FunctionComponent<SamplesDialogProps> = ({
 
   return (
     <Modal onClose={onClose} title="Samples">
-      {hasFailed ? (
+      {hasFailed && (
         <p className={modalClasses.error} role="alert">
           The samples could not be loaded.
         </p>
-      ) : (
-        <p>Undo brings your own document back.</p>
       )}
       <ul className={classes.samples}>
         {samples?.map((sample) => (

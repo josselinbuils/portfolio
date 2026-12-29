@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { commit } from '@/apps/shared/utils/history';
+
 import { MATERIALS } from '../constants';
 import {
   type Feature,
@@ -248,9 +250,6 @@ describe('actions', () => {
         link,
       );
 
-      undoLast();
-      expect(getNames()).toEqual(['Box', 'Motor']);
-
       await openFile(new File([''], 'notes.txt'));
       expect(useCADStore.getState().message).toContain('can be opened');
     });
@@ -329,10 +328,6 @@ describe('actions', () => {
     expect(getBodies()).toEqual([]);
     // Even though it has the same features
     expect(rebuild).toHaveBeenCalled();
-
-    useCADStore.setState({ model });
-    undoLast();
-    expect(getBodies()).toEqual([]);
   });
 
   it('brings a cancelled sketch back when undoing', () => {
@@ -358,11 +353,14 @@ describe('actions', () => {
     expect(useCADStore.getState().history).toBe(history);
   });
 
-  it('keeps the sketch in the document that another one replaces', () => {
+  it('never goes back to the previous document', () => {
     drawSketch();
+    confirmDraft();
     openDocument([]);
     undoLast();
-    expect(getSketches()).toHaveLength(1);
+    expect(getSketches()).toEqual([]);
+    redoLast();
+    expect(getSketches()).toEqual([]);
   });
 
   describe('with several sketches', () => {
@@ -788,7 +786,9 @@ describe('actions', () => {
         importedLabels: { file: labels },
       });
 
-      openDocument([file]);
+      useCADStore.setState(({ history }) => ({
+        history: commit(history, [file]),
+      }));
       await waitForModel();
       expect(getFile()).toEqual({ ...file, ...labels });
 

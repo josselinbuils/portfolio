@@ -18,6 +18,7 @@ import { Viewport } from './components/Viewport/Viewport';
 import { useKernel } from './hooks/useKernel';
 import { useSession } from './hooks/useSession';
 import {
+  cancelDraft,
   confirmDraft,
   deleteSelected,
   escape,
@@ -101,6 +102,7 @@ const CAD: WindowComponent = ({
             M: ignoreTyping(() => startFeature('move')),
             P: ignoreTyping(togglePrintCheck),
             S: ignoreTyping(() => startFeature('sketch')),
+            V: ignoreTyping(cancelDraft),
           }),
     },
     active,
