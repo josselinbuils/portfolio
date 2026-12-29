@@ -18,6 +18,13 @@
     stroke-width: 1;
   }
 
+  /* A point that a click would catch */
+  .hovered {
+    r: 6.5px;
+    stroke: var(--cad-accent);
+    stroke-width: 2.5;
+  }
+
   path {
     fill: none;
   }
@@ -63,6 +70,19 @@
 .label,
 .passive {
   pointer-events: none;
+}
+
+/* What a click would add */
+.pending {
+  font-size: 1.6rem;
+  display: grid;
+  width: 2.2rem;
+  height: 2.2rem;
+  pointer-events: none;
+  border: 0.1rem solid var(--cad-accent);
+  border-radius: var(--radius-4);
+  background: var(--cad-bg);
+  place-items: center;
 }
 
 /* Readable on a body of any color as well as on the background */

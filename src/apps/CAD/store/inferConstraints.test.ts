@@ -66,6 +66,79 @@ describe('inferConstraints', () => {
     ]);
   });
 
+  describe('on something else', () => {
+    const slanted: SketchShape = {
+      points: [
+        [0, 0],
+        [30, 40],
+      ],
+      type: 'line',
+    };
+    const infer = (shape: SketchShape, clicks: Point2[], other = slanted) =>
+      inferConstraints([other, shape], [], clicks);
+    const edge = (shape: number) => ({ index: 0, kind: 'edge', shape });
+    const start = { index: 0, kind: 'point', shape: 1 };
+
+    it('keeps the ends of a line along it, in its middle or at a right angle', () => {
+      const along: Point2[] = [
+        [3, 4],
+        [3, 60],
+      ];
+      expect(infer({ points: along, type: 'line' }, along)).toEqual([
+        { entities: [start, edge(0)], type: 'coincident' },
+        { entities: [edge(1)], type: 'vertical' },
+      ]);
+
+      const fromMiddle: Point2[] = [
+        [15, 20],
+        [23, 14],
+      ];
+      expect(infer({ points: fromMiddle, type: 'line' }, fromMiddle)).toEqual([
+        { entities: [start, edge(0)], type: 'midpoint' },
+        { entities: [edge(0), edge(1)], type: 'perpendicular' },
+      ]);
+    });
+
+    it('links nothing where the click was free', () => {
+      const points: Point2[] = [
+        [15, 20],
+        [23, 14],
+      ];
+      expect(infer({ points, type: 'line' }, [])).toEqual([]);
+    });
+
+    it('makes a circle touch a line, or go through a point', () => {
+      const circle: SketchShape = { diameter: 10, type: 'circle', x: 50, y: 5 };
+      const line: SketchShape = {
+        points: [
+          [0, 0],
+          [90, 0],
+        ],
+        type: 'line',
+      };
+      const clicks: Point2[] = [
+        [50, 5],
+        [50, 0],
+      ];
+      expect(getTypes(infer(circle, clicks, line))).toEqual(['tangent']);
+      expect(
+        infer(
+          { ...circle, x: 90 },
+          [
+            [90, 5],
+            [90, 0],
+          ],
+          line,
+        ),
+      ).toEqual([
+        {
+          entities: [{ index: 1, kind: 'point', shape: 0 }, edge(1)],
+          type: 'coincident',
+        },
+      ]);
+    });
+  });
+
   it('leaves out what is already implied', () => {
     const shapes: SketchShape[] = [
       { diameter: 5, type: 'circle', x: 0, y: 0 },

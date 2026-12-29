@@ -4,6 +4,7 @@ import { MATERIALS } from '../constants';
 import {
   type Feature,
   type FeatureOf,
+  type Point2,
   type SketchShape,
 } from '../types/Feature';
 import { type Body, type Model } from '../types/Model';
@@ -890,6 +891,24 @@ describe('actions', () => {
 
       addProjections([createEdge(1)]);
       expect(getShapes()).toBe(shapes);
+    });
+
+    it('draws the one that a line starts from, in a single step', () => {
+      openDocument([]);
+      startSketch('XY');
+      const points: Point2[] = [
+        [4, 0],
+        [4, 7],
+      ];
+      const edge = { ...createEdge(0), isDrawn: true };
+      addShape({ points, type: 'line' }, points, [edge]);
+
+      expect(getShapes()).toEqual([edge, { points, type: 'line' }]);
+      expect(useCADStore.getState().draft?.present).toMatchObject({
+        constraints: [{ type: 'coincident' }, { type: 'vertical' }],
+      });
+      undoLast();
+      expect(getShapes()).toEqual([]);
     });
 
     it('only keeps the ones that bound the profile', () => {

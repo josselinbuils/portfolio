@@ -280,15 +280,22 @@ export function addProjections(projections: SketchShape[]): void {
   }
 }
 
-/** The points are the ones that were clicked to draw the shape. */
-export function addShape(shape: SketchShape, clicks: Point2[]): void {
+/**
+ * The points are the ones that were clicked to draw the shape, and the edges are
+ * the ones of bodies that it was drawn from.
+ */
+export function addShape(
+  shape: SketchShape,
+  clicks: Point2[],
+  edges: SketchShape[] = [],
+): void {
   const sketch = getState().draft?.present;
 
   if (sketch?.type !== 'sketch') {
     return;
   }
   const { constraints = [] } = sketch;
-  const shapes = [...sketch.shapes, shape];
+  const shapes = [...sketch.shapes, ...edges, shape];
 
   updateSketch({
     constraints: [

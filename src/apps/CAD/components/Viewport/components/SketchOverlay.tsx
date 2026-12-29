@@ -20,6 +20,9 @@ import { type SketchEditor } from '../hooks/useSketchEditor';
 import { SizeField } from './SizeField';
 import classes from './SketchOverlay.module.css';
 
+const PENDING_GAP_PX = 20;
+const PENDING_SIZE_PX = 24;
+
 export type SketchOverlayProps = {
   constraints: SketchConstraint[];
   editor: SketchEditor;
@@ -31,11 +34,13 @@ export type SketchOverlayProps = {
 export const SketchOverlay: FunctionComponent<SketchOverlayProps> = ({
   constraints,
   editor: {
+    cursor,
     fillets,
     getLook,
     labelledShapes,
     pendingPoints,
     pendingSize,
+    pendingTypes,
     shapes,
   },
   plane,
@@ -155,6 +160,19 @@ export const SketchOverlay: FunctionComponent<SketchOverlayProps> = ({
           <Icon name={type} />
         </button>
       ))}
+      {cursor &&
+        pendingTypes.map((type, index) => (
+          <span
+            className={cn(classes.glyph, classes.pending)}
+            key={type}
+            style={getStyle(cursor, [
+              PENDING_GAP_PX + index * PENDING_SIZE_PX,
+              -PENDING_GAP_PX,
+            ])}
+          >
+            <Icon name={type} />
+          </span>
+        ))}
       {sizes.map(({ drawing: { label }, index, size }) =>
         size === editedSize?.size ? (
           <SizeField

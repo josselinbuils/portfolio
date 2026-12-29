@@ -35,7 +35,6 @@ import {
 import {
   getDistance,
   getEntityType,
-  getPosition,
   isSameEntity,
   isSamePoint,
   ORIGIN,
@@ -45,7 +44,6 @@ import {
   findPartAt,
   getFillets,
   getShortenedEnds,
-  getVisiblePoints,
   isPartOf,
   type SketchPart,
 } from '../../../utils/sketchFillets';
@@ -58,13 +56,16 @@ import {
 } from '../../../utils/sketchSolver';
 import { canClose } from '../../../utils/spline';
 import { getTrimmedPart } from '../../../utils/trimSketch';
+import { catchPoint, type CaughtPoint } from '../helpers/catchPoint';
 import { getTolerance } from '../helpers/getTolerance';
 import { isTouch } from '../helpers/isTouch';
 import { type Scene3D, type SketchLook } from '../helpers/Scene3D';
 import { createShape, findShapeAt, snap } from '../helpers/sketchShapes';
 
+const NO_CLICKS: Click[] = [];
 const NO_CONSTRAINTS: SketchConstraint[] = [];
 const NO_SHAPES: SketchShape[] = [];
+const NO_TYPES: ConstraintType[] = [];
 const DRAG_START_PX = 4;
 const FILLET_LABEL_DISTANCE_PX = 30;
 const SNAP_TOLERANCE_PX = 9;
@@ -82,6 +83,8 @@ export type SketchEditor = {
   pendingShapes: SketchShape[];
   /** Size being placed. */
   pendingSize: SketchSize | undefined;
+  /** Constraints that a click would add to the point under the pointer. */
+  pendingTypes: ConstraintType[];
   pressPointer: (event: PointerEvent) => void;
   /** A tap only gives the point that was pressed. */
   releasePointer: (event: PointerEvent, isTap: boolean) => void;
@@ -89,6 +92,17 @@ export type SketchEditor = {
   saveDrawing: () => () => void;
   /** Shapes of the sketch, as they are while one of them is dragged. */
   shapes: SketchShape[];
+};
+
+type Caught = CaughtPoint & Click & { part?: SketchPart };
+
+/** Point of the shape being drawn. */
+type Click = {
+  /** The one of a body that it is on, not yet in the sketch. */
+  edge?: SketchShape;
+  /** Whether it is linked to nothing, wherever it is. */
+  isFree: boolean;
+  point: Point2;
 };
 
 type Drag = {
@@ -118,7 +132,10 @@ export function useSketchEditor(
     tracedPicture,
   } = useCADStore();
   const [cursor, setCursor] = useState<Point2>();
-  const [clicks, setClicks] = useState<{ points: Point2[]; tool: string }>();
+  const [lastClicks, setLastClicks] = useState<{
+    clicks: Click[];
+    tool: string;
+  }>();
   const [lastDrag, setLastDrag] = useState<Drag>();
   const [hovered, setHovered] = useState<SketchPart>();
   const [isFinger, setIsFinger] = useState(false);
@@ -126,11 +143,19 @@ export function useSketchEditor(
     shapes: SketchShape[];
     tool: string;
   }>();
+  const [pendingTypes, setPendingTypes] = useState(NO_TYPES);
 
   const { constraints = NO_CONSTRAINTS } = sketch ?? {};
   // Any other change of the sketch gives up the drag
   const drag = lastDrag?.source === sketch?.shapes ? lastDrag : undefined;
-  const sketchShapes = drag?.shapes ?? sketch?.shapes ?? NO_SHAPES;
+  // Changing tool gives up the shape being drawn
+  const clicks =
+    plane && lastClicks?.tool === sketchTool ? lastClicks.clicks : NO_CLICKS;
+  const ownShapes = drag?.shapes ?? sketch?.shapes ?? NO_SHAPES;
+  const sketchShapes = useMemo(
+    () => [...ownShapes, ...getEdges(clicks)],
+    [clicks, ownShapes],
+  );
   /** Edges of a body under the pointer, not yet in the sketch. */
   const projections =
     lastProjections?.tool === sketchTool ? lastProjections.shapes : NO_SHAPES;
@@ -146,8 +171,7 @@ export function useSketchEditor(
     () => getFillets({ constraints, shapes }),
     [constraints, shapes],
   );
-  // Changing tool gives up the shape being drawn
-  const points = plane && clicks?.tool === sketchTool ? clicks.points : [];
+  const points = clicks.map(({ point }) => point);
   const isDrawing = points.length > 0;
   const pendingShapes = cursor
     ? getPendingShapes([...points, cursor])
@@ -170,10 +194,10 @@ export function useSketchEditor(
 
   useKeyMap(
     {
-      'Backspace,CtrlCmd+Z': () => setPoints(points.slice(0, -1)),
+      'Backspace,CtrlCmd+Z': () => setClicks(clicks.slice(0, -1)),
       // The sketch is not finished while a shape is being drawn
-      Enter: () => (sketchTool === 'spline' ? finishSpline(points) : false),
-      Escape: () => setPoints([]),
+      Enter: () => (sketchTool === 'spline' ? finishSpline(clicks) : false),
+      Escape: () => setClicks([]),
     },
     active && isDrawing,
     2,
@@ -212,34 +236,32 @@ export function useSketchEditor(
     shapes,
   ]);
 
-  function addPoint(point: Point2): void {
+  function addClick(click: Click): void {
+    const { point } = click;
+
     if (!isDrawing) {
-      setPoints([point]);
+      setClicks([click]);
     } else if (sketchTool === 'arc' && points.length === 1) {
       if (getDistance(points[0], point) > 0) {
-        setPoints([...points, point]);
+        setClicks([...clicks, click]);
       }
     } else if (sketchTool === 'spline') {
-      addSplinePoint(point);
-    } else if (isDrawingTool(sketchTool)) {
-      const clickedPoints = [...points, point];
-      const shape = createShape(sketchTool, clickedPoints, tracedPicture);
-
-      if (shape) {
-        addShape(shape, clickedPoints);
-        setPoints([]);
-      }
+      addSplineClick(click);
+    } else {
+      finishShape([...clicks, click]);
     }
   }
 
   /** Clicking the last point again finishes it, and clicking the first one closes it. */
-  function addSplinePoint(point: Point2): void {
+  function addSplineClick(click: Click): void {
+    const { point } = click;
+
     if (isSamePoint(point, points.at(-1)!)) {
-      finishSpline(points);
+      finishSpline(clicks);
     } else if (canClose(points) && isSamePoint(point, points[0])) {
-      finishSpline([...points, point]);
+      finishSpline([...clicks, click]);
     } else if (!points.some((other) => isSamePoint(other, point))) {
-      setPoints([...points, point]);
+      setClicks([...clicks, click]);
     }
   }
 
@@ -249,6 +271,14 @@ export function useSketchEditor(
         sketchTool === 'fillet' ||
         sketchTool === 'select' ||
         (sketchTool === 'size' && selectedEntities.length === 0)
+      );
+    }
+    if (isDrawingTool(sketchTool)) {
+      return (
+        part.kind === 'point' ||
+        (sketchTool !== 'picture' &&
+          candidates[part.shape].type !== 'picture' &&
+          getEntityType(candidates, part) !== 'spline')
       );
     }
     // The edges of a picture are its frame, which stays a rectangle
@@ -273,6 +303,43 @@ export function useSketchEditor(
           canConstrain(sketchTool, [...selectedEntities, part], candidates)
         );
     }
+  }
+
+  /** Where a click draws: on what is close to the pointer, unless Alt is pressed. */
+  function catchAt(event: PointerEvent, pointer: Point2): Caught {
+    const { gridStep, unitsPerPixel } = scene!;
+    const tolerance = getTolerance(event, SNAP_TOLERANCE_PX) * unitsPerPixel;
+    const clickedPoint = points.find(
+      (point) => getDistance(point, pointer) < tolerance,
+    );
+
+    if (event.altKey || clickedPoint) {
+      return {
+        isFree: event.altKey,
+        point: clickedPoint ?? snap(pointer, [], gridStep, 0),
+        types: NO_TYPES,
+      };
+    }
+    const { part, projection } = findAt(event, pointer);
+    const caught = catchPoint(
+      projection ? [...sketchShapes, projection] : sketchShapes,
+      part && !('size' in part) ? part : undefined,
+      pointer,
+      {
+        center: sketchTool === 'circle' ? points.at(0) : undefined,
+        gridStep,
+        start: sketchTool === 'line' ? points.at(0) : undefined,
+        tolerance,
+      },
+    );
+    return {
+      ...caught,
+      isFree: false,
+      ...(caught.types.length > 0 && {
+        edge: projection && { ...projection, isDrawn: true },
+        part,
+      }),
+    };
   }
 
   /** Without anything under the pointer, starts again. */
@@ -335,7 +402,7 @@ export function useSketchEditor(
     const tolerance = getTolerance(event, SNAP_TOLERANCE_PX);
     const part = findPart(sketchShapes, point, tolerance);
 
-    if (part || sketchTool === 'fillet' || sketchTool === 'trim') {
+    if (part || ['fillet', 'picture', 'trim'].includes(sketchTool)) {
       return { part };
     }
     if (sketchTool === 'select') {
@@ -368,13 +435,31 @@ export function useSketchEditor(
     );
   }
 
-  function finishSpline(clickedPoints: Point2[]): void {
-    const shape = createShape('spline', clickedPoints);
+  function finishShape(newClicks: Click[]): boolean {
+    const shape =
+      isDrawingTool(sketchTool) &&
+      createShape(
+        sketchTool,
+        newClicks.map(({ point }) => point),
+        tracedPicture,
+      );
 
-    if (shape) {
-      addShape(shape, clickedPoints);
-      setPoints([]);
-    } else {
+    if (!shape) {
+      return false;
+    }
+    addShape(
+      shape,
+      newClicks.flatMap(({ isFree, point }) => (isFree ? [] : [point])),
+      getEdges(newClicks),
+    );
+    setClicks([]);
+    setPendingTypes(NO_TYPES);
+
+    return true;
+  }
+
+  function finishSpline(newClicks: Click[]): void {
+    if (!finishShape(newClicks)) {
       useCADStore.setState({
         message: 'A spline needs at least three points.',
       });
@@ -427,25 +512,8 @@ export function useSketchEditor(
       : undefined;
   }
 
-  /** Position of the pointer, on what is close to it when drawing. */
   function getPoint(event: PointerEvent): Point2 | undefined {
-    const point = scene && plane && scene.getPlanePoint(event, plane);
-
-    if (!point || !isDrawingTool(sketchTool)) {
-      return point;
-    }
-    return snap(
-      point,
-      [
-        ...points,
-        ...getVisiblePoints(shapes, fillets).map((entity) =>
-          getPosition(shapes, entity),
-        ),
-      ],
-      scene.gridStep,
-      getTolerance(event, SNAP_TOLERANCE_PX) * scene.unitsPerPixel,
-      sketchTool === 'line' ? points.at(-1) : undefined,
-    );
+    return scene && plane && scene.getPlanePoint(event, plane);
   }
 
   /** Another line, point or circle can still be measured with the first one. */
@@ -513,8 +581,8 @@ export function useSketchEditor(
     }
   }
 
-  function setPoints(newPoints: Point2[]): void {
-    setClicks({ points: newPoints, tool: sketchTool });
+  function setClicks(newClicks: Click[]): void {
+    setLastClicks({ clicks: newClicks, tool: sketchTool });
   }
 
   function showProjections(newProjections: SketchShape[] = NO_SHAPES): void {
@@ -533,10 +601,16 @@ export function useSketchEditor(
         : [...labelledShapes, ...pendingShapes],
     movePointer: (event) => {
       const point = getPoint(event);
-      setCursor(point);
+      const caught =
+        point && isDrawingTool(sketchTool) ? catchAt(event, point) : undefined;
+      setCursor(caught?.point ?? point);
       setIsFinger(isTouch(event));
 
-      if (point && drag) {
+      if (caught) {
+        setHovered(caught.part);
+        setPendingTypes(caught.types);
+        showProjections(caught.edge && [caught.edge]);
+      } else if (point && drag) {
         dragTo(point, getTolerance(event, DRAG_START_PX));
       } else if (isProjecting) {
         const found = plane && scene?.pickProjections(event, plane, 'all');
@@ -546,8 +620,7 @@ export function useSketchEditor(
           found?.shapes.map((shape) => ({ ...shape, isDrawn: true })),
         );
       } else {
-        const found =
-          point && !isDrawingTool(sketchTool) ? findAt(event, point) : {};
+        const found = point ? findAt(event, point) : {};
         // Only the part to trim stands out
         setHovered(sketchTool === 'trim' ? undefined : found.part);
         showProjections(found.projection && [found.projection]);
@@ -556,6 +629,7 @@ export function useSketchEditor(
     pendingPoints: isFinger || sketchTool === 'spline' ? points : [],
     pendingShapes,
     pendingSize,
+    pendingTypes: isDrawingTool(sketchTool) && !isFinger ? pendingTypes : [],
     pressPointer: (event) => {
       const point = getPoint(event);
 
@@ -563,11 +637,14 @@ export function useSketchEditor(
       if (!point || !scene || (editedSize && sketchTool !== 'fillet')) {
         return;
       }
-      setCursor(point);
+      const caught = isDrawingTool(sketchTool)
+        ? catchAt(event, point)
+        : undefined;
+      setCursor(caught?.point ?? point);
       setIsFinger(isTouch(event));
 
-      if (isDrawingTool(sketchTool)) {
-        addPoint(point);
+      if (caught) {
+        addClick(caught);
         return;
       }
       if (isProjecting) {
@@ -611,7 +688,7 @@ export function useSketchEditor(
       }
     },
     releasePointer: (event, isTap) => {
-      const point = getPoint(event);
+      const pointer = getPoint(event);
 
       // Nothing is under a finger once it is lifted
       if (isTouch(event)) {
@@ -636,17 +713,20 @@ export function useSketchEditor(
         }
       } else if (
         // A shape can also be drawn by dragging
-        point &&
+        pointer &&
         !isTap &&
         sketchTool !== 'spline' &&
-        points.length === 1 &&
-        getDistance(points[0], point) > 0
+        points.length === 1
       ) {
-        addPoint(point);
+        const caught = catchAt(event, pointer);
+
+        if (getDistance(points[0], caught.point) > 0) {
+          addClick(caught);
+        }
       }
     },
     saveDrawing: () => () => {
-      setClicks(clicks);
+      setLastClicks(lastClicks);
       setCursor(undefined);
       setHovered(undefined);
       setLastDrag(undefined);
@@ -654,4 +734,8 @@ export function useSketchEditor(
     },
     shapes,
   };
+}
+
+function getEdges(clicks: Click[]): SketchShape[] {
+  return clicks.flatMap(({ edge }) => edge ?? []);
 }
