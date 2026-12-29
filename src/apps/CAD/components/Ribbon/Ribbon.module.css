@@ -1,4 +1,5 @@
 @keyframes hide {
+  from,
   95% {
     opacity: 1;
   }
@@ -45,7 +46,7 @@
   flex-shrink: 0;
   margin-left: auto;
 
-  @media (max-width: 599px) {
+  @media (max-width: 599px), (max-width: 1080px) and (not (pointer: coarse)) {
     display: contents;
   }
 }
@@ -129,8 +130,8 @@
   border-bottom: 0.1rem solid black;
   background: var(--cad-bg);
 
-  /* What is under the tools on a phone, for a finger */
-  @media (max-width: 599px) {
+  /* What is under the tools on a phone or in a narrow window, for a finger */
+  @media (max-width: 599px), (max-width: 1080px) and (not (pointer: coarse)) {
     justify-content: space-between;
 
     :is(> .group, .end > .group) {
@@ -159,11 +160,6 @@
   .tool {
     min-width: 0;
     padding: 0 0.6rem;
-
-    /* Only the icons, to stay on one line */
-    @container (max-width: 98rem) {
-      font-size: 0;
-    }
   }
 }
 
@@ -208,7 +204,7 @@
   display: contents;
 
   /* The only part that scrolls */
-  @media (max-width: 599px) {
+  @media (max-width: 599px), (max-width: 1080px) and (not (pointer: coarse)) {
     display: flex;
     overflow-x: auto;
     flex: 0 0 100%;
@@ -229,6 +225,8 @@
       background: var(--cad-bg);
 
       @supports (animation-timeline: scroll(inline)) {
+        /* Without a scroll, the animation does not apply */
+        opacity: 0;
         animation: hide linear both;
         animation-timeline: scroll(inline);
       }
