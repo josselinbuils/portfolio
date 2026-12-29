@@ -812,7 +812,8 @@ export class Scene3D {
     this.grid.matrix.copy(getPlaneMatrix(plane ?? createPlane('XY')));
     this.controls.mouseButtons = {
       LEFT: plane ? null : MOUSE.ROTATE,
-      MIDDLE: plane ? MOUSE.ROTATE : MOUSE.PAN,
+      // With Shift, rotates
+      MIDDLE: MOUSE.PAN,
       RIGHT: MOUSE.PAN,
     };
     this.controls.touches = {
