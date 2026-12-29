@@ -13,7 +13,7 @@ import {
 
 describe('mouseButtons', () => {
   const defaults = DEFAULT_MOUSE_SETTINGS.view;
-  const blender = MOUSE_PRESETS.at(-1)!.buttons;
+  const solidWorks = MOUSE_PRESETS.at(-1)!.buttons;
 
   /** What the controls of three.js do in the end. */
   const drag = (
@@ -46,45 +46,52 @@ describe('mouseButtons', () => {
         .join(' '),
     );
 
-  it('gives each button its action, with the keys too', () => {
+  it('gives each button its action, that the keys only change for the left and right ones', () => {
     expect(dragAll(DEFAULT_MOUSE_SETTINGS, false)).toEqual([
       'turn pan pan pan',
-      'pan turn turn turn',
+      'pan pan pan pan',
       'pan turn turn turn',
     ]);
-    expect(dragAll({ view: blender }, false)).toEqual([
+    expect(dragAll({ view: solidWorks }, false)).toEqual([
       'turn pan pan pan',
-      'turn pan zoom zoom',
-      'none none none none',
+      'turn turn turn turn',
+      'pan turn turn turn',
     ]);
   });
 
   it('leaves the left button to the drawing in a sketch', () => {
-    expect(dragAll({ sketch: blender, view: defaults }, true)).toEqual([
+    expect(dragAll({ sketch: solidWorks, view: defaults }, true)).toEqual([
       'none none none none',
-      'turn pan zoom zoom',
-      'none none none none',
+      'turn turn turn turn',
+      'pan turn turn turn',
     ]);
   });
 
   it('finds the preset that both views follow', () => {
-    expect(getPresetName({ view: { ...blender } })).toBe('Like Blender');
+    expect(getPresetName({ view: { ...solidWorks } })).toBe(
+      'Like SolidWorks or Blender',
+    );
     // The left button of a sketch does not count
     expect(
-      getPresetName({ sketch: { ...blender, left: 'pan' }, view: blender }),
-    ).toBe('Like Blender');
-    expect(getPresetName({ sketch: defaults, view: blender })).toBeUndefined();
+      getPresetName({
+        sketch: { ...solidWorks, left: 'pan' },
+        view: solidWorks,
+      }),
+    ).toBe('Like SolidWorks or Blender');
+    expect(
+      getPresetName({ sketch: defaults, view: solidWorks }),
+    ).toBeUndefined();
     expect(
       getPresetName({ view: { ...defaults, left: 'pan' } }),
     ).toBeUndefined();
   });
 
   it('reads back what was stored', () => {
-    const settings = { sketch: defaults, view: blender };
+    const settings = { sketch: defaults, view: solidWorks };
 
     expect(parseMouseSettings(JSON.stringify(settings))).toEqual(settings);
-    expect(parseMouseSettings(JSON.stringify({ view: blender }))).toEqual({
-      view: blender,
+    expect(parseMouseSettings(JSON.stringify({ view: solidWorks }))).toEqual({
+      view: solidWorks,
     });
   });
 
@@ -94,9 +101,9 @@ describe('mouseButtons', () => {
     'null',
     '{"view":',
     '{"view":{"left":"pan"}}',
-    JSON.stringify({ view: { ...blender, right: 'fly' } }),
-    JSON.stringify({ sketch: null, view: blender }),
-    JSON.stringify({ sketch: { left: 'pan' }, view: blender }),
+    JSON.stringify({ view: { ...solidWorks, right: 'fly' } }),
+    JSON.stringify({ sketch: null, view: solidWorks }),
+    JSON.stringify({ sketch: { left: 'pan' }, view: solidWorks }),
   ])('gives the defaults for %s', (json) => {
     expect(parseMouseSettings(json)).toBe(DEFAULT_MOUSE_SETTINGS);
   });

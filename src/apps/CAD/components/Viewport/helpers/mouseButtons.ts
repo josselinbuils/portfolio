@@ -4,8 +4,7 @@ import { MouseButton } from '@/platform/constants';
 
 export type MouseAction = 'none' | 'pan' | 'turn' | 'zoom';
 
-export type MouseButtonName =
-  'ctrlMiddle' | 'left' | 'middle' | 'right' | 'shiftMiddle';
+export type MouseButtonName = 'left' | 'middle' | 'right';
 
 /** What dragging with each one does. */
 export type MouseButtons = Record<MouseButtonName, MouseAction>;
@@ -17,13 +16,7 @@ export type MouseSettings = {
 };
 
 export const DEFAULT_MOUSE_SETTINGS: MouseSettings = {
-  view: {
-    ctrlMiddle: 'turn',
-    left: 'turn',
-    middle: 'pan',
-    right: 'pan',
-    shiftMiddle: 'turn',
-  },
+  view: { left: 'turn', middle: 'pan', right: 'pan' },
 };
 
 export const MOUSE_ACTIONS: { label: string; value: MouseAction }[] = [
@@ -36,52 +29,23 @@ export const MOUSE_ACTIONS: { label: string; value: MouseAction }[] = [
 export const MOUSE_BUTTONS: { label: string; name: MouseButtonName }[] = [
   { label: 'Left', name: 'left' },
   { label: 'Middle', name: 'middle' },
-  { label: 'Shift + middle', name: 'shiftMiddle' },
-  { label: 'Ctrl + middle', name: 'ctrlMiddle' },
   { label: 'Right', name: 'right' },
 ];
 
 export const MOUSE_PRESETS: { buttons: MouseButtons; name: string }[] = [
   { buttons: DEFAULT_MOUSE_SETTINGS.view, name: 'Default' },
   {
-    buttons: {
-      ctrlMiddle: 'none',
-      left: 'turn',
-      middle: 'pan',
-      right: 'none',
-      shiftMiddle: 'turn',
-    },
+    buttons: { left: 'turn', middle: 'pan', right: 'none' },
     name: 'Like Fusion',
   },
   {
-    buttons: {
-      ctrlMiddle: 'pan',
-      left: 'turn',
-      middle: 'turn',
-      right: 'none',
-      shiftMiddle: 'zoom',
-    },
-    name: 'Like SolidWorks',
-  },
-  {
-    buttons: {
-      ctrlMiddle: 'pan',
-      left: 'turn',
-      middle: 'pan',
-      right: 'turn',
-      shiftMiddle: 'pan',
-    },
+    buttons: { left: 'turn', middle: 'pan', right: 'turn' },
     name: 'Like Onshape',
   },
   {
-    buttons: {
-      ctrlMiddle: 'zoom',
-      left: 'turn',
-      middle: 'turn',
-      right: 'none',
-      shiftMiddle: 'pan',
-    },
-    name: 'Like Blender',
+    // They pan with a key and the middle button
+    buttons: { left: 'turn', middle: 'turn', right: 'pan' },
+    name: 'Like SolidWorks or Blender',
   },
 ];
 
@@ -107,7 +71,7 @@ export function getMouseButtons(
  */
 export function getOrbitAction(
   { button, ctrlKey, metaKey, shiftKey }: MouseEvent,
-  { ctrlMiddle, left, middle, right, shiftMiddle }: MouseButtons,
+  { left, middle, right }: MouseButtons,
 ): MOUSE | null {
   if (button !== MouseButton.Middle) {
     return ORBIT_ACTIONS[button === MouseButton.Left ? left : right];
@@ -115,9 +79,7 @@ export function getOrbitAction(
   if (!ctrlKey && !metaKey && !shiftKey) {
     return ORBIT_ACTIONS[middle];
   }
-  const action = shiftKey ? shiftMiddle : ctrlMiddle;
-
-  return { ...ORBIT_ACTIONS, pan: MOUSE.ROTATE, turn: MOUSE.PAN }[action];
+  return { ...ORBIT_ACTIONS, pan: MOUSE.ROTATE, turn: MOUSE.PAN }[middle];
 }
 
 export function getPresetName(settings: MouseSettings): string | undefined {
