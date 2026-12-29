@@ -57,6 +57,8 @@ describe('planes', () => {
     const coronal = createViewport('coronal');
     const cut = createViewport('linked');
     const planes = [axial, coronal, createViewport('sagittal')];
+    turnPlane(cut, [1, 0, 0], dataset.volume!.center, Math.PI / 9);
+    turnPlane(cut, [0, 1, 0], dataset.volume!.center, Math.PI / 26);
 
     function getCutAngle(plane: Viewport): number {
       const [dx, dy] = getPlaneLine(plane, cut, getCrossing(planes))!.direction;

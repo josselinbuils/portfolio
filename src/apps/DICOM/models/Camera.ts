@@ -17,8 +17,6 @@ const MANDATORY_FIELDS: readonly (keyof Camera)[] = [
 /** The plane of the cut is horizontal, hence hidden from the front. */
 const CUT_ELEVATION = Math.PI / 6;
 const DEFAULT_VIEWPORT_FIELD_OF_VIEW_FACTOR = 1.2;
-/** From the axial plane, around the X then the Y axis. */
-const OBLIQUE_TILTS = [Math.PI / 9, Math.PI / 26];
 
 export class Camera extends Renderable implements CoordinateSpace {
   /** Width over height of what the field of view shows at first. */
@@ -70,6 +68,7 @@ export class Camera extends Renderable implements CoordinateSpace {
 
     switch (viewType) {
       case 'axial':
+      case 'linked':
         direction = [0, 0, 1];
         upVector = [0, -1, 0];
         break;
@@ -78,14 +77,6 @@ export class Camera extends Renderable implements CoordinateSpace {
         direction = [0, Math.cos(CUT_ELEVATION), -Math.sin(CUT_ELEVATION)];
         upVector = [0, Math.sin(CUT_ELEVATION), Math.cos(CUT_ELEVATION)];
         break;
-
-      case 'linked': {
-        const [cosX, cosY] = OBLIQUE_TILTS.map(Math.cos);
-        const [sinX, sinY] = OBLIQUE_TILTS.map(Math.sin);
-        direction = [cosX * sinY, sinX, cosX * cosY];
-        upVector = [sinX * sinY, -cosX, sinX * cosY];
-        break;
-      }
 
       case 'native':
         throw new Error(`No default camera for this view type: ${viewType}`);
@@ -101,15 +92,10 @@ export class Camera extends Renderable implements CoordinateSpace {
     }
 
     const baseFieldOfView = volume.getOrientedDimensionMm(upVector);
-    // The corners of the volume are far from an oblique slice through its center
-    const [visibleWidth, visibleHeight] = (
-      viewType === 'linked'
-        ? [
-            [1, 0, 0],
-            [0, 1, 0],
-          ]
-        : [V(upVector).cross(direction), upVector]
-    ).map((axis) => volume.getOrientedDimensionMm(axis));
+    const [visibleWidth, visibleHeight] = [
+      V(upVector).cross(direction),
+      upVector,
+    ].map((axis) => volume.getOrientedDimensionMm(axis));
     const fieldOfView = visibleHeight * DEFAULT_VIEWPORT_FIELD_OF_VIEW_FACTOR;
     let lookPoint = volume.center;
 
