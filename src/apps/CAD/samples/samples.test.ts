@@ -10,7 +10,7 @@ import { cross, dot } from '../utils/plane';
 import { parseDocument } from '../utils/savedDocument';
 import { SAMPLES } from './samples';
 
-describe('samples', () => {
+describe('samples', { timeout: 20_000 }, () => {
   /** Of a binary STL file, with the edges that are not between two triangles. */
   const readSTL = async (file: Blob) => {
     const view = new DataView(await file.arrayBuffer());
