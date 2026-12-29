@@ -70,6 +70,13 @@
     /* Unlike a border, out of sight at the start of a line */
     box-shadow: -0.1rem 0 var(--cad-border);
   }
+
+  /* Their place on the right is enough, except on a phone */
+  .end > &:first-child {
+    @media (min-width: 600px) {
+      box-shadow: none;
+    }
+  }
 }
 
 .menu {
