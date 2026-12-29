@@ -148,7 +148,7 @@
 }
 
 .shrinkable .tool {
-  @container (max-width: 111rem) {
+  @container (max-width: 104rem) {
     font-size: 0;
     min-width: 2.8rem;
   }
@@ -159,10 +159,6 @@
 
   @container (max-width: 136rem) {
     padding: 0 0.6rem;
-  }
-
-  @container (max-width: 100rem) {
-    padding: 0 var(--spacing-4);
   }
 }
 
