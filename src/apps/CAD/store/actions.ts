@@ -25,6 +25,7 @@ import {
   type SketchContent,
   type SketchEntity,
   type SketchShape,
+  type SketchSize,
 } from '../types/Feature';
 import { type MeasuredItem } from '../types/Measure';
 import { type Body } from '../types/Model';
@@ -721,6 +722,26 @@ export async function pickPicture(): Promise<void> {
   }
 }
 
+/** Shows the edited sketch with this value for the size being typed. */
+export function previewSizeValue(value: number): void {
+  const { draft, editedSize } = getState();
+  const sketch = draft?.present;
+
+  if (sketch?.type !== 'sketch' || !editedSize) {
+    return;
+  }
+  const { index } = editedSize;
+  const size = { ...editedSize.size, value };
+
+  try {
+    setState({
+      editedSize: { index, preview: replaceSize(sketch, index, size), size },
+    });
+  } catch {
+    // The last value that suits stays shown
+  }
+}
+
 export async function rebuild(): Promise<void> {
   isRebuildNeeded = true;
 
@@ -1088,19 +1109,14 @@ export function setSizeValue(value: number): void {
     return;
   }
   const { index, size } = editedSize;
+  const constraint = sketch.constraints?.at(index);
   setState({ editedSize: undefined });
 
-  if (sketch.constraints?.at(index) && value === size.value) {
+  if (constraint?.type === 'size' && value === constraint.value) {
     return;
   }
   try {
-    updateSketch(
-      addToSketch(
-        { ...sketch, constraints: sketch.constraints?.toSpliced(index, 1) },
-        { ...size, value },
-        index,
-      ),
-    );
+    updateSketch(replaceSize(sketch, index, { ...size, value }));
     setState({ selectedConstraintIndex });
   } catch (error) {
     showError(error);
@@ -1641,6 +1657,19 @@ function removeFeatures(features: Feature[], featureIds: string[]): Feature[] {
         feature.type === 'deleteBody' &&
         feature.bodyIds.every((id) => featureIds.includes(getCreatorId(id)))
       ),
+  );
+}
+
+/** Throws like `addToSketch`. The index is also the one of a new size. */
+function replaceSize(
+  sketch: FeatureOf<'sketch'>,
+  index: number,
+  size: SketchSize,
+): FeatureOf<'sketch'> {
+  return addToSketch(
+    { ...sketch, constraints: sketch.constraints?.toSpliced(index, 1) },
+    size,
+    index,
   );
 }
 

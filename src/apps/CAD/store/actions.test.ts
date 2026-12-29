@@ -25,9 +25,11 @@ import {
   importFile,
   openDocument,
   openFile,
+  previewSizeValue,
   redoLast,
   renameFile,
   renameItem,
+  selectConstraint,
   selectEntity,
   selectItem,
   selectSketchTool,
@@ -922,6 +924,37 @@ describe('actions', () => {
 
     escape();
     expect(useCADStore.getState().sketchTool).toBe('select');
+  });
+
+  it('shows the size being typed, and only keeps the last value', () => {
+    const getRadius = (sketch?: Feature) =>
+      sketch?.type === 'sketch' &&
+      sketch.constraints?.map((size) => 'value' in size && size.value);
+    const getShown = () =>
+      getRadius(useCADStore.getState().editedSize?.preview);
+    const getKept = () => getRadius(useCADStore.getState().draft?.present);
+
+    openDocument([]);
+    startSketch('XY');
+    addShape({ height: 10, type: 'rectangle', width: 20, x: 0, y: 0 }, []);
+    addFillet([{ index: 0, kind: 'point', shape: 0 }], 5);
+    setSizeValue(2);
+    selectConstraint(0);
+
+    [3, 4, 400].forEach(previewSizeValue);
+    expect(getShown()).toEqual([4]);
+    expect(getKept()).toEqual([2]);
+
+    escape();
+    expect(getShown()).toBe(false);
+    expect(getKept()).toEqual([2]);
+
+    selectConstraint(0);
+    [3, 4].forEach(previewSizeValue);
+    setSizeValue(4);
+    expect(getKept()).toEqual([4]);
+    undoLast();
+    expect(getKept()).toEqual([2]);
   });
 
   it('explains why a spline cannot be trimmed', () => {

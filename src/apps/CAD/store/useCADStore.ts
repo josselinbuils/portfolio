@@ -6,6 +6,7 @@ import {
   type BasePlane,
   type FaceRef,
   type Feature,
+  type FeatureOf,
   type SketchEntity,
   type SketchShape,
   type SketchSize,
@@ -44,7 +45,12 @@ type CADState = {
   /** Feature being created or edited, with its own undo history. */
   draft?: History<Feature>;
   /** Size whose value is being typed. The index is the one it has among the constraints. */
-  editedSize?: { index: number; size: SketchSize };
+  editedSize?: {
+    index: number;
+    /** Edited sketch with the typed value, which it only takes at the end. */
+    preview?: FeatureOf<'sketch'>;
+    size: SketchSize;
+  };
   history: History<Feature[]>;
   isBusy: boolean;
   /** While the kernel looks for a shorter timeline. */

@@ -2,7 +2,7 @@ import { type FunctionComponent } from 'preact';
 import { type CSSProperties } from 'preact/compat';
 import { useEffect, useRef } from 'preact/hooks';
 
-import { escape, setSizeValue } from '../../../store/actions';
+import { escape, previewSizeValue, setSizeValue } from '../../../store/actions';
 import { type SketchSize } from '../../../types/Feature';
 import { isAngle } from '../../../utils/sketchSizes';
 import { formatNumber } from '../helpers/sketchShapes';
@@ -45,6 +45,11 @@ export const SizeField: FunctionComponent<SizeFieldProps> = ({
             onChange(Number(currentTarget.value));
           } else {
             escape();
+          }
+        }}
+        onInput={({ currentTarget }) => {
+          if (currentTarget.validity.valid) {
+            previewSizeValue(Number(currentTarget.value));
           }
         }}
         ref={inputRef}

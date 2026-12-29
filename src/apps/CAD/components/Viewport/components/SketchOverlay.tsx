@@ -54,7 +54,9 @@ export const SketchOverlay: FunctionComponent<SketchOverlayProps> = ({
         ? [{ index, size: constraint }]
         : [],
     ),
-    ...(typedSize ? [{ index: constraints.length, size: typedSize }] : []),
+    ...(typedSize
+      ? [{ index: editedSize?.index ?? constraints.length, size: typedSize }]
+      : []),
   ].map((item) => ({ ...item, drawing: drawSize(shapes, item.size, fillets) }));
 
   const getStyle = (

@@ -114,6 +114,7 @@ export type ViewportProps = { active: boolean };
 export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   const {
     draft,
+    editedSize,
     history,
     isBusy,
     isPickingColor,
@@ -156,7 +157,8 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   const thread = feature?.type === 'thread' ? feature : undefined;
   // An assembly is picked where it is shown
   const pickableBodies = assembly ? undefined : model?.pickableBodies;
-  const sketch = feature?.type === 'sketch' ? feature : undefined;
+  const sketch =
+    editedSize?.preview ?? (feature?.type === 'sketch' ? feature : undefined);
   const sketchId = sketch?.id;
   const missingPart = feature && getMissingPart(feature);
   const extrusion =
