@@ -299,14 +299,14 @@ export async function applyFeature(
     }
 
     case 'lid': {
-      const { bodyId, height, id, plane } = feature;
+      const { bodyId, height, id, isFromFace, plane } = feature;
 
       if (bodyId === '') {
         return state;
       }
       const body = getBody(state, bodyId);
-      const { normal } = resolvePlane(state, { offset: 0, plane });
-      const axis = getCutAxis(meshShape(body), normal);
+      const lidSide = resolvePlane(state, { offset: 0, plane });
+      const axis = getCutAxis(meshShape(body), lidSide, isFromFace);
 
       if (height <= 0 || height >= axis.length) {
         throw new FeatureError(
@@ -315,7 +315,7 @@ export async function applyFeature(
       }
       const [box, ...others] = splitBody(body, {
         ...feature,
-        plane: getCutPlane(axis, height),
+        plane: { ...getCutPlane(axis, height), normal: lidSide.normal },
       });
 
       return addSolids(

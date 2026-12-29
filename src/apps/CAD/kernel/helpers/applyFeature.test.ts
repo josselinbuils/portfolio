@@ -133,6 +133,23 @@ describe('applyFeature', () => {
       ['block', 40 * 30 * 15],
       ['lid', 40 * 30 * 15],
     ]);
+
+    // The lid keeps its height when the body changes
+    const { bodies } = (await rebuild([createBlock(20)]))[0].state;
+    const mesh = { ...meshShape(bodies.get('block')!), id: 'block' };
+    const index = mesh.faces.findIndex(({ normal }) => normal?.[2] === 1);
+    const plane = createFaceRef({ bodyId: 'block', index, kind: 'face' }, [
+      mesh,
+    ])!;
+    expect(
+      await getVolumes([
+        createBlock(30),
+        { ...lid, height: 2, isFromFace: true, plane },
+      ]),
+    ).toEqual([
+      ['block', 40 * 30 * 28],
+      ['lid', 40 * 30 * 2],
+    ]);
     expect(
       (
         await getVolumes([

@@ -176,6 +176,8 @@ export type Feature = (
       gap: number;
       /** Of the cut, from the lowest point of the body. */
       height: number;
+      /** The height goes down from the face of the plane instead. */
+      isFromFace?: boolean;
       join: 'lip' | 'none' | 'pins';
       /** Height of the lip. */
       lip: number;

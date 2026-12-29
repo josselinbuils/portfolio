@@ -74,6 +74,10 @@ export function planeToWorld(plane: Plane, [px, py]: Point2): Point3 {
   ) as Point3;
 }
 
+export function scale(vector: Point3, factor: number): Point3 {
+  return vector.map((value) => value * factor) as Point3;
+}
+
 export function subtract(a: Point3, b: Point3): Point3 {
   return a.map((value, axis) => value - b[axis]) as Point3;
 }
@@ -83,8 +87,4 @@ export function worldToPlane(plane: Plane, point: Point3): Point2 {
   const relative = subtract(point, plane.origin);
 
   return [dot(relative, x), dot(relative, y)];
-}
-
-function scale(vector: Point3, factor: number): Point3 {
-  return vector.map((value) => value * factor) as Point3;
 }

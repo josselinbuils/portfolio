@@ -36,6 +36,36 @@ describe('cutAxis', () => {
     expect(findCutAxis({ bodyId: '', plane: 'XY' }, [body])).toBeUndefined();
   });
 
+  it('goes down from the face that is picked on the body', () => {
+    const top: FaceRef = {
+      bodyId: 'body',
+      center: [0, 5, 35],
+      count: 6,
+      index: 0,
+      normal: [0, 0, 1],
+    };
+    const cut = createCut({ bodyId: 'body', plane: top }, [body]);
+
+    expect(cut).toMatchObject({ height: 8, isFromFace: true });
+    expect(findCutAxis(cut, [body])).toEqual({
+      length: 30,
+      normal: [-0, -0, -1],
+      origin: [0, 5, 35],
+    });
+
+    // The distance is kept from a face to another one, but not from the bottom
+    const lowerTop: FaceRef = { ...top, center: [0, 5, 15] };
+    const pick = (height: number, plane: FaceRef | 'XY') =>
+      createCut({ bodyId: 'body', plane: lowerTop }, [body], {
+        ...createCut({ bodyId: 'body', plane }, [body]),
+        height,
+      }).height;
+
+    expect(pick(4, top)).toBe(4);
+    expect(pick(12, top)).toBe(3);
+    expect(pick(4, 'XY')).toBe(3);
+  });
+
   it('cuts inside a thin body', () => {
     const plate = { ...body, vertices: new Float32Array([0, 0, 0, 30, 20, 2]) };
 
