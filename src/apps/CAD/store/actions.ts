@@ -189,7 +189,7 @@ export function addConstraint(type: ConstraintType): void {
   const constraints = createConstraints(type, selectedEntities, shapes);
 
   if (constraints.length === 0) {
-    // A shape is also selected once drawn, which does not mean that it was chosen
+    // Nothing adds up with a whole shape
     const parts = selectedEntities.filter(({ kind }) => kind !== 'shape');
 
     setState({
@@ -236,6 +236,8 @@ export function addFillet(
       updateSketch(newSketch);
     }
     selectConstraint(index);
+    // Only its radius is open, so that a single Escape leaves the tool afterwards
+    setState({ selectedConstraintIndex: undefined });
   } catch (error) {
     selectNothing();
     showError(error);
@@ -293,9 +295,6 @@ export function addShape(shape: SketchShape, clicks: Point2[]): void {
       ...inferConstraints(shapes, constraints, clicks),
     ],
     shapes,
-  });
-  setState({
-    selectedEntities: [{ index: 0, kind: 'shape', shape: shapes.length - 1 }],
   });
 }
 

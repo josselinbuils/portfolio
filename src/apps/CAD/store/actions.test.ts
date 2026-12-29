@@ -10,6 +10,7 @@ import { type Body, type Model } from '../types/Model';
 import { getBodyLook } from '../utils/features';
 import { serialiseDocument } from '../utils/savedDocument';
 import {
+  addFillet,
   addProjections,
   addShape,
   cancelDraft,
@@ -29,8 +30,10 @@ import {
   renameItem,
   selectEntity,
   selectItem,
+  selectSketchTool,
   setBodyLook,
   setPrintFace,
+  setSizeValue,
   setSketch,
   startFeature,
   startSketch,
@@ -898,6 +901,27 @@ describe('actions', () => {
       confirmDraft();
       expect(getSketches()).toEqual([[{ ...createEdge(1), isDrawn: true }]]);
     });
+  });
+
+  it('leaves a drawing tool with a single Escape once the shape is drawn', () => {
+    openDocument([]);
+    startSketch('XY');
+    selectSketchTool('rectangle');
+    addShape({ height: 10, type: 'rectangle', width: 20, x: 0, y: 0 }, []);
+    expect(useCADStore.getState().selectedEntities).toEqual([]);
+
+    escape();
+    expect(useCADStore.getState().sketchTool).toBe('select');
+
+    selectSketchTool('fillet');
+    addFillet([{ index: 0, kind: 'point', shape: 0 }], 5);
+    setSizeValue(3);
+    expect(useCADStore.getState().draft?.present).toMatchObject({
+      constraints: [{ type: 'size', value: 3 }],
+    });
+
+    escape();
+    expect(useCADStore.getState().sketchTool).toBe('select');
   });
 
   it('explains why a spline cannot be trimmed', () => {
