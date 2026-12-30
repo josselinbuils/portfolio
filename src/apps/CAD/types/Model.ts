@@ -1,3 +1,4 @@
+import { type ScrewsPlan } from '../utils/screwPlan/planScrews';
 import { type Feature, type Point3, type SketchShape } from './Feature';
 
 export type Body = BodyMesh & { id: string };
@@ -47,6 +48,8 @@ export type Model = {
   pickableBodies?: Body[];
   /** Only while a body is being moved or scaled. */
   pivot?: Pivot;
+  /** Only while they are being put. */
+  screws?: ScrewsPlan;
   /** Plane by sketch id. */
   sketchPlanes: Record<string, Plane>;
 };

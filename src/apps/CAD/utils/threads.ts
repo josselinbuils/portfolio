@@ -67,6 +67,84 @@ const PITCH_MAX = 3;
 const PLAY_MAX = 0.4;
 const TOLERANCE = 1e-3;
 
+/** Undefined unless a face is a part of a cylinder. It starts from its open end, or from the top. */
+export function findCylinder(
+  mesh: BodyMesh,
+  faceIndex: number,
+  isFlipped: boolean,
+): Cylinder | undefined {
+  const points = getMeshPoints(mesh, faceIndex);
+  const first = points.at(0);
+
+  if (!first) {
+    return;
+  }
+  const last = points.reduce((best, item) =>
+    Math.abs(dot(item.normal, first.normal)) <
+    Math.abs(dot(best.normal, first.normal))
+      ? item
+      : best,
+  );
+  const axis = cross(first.normal, last.normal);
+
+  if (Math.hypot(...axis) < 0.1) {
+    return;
+  }
+  const main = axis.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a));
+  const upwards = normalise(main > 0 ? axis : subtract([0, 0, 0], axis));
+  const gap = subtract(last.normal, first.normal);
+  // Negative in a hole, where the normals go to the axis
+  const radius = dot(subtract(last.point, first.point), gap) / dot(gap, gap);
+  const center = add(first.point, first.normal, -radius);
+  const getHeight = (point: Point3) => dot(subtract(point, center), upwards);
+  const isOnCylinder = ({ normal, point }: MeshPoint) => {
+    const middle = add(center, upwards, getHeight(point));
+
+    return (
+      Math.abs(dot(normal, upwards)) < TOLERANCE &&
+      Math.hypot(...subtract(point, add(middle, normal, radius))) <
+        TOLERANCE * (1 + Math.abs(radius))
+    );
+  };
+  // Some files split the cylinders in two faces
+  const isAround = () =>
+    goesAround(points, upwards) ||
+    goesAround(
+      [...points, ...getPointsNextTo(mesh, faceIndex).filter(isOnCylinder)],
+      upwards,
+    );
+  if (!points.every(isOnCylinder) || !isAround()) {
+    return;
+  }
+  const heights = points.map(({ point }) => getHeight(point));
+  const low = heights.reduce((a, b) => Math.min(a, b));
+  const high = heights.reduce((a, b) => Math.max(a, b));
+  const getEnd = (height: number, direction: Point3) => {
+    const origin = add(center, upwards, height);
+    return {
+      direction,
+      origin,
+      ...findOpening(mesh, faceIndex, origin, direction),
+    };
+  };
+  const [top, bottom] = [
+    getEnd(high, upwards),
+    getEnd(low, subtract([0, 0, 0], upwards)),
+  ];
+  const isFromBottom = (bottom.isOpen && !top.isOpen) !== isFlipped;
+  const [start, end] = isFromBottom ? [bottom, top] : [top, bottom];
+
+  return {
+    direction: end.direction,
+    end,
+    isInside: radius < 0,
+    length: high - low,
+    origin: start.origin,
+    radius: Math.abs(radius),
+    start,
+  };
+}
+
 /** The face of a cylinder or of a round hole, which can also be picked by its round edges. */
 export function findRoundFace(
   item: Selection | { kind: 'plane' | 'point' } | undefined,
@@ -85,6 +163,19 @@ export function findRoundFace(
   return faceIndex !== undefined && faceIndex >= 0
     ? { bodyId, index: faceIndex, kind: 'face' }
     : undefined;
+}
+
+export function getPitch(diameter: number): number {
+  const usualPitch = PITCHES.get(round(diameter, 0.01));
+
+  return (
+    usualPitch ??
+    Math.min(
+      [...PITCHES].findLast(([other]) => other < diameter)?.[1] ??
+        Math.min(...PITCHES.values()),
+      PITCH_MAX,
+    )
+  );
 }
 
 /** Undefined once there is no cylinder any more where the thread is. */
@@ -133,82 +224,6 @@ export function placeThread(
   };
 }
 
-/** Undefined unless a face is a part of a cylinder. It starts from its open end, or from the top. */
-function findCylinder(
-  mesh: BodyMesh,
-  faceIndex: number,
-  isFlipped: boolean,
-): Cylinder | undefined {
-  const points = getMeshPoints(mesh, faceIndex);
-  const first = points.at(0);
-
-  if (!first) {
-    return;
-  }
-  const last = points.reduce((best, item) =>
-    Math.abs(dot(item.normal, first.normal)) <
-    Math.abs(dot(best.normal, first.normal))
-      ? item
-      : best,
-  );
-  const axis = cross(first.normal, last.normal);
-
-  if (Math.hypot(...axis) < 0.1) {
-    return;
-  }
-  const main = axis.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a));
-  const upwards = normalise(main > 0 ? axis : subtract([0, 0, 0], axis));
-  const gap = subtract(last.normal, first.normal);
-  // Negative in a hole, where the normals go to the axis
-  const radius = dot(subtract(last.point, first.point), gap) / dot(gap, gap);
-  const center = add(first.point, first.normal, -radius);
-  const getHeight = (point: Point3) => dot(subtract(point, center), upwards);
-  const isOnCylinder = ({ normal, point }: MeshPoint) => {
-    const middle = add(center, upwards, getHeight(point));
-
-    return (
-      Math.abs(dot(normal, upwards)) < TOLERANCE &&
-      Math.hypot(...subtract(point, add(middle, normal, radius))) <
-        TOLERANCE * (1 + Math.abs(radius))
-    );
-  };
-  // Some files split the cylinders in two faces
-  const isAround = goesAround(
-    [...points, ...getPointsNextTo(mesh, faceIndex).filter(isOnCylinder)],
-    upwards,
-  );
-  if (!isAround || !points.every(isOnCylinder)) {
-    return;
-  }
-  const heights = points.map(({ point }) => getHeight(point));
-  const low = heights.reduce((a, b) => Math.min(a, b));
-  const high = heights.reduce((a, b) => Math.max(a, b));
-  const getEnd = (height: number, direction: Point3) => {
-    const origin = add(center, upwards, height);
-    return {
-      direction,
-      origin,
-      ...findOpening(mesh, faceIndex, origin, direction),
-    };
-  };
-  const [top, bottom] = [
-    getEnd(high, upwards),
-    getEnd(low, subtract([0, 0, 0], upwards)),
-  ];
-  const isFromBottom = (bottom.isOpen && !top.isOpen) !== isFlipped;
-  const [start, end] = isFromBottom ? [bottom, top] : [top, bottom];
-
-  return {
-    direction: end.direction,
-    end,
-    isInside: radius < 0,
-    length: high - low,
-    origin: start.origin,
-    radius: Math.abs(radius),
-    start,
-  };
-}
-
 /** Tells whether an end is open, from the faces that are around it. */
 function findOpening(
   mesh: BodyMesh,
@@ -248,19 +263,6 @@ function getMeshPoints(
     normal: read(normals, index),
     point: read(vertices, index),
   }));
-}
-
-function getPitch(diameter: number): number {
-  const usualPitch = PITCHES.get(round(diameter, 0.01));
-
-  return (
-    usualPitch ??
-    Math.min(
-      [...PITCHES].findLast(([other]) => other < diameter)?.[1] ??
-        Math.min(...PITCHES.values()),
-      PITCH_MAX,
-    )
-  );
 }
 
 /** Points of the other faces that have one of these edges. */

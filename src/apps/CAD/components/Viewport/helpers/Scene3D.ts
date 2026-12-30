@@ -47,6 +47,7 @@ import {
 } from '../../../types/Selection';
 import { createPlane, planeToWorld, worldToPlane } from '../../../utils/plane';
 import { isProjectedToPoint, projectEdge } from '../../../utils/projectEdge';
+import { type PointerRay } from '../../../utils/screwPlan/planScrews';
 import { isUsed } from '../../../utils/sketchEntities';
 import { type SketchPart } from '../../../utils/sketchFillets';
 import { getClosedShapes } from '../../../utils/sketchProfile';
@@ -414,6 +415,18 @@ export class Scene3D {
     return point ? worldToPlane(plane, point.toArray()) : undefined;
   }
 
+  /** Goes from the pointer to the first face. */
+  getRay(event: MouseEvent): PointerRay {
+    const raycaster = this.castRay(event);
+    const { direction, origin } = raycaster.ray;
+
+    return {
+      direction: direction.toArray(),
+      length: this.hitFace(raycaster)?.distance ?? Infinity,
+      origin: origin.toArray(),
+    };
+  }
+
   /** The view once the camera has stopped moving. */
   getView(): CameraView {
     return (
@@ -468,15 +481,8 @@ export class Scene3D {
       return profile?.item;
     }
     const raycaster = this.castRay(event);
-    const { children } =
-      this.pickableBodies.children.length > 0
-        ? this.pickableBodies
-        : this.bodies;
-    const faceHit = raycaster
-      .intersectObjects<BodyFaces>(
-        children.filter((object) => object instanceof BodyFaces),
-      )
-      .find(({ point }) => !this.isCut(point));
+    const { children } = this.getPickedGroup();
+    const faceHit = this.hitFace(raycaster);
     // Where a body is cut, the first face behind is seen from the inside
     const isFilled =
       this.sectionPlane !== undefined &&
@@ -1058,6 +1064,22 @@ export class Scene3D {
 
   private getBodiesBox(): Box3 {
     return new Box3().setFromObject(this.bodies);
+  }
+
+  private getPickedGroup(): Group {
+    return this.pickableBodies.children.length > 0
+      ? this.pickableBodies
+      : this.bodies;
+  }
+
+  private hitFace(raycaster: Raycaster) {
+    return raycaster
+      .intersectObjects<BodyFaces>(
+        this.getPickedGroup().children.filter(
+          (object) => object instanceof BodyFaces,
+        ),
+      )
+      .find(({ point }) => !this.isCut(point));
   }
 
   private isCut(point: Vector3): boolean {

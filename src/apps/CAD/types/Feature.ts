@@ -160,6 +160,24 @@ export type Feature = (
       play: number;
       type: 'thread';
     }
+  | {
+      /** Undefined, like what else can be found in the model, as long as the user has not chosen it. */
+      hasInsert?: boolean;
+      hasNut?: boolean;
+      hasWasher: boolean;
+      head?: ScrewHead;
+      /** One of the round faces of each of them. */
+      holes: SeatRef[];
+      /** Bodies that were hidden when the holes were picked: the screws do not take them into account. */
+      ignoredIds: string[];
+      /** Also in the other holes of the same bodies that are like these ones. */
+      isAll: boolean;
+      /** The head is not on the side that would be chosen otherwise. */
+      isFlipped: boolean;
+      length?: number;
+      thread?: ThreadSize;
+      type: 'screw';
+    }
   | { bodyIds: string[]; type: 'deleteBody' }
   | { faces: SeatRef[]; type: 'deleteFace' }
   | {
@@ -288,6 +306,8 @@ export type Position = { x: number; y: number; z: number };
 export type RevolveAxis =
   'horizontal' | 'vertical' | SeatRef | SketchEntity | SketchLineRef;
 
+export type ScrewHead = 'button' | 'cap' | 'countersunk' | 'hex';
+
 export type ScrewSize = 'M2' | 'M2.5' | 'M3' | 'M4' | 'M5';
 
 /** Any face, or the edge of a circle: where a body can be assembled. */
@@ -410,3 +430,6 @@ export type SolidResult = {
   otherTargetIds?: string[];
   targetId: string;
 };
+
+/** The holes that the app makes are only for the first ones. */
+export type ThreadSize = 'M6' | 'M8' | ScrewSize;

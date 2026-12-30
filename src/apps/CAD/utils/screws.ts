@@ -4,10 +4,8 @@ import {
   type ScrewSize,
 } from '../types/Feature';
 
-type HoleSettings = Omit<FeatureOf<'hole'>, 'holes' | 'id' | 'name'>;
-
 /** In millimetres. */
-type Screw = {
+export type Screw = {
   /** Diameter of a countersunk head, up to its sharp edge: ISO 10642. */
   countersunk: number;
   /** Largest cylindrical head: ISO 4762. */
@@ -18,6 +16,8 @@ type Screw = {
   /** Largest nut, between two flat sides: ISO 4032. */
   nut: { height: number; width: number };
 };
+
+type HoleSettings = Omit<FeatureOf<'hole'>, 'holes' | 'id' | 'name'>;
 
 /** Space under an insert for the plastic it pushes away. */
 const INSERT_MARGIN = 1;

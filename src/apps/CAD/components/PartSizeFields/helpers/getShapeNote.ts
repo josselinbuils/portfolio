@@ -1,5 +1,8 @@
 import { type CataloguePart } from '../../../types/CataloguePart';
 
+export const SMOOTH_THREAD_NOTE =
+  'Its thread is a smooth cylinder: good to check a fit, not to print.';
+
 const THREADED_TAGS = [
   'bolt',
   'nut',
@@ -18,6 +21,6 @@ export function getShapeNote({
     return 'Its teeth are not drawn: good to check the room it takes, not to print.';
   }
   return tags.some((tag) => THREADED_TAGS.includes(tag))
-    ? 'Its thread is a smooth cylinder: good to check a fit, not to print.'
+    ? SMOOTH_THREAD_NOTE
     : undefined;
 }

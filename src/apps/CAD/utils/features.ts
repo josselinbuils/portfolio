@@ -7,7 +7,9 @@ import {
   type SeatRef,
   type SolidResult,
 } from '../types/Feature';
+import { type BodyLabels } from '../types/Model';
 import { type ProfileSelection } from '../types/Selection';
+import { isPartName } from './fasteners';
 import { replaceSketch } from './moveProfiles';
 import { getDefaultProfiles } from './sketchProfile';
 
@@ -34,7 +36,8 @@ export function getBodyLook(
   bodyId: string,
   index: number,
 ): Required<BodyLook> {
-  const { color, material = 'plastic' } = getChosenLook(features, bodyId);
+  const { color, material = getDefaultMaterial(features, bodyId) } =
+    getChosenLook(features, bodyId);
 
   return {
     color:
@@ -80,7 +83,7 @@ export function hasCreator(features: Feature[], bodyId: string): boolean {
   return findCreator(features, bodyId) !== undefined;
 }
 
-/** Whether two bodies come from the same file. */
+/** Whether two bodies come from the same file, or from the same screws. */
 export function haveSameImport(
   features: Feature[],
   bodyId: string,
@@ -88,7 +91,7 @@ export function haveSameImport(
 ): boolean {
   return (
     getCreatorId(bodyId) === getCreatorId(otherId) &&
-    findCreator(features, bodyId)?.type === 'import'
+    ['import', 'screw'].includes(findCreator(features, bodyId)?.type ?? '')
   );
 }
 
@@ -129,6 +132,28 @@ export function isVisible(
     (feature) => usesSketch(feature, id) && !feature.suppressed,
   );
   return toggledIds.includes(id) === isUsedSketch;
+}
+
+/** The names of the screws follow their length, except the ones given by the user. */
+export function nameScrews(
+  features: Feature[],
+  labels: Record<string, BodyLabels> = {},
+): Feature[] {
+  return features.map((feature) => {
+    const names = labels[feature.id]?.bodyNames;
+
+    if (feature.type !== 'screw' || !names) {
+      return feature;
+    }
+    const chosenNames = Object.entries(feature.bodyNames ?? {}).filter(
+      ([, name]) => !isPartName(name),
+    );
+    const bodyNames = { ...names, ...Object.fromEntries(chosenNames) };
+
+    return JSON.stringify(bodyNames) === JSON.stringify(feature.bodyNames)
+      ? feature
+      : { ...feature, bodyNames };
+  });
 }
 
 /** Uses one more face, or one less. A single body is hollowed: another one replaces it. */
@@ -235,4 +260,11 @@ function findCreator(features: Feature[], bodyId: string): Feature | undefined {
   const featureId = getCreatorId(bodyId);
 
   return features.find(({ id }) => id === featureId);
+}
+
+function getDefaultMaterial(features: Feature[], bodyId: string): MaterialId {
+  if (findCreator(features, bodyId)?.type !== 'screw') {
+    return 'plastic';
+  }
+  return bodyId.includes('/insert') ? 'brass' : 'steel';
 }

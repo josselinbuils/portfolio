@@ -147,6 +147,7 @@ const kernel = {
             'mirror',
             'pattern',
             'revolve',
+            'screw',
             'thread',
           ].includes(draft.type))
           ? meshBodies(previousBodies, features)
@@ -160,6 +161,7 @@ const kernel = {
               ),
             )
           : undefined,
+      screws: draft && getState(steps).screws.get(draft.id),
       sketchPlanes: Object.fromEntries(
         [...sketches].map(([id, { plane }]) => [id, plane]),
       ),

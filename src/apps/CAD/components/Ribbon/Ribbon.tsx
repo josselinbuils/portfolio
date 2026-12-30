@@ -271,6 +271,7 @@ export const Ribbon: FunctionComponent = () => {
                 onClick: () => setIsLibraryOpen(true),
                 title: 'Library: add screws, bearings and other standard parts',
               },
+              createFeatureTool('screw', { isRare: true }),
             ])}
             {renderGroup('Inspect', [
               {

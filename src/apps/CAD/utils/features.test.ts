@@ -7,6 +7,7 @@ import {
   getBodyName,
   haveSameShapes,
   isVisible,
+  nameScrews,
   toggleFace,
   toggleProfile,
   toggleTarget,
@@ -201,6 +202,47 @@ describe('features', () => {
       { color: BODY_COLORS[4], material: 'plastic' },
       { color: BODY_COLORS[0], material: 'plastic' },
     ]);
+  });
+
+  it('names the screws after their size, unless the user has named them', () => {
+    const screw: FeatureOf<'screw'> = {
+      bodyNames: {
+        screw: 'ISO 4762 M3 × 12',
+        'screw/2': 'Long screw',
+        'screw/nut1': 'ISO 4032 M3',
+      },
+      hasWasher: false,
+      holes: [],
+      id: 'screw',
+      ignoredIds: [],
+      isAll: true,
+      isFlipped: false,
+      name: 'Screw 1',
+      type: 'screw',
+    };
+    const bodyNames = {
+      screw: 'ISO 4762 M3 × 16',
+      'screw/2': 'ISO 4762 M3 × 16 (2)',
+    };
+    const named = nameScrews([file, screw], { screw: { bodyNames } });
+
+    expect(named).toEqual([
+      file,
+      { ...screw, bodyNames: { ...bodyNames, 'screw/2': 'Long screw' } },
+    ]);
+    // Nothing to save
+    expect(nameScrews(named, { screw: { bodyNames } })[1]).toBe(named[1]);
+    expect(nameScrews(named, {})[1]).toBe(named[1]);
+  });
+
+  it('makes the screws of steel and their inserts of brass', () => {
+    const screw = { id: 'screw', type: 'screw' } as Feature;
+
+    expect(
+      ['screw', 'screw/nut2', 'screw/insert1'].map(
+        (id) => getBodyLook([screw], id, 0).material,
+      ),
+    ).toEqual(['steel', 'steel', 'brass']);
   });
 
   it('only keeps the color with a material that has none', () => {

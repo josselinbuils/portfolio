@@ -17,7 +17,11 @@ import {
 } from '../../types/Feature';
 import { createCut } from '../../utils/cutAxis';
 import { isOnFace } from '../../utils/extrusion';
-import { getBodyName, haveSameImport } from '../../utils/features';
+import {
+  getBodyName,
+  getCreatorId,
+  haveSameImport,
+} from '../../utils/features';
 import { formatMeasure } from '../../utils/formatMeasure';
 import { CheckboxField } from '../CheckboxField';
 import fieldClasses from '../Field.module.css';
@@ -32,6 +36,7 @@ import { PanelTitle } from './components/PanelTitle';
 import { PartPanel } from './components/PartPanel';
 import { PlaneField } from './components/PlaneField';
 import { PrintPanel } from './components/PrintPanel';
+import { ScrewFields } from './components/ScrewFields';
 import { SectionPanel } from './components/SectionPanel';
 import { ThreadFields } from './components/ThreadFields';
 import { BASE_PLANES, MIN_LENGTH } from './constants';
@@ -96,6 +101,7 @@ const NUMBERS: Record<FeatureType, NumberConfig[]> = {
   ],
   revolve: [{ key: 'angle', label: 'Angle', max: 360, min: 1, unit: '°' }],
   scale: [{ key: 'factor', label: 'Factor', max: 1000, min: 0.001, unit: '' }],
+  screw: [],
   sketch: [],
   sphere: [DIAMETER, ...POSITION],
   thread: [],
@@ -366,12 +372,18 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
       {['assemble', 'move', 'scale'].includes(feature.type) &&
         isImportPart(movedId) && (
           <CheckboxField
-            label="Whole import"
+            label={
+              features.find(({ id }) => id === getCreatorId(movedId))?.type ===
+              'screw'
+                ? 'All the screws'
+                : 'Whole import'
+            }
             onChange={setWhole}
             value={('isWhole' in feature && feature.isWhole) || false}
           />
         )}
       {feature.type === 'hole' && <HoleFields feature={feature} />}
+      {feature.type === 'screw' && <ScrewFields feature={feature} />}
       {feature.type === 'thread' && <ThreadFields feature={feature} />}
       {feature.type === 'mirror' && (
         <PlaneField

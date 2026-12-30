@@ -44,6 +44,7 @@ import {
 import { ignoreTyping } from '../../utils/ignoreTyping';
 import { isDrawingTool } from '../../utils/isDrawingTool';
 import { createPlane } from '../../utils/plane';
+import { findScrewHole } from '../../utils/screwPlan/planScrews';
 import {
   CONSTRAINT_RULES,
   type ConstraintType,
@@ -66,6 +67,7 @@ import { LoadingStatus } from './components/LoadingStatus';
 import { MeasureOverlay } from './components/MeasureOverlay';
 import { MouseMenu } from './components/MouseMenu';
 import { MoveHandles } from './components/MoveHandles';
+import { ScrewArrow } from './components/ScrewArrow';
 import { SectionArrow } from './components/SectionArrow';
 import { SketchOverlay } from './components/SketchOverlay';
 import { ThreadArrow } from './components/ThreadArrow';
@@ -155,6 +157,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   const holes = feature?.type === 'hole' ? feature : undefined;
   const mirror = feature?.type === 'mirror' ? feature : undefined;
   const pattern = feature?.type === 'pattern' ? feature : undefined;
+  const screw = feature?.type === 'screw' ? feature : undefined;
   const thread = feature?.type === 'thread' ? feature : undefined;
   // An assembly is picked where it is shown
   const pickableBodies = assembly ? undefined : model?.pickableBodies;
@@ -298,6 +301,13 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
   }, [scene]);
 
   const shownBodies = useCADStore(getShownBodies);
+  const shownPickableBodies = useMemo(
+    () =>
+      (pickableBodies ?? []).filter(({ id }) =>
+        isVisible(features, toggledIds, id),
+      ),
+    [features, pickableBodies, toggledIds],
+  );
 
   useEffect(() => {
     scene?.setBodies(
@@ -312,10 +322,17 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
             hasCreator(features, body.id) &&
             isVisible(features, toggledIds, body.id),
         ),
-      pickableBodies ?? [],
+      shownPickableBodies,
       isWireframe,
     );
-  }, [features, isWireframe, pickableBodies, scene, shownBodies, toggledIds]);
+  }, [
+    features,
+    isWireframe,
+    scene,
+    shownBodies,
+    shownPickableBodies,
+    toggledIds,
+  ]);
 
   const mirrorPlane = mirror?.plane;
   const lidAxis = useMemo(
@@ -529,6 +546,11 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
         ? 'Drag the arrow to space the copies, or click a flat face to go away from it'
         : 'Click a round face or a round edge to turn around it';
     }
+    if (screw) {
+      return model?.screws
+        ? 'Drag the arrow, or click a hole to add or remove it'
+        : 'Click a round hole';
+    }
     if (thread) {
       return thread.on && !thread.isWhole
         ? 'Drag the arrow to change its length, or click another cylinder'
@@ -638,6 +660,13 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     }
     if (assembly || pattern) {
       return scene?.pick(event, 'seat');
+    }
+    if (screw) {
+      return findScrewHole(
+        scene?.pick(event, 'seat'),
+        shownPickableBodies,
+        scene?.getRay(event),
+      );
     }
     if (thread) {
       return findRoundFace(scene?.pick(event, 'seat'), pickableBodies ?? []);
@@ -769,6 +798,9 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
       )}
       {scene && thread && (
         <ThreadArrow bodies={pickableBodies} feature={thread} scene={scene} />
+      )}
+      {scene && screw && model?.screws && (
+        <ScrewArrow feature={screw} plan={model.screws} scene={scene} />
       )}
       {scene && section && isSectionOpen && (
         <SectionArrow scene={scene} section={section} />

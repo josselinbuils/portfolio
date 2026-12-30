@@ -806,6 +806,61 @@ describe('actions', () => {
     });
   });
 
+  describe('with screws', () => {
+    const newScrew: FeatureOf<'screw'> = {
+      hasWasher: false,
+      holes: [
+        { bodyId: 'box', center: [0, 0, 0], count: 7, index: 6, kind: 'face' },
+      ],
+      id: 'screw',
+      ignoredIds: [],
+      isAll: true,
+      isFlipped: false,
+      name: 'Screw 1',
+      type: 'screw',
+    };
+    const getFeatures = () => useCADStore.getState().history.present;
+
+    it('names them after the last sizes, as a part of the same change', async () => {
+      const name = (length: number) =>
+        rebuild.mockResolvedValue({
+          bodies: [],
+          importedLabels: {
+            screw: { bodyNames: { screw: `ISO 4762 M3 × ${length}` } },
+          },
+        });
+      const getName = () => getFeatures()[0]?.bodyNames?.screw;
+
+      openDocument([]);
+      name(12);
+      useCADStore.setState(({ history }) => ({
+        history: commit(history, [newScrew]),
+      }));
+      await vi.waitUntil(() => getName() === 'ISO 4762 M3 × 12');
+
+      name(16);
+      editFeature('screw');
+      updateDraft({ ...getFeatures()[0], length: 16 } as Feature);
+      confirmDraft();
+      await vi.waitUntil(() => getName() === 'ISO 4762 M3 × 16');
+
+      undoLast();
+      undoLast();
+      expect(getFeatures()).toEqual([]);
+    });
+
+    it('leaves out a step without holes', () => {
+      openDocument([newScrew]);
+      editFeature('screw');
+      updateDraft({ ...newScrew, holes: [] });
+      confirmDraft();
+      expect(getFeatures()).toEqual([]);
+
+      undoLast();
+      expect(getFeatures()).toEqual([newScrew]);
+    });
+  });
+
   it('changes the faces that an older document deletes', () => {
     const body: Body = {
       edges: [],

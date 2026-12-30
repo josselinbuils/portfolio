@@ -336,6 +336,24 @@ const ICONS: Record<IconName, ComponentChildren> = {
       <path d="M13.5 10.5L18 6M14 6h4v4" {...ACCENT_LINE} />
     </>
   ),
+  screw: (
+    <>
+      <path
+        d="M3 13.5h5.5M15.5 13.5H21M3 20.5h5.5M15.5 20.5H21"
+        strokeOpacity="0.55"
+      />
+      <path
+        d="M6 3.5h12v5H6zM9.5 8.5h5v11l-2.5 2-2.5-2z"
+        {...ACCENT}
+        {...ACCENT_LINE}
+      />
+      <path
+        d="M9.5 12.5l5-1.5M9.5 16l5-1.5M9.5 19.5l5-1.5"
+        {...ACCENT_LINE}
+        strokeWidth="1.1"
+      />
+    </>
+  ),
   section: (
     <>
       <path d="M4 8l8-4.5L20 8v8.5L12 21l-8-4.5z" strokeOpacity="0.55" />

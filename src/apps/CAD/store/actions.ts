@@ -34,6 +34,7 @@ import { type Sample } from '../types/Project';
 import { type Selection } from '../types/Selection';
 import { createCut } from '../utils/cutAxis';
 import { getMissingPart } from '../utils/extrusion';
+import { isPartName } from '../utils/fasteners';
 import {
   applyDraft,
   getBodyLook,
@@ -44,6 +45,7 @@ import {
   haveSameShapes,
   isEditable,
   isVisible,
+  nameScrews,
   toggleFace,
   toggleProfile,
   usesSketch,
@@ -60,6 +62,7 @@ import {
   saveDocument,
   serialiseDocument,
 } from '../utils/savedDocument';
+import { toggleScrewHole } from '../utils/screwPlan/planScrews';
 import {
   canConstrain,
   type ConstraintType,
@@ -384,7 +387,7 @@ export function confirmDraft(): void {
   }
   if (
     (feature.type === 'deleteBody' && feature.bodyIds.length === 0) ||
-    (feature.type === 'hole' && feature.holes.length === 0)
+    ('holes' in feature && feature.holes.length === 0)
   ) {
     setState(IDLE);
     deleteFeature(feature.id);
@@ -863,6 +866,7 @@ export function selectItem(
     paintedBodyId,
     printedBodyId,
     selection,
+    toggledIds,
   } = getState();
   const feature = draft?.present;
 
@@ -981,6 +985,21 @@ export function selectItem(
 
     if (thread) {
       updateDraft(thread);
+    }
+    return;
+  }
+
+  if (item && feature?.type === 'screw') {
+    const screw = toggleScrewHole(
+      feature,
+      item,
+      model?.pickableBodies ?? [],
+      toggledIds,
+      model?.screws?.screws,
+    );
+
+    if (screw) {
+      updateDraft(screw);
     }
     return;
   }
@@ -1158,7 +1177,8 @@ export function showError(error: unknown): void {
 }
 
 export function startFeature(type: StartableType): void {
-  const { history, model, selectedFeatureId, selection } = getState();
+  const { history, model, selectedFeatureId, selection, toggledIds } =
+    getState();
 
   if (type === 'sketch') {
     const face = selection.find(({ kind }) => kind === 'face');
@@ -1175,6 +1195,7 @@ export function startFeature(type: StartableType): void {
       createFeature(type, {
         bodies: model?.bodies ?? [],
         features: history.present,
+        hiddenIds: toggledIds,
         selectedFeatureId,
         selection,
       }),
@@ -1484,14 +1505,17 @@ function followBodies(): void {
   if (draft || isRebuildNeeded) {
     return;
   }
-  const labelledFeatures = history.present.map((feature) =>
-    // The user may have changed them since
-    feature.type === 'import' &&
-    Object.hasOwn(importedLabels, feature.id) &&
-    !feature.bodyLooks &&
-    !feature.bodyNames
-      ? { ...feature, ...importedLabels[feature.id] }
-      : feature,
+  const labelledFeatures = nameScrews(
+    history.present.map((feature) =>
+      // The user may have changed them since
+      feature.type === 'import' &&
+      Object.hasOwn(importedLabels, feature.id) &&
+      !feature.bodyLooks &&
+      !feature.bodyNames
+        ? { ...feature, ...importedLabels[feature.id] }
+        : feature,
+    ),
+    importedLabels,
   );
   const features = labelledFeatures.reduce(
     (result, feature) =>
@@ -1516,8 +1540,10 @@ function getEditedSketch({
 }
 
 function getFileName(bodies: { name: string }[]): string {
-  return bodies
-    .map(({ name }) => name.replace(FILE_EXTENSION, ''))
+  const names = bodies.map(({ name }) => name.replace(FILE_EXTENSION, ''));
+  const ownNames = names.filter((name) => !isPartName(name));
+
+  return (ownNames.length > 0 ? ownNames : names)
     .join(' + ')
     .slice(0, MAX_FILE_NAME_LENGTH);
 }
@@ -1541,7 +1567,7 @@ function getFinishedDraft(): Feature | undefined {
     ((feature.type === 'hollow' || feature.type === 'lid') &&
       feature.bodyId === '') ||
     (feature.type === 'deleteFace' && feature.faces.length === 0) ||
-    (feature.type === 'hole' &&
+    ('holes' in feature &&
       feature.holes.length === 0 &&
       !history.present.some(({ id }) => id === feature.id)) ||
     getMissingPart(feature) !== undefined ||

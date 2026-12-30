@@ -15,6 +15,7 @@ import { type Selection } from '../types/Selection';
 import { createCut } from '../utils/cutAxis';
 import { haveSameImport, usesSketch } from '../utils/features';
 import { createSelectedHoles } from '../utils/holes';
+import { toggleScrewHole } from '../utils/screwPlan/planScrews';
 import { getHoleRadius } from '../utils/screws';
 import { placeThread } from '../utils/threads';
 import {
@@ -34,6 +35,7 @@ export type StartableType = Exclude<
 type Context = {
   bodies: Body[];
   features: Feature[];
+  hiddenIds: string[];
   selectedFeatureId?: string;
   selection: Selection[];
 };
@@ -55,7 +57,7 @@ export function addSeat(
 /** Prepares a feature from what is selected. Throws what the user has to do first. */
 export function createFeature(
   type: Exclude<StartableType, 'sketch'>,
-  { bodies, features, selectedFeatureId, selection }: Context,
+  { bodies, features, hiddenIds, selectedFeatureId, selection }: Context,
 ): Feature {
   const base = { id: createGUID(), name: getFeatureName(type, features) };
   const bodyItems = selection.filter((item) => item.kind !== 'profile');
@@ -273,6 +275,32 @@ export function createFeature(
     case 'scale':
       requireBodies(bodies, 1);
       return { ...base, bodyId: movedId, factor: 1, isWhole: true, type };
+
+    case 'screw': {
+      requireBodies(bodies, 1);
+      const screw = {
+        ...base,
+        hasWasher: false,
+        holes: [],
+        ignoredIds: [],
+        isAll: true,
+        isFlipped: false,
+        type,
+      };
+      return bodyItems.reduce<FeatureOf<'screw'>>((feature, item) => {
+        const changed = toggleScrewHole(
+          { ...feature, isAll: false },
+          item,
+          bodies,
+          hiddenIds,
+        );
+
+        // Another edge of the same hole would take it away
+        return changed && changed.holes.length > feature.holes.length
+          ? changed
+          : feature;
+      }, screw);
+    }
 
     case 'thread': {
       requireBodies(bodies, 1);

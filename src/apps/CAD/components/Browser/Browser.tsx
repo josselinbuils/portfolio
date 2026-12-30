@@ -22,6 +22,7 @@ import {
   hasCreator,
   haveSameImport,
   isVisible,
+  nameScrews,
 } from '../../utils/features';
 import classes from './Browser.module.css';
 import { BrowserItem, type BrowserItemProps } from './components/BrowserItem';
@@ -44,7 +45,11 @@ export const Browser: FunctionComponent = () => {
   } = useCADStore();
   const bodies = useCADStore(getShownBodies) ?? [];
   const [isOpen] = useState(() => !matchMedia(SMALL_SCREEN_QUERY).matches);
-  const features = applyDraft(history.present, draft?.present);
+  const importedLabels = useCADStore((state) => state.model?.importedLabels);
+  const features = nameScrews(
+    applyDraft(history.present, draft?.present),
+    importedLabels,
+  );
   const isEditing = draft !== undefined || isPickingPlane || isSectionOpen;
   const sketches = features.filter(({ type }) => type === 'sketch');
 

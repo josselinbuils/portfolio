@@ -31,6 +31,7 @@ import {
   getPlaneAxes,
   planeToWorld,
 } from '../../utils/plane';
+import { planScrews, type ScrewsPlan } from '../../utils/screwPlan/planScrews';
 import { getAxisPoints, isOwnAxis } from '../../utils/sketchEntities';
 import { doFilletsFit } from '../../utils/sketchFillets';
 import { getClosedShapes, getFilledOutlines } from '../../utils/sketchProfile';
@@ -42,6 +43,7 @@ import {
 } from '../../utils/topologyRefs';
 import { assemble, getSeat, type MovableShape, type Move } from './assemble';
 import { createHoles } from './createHoles';
+import { createScrews } from './createScrews/createScrews';
 import { cutThread } from './cutThread/cutThread';
 import { deleteFaces } from './deleteFaces';
 import { drawOutlines } from './drawOutlines';
@@ -71,6 +73,8 @@ const MIN_VOLUME = 1e-6;
 export type KernelState = {
   bodies: ReadonlyMap<string, Shape3D>;
   importedLabels: ReadonlyMap<string, BodyLabels>;
+  /** By step. */
+  screws: ReadonlyMap<string, ScrewsPlan>;
   /** What was drawn may have moved with a body. */
   sketches: ReadonlyMap<
     string,
@@ -91,6 +95,7 @@ export type Tool = SolidResult & {
 export const INITIAL_STATE: KernelState = {
   bodies: new Map(),
   importedLabels: new Map(),
+  screws: new Map(),
   sketches: new Map(),
   tools: new Map(),
 };
@@ -441,6 +446,39 @@ export async function applyFeature(
       );
     }
 
+    case 'screw': {
+      const { holes, id } = feature;
+
+      if (holes.length === 0) {
+        return state;
+      }
+      const screws = planScrews(
+        feature,
+        [...state.bodies].map(([bodyId, body]) => ({
+          ...meshShape(body),
+          id: bodyId,
+        })),
+      );
+      if (typeof screws === 'string') {
+        throw new FeatureError(screws);
+      }
+      const parts = [...createScrews(screws, id)];
+
+      return {
+        ...state,
+        bodies: new Map([
+          ...state.bodies,
+          ...parts.map(([bodyId, { solid }]) => [bodyId, solid] as const),
+        ]),
+        importedLabels: new Map(state.importedLabels).set(id, {
+          bodyNames: getNames(
+            parts.map(([bodyId, { name }]) => [bodyId, name]),
+          ),
+        }),
+        screws: new Map(state.screws).set(id, screws),
+      };
+    }
+
     case 'sketch': {
       const plane = resolvePlane(state, feature);
       const shapes = followBodies(state, feature, plane);
@@ -722,11 +760,9 @@ function getFaces(
   );
 }
 
-/** How each copy of a pattern is moved from the original. */
-/** The solids that have the same name are numbered. */
 function getLabels(featureId: string, items: ImportedSolid[]): BodyLabels {
   const looks: [string, BodyLook][] = [];
-  const names = new Map<string, string>();
+  const names: [string, string][] = [];
 
   items.forEach(({ look, name }, index) => {
     const id = getBodyId(featureId, index);
@@ -735,18 +771,30 @@ function getLabels(featureId: string, items: ImportedSolid[]): BodyLabels {
       looks.push([id, look]);
     }
     if (name) {
-      const count = items
-        .slice(0, index)
-        .filter((other) => other.name === name).length;
-      names.set(id, count > 0 ? `${name} (${count + 1})` : name);
+      names.push([id, name]);
     }
   });
   return {
     ...(looks.length > 0 && { bodyLooks: Object.fromEntries(looks) }),
-    ...(names.size > 0 && { bodyNames: Object.fromEntries(names) }),
+    ...(names.length > 0 && { bodyNames: getNames(names) }),
   };
 }
 
+/** The bodies that have the same name are numbered. */
+function getNames(names: [string, string][]): Record<string, string> {
+  const counts = new Map<string, number>();
+
+  return Object.fromEntries(
+    names.map(([id, name]) => {
+      const count = (counts.get(name) ?? 0) + 1;
+      counts.set(name, count);
+
+      return [id, count > 1 ? `${name} (${count})` : name];
+    }),
+  );
+}
+
+/** How each copy of a pattern is moved from the original. */
 function getPlacements(
   state: KernelState,
   feature: FeatureOf<'pattern'>,
