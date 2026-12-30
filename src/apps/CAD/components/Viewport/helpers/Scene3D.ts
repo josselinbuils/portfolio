@@ -82,6 +82,21 @@ import {
 } from './viewAngles';
 
 const ANIMATION_MS = 350;
+/** Of what is not only drawn on the bodies. */
+const BACKGROUND_COLORS = {
+  dark: {
+    hoveredLine: '#ffe0ad',
+    hoveredProfile: '#ffd999',
+    sketch: '#4fb3ff',
+    wireframe: '#a7b6c8',
+  },
+  light: {
+    hoveredLine: '#d97706',
+    hoveredProfile: '#d97706',
+    sketch: '#1474c4',
+    wireframe: '#18202a',
+  },
+};
 const BASE_PLANES: BasePlane[] = ['XY', 'XZ', 'YZ'];
 const BASE_PLANE_SIZE_PX = 130;
 /** Nothing further than this from the center of the view is drawn. */
@@ -164,6 +179,8 @@ export type SketchView = SketchContent & {
   selectedProfiles?: number[];
 };
 
+type Background = keyof typeof BACKGROUND_COLORS;
+
 /** Everything that is drawn with three.js. One pixel is `1 / camera.zoom` millimetres. */
 export class Scene3D {
   get gridStep(): number {
@@ -183,6 +200,7 @@ export class Scene3D {
     return this.usualBodies[0];
   }
   private animationId = 0;
+  private background: Background = 'dark';
   private readonly basePlaneObjects = BASE_PLANES.map(createBasePlaneObject);
   private readonly basePlanes = new Group();
   private readonly bodies = new Group();
@@ -634,6 +652,21 @@ export class Scene3D {
     return [((x + 1) / 2) * clientWidth, ((1 - y) / 2) * clientHeight];
   }
 
+  setBackground(background: Background): void {
+    const { hoveredLine, hoveredProfile, sketch } =
+      BACKGROUND_COLORS[background];
+    this.background = background;
+
+    this.colorEdges();
+    this.dashedLineMaterials.default.color.set(sketch);
+    this.grid.material.uniforms.isOnLight.value = background === 'light';
+    this.highlightMaterials.hoveredLine.color.set(hoveredLine);
+    this.sketchFillMaterials.default.color.set(sketch);
+    this.sketchFillMaterials.hovered.color.set(hoveredProfile);
+    this.sketchLineMaterials.default.color.set(sketch);
+    this.requestRender();
+  }
+
   setBasePlanesVisible(isVisible: boolean): void {
     this.basePlanes.visible = isVisible;
     this.requestRender();
@@ -675,7 +708,7 @@ export class Scene3D {
         new BodyEdges(body, this.edgeMaterial),
       );
     }
-    this.edgeMaterial.color.set(isWireframe ? '#a7b6c8' : '#18202a');
+    this.colorEdges();
     this.setSection(this.usualSectionPlane);
   }
 
@@ -918,7 +951,7 @@ export class Scene3D {
 
   /** The bodies alone, or the sketches when there is none, always from the same side. */
   async takePicture(): Promise<Blob | undefined> {
-    const { printView } = this;
+    const { background, printView } = this;
 
     if (printView) {
       this.setPrintView(undefined);
@@ -972,6 +1005,7 @@ export class Scene3D {
 
     // The view is back before the browser displays anything
     hiddenObjects.forEach((object) => (object.visible = false));
+    this.setBackground('dark');
     this.setLight(LIGHT.bodies, LIGHT.environment);
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(width, height, false);
@@ -984,6 +1018,7 @@ export class Scene3D {
     hiddenObjects.forEach((object) => (object.visible = true));
     this.scene.remove(camera);
     this.camera.add(this.light, this.light.target);
+    this.setBackground(background);
     this.setLight(lightIntensity, environmentIntensity);
     this.renderer.setPixelRatio(getPixelRatio());
     this.renderer.setSize(
@@ -1012,6 +1047,13 @@ export class Scene3D {
     };
 
     return this.raycaster;
+  }
+
+  private colorEdges(): void {
+    const isWireframe = this.usualBodies[2];
+    this.edgeMaterial.color.set(
+      isWireframe ? BACKGROUND_COLORS[this.background].wireframe : '#18202a',
+    );
   }
 
   /**

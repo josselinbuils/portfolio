@@ -1,4 +1,5 @@
 import { faBorderAll } from '@fortawesome/free-solid-svg-icons/faBorderAll';
+import { faCircleHalfStroke } from '@fortawesome/free-solid-svg-icons/faCircleHalfStroke';
 import { faCube } from '@fortawesome/free-solid-svg-icons/faCube';
 import { faExpand } from '@fortawesome/free-solid-svg-icons/faExpand';
 import { faHouse } from '@fortawesome/free-solid-svg-icons/faHouse';
@@ -16,6 +17,7 @@ import { useTouchpadPinch } from '@/apps/shared/hooks/useTouchpadPinch';
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
 import { MouseButton } from '@/platform/constants';
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
+import { useStoredState } from '@/platform/hooks/useStoredState';
 
 import {
   rebuild,
@@ -192,6 +194,9 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     () => (planeJson ? (JSON.parse(planeJson) as Plane) : undefined),
     [planeJson],
   );
+  const [background, setBackground] = useStoredState('cad-editor-background');
+  // The sizes of a sketch are light
+  const isLight = background === 'light' && !sketchPlane && !hasFailed;
   const cutPlane = useSection(scene, sketchPlane !== undefined);
   const editor = useSketchEditor(scene, sketchPlane, sketch, active);
   const { cursor, getLook, pendingShapes, shapes } = editor;
@@ -333,6 +338,11 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     shownPickableBodies,
     toggledIds,
   ]);
+
+  useEffect(
+    () => scene?.setBackground(isLight ? 'light' : 'dark'),
+    [isLight, scene],
+  );
 
   const mirrorPlane = mirror?.plane;
   const lidAxis = useMemo(
@@ -722,7 +732,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
 
   return (
     <div
-      className={classes.viewport}
+      className={cn(classes.viewport, { [classes.light]: isLight })}
       onWheel={handleWheel}
       ref={viewportRef}
       {...fingers.handlers}
@@ -888,6 +898,19 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
           type="button"
         >
           <FontAwesomeIcon icon={faCube} />
+        </button>
+        <button
+          aria-pressed={isLight}
+          disabled={sketchPlane !== undefined}
+          onClick={() => setBackground(isLight ? 'dark' : 'light')}
+          title={
+            sketchPlane
+              ? 'The background stays dark in a sketch'
+              : 'Light background'
+          }
+          type="button"
+        >
+          <FontAwesomeIcon icon={faCircleHalfStroke} />
         </button>
         {scene && <MouseMenu scene={scene} />}
       </div>
