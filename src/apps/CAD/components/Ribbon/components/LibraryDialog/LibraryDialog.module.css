@@ -157,6 +157,11 @@
   object-fit: contain;
 }
 
+.largePicture,
+.product img {
+  filter: url('#cad-part-picture');
+}
+
 /* As long as the ones of the new words are not there */
 .old {
   opacity: 0.5;

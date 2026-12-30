@@ -14,6 +14,7 @@ import { ProjectPicture } from '../../../../ProjectDialogs/components/ProjectPic
 import { usePartSearch } from '../hooks/usePartSearch';
 import classes from '../LibraryDialog.module.css';
 import { PartDetails } from './PartDetails';
+import { PictureFilter } from './PictureFilter';
 import { SearchField } from './SearchField';
 
 export type StandardPartsProps = {
@@ -47,6 +48,7 @@ export const StandardParts: FunctionComponent<StandardPartsProps> = ({
 
   return (
     <>
+      <PictureFilter />
       <SearchField
         onChange={(newQuery) => changeSearch({ query: newQuery })}
         onSubmit={() => {
