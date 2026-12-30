@@ -278,7 +278,7 @@ export async function applyFeature(
     }
 
     case 'import': {
-      const { data, format, id } = feature;
+      const { data, format, id, part } = feature;
       const items = await importFile(format, data);
 
       if (items.length === 0) {
@@ -293,7 +293,13 @@ export async function applyFeature(
         ),
         importedLabels: new Map(state.importedLabels).set(
           id,
-          getLabels(id, items),
+          // Its only body is called like the part, instead of "Chamfer001"
+          getLabels(
+            id,
+            part && items.length === 1
+              ? [{ ...items[0], name: undefined }]
+              : items,
+          ),
         ),
       };
     }

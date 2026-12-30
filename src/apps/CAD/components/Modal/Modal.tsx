@@ -3,6 +3,7 @@ import { type FunctionComponent } from 'preact';
 import { useId } from 'preact/hooks';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
+import { useKeyMap } from '@/platform/hooks/useKeyMap';
 
 import classes from './Modal.module.css';
 
@@ -21,14 +22,15 @@ export const Modal: FunctionComponent<ModalProps> = ({
 }) => {
   const titleId = useId();
 
+  // The keys are not shortcuts of the app while it is open, wherever the focus is
+  useKeyMap({}, true, 2);
+
   return (
     <dialog
       aria-labelledby={titleId}
       className={classes.dialog}
       closedby="any"
       onClose={onClose}
-      // The keys are not shortcuts here
-      onKeyDown={(event) => event.stopPropagation()}
       ref={showModal}
       style={{ width: `${width}rem` }}
     >

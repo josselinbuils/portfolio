@@ -88,3 +88,8 @@
 
   grid-template-columns: 1fr 2.2rem;
 }
+
+.note {
+  margin: 0;
+  color: var(--cad-text-muted);
+}

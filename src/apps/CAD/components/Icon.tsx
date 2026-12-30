@@ -8,6 +8,7 @@ export type IconName =
   | 'arc'
   | 'circle'
   | 'construction'
+  | 'library'
   | 'line'
   | 'measure'
   | 'picture'
@@ -187,6 +188,15 @@ const ICONS: Record<IconName, ComponentChildren> = {
     <>
       <path d="M10.5 11l7-4-7-4-7 4zM17.5 7v4M3.5 7v8l7 4v-8" />
       <path d="M18 14v7M14.5 17.5h7" {...ACCENT_LINE} strokeWidth="2.2" />
+    </>
+  ),
+  library: (
+    <>
+      <path d="M4 4h16v16H4zM12 4v16M4 12h16" />
+      <path d="M12 4h8v8h-8z" {...ACCENT} {...ACCENT_LINE} />
+      <circle cx="8" cy="8" r="1.8" />
+      <circle cx="16" cy="16" r="1.8" />
+      <path d="M6 16h4" />
     </>
   ),
   lid: (

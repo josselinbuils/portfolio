@@ -114,6 +114,11 @@ export function haveSameShapes(
   );
 }
 
+/** There is nothing to change in an imported file, except the size of a part of the library. */
+export function isEditable(feature: Feature): boolean {
+  return feature.type !== 'import' || feature.part !== undefined;
+}
+
 /** By default, a sketch is hidden once a feature uses it. */
 export function isVisible(
   features: Feature[],

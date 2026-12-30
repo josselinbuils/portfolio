@@ -49,6 +49,7 @@ import { getShapes, isUsed } from '../../utils/sketchEntities';
 import { ExportButton } from '../ExportButton/ExportButton';
 import { Icon } from '../Icon';
 import { AboutDialog } from './components/AboutDialog';
+import { LibraryDialog } from './components/LibraryDialog/LibraryDialog';
 import { SamplesDialog } from './components/SamplesDialog';
 import {
   type Tool,
@@ -103,6 +104,7 @@ export const Ribbon: FunctionComponent = () => {
   const isSignedIn = useProjectStore((state) => state.isSignedIn);
   const [areSamplesOpen, setAreSamplesOpen] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
+  const [isLibraryOpen, setIsLibraryOpen] = useState(false);
   const hasMenu = useMediaQuery(MENU_QUERY);
 
   const activeType = isPickingPlane ? 'sketch' : draft?.present.type;
@@ -262,6 +264,13 @@ export const Ribbon: FunctionComponent = () => {
               },
               createFeatureTool('move', { shortcut: 'M' }),
               createFeatureTool('assemble', { shortcut: 'J' }),
+              {
+                icon: <Icon name="library" />,
+                isRare: true,
+                label: 'Library',
+                onClick: () => setIsLibraryOpen(true),
+                title: 'Library: add screws, bearings and other standard parts',
+              },
             ])}
             {renderGroup('Inspect', [
               {
@@ -402,6 +411,9 @@ export const Ribbon: FunctionComponent = () => {
         )}
       </div>
       {isAboutOpen && <AboutDialog onClose={() => setIsAboutOpen(false)} />}
+      {isLibraryOpen && (
+        <LibraryDialog onClose={() => setIsLibraryOpen(false)} />
+      )}
       {areSamplesOpen && (
         <SamplesDialog onClose={() => setAreSamplesOpen(false)} />
       )}

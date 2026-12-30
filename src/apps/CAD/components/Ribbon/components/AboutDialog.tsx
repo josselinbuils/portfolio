@@ -56,7 +56,9 @@ export const AboutDialog: FunctionComponent<AboutDialogProps> = ({
         A parametric CAD editor. Everything runs in your browser: your files are
         {isSignedIn
           ? ' only sent to the server when you save them.'
-          : ' not sent anywhere.'}
+          : ' not sent anywhere.'}{' '}
+        The library asks step.parts for what you search, and GitHub for the
+        files of its parts.
       </p>
       <h3 className={classes.title}>Geometry engine</h3>
       <p>

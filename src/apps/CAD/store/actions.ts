@@ -20,6 +20,7 @@ import {
   type Feature,
   type FeatureOf,
   type FileFormat,
+  type PartCredit,
   type Point2,
   type SketchConstraint,
   type SketchContent,
@@ -41,6 +42,7 @@ import {
   getCreatorId,
   haveSameImport,
   haveSameShapes,
+  isEditable,
   isVisible,
   toggleFace,
   toggleProfile,
@@ -494,8 +496,7 @@ export function editFeature(featureId: string): void {
   confirmDraft();
   const feature = getState().history.present.find(({ id }) => id === featureId);
 
-  // There is nothing to change in an imported file
-  if (feature && feature.type !== 'import') {
+  if (feature && isEditable(feature)) {
     startDraft(feature);
   }
 }
@@ -606,13 +607,13 @@ export function exportProject(projectName?: string): void {
 }
 
 /** Adds the content of a file to the document. A picture is traced in the edited sketch. */
-export async function importFile(file: File): Promise<void> {
+export async function importFile(file: File, part?: PartCredit): Promise<void> {
   if (file.type.startsWith('image/')) {
     await startPicture(file);
     return;
   }
   try {
-    const feature = await readImport(file);
+    const feature = { ...(await readImport(file)), ...(part && { part }) };
 
     setState(({ history }) => ({
       history: commit(history, [...history.present, feature]),

@@ -16,7 +16,7 @@ import {
 } from '../../store/actions';
 import { isLoading } from '../../store/isLoading';
 import { useCADStore } from '../../store/useCADStore';
-import { applyDraft } from '../../utils/features';
+import { applyDraft, isEditable } from '../../utils/features';
 import { Icon } from '../Icon';
 import { BusyStatus } from './components/BusyStatus';
 import { SketchDetails } from './components/SketchDetails';
@@ -96,7 +96,7 @@ export const Timeline: FunctionComponent = () => {
             <span className={cn(classes.name, { [classes.error]: error })}>
               {error ?? selectedFeature.name}
             </span>
-            {selectedFeature.type !== 'import' && (
+            {isEditable(selectedFeature) && (
               <button
                 onClick={() => editFeature(selectedFeature.id)}
                 title="Edit (double-click)"

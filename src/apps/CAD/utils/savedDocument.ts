@@ -1,6 +1,7 @@
 import { FEATURE_LABELS } from '../constants';
 import { type Feature } from '../types/Feature';
 import { migrateProfiles } from './migrateProfiles';
+import { parseCredit } from './partsLibrary/partCredit';
 
 /** The one of the files that keep the whole history. */
 export const PROJECT_EXTENSION = '.cad';
@@ -46,7 +47,9 @@ export function parseDocument(json: string): SavedDocument | undefined {
   ) {
     return {
       draft: draft?.type === 'sketch' ? draft : undefined,
-      features: version === 1 ? migrateProfiles(features) : features,
+      features: (version === 1 ? migrateProfiles(features) : features).map(
+        checkCredit,
+      ),
       toggledIds,
     };
   }
@@ -74,6 +77,13 @@ export async function saveDocument(
 
 export function serialiseDocument(savedDocument: SavedDocument): string {
   return JSON.stringify({ ...savedDocument, version: VERSION });
+}
+
+/** The part is kept without its credit when it is not one. */
+function checkCredit(feature: Feature): Feature {
+  return feature.type === 'import' && feature.part !== undefined
+    ? { ...feature, part: parseCredit(feature.part) }
+    : feature;
 }
 
 async function writeInCache(json: string): Promise<void> {

@@ -33,6 +33,30 @@ describe('savedDocument', () => {
     expect(parseDocument(JSON.stringify(content))).toBeUndefined();
   });
 
+  it('keeps the credit of a part, and the part without what is not one', () => {
+    const credit = {
+      id: 'iso4032_hex_nut_m3',
+      licence: 'MIT',
+      name: 'ISO 4032 M3',
+      source: 'step.parts',
+    };
+    const file = { data: '', format: 'step', name: 'Nut', type: 'import' };
+    const content = {
+      features: [
+        { ...file, id: '1', part: credit },
+        { ...file, id: '2', part: { ...credit, id: '<script>' } },
+        { ...file, id: '3' },
+      ],
+      toggledIds: [],
+      version: 2,
+    };
+    expect(parseDocument(JSON.stringify(content))?.features).toEqual([
+      { ...file, id: '1', part: credit },
+      { ...file, id: '2' },
+      { ...file, id: '3' },
+    ]);
+  });
+
   describe('from the first version', () => {
     const square = (x: number, width: number) => ({
       height: 20,

@@ -29,6 +29,7 @@ import { LookPanel } from './components/LookPanel';
 import { MeasurePanel } from './components/MeasurePanel';
 import { MoreFields } from './components/MoreFields';
 import { PanelTitle } from './components/PanelTitle';
+import { PartPanel } from './components/PartPanel';
 import { PlaneField } from './components/PlaneField';
 import { PrintPanel } from './components/PrintPanel';
 import { SectionPanel } from './components/SectionPanel';
@@ -185,6 +186,16 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
   }
   if (printedBodyId !== undefined) {
     return <PrintPanel />;
+  }
+  if (feature?.type === 'import' && feature.part) {
+    return (
+      <PartPanel
+        formRef={formRef}
+        key={feature.id}
+        name={feature.name}
+        partId={feature.part.id}
+      />
+    );
   }
   if (!feature || feature.type === 'import' || feature.type === 'sketch') {
     return null;

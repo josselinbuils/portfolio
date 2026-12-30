@@ -105,6 +105,8 @@ export type Feature = (
       /** Data URL of the file. */
       data: string;
       format: FileFormat;
+      /** Only for what comes from the library. */
+      part?: PartCredit;
       type: 'import';
     }
   | {
@@ -249,6 +251,17 @@ export type MaterialId =
   | 'plastic'
   | 'rubber'
   | 'steel';
+
+/** Where a part of the library comes from. */
+export type PartCredit = {
+  /** In the catalogue. */
+  id: string;
+  licence: string;
+  name: string;
+  source: string;
+  /** Of the file it was made from, when the catalogue tells it. */
+  sourceUrl?: string;
+};
 
 /** Goes through the origin, or through what was picked on a body. */
 export type PatternAxis = 'X' | 'Y' | 'Z' | SeatRef;

@@ -2,6 +2,7 @@ import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 import { useState } from 'preact/hooks';
 
+import { formatSize } from '@/apps/shared/utils/formatSize';
 import { Select } from '@/platform/components/Select/Select';
 
 import { getPageNumbers, saveCompressedFile } from '../../store/fileActions';
@@ -17,7 +18,6 @@ import { CheckboxField } from '../Properties/components/CheckboxField';
 import { ToolButton } from '../ToolButton';
 import { ComparedPage } from './components/ComparedPage';
 import classes from './CompressDialog.module.css';
-import { formatSize } from './helpers/formatSize';
 import { useCompression } from './hooks/useCompression';
 import { findLevel, LEVELS } from './levels';
 
