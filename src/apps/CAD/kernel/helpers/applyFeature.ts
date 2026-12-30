@@ -296,7 +296,7 @@ export async function applyFeature(
           // Its only body is called like the part, instead of "Chamfer001"
           getLabels(
             id,
-            part && items.length === 1
+            part?.id && items.length === 1
               ? [{ ...items[0], name: undefined }]
               : items,
           ),

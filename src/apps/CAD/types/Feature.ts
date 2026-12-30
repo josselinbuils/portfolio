@@ -105,7 +105,7 @@ export type Feature = (
       /** Data URL of the file. */
       data: string;
       format: FileFormat;
-      /** Only for what comes from the library. */
+      /** Only when it is known where it comes from. */
       part?: PartCredit;
       type: 'import';
     }
@@ -252,14 +252,14 @@ export type MaterialId =
   | 'rubber'
   | 'steel';
 
-/** Where a part of the library comes from. */
+/** Where a part of the library, or a model of another site, comes from. */
 export type PartCredit = {
-  /** In the catalogue. */
-  id: string;
-  licence: string;
+  /** In the catalogue: the models of the other sites have none. */
+  id?: string;
+  licence?: string;
   name: string;
   source: string;
-  /** Of the file it was made from, when the catalogue tells it. */
+  /** Of the model, or of the file that the part was made from when the catalogue tells it. */
   sourceUrl?: string;
 };
 

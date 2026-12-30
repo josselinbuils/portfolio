@@ -1,6 +1,7 @@
 import { type CataloguePart } from '../../types/CataloguePart';
 import { type Feature, type PartCredit } from '../../types/Feature';
 import { getPartName } from './partNames';
+import { getSiteName } from './printSites';
 
 /** Where the catalogue tells which licence goes with which source. */
 export const LICENCES_URL =
@@ -8,6 +9,7 @@ export const LICENCES_URL =
 
 const ID = /^[a-z0-9_]{1,200}$/;
 const MAX_LENGTH = 300;
+const MAX_URL_LENGTH = 2000;
 
 /** The catalogue gives a licence to each of them, rather than to each part. */
 const SOURCES = [
@@ -45,7 +47,7 @@ export function checkUrl(
 ): string | undefined {
   const url =
     typeof value === 'string' &&
-    value.length <= MAX_LENGTH &&
+    value.length <= MAX_URL_LENGTH &&
     URL.canParse(value)
       ? new URL(value).href
       : '';
@@ -61,32 +63,47 @@ export function createCredit(part: CataloguePart): PartCredit {
   return { id, licence, name: getPartName(part), source, sourceUrl };
 }
 
-/** One line for each part of the project. */
+/** Undefined when the link is not the address of a page. */
+export function createModelCredit(
+  name: string,
+  link: unknown,
+): PartCredit | undefined {
+  const sourceUrl = checkUrl(link, ['http://', 'https://']);
+
+  return sourceUrl
+    ? { name, source: getSiteName(sourceUrl), sourceUrl }
+    : undefined;
+}
+
+export function describeCredit({ licence, name, source }: PartCredit): string {
+  return [name, source, ...(licence ? [`licence: ${licence}`] : [])].join(', ');
+}
+
+/** One line for each. */
 export function formatCredits(credits: PartCredit[]): string {
   return credits
-    .map(({ id, licence, name, source, sourceUrl }) =>
-      [
-        name,
-        source,
-        `licence: ${licence}`,
-        getPartUrl(id),
-        ...(sourceUrl ? [`from ${sourceUrl}`] : []),
-      ].join(', '),
+    .map((credit) =>
+      [describeCredit(credit), ...getCreditUrls(credit)].join(', '),
     )
     .join('\n');
 }
 
-/** Each part once, however many times it is used. */
+/** Each one once, however many times it is used. */
 export function getCredits(features: Feature[]): PartCredit[] {
   return [
     ...new Map(
       features.flatMap((feature) =>
         feature.type === 'import' && feature.part
-          ? [[feature.part.id, feature.part] as const]
+          ? [[formatCredits([feature.part]), feature.part] as const]
           : [],
       ),
     ).values(),
   ];
+}
+
+/** The page in the catalogue, then where the file comes from. */
+export function getCreditUrls({ id, sourceUrl }: PartCredit): string[] {
+  return [...(id ? [getPartUrl(id)] : []), ...(sourceUrl ? [sourceUrl] : [])];
 }
 
 /** Page of the catalogue. */
@@ -96,7 +113,7 @@ export function getPartUrl(id: string): string {
 
 export function getSource(
   value: unknown,
-): Pick<PartCredit, 'licence' | 'source' | 'sourceUrl'> {
+): Pick<CataloguePart, 'licence' | 'source' | 'sourceUrl'> {
   if (value === undefined || value === null) {
     return { licence: 'MIT, the default of step.parts', source: 'step.parts' };
   }
@@ -119,6 +136,9 @@ export function parseCredit(value: unknown): PartCredit | undefined {
   const { id, licence, name, source, sourceUrl } = (value ??
     {}) as Partial<PartCredit>;
 
+  if (id === undefined && isText(name)) {
+    return createModelCredit(name, sourceUrl);
+  }
   if (isPartId(id) && isText(licence) && isText(name) && isText(source)) {
     return {
       id,

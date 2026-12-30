@@ -11,7 +11,7 @@ import {
   renameFile,
   undoLast,
 } from './actions';
-import { addPart, replacePart } from './partActions';
+import { addModel, addPart, replacePart } from './partActions';
 import { useCADStore } from './useCADStore';
 
 vi.mock('@/apps/shared/utils/blobToBase64');
@@ -58,6 +58,28 @@ describe('partActions', () => {
     });
     undoLast();
     expect(getFeature()).toBeUndefined();
+  });
+
+  it('adds the files of a model with their link, and without sizes to change', async () => {
+    openDocument([]);
+    await addModel(
+      [new File([], 'clip.stl'), new File([], 'lid.3mf')],
+      'https://www.thingiverse.com/thing:1',
+    );
+    expect(useCADStore.getState().history.present).toMatchObject([
+      { format: 'stl', name: 'clip', part: { source: 'Thingiverse' } },
+      { format: '3mf', name: 'lid', part: { name: 'lid.3mf' } },
+    ]);
+
+    editFeature(getFeature().id);
+    expect(useCADStore.getState().draft).toBeUndefined();
+  });
+
+  it('adds a model without a link like any other file', async () => {
+    openDocument([]);
+    await addModel([new File([], 'clip.stl')], '');
+    expect(getFeature()).toMatchObject({ name: 'clip' });
+    expect(getFeature()).not.toHaveProperty('part');
   });
 
   it('changes the size, and the name with it', async () => {

@@ -187,7 +187,7 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
   if (printedBodyId !== undefined) {
     return <PrintPanel />;
   }
-  if (feature?.type === 'import' && feature.part) {
+  if (feature?.type === 'import' && feature.part?.id) {
     return (
       <PartPanel
         formRef={formRef}

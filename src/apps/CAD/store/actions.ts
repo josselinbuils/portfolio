@@ -113,7 +113,7 @@ const NOTHING_SELECTED = {
 };
 
 const FILE_EXTENSION = /\.(3mf|stl|step|stp)$/i;
-const IMPORT_EXTENSIONS = '.3mf,.step,.stl,.stp';
+export const IMPORT_EXTENSIONS = '.3mf,.step,.stl,.stp';
 const MAX_FILE_NAME_LENGTH = 100;
 
 /** State without any current operation. */
@@ -629,6 +629,10 @@ export async function insertFiles(): Promise<void> {
   for (const file of await pickFiles(IMPORT_EXTENSIONS)) {
     await importFile(file);
   }
+}
+
+export function isImportable({ name }: File): boolean {
+  return FILE_EXTENSION.test(name);
 }
 
 export function isProject({ name }: File): boolean {

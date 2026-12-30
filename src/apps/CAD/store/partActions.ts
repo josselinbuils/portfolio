@@ -2,9 +2,19 @@ import { blobToBase64 } from '@/apps/shared/utils/blobToBase64';
 
 import { type CataloguePart } from '../types/CataloguePart';
 import { downloadPart } from '../utils/partsLibrary/libraryClient';
-import { createCredit } from '../utils/partsLibrary/partCredit';
+import {
+  createCredit,
+  createModelCredit,
+} from '../utils/partsLibrary/partCredit';
 import { importFile, updateDraft } from './actions';
 import { useCADStore } from './useCADStore';
+
+/** Adds the files of a model, with the link to its page if there is one. */
+export async function addModel(files: File[], link: string): Promise<void> {
+  for (const file of files) {
+    await importFile(file, createModelCredit(file.name, link));
+  }
+}
 
 /** Adds a part of the library like an imported file. */
 export async function addPart(

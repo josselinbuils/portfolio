@@ -1,8 +1,8 @@
 .columns {
   display: grid;
+  flex: 1;
   gap: var(--spacing-12);
-  height: calc(80vh - 14rem);
-  min-height: 24rem;
+  min-height: 0;
 
   grid-template-columns: 12rem 1fr 27rem;
 
@@ -22,6 +22,17 @@
   align-self: center;
 }
 
+/* Over the screen, which leaves no place where the files would open in the browser */
+.cover {
+  font-size: 1.6rem;
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 0.2rem dashed var(--cad-accent);
+  background: hsl(from var(--cad-bg) h s l / 75%);
+}
+
 .credits {
   font-size: 1.1rem;
   overflow: auto;
@@ -30,8 +41,8 @@
   padding: var(--spacing-12);
   border: 0.1rem solid var(--cad-border);
   border-radius: var(--radius-4);
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
+  list-style: none;
   background: rgb(0 0 0 / 25%);
 }
 
@@ -45,6 +56,20 @@
     font-size: 1.4rem;
     margin: 0;
   }
+}
+
+.drop {
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  min-height: 9rem;
+  padding: var(--spacing-12);
+  border: 0.1rem dashed var(--cad-border-strong);
+  overflow-wrap: anywhere;
+}
+
+.dropArea {
+  display: contents;
 }
 
 .facts {
@@ -61,12 +86,12 @@
   dt {
     color: var(--cad-text-muted);
   }
+}
 
-  a {
-    display: inline;
-    text-decoration: underline;
-    color: var(--cad-accent);
-  }
+:is(.credits, .facts) a {
+  display: inline;
+  text-decoration: underline;
+  color: var(--cad-accent);
 }
 
 /* The mark of the chosen one is its color */
@@ -137,6 +162,14 @@
   opacity: 0.5;
 }
 
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-12);
+  height: calc(80vh - 13.6rem);
+  min-height: 28rem;
+}
+
 .plainButton {
   align-self: flex-start;
   flex-shrink: 0;
@@ -180,6 +213,46 @@
   filter: grayscale(1) brightness(2);
 }
 
+.site {
+  justify-content: space-between;
+  height: 4rem;
+  padding: 0 var(--spacing-12);
+  border: 0.1rem solid var(--cad-border);
+
+  svg {
+    font-size: 1.1rem;
+    color: var(--cad-text-muted);
+  }
+}
+
+.sites {
+  display: grid;
+  flex-shrink: 0;
+  gap: var(--spacing-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  grid-template-columns: repeat(auto-fill, minmax(max(14rem, 22%), 1fr));
+}
+
 .summary {
   cursor: pointer;
+}
+
+.tabs {
+  display: flex;
+  gap: var(--spacing-8);
+  border-bottom: 0.1rem solid var(--cad-border);
+
+  button {
+    height: 3rem;
+    padding: 0 var(--spacing-12);
+    border-width: 0 0 0.2rem;
+    border-radius: 0;
+
+    &[aria-selected='true'] {
+      border-color: var(--cad-accent);
+    }
+  }
 }

@@ -40,12 +40,19 @@ describe('savedDocument', () => {
       name: 'ISO 4032 M3',
       source: 'step.parts',
     };
+    const model = {
+      name: 'clip.stl',
+      source: 'Thangs',
+      sourceUrl: 'https://thangs.com/m/1',
+    };
     const file = { data: '', format: 'step', name: 'Nut', type: 'import' };
     const content = {
       features: [
         { ...file, id: '1', part: credit },
         { ...file, id: '2', part: { ...credit, id: '<script>' } },
         { ...file, id: '3' },
+        { ...file, id: '4', part: model },
+        { ...file, id: '5', part: { ...model, sourceUrl: 'javascript:1' } },
       ],
       toggledIds: [],
       version: 2,
@@ -54,6 +61,8 @@ describe('savedDocument', () => {
       { ...file, id: '1', part: credit },
       { ...file, id: '2' },
       { ...file, id: '3' },
+      { ...file, id: '4', part: model },
+      { ...file, id: '5' },
     ]);
   });
 
