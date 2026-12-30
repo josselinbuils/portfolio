@@ -283,16 +283,15 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
 
   const holeEditor = useHoleEditor(scene, holes, pickableBodies, sketches);
 
-  // For the projects saved online
+  // For the dialogs
   useEffect(() => {
     if (scene) {
-      const takePicture = async () => scene.takePicture();
-      useCADStore.setState({ takePicture });
+      useCADStore.setState({ scene });
 
       return () => {
         // Unless another window has its own
-        if (useCADStore.getState().takePicture === takePicture) {
-          useCADStore.setState({ takePicture: undefined });
+        if (useCADStore.getState().scene === scene) {
+          useCADStore.setState({ scene: undefined });
         }
       };
     }

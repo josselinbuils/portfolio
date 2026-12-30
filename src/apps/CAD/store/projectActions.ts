@@ -528,7 +528,7 @@ function sortProjects(ids: string[]): void {
 }
 
 async function takePicture(): Promise<string | undefined> {
-  const picture = await useCADStore.getState().takePicture?.();
+  const picture = await useCADStore.getState().scene?.takePicture();
   return picture && toPicture(picture);
 }
 

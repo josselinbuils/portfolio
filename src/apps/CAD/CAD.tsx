@@ -12,6 +12,7 @@ import { Browser } from './components/Browser/Browser';
 import { FeaturePanel } from './components/FeaturePanel/FeaturePanel';
 import { ProjectDialogs } from './components/ProjectDialogs/ProjectDialogs';
 import { ProjectTitle } from './components/ProjectTitle/ProjectTitle';
+import { RenderDialog } from './components/RenderDialog/RenderDialog';
 import { Ribbon } from './components/Ribbon/Ribbon';
 import { Timeline } from './components/Timeline/Timeline';
 import { Viewport } from './components/Viewport/Viewport';
@@ -45,7 +46,9 @@ const CAD: WindowComponent = ({
   windowRef,
   ...injectedWindowProps
 }) => {
+  const isRendering = useCADStore((state) => state.isRendering);
   const message = useCADStore((state) => state.message);
+  const scene = useCADStore((state) => state.scene);
   const isSketching = useCADStore(
     ({ draft }) => draft?.present.type === 'sketch',
   );
@@ -143,6 +146,12 @@ const CAD: WindowComponent = ({
         </div>
         <Timeline />
         <ProjectDialogs />
+        {scene && isRendering && (
+          <RenderDialog
+            onClose={() => useCADStore.setState({ isRendering: false })}
+            scene={scene}
+          />
+        )}
         {isDraggingFiles && (
           <div className={classes.dropZone} {...coverProps}>
             {isSketching

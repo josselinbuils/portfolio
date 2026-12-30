@@ -15,6 +15,7 @@ export type IconName =
   | 'project'
   | 'projectFile'
   | 'rectangle'
+  | 'render'
   | 'section'
   | 'select'
   | 'size'
@@ -299,6 +300,12 @@ const ICONS: Record<IconName, ComponentChildren> = {
       <rect height="12" width="17" x="3.5" y="6" {...ACCENT} />
       <circle cx="3.5" cy="18" fill="currentColor" r="1.3" />
       <circle cx="20.5" cy="6" fill="currentColor" r="1.3" />
+    </>
+  ),
+  render: (
+    <>
+      <path d="M3 6.5h4L8.5 4h7L17 6.5h4V20H3z" />
+      <circle cx="12" cy="13" r="4" {...ACCENT} {...ACCENT_LINE} />
     </>
   ),
   revolve: (

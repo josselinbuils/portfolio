@@ -288,6 +288,9 @@ importers:
       husky:
         specifier: 9.1.7
         version: 9.1.7
+      oidn-webgpu:
+        specifier: 0.6.0
+        version: 0.6.0
       onnxruntime-web:
         specifier: 1.31.1
         version: 1.31.1
@@ -306,6 +309,12 @@ importers:
       rollup-plugin-visualizer:
         specifier: 7.3.0
         version: 7.3.0(rolldown@1.3.4)
+      three-gpu-pathtracer:
+        specifier: 0.0.31
+        version: 0.0.31(react@19.3.1)(three-mesh-bvh@0.10.1(three@0.188.0))(three@0.188.0)
+      three-mesh-bvh:
+        specifier: 0.10.1
+        version: 0.10.1(three@0.188.0)
       vite:
         specifier: 8.4.1
         version: 8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)
@@ -930,6 +939,9 @@ packages:
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [win32]
+
+  '@petamoriken/float16@3.9.3':
+    resolution: {integrity: sha512-8awtpHXCx/bNpFt4mt2xdkgtgVvKqty8VbjHI/WWWQuEw+KLzFot3f4+LkQY9YmOtq7A5GdOnqoIC8Pdygjk2g==}
 
   '@preact/preset-vite@2.10.6':
     resolution: {integrity: sha512-ZZ5RIT2ZVXg8UxRA8VZpoT8CdpDG7RFIqOT4bELqNBp85+HKvQBbgmh3gsoW1UOQXx26TLe+ZRNKI7q281Kckw==}
@@ -1963,6 +1975,9 @@ packages:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
 
+  oidn-webgpu@0.6.0:
+    resolution: {integrity: sha512-d7pxvTvaJhzcKaVxKCueBLOmeinaTbNuf2qiXIV29LZgoaXpkZ86M9V9PplOnltPqTUfZ0MAx4Bn0Z+sPVfFUw==}
+
   on-finished@2.4.2:
     resolution: {integrity: sha512-ATWUv387i+nLD49EiDoOft5scf32Vsdz3ktrQJG9bi7jRFmaXTssvyvj1EmeKVVgvesbqUtvQQvaS2TpTukAZQ==}
     engines: {node: '>= 0.8'}
@@ -2229,6 +2244,24 @@ packages:
   strip-ansi@7.2.0:
     resolution: {integrity: sha512-yDPMNjp4WyfYBkHnjIRLfca1i6KMyGCtsVgoKe/z1+6vukgaENdgGBZt+ZmKPc4gavvEZ5OgHfHdrazhgNyG7w==}
     engines: {node: '>=12'}
+
+  three-gpu-pathtracer@0.0.31:
+    resolution: {integrity: sha512-zYc6oaTd967fNE0zIW8F4+nFcsuW5yLaFivYsohU/hvDehMgXSdAnZJ44kQ5nvWJ1ZwcL05ooHsi/xJq/CV0NQ==}
+    peerDependencies:
+      '@react-three/fiber': ^9.0.0
+      react: ^19.0.0
+      three: '>=0.187.0'
+      three-mesh-bvh: '>=0.10.1'
+    peerDependenciesMeta:
+      '@react-three/fiber':
+        optional: true
+      react:
+        optional: true
+
+  three-mesh-bvh@0.10.1:
+    resolution: {integrity: sha512-iFaMOwSfUV34x6t5b5rxjfQ/uiobViRUh2xEZhFsNjsFB20mYeNfSSkLgSibysLuxMA0yPXhSrXiTvZNBjKRIw==}
+    peerDependencies:
+      three: '>= 0.159.0'
 
   three@0.188.0:
     resolution: {integrity: sha512-GaivmqgAanchd5Jcw3qV2BY6HwWjkJsYDIuG7MHFNAiVFqrJJjgUtZR+wfCNNIfoWb7pFGcI5nywzfeyvCamYg==}
@@ -2991,6 +3024,8 @@ snapshots:
 
   '@oxlint/binding-win32-x64-msvc@1.96.0':
     optional: true
+
+  '@petamoriken/float16@3.9.3': {}
 
   '@preact/preset-vite@2.10.6(@babel/core@7.29.17)(preact@11.2.0)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15))':
     dependencies:
@@ -4009,6 +4044,10 @@ snapshots:
 
   obug@3.0.0: {}
 
+  oidn-webgpu@0.6.0:
+    dependencies:
+      '@petamoriken/float16': 3.9.3
+
   on-finished@2.4.2:
     dependencies:
       ee-first: 1.1.1
@@ -4321,6 +4360,17 @@ snapshots:
   strip-ansi@7.2.0:
     dependencies:
       ansi-regex: 6.6.0
+
+  three-gpu-pathtracer@0.0.31(react@19.3.1)(three-mesh-bvh@0.10.1(three@0.188.0))(three@0.188.0):
+    dependencies:
+      three: 0.188.0
+      three-mesh-bvh: 0.10.1(three@0.188.0)
+    optionalDependencies:
+      react: 19.3.1
+
+  three-mesh-bvh@0.10.1(three@0.188.0):
+    dependencies:
+      three: 0.188.0
 
   three@0.188.0: {}
 

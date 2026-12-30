@@ -177,6 +177,10 @@ export class Scene3D {
     const { clientHeight, clientWidth } = this.container;
     return Math.min(clientHeight, clientWidth) * this.unitsPerPixel;
   }
+  /** Even when only the one to print is shown. */
+  get visibleBodies(): ShownBody[] {
+    return this.usualBodies[0];
+  }
   private animationId = 0;
   private readonly basePlaneObjects = BASE_PLANES.map(createBasePlaneObject);
   private readonly basePlanes = new Group();
@@ -324,7 +328,7 @@ export class Scene3D {
 
     // Before the controls, which look at the button once it is pressed
     this.renderer.domElement.addEventListener('pointerdown', (event) =>
-      this.prepareControls(event),
+      this.prepareControls(event, this.controls),
     );
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.zoomToCursor = true;
@@ -597,6 +601,19 @@ export class Scene3D {
       };
     }
     return this.projections;
+  }
+
+  /** Gives the pressed button its action. */
+  prepareControls(event: PointerEvent, controls: OrbitControls): void {
+    if (isTouch(event)) {
+      return;
+    }
+    const action = getOrbitAction(
+      event,
+      getMouseButtons(this.mouseSettings, this.isSketching),
+    );
+    controls.mouseButtons = { LEFT: action, MIDDLE: action, RIGHT: action };
+    controls.zoomSpeed = action === MOUSE.DOLLY ? DRAG_ZOOM_SPEED : 1;
   }
 
   /** Position in the viewport of a point of a plane. */
@@ -1098,23 +1115,6 @@ export class Scene3D {
         item: { index, kind: 'profile', sketchId: id },
       };
     }
-  }
-
-  /** Gives the pressed button its action. */
-  private prepareControls(event: PointerEvent): void {
-    if (isTouch(event)) {
-      return;
-    }
-    const action = getOrbitAction(
-      event,
-      getMouseButtons(this.mouseSettings, this.isSketching),
-    );
-    this.controls.mouseButtons = {
-      LEFT: action,
-      MIDDLE: action,
-      RIGHT: action,
-    };
-    this.controls.zoomSpeed = action === MOUSE.DOLLY ? DRAG_ZOOM_SPEED : 1;
   }
 
   private requestRender(): void {

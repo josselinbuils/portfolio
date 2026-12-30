@@ -44,7 +44,7 @@ export const NameDialog: FunctionComponent<NameDialogProps> = ({
 
     void useCADStore
       .getState()
-      .takePicture?.()
+      .scene?.takePicture()
       .then((blob) => {
         if (blob && !isClosed) {
           url = URL.createObjectURL(blob);

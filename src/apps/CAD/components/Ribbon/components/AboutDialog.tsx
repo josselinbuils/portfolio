@@ -18,6 +18,15 @@ const LIBRARIES = [
   { name: 'opentype.js', url: 'https://github.com/opentypejs/opentype.js' },
   { name: 'flatbush', url: 'https://github.com/mourner/flatbush' },
   { name: 'fflate', url: 'https://github.com/101arrowz/fflate' },
+  {
+    name: 'three-gpu-pathtracer',
+    url: 'https://github.com/gkjohnson/three-gpu-pathtracer',
+  },
+  {
+    name: 'Open Image Denoise',
+    url: 'https://github.com/RenderKit/oidn-weights',
+  },
+  { name: 'oidn-webgpu', url: 'https://github.com/pissang/oidn-webgpu' },
 ];
 
 export type AboutDialogProps = { onClose: () => void };

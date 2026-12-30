@@ -29,6 +29,7 @@ import {
   redoLast,
   selectSketchTool,
   startFeature,
+  startRender,
   toggleConstruction,
   toggleMeasuring,
   togglePrintCheck,
@@ -286,6 +287,13 @@ export const Ribbon: FunctionComponent = () => {
                 onClick: togglePrintCheck,
                 shortcut: 'P',
                 title: 'Print check: see what would go wrong on a 3D printer',
+              },
+              {
+                icon: <Icon name="render" />,
+                isRare: true,
+                label: 'Render',
+                onClick: startRender,
+                title: 'Render: make a realistic picture to share',
               },
             ])}
           </>

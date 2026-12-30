@@ -96,6 +96,7 @@ import {
   startDocument,
 } from './documentLinks';
 import { getPrintedBody } from './getPrintedBody';
+import { getVisibleBodies } from './getVisibleBodies';
 import { inferConstraints } from './inferConstraints';
 import { EMPTY_MODEL, isImporting } from './isLoading';
 import { isUsingTool } from './isUsingTool';
@@ -1176,6 +1177,15 @@ export function startFeature(type: StartableType): void {
   } catch (error) {
     showError(error);
   }
+}
+
+/** Opens the window where a realistic picture is made. */
+export function startRender(): void {
+  setState(
+    getVisibleBodies(getState()).length > 0
+      ? { isRendering: true }
+      : { message: 'There is no visible body to render.' },
+  );
 }
 
 /** Does nothing if the selected item is not planar. */

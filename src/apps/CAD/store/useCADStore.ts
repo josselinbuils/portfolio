@@ -2,6 +2,7 @@ import { create } from 'zustand/react';
 
 import { createHistory, type History } from '@/apps/shared/utils/history';
 
+import { type Scene3D } from '../components/Viewport/helpers/Scene3D';
 import {
   type BasePlane,
   type FaceRef,
@@ -58,6 +59,8 @@ type CADState = {
   /** The next body that is clicked gives its color to the painted one. */
   isPickingColor: boolean;
   isPickingPlane: boolean;
+  /** Whether a realistic picture is being made. */
+  isRendering: boolean;
   isSectionOpen: boolean;
   isSelectingBodies: boolean;
   isWireframe: boolean;
@@ -77,6 +80,8 @@ type CADState = {
   printCheck?: PrintCheck;
   /** Body that is checked before being printed, only while the tool is open. */
   printedBodyId?: string;
+  /** Undefined while there is no 3D view. */
+  scene?: Scene3D;
   /** Hides a part of the bodies, which are not changed. */
   section?: Section;
   selectedConstraintIndex?: number;
@@ -89,8 +94,6 @@ type CADState = {
   /** Turns the view to what would go wrong. Undefined while no body is checked. */
   showPrintProblem?: (problem: PrintProblem) => void;
   sketchTool: SketchTool;
-  /** Undefined while there is no 3D view. */
-  takePicture?: () => Promise<Blob | undefined>;
   toggledIds: string[];
   /** What the picture tool draws. */
   tracedPicture?: TracedPicture;
@@ -106,6 +109,7 @@ export const useCADStore = create<CADState>(() => ({
   isCleaningUp: false,
   isPickingColor: false,
   isPickingPlane: false,
+  isRendering: false,
   isSectionOpen: false,
   isSelectingBodies: false,
   isWireframe: false,
