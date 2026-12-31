@@ -81,6 +81,9 @@
 
     .select select {
       display: block;
+      /* Nothing of a long text goes under the arrow */
+      overflow: clip;
+      overflow-clip-margin: content-box;
       appearance: base-select;
 
       &::picker-icon {
