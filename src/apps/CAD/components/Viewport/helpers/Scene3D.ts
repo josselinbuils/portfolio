@@ -108,7 +108,9 @@ const EDGE_TOLERANCE_PX = 7;
 const EMPTY_VIEW_SIZE = 60;
 /** Number of small flat faces above which a body is seen as made of facets. */
 const FACETS_MIN = 300;
-const FIT_MARGIN = 1.6;
+/** Leaves room for the panels on the sides. */
+const FIT_MARGIN = 1.7;
+const FIT_MARGIN_HEIGHT = 1.25;
 const LIGHT = { bodies: 1.3, environment: 0.38 };
 /** Between the camera and the vertical, when it turns to a part of a body. */
 const MAX_POLAR = 2.1;
@@ -383,10 +385,9 @@ export class Scene3D {
   /** Frames what is visible, from the current direction unless another one is given. */
   fit(normal?: Point3, plane?: Plane): void {
     this.scene.updateMatrixWorld();
-    const box = this.getBodiesBox();
-    this.sketches.children.forEach((sketch) => box.expandByObject(sketch));
+    const box = new Box3().setFromObject(this.sketches);
 
-    if (box.isEmpty()) {
+    if (box.isEmpty() && this.shownBodies.length === 0) {
       const origin = new Vector3(...(plane?.origin ?? [0, 0, 0]));
       box.setFromCenterAndSize(
         origin,
@@ -395,13 +396,18 @@ export class Scene3D {
     }
 
     const { clientHeight, clientWidth } = this.container;
+    // A sketch also needs room for its sizes
+    const heightMargin = this.isSketching ? FIT_MARGIN : FIT_MARGIN_HEIGHT;
 
     this.setView(
       this.frame(
         box,
         normal ? getViewAngles(normal) : this.getView().angles,
-        { height: clientHeight, width: clientWidth },
-        FIT_MARGIN,
+        {
+          height: clientHeight / heightMargin,
+          width: clientWidth / FIT_MARGIN,
+        },
+        this.shownBodies,
       ),
     );
   }
@@ -470,7 +476,6 @@ export class Scene3D {
         height: this.container.clientHeight,
         width: this.container.clientWidth,
       },
-      FIT_MARGIN / PROBLEM_ZOOM,
     );
     const isVertical = Math.hypot(normal[0], normal[1]) < 0.1;
 
@@ -480,7 +485,7 @@ export class Scene3D {
         polar: Math.min(Math.max(angles.polar, MIN_POLAR), MAX_POLAR),
       },
       target: new Vector3(...point),
-      zoom,
+      zoom: (zoom * PROBLEM_ZOOM) / FIT_MARGIN,
     });
   }
 
@@ -978,11 +983,10 @@ export class Scene3D {
       ...(subject === this.bodies ? [this.sketches] : []),
     ].filter(({ visible }) => visible);
     const { angles, target, zoom } = this.frame(
-      box,
+      subject === this.bodies ? new Box3() : box,
       HOME_VIEW,
       PICTURE_SIZE,
-      PICTURE_MARGIN,
-      this.shownBodies.map(({ body }) => body.vertices),
+      this.shownBodies,
     );
     const camera = new OrthographicCamera().copy(this.camera, false);
     const environmentIntensity = this.scene.environmentIntensity;
@@ -992,7 +996,7 @@ export class Scene3D {
     camera.right = width / 2;
     camera.top = height / 2;
     camera.bottom = -height / 2;
-    camera.zoom = zoom;
+    camera.zoom = zoom / PICTURE_MARGIN;
     camera.position
       .set(...getViewDirection(angles))
       .multiplyScalar(CAMERA_DISTANCE)
@@ -1057,15 +1061,14 @@ export class Scene3D {
   }
 
   /**
-   * View that shows a whole box, or all the points when there are some: the
-   * corners of their box are often far from them.
+   * View filled by a box and by bodies, whose own box often has corners far
+   * from them.
    */
   private frame(
     box: Box3,
     angles: ViewAngles,
     { height, width }: { height: number; width: number },
-    margin: number,
-    points: Float32Array[] = [],
+    bodies: ShownBody[] = [],
   ): CameraView {
     const view = new Matrix4().lookAt(
       new Vector3(...getViewDirection(angles)),
@@ -1073,18 +1076,15 @@ export class Scene3D {
       this.camera.up,
     );
     const inverseView = view.clone().invert();
-    const seenBox = new Box3();
+    const seenBox = box.clone().applyMatrix4(inverseView);
     const point = new Vector3();
 
-    for (const values of points) {
-      for (let index = 0; index < values.length; index += 3) {
+    for (const { body } of bodies) {
+      for (let index = 0; index < body.vertices.length; index += 3) {
         seenBox.expandByPoint(
-          point.fromArray(values, index).applyMatrix4(inverseView),
+          point.fromArray(body.vertices, index).applyMatrix4(inverseView),
         );
       }
-    }
-    if (seenBox.isEmpty()) {
-      seenBox.copy(box).applyMatrix4(inverseView);
     }
     const target = seenBox.getCenter(new Vector3()).applyMatrix4(view);
     const size = seenBox.getSize(new Vector3());
@@ -1092,7 +1092,7 @@ export class Scene3D {
     return {
       angles,
       target,
-      zoom: Math.min(width / size.x, height / size.y) / margin,
+      zoom: Math.min(width / size.x, height / size.y),
     };
   }
 
