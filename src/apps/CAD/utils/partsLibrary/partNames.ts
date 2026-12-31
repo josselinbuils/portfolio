@@ -1,5 +1,17 @@
 import { type CataloguePart } from '../../types/CataloguePart';
 
+const ACRONYMS = /\b(?:gpio|led|pcb|sbc|smd|usb)\b/g;
+
+export function capitalise(text: string): string {
+  const words = text
+    .replaceAll('_', ' ')
+    .replaceAll(ACRONYMS, (acronym) => acronym.toUpperCase());
+
+  return /^[a-z]+\b/.test(words)
+    ? words[0].toUpperCase() + words.slice(1)
+    : words;
+}
+
 /** Such as "ISO 4762 M3 × 12", or its whole name without a standard that has a number. */
 export function getPartName({
   attributes: { nominalSize },
@@ -64,14 +76,6 @@ export function getProductNote(parts: CataloguePart[]): string {
     [standard ?? manufacturer, size].filter(Boolean).join(' · ') ||
     capitalise(family.replaceAll('-', ' '))
   );
-}
-
-function capitalise(text: string): string {
-  const words = text.replaceAll('_', ' ');
-
-  return /^[a-z]+\b/.test(words)
-    ? words[0].toUpperCase() + words.slice(1)
-    : words;
 }
 
 function formatSize(size: string): string {

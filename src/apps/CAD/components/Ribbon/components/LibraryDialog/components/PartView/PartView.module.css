@@ -1,0 +1,54 @@
+.canvas {
+  position: absolute;
+  inset: 0;
+
+  canvas {
+    display: block;
+  }
+}
+
+.hint {
+  font-size: 1.1rem;
+  position: absolute;
+  bottom: var(--spacing-12);
+  left: var(--spacing-12);
+  pointer-events: none;
+  color: var(--cad-text-muted);
+}
+
+.line {
+  stroke: var(--cad-accent);
+}
+
+.old {
+  opacity: 0.5;
+}
+
+.sizes {
+  font-family: var(--cad-font-data), monospace;
+  font-size: 1.2rem;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+
+  path:not(.line) {
+    stroke: hsl(from var(--cad-text-muted) h s l / 50%);
+  }
+
+  text {
+    dominant-baseline: central;
+    fill: var(--cad-text);
+    text-anchor: middle;
+  }
+}
+
+.view {
+  position: relative;
+  overflow: hidden;
+  min-height: 24rem;
+  user-select: none;
+  border-radius: var(--radius-4);
+  background: var(--cad-view);
+}

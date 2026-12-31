@@ -2,6 +2,7 @@ import {
   type CataloguePart,
   type PartValue,
 } from '../../../types/CataloguePart';
+import { capitalise } from '../../../utils/partsLibrary/partNames';
 
 /** Something to choose among the sizes of a product. */
 export type SizeList = {
@@ -11,8 +12,12 @@ export type SizeList = {
 };
 
 const collator = new Intl.Collator('en', { numeric: true });
+/** What tells about the file, or repeats the name. */
+const HIDDEN_KEYS = /^model$|(?:Id|Modeled|Representation)$/;
 /** With more values, several lists are easier to use than one. */
 const MAX_VALUES = 30;
+/** Often the whole name. */
+const MODEL = 'model';
 /** When no attribute is enough. */
 const NAME = 'name';
 /** Sums up the other ones. */
@@ -44,6 +49,26 @@ export function changeSize(
 
     return others.filter((other) => getGap(other) === gap);
   }, candidates)[0];
+}
+
+/** Name and value of what the lists do not set. */
+export function getPartFacts(
+  { attributes }: CataloguePart,
+  lists: SizeList[],
+): string[][] {
+  return Object.entries(attributes)
+    .filter(
+      ([key]) =>
+        key !== SUMMARY &&
+        !HIDDEN_KEYS.test(key) &&
+        !lists.some((list) => list.key === key),
+    )
+    .map(([key, value]) => [
+      getLabel(key),
+      capitalise(
+        formatValue(key, value).replaceAll(/(?<=[a-z])-(?=[a-z])/g, ' '),
+      ),
+    ]);
 }
 
 /** Such as "Bore 8 mm": what changes with the size, and is not in a list. */
@@ -138,7 +163,8 @@ export function getSizeOptions(
     );
   }
   const texts = values.map((value) => formatValue(key, value));
-  const labels = key === NAME ? removeCommonEnds(texts) : texts;
+  const labels =
+    key === NAME || key === MODEL ? removeCommonEnds(texts) : texts;
 
   return values.map((value, position) => [String(value), labels[position]]);
 }
@@ -188,12 +214,12 @@ function getCandidates(
 
 /** From "outerDiameterMm" to "Outer diameter". */
 function getLabel(key: string): string {
-  const words = key
-    .replace(/(?:Deg|In|Mm)$/, '')
-    .replaceAll(/([A-Z]|\d+)/g, ' $1')
-    .toLowerCase();
-
-  return words[0].toUpperCase() + words.slice(1);
+  return capitalise(
+    key
+      .replace(/(?:Deg|In|Mm)$/, '')
+      .replaceAll(/([A-Z]|\d+)/g, ' $1')
+      .toLowerCase(),
+  );
 }
 
 /** A thread also sets the diameters, and a word says more than a size. */

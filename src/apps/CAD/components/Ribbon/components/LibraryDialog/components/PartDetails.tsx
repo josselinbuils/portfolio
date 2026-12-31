@@ -1,7 +1,9 @@
+import { faChevronLeft } from '@fortawesome/free-solid-svg-icons/faChevronLeft';
 import { type FunctionComponent } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { formatSize } from '@/apps/shared/utils/formatSize';
+import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
 
 import { usePartVariants } from '../../../../../hooks/usePartVariants';
 import { addPart } from '../../../../../store/partActions';
@@ -11,28 +13,38 @@ import {
   getPartUrl,
   LICENCES_URL,
 } from '../../../../../utils/partsLibrary/partCredit';
-import { getPartName } from '../../../../../utils/partsLibrary/partNames';
+import {
+  getPartName,
+  getProductName,
+  getProductNote,
+} from '../../../../../utils/partsLibrary/partNames';
 import modalClasses from '../../../../Modal/Modal.module.css';
 import { PartSizeFields } from '../../../../PartSizeFields/PartSizeFields';
 import { ProjectPicture } from '../../../../ProjectDialogs/components/ProjectPicture';
+import { useLaidPart } from '../hooks/useLaidPart';
 import classes from '../LibraryDialog.module.css';
+import { PartView } from './PartView/PartView';
 
 export type PartDetailsProps = {
-  /** Shows the results again, when the details are in their place. */
-  onBack?: () => void;
+  onBack: () => void;
   onClose: () => void;
   product: Product;
+  /** How many there are. */
+  results: string;
 };
 
 /** In bytes. */
 const LARGE_FILE_SIZE = 2_000_000;
 
+/** Page of a part, in place of the results. */
 export const PartDetails: FunctionComponent<PartDetailsProps> = ({
   onBack,
   onClose,
   product,
+  results,
 }) => {
   const [part, setPart] = useState(product.parts[0]);
+  const laidPart = useLaidPart(part);
   const { error: sizeError, parts = product.parts } = usePartVariants(part);
   const [addError, setAddError] = useState<string>();
   const [isAdding, setIsAdding] = useState(false);
@@ -41,13 +53,10 @@ export const PartDetails: FunctionComponent<PartDetailsProps> = ({
 
   const { fileSize, id, licence, pictureUrl = '', source } = part;
   const error = addError ?? sizeError;
-  const name = getPartName(part);
 
   useEffect(() => {
-    // The arrows still go through the results when they are used
-    if (!document.activeElement?.matches('[type=radio]')) {
-      addRef.current?.focus({ preventScroll: true });
-    }
+    addRef.current?.focus({ preventScroll: true });
+
     return () => downloadRef.current?.abort();
   }, []);
 
@@ -69,63 +78,90 @@ export const PartDetails: FunctionComponent<PartDetailsProps> = ({
   }
 
   return (
-    <form
-      aria-label={name}
-      className={classes.details}
-      onSubmit={(event) => {
-        event.preventDefault();
+    <>
+      <button
+        className={classes.plainButton}
+        onClick={onBack}
+        title="Back to the results"
+        type="button"
+      >
+        <FontAwesomeIcon icon={faChevronLeft} />
+        {results}
+      </button>
+      <form
+        aria-label={getPartName(part)}
+        className={classes.page}
+        onSubmit={(event) => {
+          event.preventDefault();
 
-        if (!isAdding) {
-          void add();
-        }
-      }}
-    >
-      {onBack && (
-        <button className={classes.plainButton} onClick={onBack} type="button">
-          Back to the results
-        </button>
-      )}
-      <ProjectPicture className={classes.largePicture} src={pictureUrl} />
-      <h3>{name}</h3>
-      <PartSizeFields onChange={setPart} part={part} parts={parts} />
-      <dl className={classes.facts}>
-        <dt>File</dt>
-        <dd>STEP, {formatSize(fileSize)}</dd>
-        <dt>Source</dt>
-        <dd>
-          <a href={getPartUrl(id)} rel="noopener noreferrer" target="_blank">
-            {source === 'step.parts' ? source : `${source}, on step.parts`}
-          </a>
-        </dd>
-        <dt>Licence</dt>
-        <dd>
-          <a href={LICENCES_URL} rel="noopener noreferrer" target="_blank">
-            {licence}
-          </a>
-        </dd>
-      </dl>
-      {fileSize > LARGE_FILE_SIZE && (
-        <p className={modalClasses.note}>
-          {fileSize > MAX_FILE_SIZE
-            ? 'This file is too large for the app.'
-            : 'A large file: it takes a while to open, and weighs on the project.'}
-        </p>
-      )}
-      {error && (
-        <p className={modalClasses.error} role="alert">
-          {error}
-        </p>
-      )}
-      <div className={modalClasses.actions}>
-        <button
-          className={modalClasses.confirm}
-          disabled={fileSize > MAX_FILE_SIZE}
-          ref={addRef}
-          type="submit"
+          if (!isAdding) {
+            void add();
+          }
+        }}
+      >
+        <PartView
+          isOld={laidPart !== undefined && laidPart.id !== id}
+          part={laidPart}
         >
-          {isAdding ? 'Adding…' : 'Add to the project'}
-        </button>
-      </div>
-    </form>
+          <ProjectPicture className={classes.largePicture} src={pictureUrl} />
+        </PartView>
+        <div className={classes.details}>
+          <header>
+            <h3>{getProductName(parts)}</h3>
+            <p className={modalClasses.note}>{getProductNote([part])}</p>
+          </header>
+          <div className={classes.sizes}>
+            <PartSizeFields
+              facts={
+                laidPart
+                  ? [['Overall size', `${laidPart.size.join(' × ')} mm`]]
+                  : []
+              }
+              onChange={setPart}
+              part={part}
+              parts={parts}
+            />
+          </div>
+          {fileSize > LARGE_FILE_SIZE && (
+            <p className={modalClasses.note}>
+              {fileSize > MAX_FILE_SIZE
+                ? 'This file is too large for the app.'
+                : 'A large file: it takes a while to open, and weighs on the project.'}
+            </p>
+          )}
+          {error && (
+            <p className={modalClasses.error} role="alert">
+              {error}
+            </p>
+          )}
+          <footer className={classes.footer}>
+            <div className={modalClasses.actions}>
+              <button
+                className={modalClasses.confirm}
+                disabled={fileSize > MAX_FILE_SIZE}
+                ref={addRef}
+                type="submit"
+              >
+                {isAdding ? 'Adding…' : 'Add to the project'}
+              </button>
+            </div>
+            <p className={modalClasses.note}>
+              <a
+                href={getPartUrl(id)}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                {source === 'step.parts' ? source : `${source}, on step.parts`}
+              </a>
+              {' · '}
+              <a href={LICENCES_URL} rel="noopener noreferrer" target="_blank">
+                {licence}
+              </a>
+              {` · STEP, ${formatSize(fileSize)}`}
+            </p>
+          </footer>
+        </div>
+      </form>
+    </>
   );
 };

@@ -7,6 +7,7 @@ import {
 import { getPartName } from '../../../utils/partsLibrary/partNames';
 import {
   changeSize,
+  getPartFacts,
   getSizeDetails,
   getSizeLists,
   getSizeOptions,
@@ -84,6 +85,37 @@ describe('partSizes', () => {
         createPart('Pin Header 1x03 Vertical', {}),
       ]),
     ).toEqual({ Model: ['1x02', '1x03'] });
+  });
+
+  it('leaves out what the models have in common', () => {
+    expect(
+      getOptions([
+        createPart('R Array 2x0603', { model: 'R_Array_2x0603' }),
+        createPart('R Array 4x0402', { model: 'R_Array_4x0402' }),
+      ]),
+    ).toEqual({ Model: ['2x0603', '4x0402'] });
+  });
+
+  it('tells what the lists do not set', () => {
+    const attributes = {
+      geometryRepresentation: 'analytic simplified',
+      gpioHeader: '40-pin',
+      headStyle: 'socket-head',
+      lengthMm: 12,
+      model: 'Some screw',
+      mountingStyle: 'smd',
+      nominalSize: 'M3 x 12',
+      thread: 'M3',
+      wireless: true,
+    };
+    expect(
+      getPartFacts(createPart('Some screw', attributes), getSizeLists(SCREWS)),
+    ).toEqual([
+      ['GPIO header', '40-pin'],
+      ['Head style', 'Socket head'],
+      ['Mounting style', 'SMD'],
+      ['Wireless', 'Yes'],
+    ]);
   });
 
   it('has no list for a single part', () => {

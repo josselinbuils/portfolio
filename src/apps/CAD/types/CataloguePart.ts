@@ -12,6 +12,8 @@ export type CataloguePart = Pick<PartCredit, 'source' | 'sourceUrl'> & {
   name: string;
   pictureUrl?: string;
   sha256: string;
+  /** Of its preview in 3D, smaller than its file. */
+  shapeUrl?: string;
   standard?: string;
   tags: string[];
 };

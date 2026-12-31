@@ -64,6 +64,18 @@ export async function downloadPart(
   return new File([file], `${getPartName(part)}.step`);
 }
 
+/** Its preview, made of triangles. */
+export async function downloadShape(
+  url: string,
+  signal: AbortSignal,
+): Promise<ArrayBuffer> {
+  return request(url, {
+    read: async (response) => response.arrayBuffer(),
+    signal,
+    timeoutMs: FILE_TIMEOUT_MS,
+  });
+}
+
 /** All the sizes of the product that a part is one of, given by its id when only that is known. */
 export async function getVariants(
   partOrId: CataloguePart | string,

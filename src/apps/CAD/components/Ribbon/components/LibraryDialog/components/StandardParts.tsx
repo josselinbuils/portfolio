@@ -2,8 +2,6 @@ import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 import { useState } from 'preact/hooks';
 
-import { useMediaQuery } from '@/platform/hooks/useMediaQuery';
-
 import { type Product } from '../../../../../utils/partsLibrary/groupParts';
 import {
   PART_KINDS,
@@ -24,9 +22,6 @@ export type StandardPartsProps = {
   query: string;
 };
 
-/** The details then take the place of the results. */
-const NARROW_QUERY = '(max-width: 799px)';
-
 /** The ones of the catalogue of step.parts. */
 export const StandardParts: FunctionComponent<StandardPartsProps> = ({
   kind,
@@ -35,11 +30,12 @@ export const StandardParts: FunctionComponent<StandardPartsProps> = ({
   query,
 }) => {
   const [product, setProduct] = useState<Product>();
+  const [seenKey, setSeenKey] = useState<string>();
   const { error, hasMore, isLoading, loadMore, products } = usePartSearch(
     query,
     kind,
   );
-  const isNarrow = useMediaQuery(NARROW_QUERY);
+  const status = getStatus(isLoading, error, products);
 
   function changeSearch(change: Parameters<typeof onSearch>[0]): void {
     onSearch(change);
@@ -59,24 +55,35 @@ export const StandardParts: FunctionComponent<StandardPartsProps> = ({
         placeholder="M3 x 12, 608, 2020 profile, Raspberry Pi"
         query={query}
       />
-      <div className={classes.columns}>
-        <fieldset aria-label="Kind of part" className={classes.kinds}>
-          {PART_KINDS.map((item) => (
-            <label className={classes.kind} key={item.name}>
-              <input
-                checked={kind === item}
-                name="kind"
-                onChange={() => changeSearch({ kind: item })}
-                type="radio"
-              />
-              {item.name}
-            </label>
-          ))}
-        </fieldset>
-        {!(isNarrow && product) && (
+      {product ? (
+        <PartDetails
+          key={product.key}
+          onBack={() => {
+            setSeenKey(product.key);
+            setProduct(undefined);
+          }}
+          onClose={onClose}
+          product={product}
+          results={status}
+        />
+      ) : (
+        <div className={classes.columns}>
+          <fieldset aria-label="Kind of part" className={classes.kinds}>
+            {PART_KINDS.map((item) => (
+              <label className={classes.kind} key={item.name}>
+                <input
+                  checked={kind === item}
+                  name="kind"
+                  onChange={() => changeSearch({ kind: item })}
+                  type="radio"
+                />
+                {item.name}
+              </label>
+            ))}
+          </fieldset>
           <div className={classes.results}>
             <p className={modalClasses.note} role="status">
-              {getStatus(isLoading, error, products)}
+              {status}
             </p>
             {error && (
               <button
@@ -87,7 +94,7 @@ export const StandardParts: FunctionComponent<StandardPartsProps> = ({
                 Try again
               </button>
             )}
-            <fieldset
+            <ul
               aria-busy={isLoading}
               aria-label="Parts"
               className={cn(classes.products, {
@@ -95,19 +102,21 @@ export const StandardParts: FunctionComponent<StandardPartsProps> = ({
               })}
             >
               {products?.map((item) => (
-                <label className={classes.product} key={item.key}>
-                  <input
-                    checked={product?.key === item.key}
-                    name="part"
-                    onChange={() => setProduct(item)}
-                    type="radio"
-                  />
-                  <ProjectPicture src={item.parts[0].pictureUrl ?? ''} />
-                  <strong>{item.name}</strong>
-                  <span className={modalClasses.note}>{item.note}</span>
-                </label>
+                <li key={item.key}>
+                  <button
+                    className={classes.product}
+                    onClick={() => setProduct(item)}
+                    // Back where it was among the results
+                    ref={item.key === seenKey ? focusProduct : undefined}
+                    type="button"
+                  >
+                    <ProjectPicture src={item.parts[0].pictureUrl ?? ''} />
+                    <strong>{item.name}</strong>
+                    <span className={modalClasses.note}>{item.note}</span>
+                  </button>
+                </li>
               ))}
-            </fieldset>
+            </ul>
             {hasMore && !error && (
               <button
                 className={classes.plainButton}
@@ -118,25 +127,15 @@ export const StandardParts: FunctionComponent<StandardPartsProps> = ({
               </button>
             )}
           </div>
-        )}
-        {product ? (
-          <PartDetails
-            key={product.key}
-            onBack={isNarrow ? () => setProduct(undefined) : undefined}
-            onClose={onClose}
-            product={product}
-          />
-        ) : (
-          !isNarrow && (
-            <p className={cn(classes.details, modalClasses.note)}>
-              Choose a part to see its sizes.
-            </p>
-          )
-        )}
-      </div>
+        </div>
+      )}
     </>
   );
 };
+
+function focusProduct(button: HTMLButtonElement | null): void {
+  button?.focus();
+}
 
 function getStatus(
   isLoading: boolean,

@@ -1,3 +1,20 @@
+.facts {
+  display: grid;
+  gap: var(--spacing-4) var(--spacing-8);
+  margin: 0;
+
+  grid-template-columns: 10rem 1fr;
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  dt {
+    color: var(--cad-text-muted);
+  }
+}
+
 .field {
   display: grid;
   align-items: center;

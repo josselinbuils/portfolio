@@ -428,6 +428,20 @@ export class Scene3D {
     );
   }
 
+  /** Frames a box around the origin, from the current direction. The margins are in pixels. */
+  fitBox(size: Point3, [marginX, marginY]: Point2): void {
+    this.setView(
+      this.frame(
+        new Box3().setFromCenterAndSize(new Vector3(), new Vector3(...size)),
+        this.getView().angles,
+        {
+          height: this.container.clientHeight - 2 * marginY,
+          width: this.container.clientWidth - 2 * marginX,
+        },
+      ),
+    );
+  }
+
   getBodiesCenter(): Point3 {
     return this.getBodiesBox().getCenter(new Vector3()).toArray();
   }
@@ -481,6 +495,11 @@ export class Scene3D {
   /** Faces the plane of a sketch when there is one. */
   goHome(plane?: Plane): void {
     this.fit(plane?.normal ?? getViewDirection(HOME_VIEW), plane);
+  }
+
+  hideGrid(): void {
+    this.grid.visible = false;
+    this.requestRender();
   }
 
   /** Turns to a part of the bodies, a little from the side when it faces the ground or the sky. */

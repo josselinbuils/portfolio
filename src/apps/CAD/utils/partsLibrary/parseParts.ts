@@ -4,7 +4,7 @@ import { checkUrl, getSource, isPartId } from './partCredit';
 const FILES_URL =
   'https://media.githubusercontent.com/media/earthtojake/step.parts/';
 const MAX_LENGTH = 200;
-const PICTURES_URL = 'https://files.step.parts/';
+const PREVIEWS_URL = 'https://files.step.parts/';
 const SHA_256 = /^[0-9a-f]{64}$/;
 
 /** The parts that cannot be used are left out. Throws when this is not a page of results. */
@@ -29,6 +29,7 @@ export function parsePart(value: unknown): CataloguePart | undefined {
     attributes,
     byteSize,
     family,
+    glbUrl,
     id,
     name,
     pngUrl,
@@ -65,8 +66,9 @@ export function parsePart(value: unknown): CataloguePart | undefined {
     fileUrl,
     id,
     name,
-    pictureUrl: checkUrl(pngUrl, [PICTURES_URL]),
+    pictureUrl: checkUrl(pngUrl, [PREVIEWS_URL]),
     sha256,
+    shapeUrl: checkUrl(glbUrl, [PREVIEWS_URL]),
     standard: isText(designation) ? designation : undefined,
     tags: Array.isArray(tags) ? tags.filter(isText) : [],
   };
