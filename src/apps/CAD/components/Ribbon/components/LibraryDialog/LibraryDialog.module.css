@@ -43,7 +43,7 @@
   border-radius: var(--radius-4);
   overflow-wrap: anywhere;
   list-style: none;
-  background: rgb(0 0 0 / 25%);
+  background: var(--cad-field);
 }
 
 .details {
@@ -109,7 +109,7 @@
   }
 
   &:hover {
-    background: rgb(255 255 255 / 9%);
+    background: var(--cad-hover);
   }
 
   &:has(:checked) {
@@ -153,7 +153,8 @@
   height: 14rem;
   aspect-ratio: auto;
   border-radius: var(--radius-4);
-  background: rgb(0 0 0 / 25%);
+  /* Dark in both themes, as the filter colors what is white */
+  background: color-mix(in srgb, var(--cad-shadow) 62%, transparent);
   object-fit: contain;
 }
 

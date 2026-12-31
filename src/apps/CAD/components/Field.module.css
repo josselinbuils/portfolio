@@ -7,11 +7,11 @@
   grid-template-columns: 1fr var(--field-width, 13rem);
 
   --select-accent: var(--cad-accent);
-  --select-bg: rgb(0 0 0 / 25%);
+  --select-bg: var(--cad-field);
   --select-list-bg: var(--cad-bg);
   --select-list-color: var(--cad-text);
   --select-list-shadow:
-    0 0 0 0.1rem var(--cad-border-strong), 0 0.6rem 2.4rem rgb(0 0 0 / 40%);
+    0 0 0 0.1rem var(--cad-border-strong), 0 0.6rem 2.4rem var(--cad-shadow);
   --select-radius: var(--radius-4);
   --select-shadow: inset 0 0 0 0.1rem var(--cad-border-strong);
 
@@ -36,7 +36,7 @@
     border: 0.1rem solid var(--cad-border-strong);
     border-radius: var(--radius-4);
     outline: none;
-    background: rgb(0 0 0 / 25%);
+    background: var(--cad-field);
 
     &:focus {
       border-color: var(--cad-accent);
@@ -63,7 +63,7 @@
     border: 0.1rem solid var(--cad-border-strong);
     border-radius: var(--radius-4);
     outline: none;
-    background: rgb(0 0 0 / 25%);
+    background: var(--cad-field);
     text-align: right;
     appearance: textfield;
 

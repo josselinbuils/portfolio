@@ -51,7 +51,7 @@
   width: 3.4rem;
   height: 3.4rem;
   border: 0.1rem solid var(--cad-border);
-  background: rgb(255 255 255 / 4%);
+  background: color-mix(in srgb, currentcolor 4%, transparent);
 
   svg[class] {
     font-size: 1.5rem;
@@ -111,6 +111,6 @@
   gap: var(--spacing-12);
   height: 5rem;
   padding: 0 var(--spacing-12);
-  border-top: 0.1rem solid black;
+  border-top: 0.1rem solid var(--cad-edge);
   background: var(--cad-bg);
 }

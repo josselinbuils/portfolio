@@ -56,15 +56,6 @@
   }
 }
 
-.light.light {
-  background: radial-gradient(
-    120% 100% at 50% 0%,
-    #f4f6f9 0%,
-    #d8dee6 55%,
-    #bcc6d1 100%
-  );
-}
-
 .loader {
   position: absolute;
   bottom: 38%;
@@ -99,10 +90,6 @@
     width: 3rem;
     height: 2.8rem;
 
-    &:disabled {
-      opacity: 0.35;
-    }
-
     @media (max-width: 599px) {
       width: 4rem;
       height: 4rem;
@@ -116,10 +103,5 @@
   flex: 1 1 auto;
   min-height: 0;
   touch-action: none;
-  background: radial-gradient(
-    120% 100% at 50% 0%,
-    #46525f 0%,
-    #2f3843 48%,
-    #1f262e 100%
-  );
+  background: var(--cad-view);
 }

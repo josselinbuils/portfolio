@@ -18,13 +18,13 @@
   color: var(--cad-text);
   border: 0.1rem solid var(--cad-border-strong);
   outline: none;
-  background: rgb(52 63 77 / 92%);
+  background: color-mix(in srgb, var(--cad-text) 11%, var(--cad-surface));
 
   backface-visibility: hidden;
 
   &:hover:enabled,
   &:focus-visible {
-    color: #1b2027;
+    color: var(--cad-on-accent);
     background: var(--cad-accent);
   }
 }

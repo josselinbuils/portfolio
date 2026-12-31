@@ -15,7 +15,7 @@
     height: 0.2rem;
     content: '';
     border-radius: 0.1rem;
-    background: #4fb3ff;
+    background: var(--cad-sketch);
   }
 
   &:is(:hover, :focus-visible)::before {

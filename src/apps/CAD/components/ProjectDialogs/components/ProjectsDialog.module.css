@@ -18,7 +18,7 @@
   top: -1.8rem;
   left: -1.4rem;
   padding: 0.4rem 0.6rem;
-  color: #1b2027;
+  color: var(--cad-on-accent);
   border-radius: 0.4rem;
   background: var(--cad-accent);
 }
@@ -27,7 +27,7 @@
   z-index: 1;
   border-color: var(--cad-accent);
   background: var(--cad-bg);
-  box-shadow: 0 0.6rem 1.8rem rgb(0 0 0 / 45%);
+  box-shadow: 0 0.6rem 1.8rem var(--cad-shadow);
   cursor: grabbing;
 
   button {
@@ -100,7 +100,7 @@
   user-select: none;
   border: 0.1rem solid var(--cad-border);
   border-radius: 0.6rem;
-  background: rgb(255 255 255 / 3%);
+  background: color-mix(in srgb, currentcolor 3%, transparent);
 }
 
 .projects {

@@ -45,12 +45,29 @@
   --cad-border: rgb(255 255 255 / 10%);
   --cad-border-strong: rgb(255 255 255 / 20%);
   --cad-danger: #ff7a6e;
+  --cad-edge: black;
+  --cad-field: rgb(0 0 0 / 25%);
   --cad-font-data: 'JetBrainsMono', ui-monospace, SFMono-Regular, Menlo;
   --cad-font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial;
+  --cad-hover: rgb(255 255 255 / 9%);
+  --cad-on-accent: #1b2027;
+  --cad-shadow: rgb(0 0 0 / 40%);
+  --cad-size: #cfe9ff;
+  --cad-size-bg: rgb(20 40 60 / 78%);
   --cad-sketch: #4fb3ff;
+  --cad-sketch-defined: #f4f7fa;
+  --cad-sketch-hovered: #ffe0ad;
+  --cad-sketch-projected: #c9a0ff;
   --cad-surface: rgb(32 39 47 / 92%);
   --cad-text: #e6ebf1;
   --cad-text-muted: #9aa7b6;
+  --cad-value-bg: #28323d;
+  --cad-view: radial-gradient(
+    120% 100% at 50% 0%,
+    #46525f 0%,
+    #2f3843 48%,
+    #1f262e 100%
+  );
 
   /* DICOM */
   --dv-accent: #6cc4e8;

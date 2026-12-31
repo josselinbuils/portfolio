@@ -82,21 +82,6 @@ import {
 } from './viewAngles';
 
 const ANIMATION_MS = 350;
-/** Of what is not only drawn on the bodies. */
-const BACKGROUND_COLORS = {
-  dark: {
-    hoveredLine: '#ffe0ad',
-    hoveredProfile: '#ffd999',
-    sketch: '#4fb3ff',
-    wireframe: '#a7b6c8',
-  },
-  light: {
-    hoveredLine: '#d97706',
-    hoveredProfile: '#d97706',
-    sketch: '#1474c4',
-    wireframe: '#18202a',
-  },
-};
 const BASE_PLANES: BasePlane[] = ['XY', 'XZ', 'YZ'];
 const BASE_PLANE_SIZE_PX = 130;
 /** Nothing further than this from the center of the view is drawn. */
@@ -120,6 +105,37 @@ const PICTURE_SIZE = { height: 240, width: 320 };
 const POINT_TOLERANCE_PX = 9;
 /** How much closer than the whole body. */
 const PROBLEM_ZOOM = 2;
+/** What stands out in a sketch is the opposite of the bodies: light on darker ones, or dark on lighter ones. */
+const THEMES = {
+  dark: {
+    hoveredLine: '#ffe0ad',
+    hoveredProfile: '#ffd999',
+    sketch: {
+      default: '#4fb3ff',
+      defined: '#f4f7fa',
+      hovered: '#ffe0ad',
+      projected: '#c9a0ff',
+      removed: '#ff7a6e',
+      selected: '#ffb02e',
+    },
+    sketchLight: { bodies: 0.3, environment: 0.15 },
+    wireframe: '#a7b6c8',
+  },
+  light: {
+    hoveredLine: '#d97706',
+    hoveredProfile: '#d97706',
+    sketch: {
+      default: '#1474c4',
+      defined: '#18202a',
+      hovered: '#e08a2e',
+      projected: '#7c3aed',
+      removed: '#d92d20',
+      selected: '#c75b00',
+    },
+    sketchLight: { bodies: 4, environment: 1.5 },
+    wireframe: '#18202a',
+  },
+};
 
 /** Where the camera looks from, at what, and how close. */
 export type CameraView = { angles: ViewAngles; target: Vector3; zoom: number };
@@ -181,7 +197,7 @@ export type SketchView = SketchContent & {
   selectedProfiles?: number[];
 };
 
-type Background = keyof typeof BACKGROUND_COLORS;
+export type Theme = keyof typeof THEMES;
 
 /** Everything that is drawn with three.js. One pixel is `1 / camera.zoom` millimetres. */
 export class Scene3D {
@@ -202,7 +218,6 @@ export class Scene3D {
     return this.usualBodies[0];
   }
   private animationId = 0;
-  private background: Background = 'dark';
   private readonly basePlaneObjects = BASE_PLANES.map(createBasePlaneObject);
   private readonly basePlanes = new Group();
   private readonly bodies = new Group();
@@ -246,7 +261,7 @@ export class Scene3D {
       transparent: true,
     }),
     hoveredLine: new LineMaterial({
-      color: '#ffe0ad',
+      color: THEMES.dark.hoveredLine,
       depthTest: false,
       linewidth: 3.5,
       transparent: true,
@@ -289,14 +304,15 @@ export class Scene3D {
   private shownBodies: ShownBody[] = [];
   private readonly sketches = new Group();
   private readonly sketchFillMaterials = {
-    default: createSketchFillMaterial('#4fb3ff', 0.16),
-    hovered: createSketchFillMaterial('#ffd999', 0.35),
+    default: createSketchFillMaterial(THEMES.dark.sketch.default, 0.16),
+    hovered: createSketchFillMaterial(THEMES.dark.hoveredProfile, 0.35),
     selected: createSketchFillMaterial('#ffb02e', 0.45),
   };
   private readonly sketchLineMaterials = createSketchLineMaterials();
   private readonly stencilMaterials = createStencilMaterials();
   /** Share the geometry of the bodies. */
   private readonly stencils = new Group();
+  private theme: Theme = 'dark';
   /** What is shown when no body lies on the bed. */
   private usualBodies: Parameters<Scene3D['setBodies']> = [[], [], false];
   private usualSectionPlane?: Plane;
@@ -657,21 +673,6 @@ export class Scene3D {
     return [((x + 1) / 2) * clientWidth, ((1 - y) / 2) * clientHeight];
   }
 
-  setBackground(background: Background): void {
-    const { hoveredLine, hoveredProfile, sketch } =
-      BACKGROUND_COLORS[background];
-    this.background = background;
-
-    this.colorEdges();
-    this.dashedLineMaterials.default.color.set(sketch);
-    this.grid.material.uniforms.isOnLight.value = background === 'light';
-    this.highlightMaterials.hoveredLine.color.set(hoveredLine);
-    this.sketchFillMaterials.default.color.set(sketch);
-    this.sketchFillMaterials.hovered.color.set(hoveredProfile);
-    this.sketchLineMaterials.default.color.set(sketch);
-    this.requestRender();
-  }
-
   setBasePlanesVisible(isVisible: boolean): void {
     this.basePlanes.visible = isVisible;
     this.requestRender();
@@ -899,12 +900,24 @@ export class Scene3D {
       ONE: plane ? null : TOUCH.ROTATE,
       TWO: TOUCH.DOLLY_PAN,
     };
-    // Darker bodies let the grid and the sketch stand out
-    if (plane) {
-      this.setLight(0.3, 0.15);
-    } else {
-      this.setLight(LIGHT.bodies, LIGHT.environment);
-    }
+    this.updateLight();
+    this.requestRender();
+  }
+
+  setTheme(theme: Theme): void {
+    const { hoveredLine, hoveredProfile, sketch } = THEMES[theme];
+    this.theme = theme;
+
+    this.colorEdges();
+    this.grid.material.uniforms.isOnLight.value = theme === 'light';
+    this.highlightMaterials.hoveredLine.color.set(hoveredLine);
+    this.sketchFillMaterials.default.color.set(sketch.default);
+    this.sketchFillMaterials.hovered.color.set(hoveredProfile);
+    Object.entries(sketch).forEach(([look, color]) => {
+      this.dashedLineMaterials[look as SketchLook].color.set(color);
+      this.sketchLineMaterials[look as SketchLook].color.set(color);
+    });
+    this.updateLight();
     this.requestRender();
   }
 
@@ -956,7 +969,7 @@ export class Scene3D {
 
   /** The bodies alone, or the sketches when there is none, always from the same side. */
   async takePicture(): Promise<Blob | undefined> {
-    const { background, printView } = this;
+    const { printView, theme } = this;
 
     if (printView) {
       this.setPrintView(undefined);
@@ -989,8 +1002,6 @@ export class Scene3D {
       this.shownBodies,
     );
     const camera = new OrthographicCamera().copy(this.camera, false);
-    const environmentIntensity = this.scene.environmentIntensity;
-    const lightIntensity = this.light.intensity;
 
     camera.left = -width / 2;
     camera.right = width / 2;
@@ -1009,8 +1020,8 @@ export class Scene3D {
 
     // The view is back before the browser displays anything
     hiddenObjects.forEach((object) => (object.visible = false));
-    this.setBackground('dark');
-    this.setLight(LIGHT.bodies, LIGHT.environment);
+    this.setTheme('dark');
+    this.setLight(LIGHT);
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(width, height, false);
     this.renderer.render(this.scene, camera);
@@ -1022,8 +1033,7 @@ export class Scene3D {
     hiddenObjects.forEach((object) => (object.visible = true));
     this.scene.remove(camera);
     this.camera.add(this.light, this.light.target);
-    this.setBackground(background);
-    this.setLight(lightIntensity, environmentIntensity);
+    this.setTheme(theme);
     this.renderer.setPixelRatio(getPixelRatio());
     this.renderer.setSize(
       this.container.clientWidth,
@@ -1056,7 +1066,7 @@ export class Scene3D {
   private colorEdges(): void {
     const isWireframe = this.usualBodies[2];
     this.edgeMaterial.color.set(
-      isWireframe ? BACKGROUND_COLORS[this.background].wireframe : '#18202a',
+      isWireframe ? THEMES[this.theme].wireframe : '#18202a',
     );
   }
 
@@ -1207,9 +1217,13 @@ export class Scene3D {
     this.onCameraChange();
   }
 
-  private setLight(bodies: number, environment: number): void {
+  private setLight({ bodies, environment }: typeof LIGHT): void {
     this.light.intensity = bodies;
     this.scene.environmentIntensity = environment;
+  }
+
+  private updateLight(): void {
+    this.setLight(this.isSketching ? THEMES[this.theme].sketchLight : LIGHT);
   }
 }
 
@@ -1269,12 +1283,12 @@ function createSketchLineMaterials(
     });
 
   return {
-    default: create('#4fb3ff', 2),
-    defined: create('#f4f7fa', 2),
-    hovered: create('#ffe0ad', 2.5),
-    projected: create('#c9a0ff', 2),
-    removed: create('#ff7a6e', 3.5),
-    selected: create('#ffb02e', 2.5),
+    default: create(THEMES.dark.sketch.default, 2),
+    defined: create(THEMES.dark.sketch.defined, 2),
+    hovered: create(THEMES.dark.sketch.hovered, 2.5),
+    projected: create(THEMES.dark.sketch.projected, 2),
+    removed: create(THEMES.dark.sketch.removed, 3.5),
+    selected: create(THEMES.dark.sketch.selected, 2.5),
   };
 }
 

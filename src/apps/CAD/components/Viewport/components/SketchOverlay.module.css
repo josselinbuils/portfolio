@@ -3,7 +3,7 @@
 }
 
 .defined {
-  fill: #f4f7fa;
+  fill: var(--cad-sketch-defined);
 }
 
 .drawing {
@@ -14,7 +14,7 @@
   pointer-events: none;
 
   circle {
-    stroke: #1f262e;
+    stroke: var(--cad-bg);
     stroke-width: 1;
   }
 
@@ -30,12 +30,12 @@
   }
 
   marker path {
-    fill: #cfe9ff;
+    fill: var(--cad-size);
   }
 }
 
 .extension {
-  stroke: rgb(207 233 255 / 45%);
+  stroke: rgb(from var(--cad-size) r g b / 45%);
 }
 
 .glyph {
@@ -45,12 +45,12 @@
   left: 0;
   width: 1.6rem;
   height: 1.6rem;
-  color: #cfe9ff;
-  background: rgb(20 40 60 / 78%);
+  color: var(--cad-size);
+  background: var(--cad-size-bg);
 }
 
 .hovered {
-  fill: #ffe0ad;
+  fill: var(--cad-sketch-hovered);
 }
 
 .label,
@@ -62,9 +62,9 @@
   left: 0;
   padding: 0.1rem var(--spacing-4);
   white-space: nowrap;
-  color: #cfe9ff;
+  color: var(--cad-size);
   border-radius: var(--radius-2);
-  background: rgb(20 40 60 / 78%);
+  background: var(--cad-size-bg);
 }
 
 .label,
@@ -93,7 +93,7 @@
 }
 
 .projected {
-  fill: #c9a0ff;
+  fill: var(--cad-sketch-projected);
 }
 
 .selected {
@@ -101,7 +101,7 @@
 }
 
 .size {
-  stroke: #cfe9ff;
+  stroke: var(--cad-size);
 }
 
 .sizeField {
@@ -128,7 +128,7 @@
     color: var(--cad-text);
     border: 0;
     outline: none;
-    background: rgb(0 0 0 / 25%);
+    background: var(--cad-field);
 
     appearance: textfield;
 
@@ -143,9 +143,9 @@
 }
 
 .value {
-  color: white;
-  background: #28323d;
-  border-color: rgb(207 233 255 / 45%);
+  color: var(--cad-text);
+  background: var(--cad-value-bg);
+  border-color: rgb(from var(--cad-size) r g b / 45%);
 }
 
 /* Easier to touch with a finger */

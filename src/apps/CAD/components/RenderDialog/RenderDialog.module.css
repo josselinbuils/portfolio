@@ -23,8 +23,11 @@
   cursor: grab;
   border-radius: var(--radius-4);
   /* What a transparent picture lets see */
-  background: repeating-conic-gradient(#3a424d 0 25%, #2c333c 0 50%) 0 0 / 2rem
-    2rem;
+  background: repeating-conic-gradient(
+      color-mix(in srgb, currentcolor 13%, transparent) 0 25%,
+      color-mix(in srgb, currentcolor 6%, transparent) 0 50%
+    )
+    0 0 / 2rem 2rem;
 
   &:active {
     cursor: grabbing;
@@ -45,7 +48,7 @@
   padding: var(--spacing-4) var(--spacing-8);
   pointer-events: none;
   border-radius: var(--radius-4);
-  background: rgb(0 0 0 / 60%);
+  background: var(--cad-surface);
 }
 
 /* The rest of the dialog stays in sight */

@@ -1,6 +1,6 @@
 .button {
   &:has(+ :popover-open) {
-    background: rgb(255 255 255 / 9%);
+    background: var(--cad-hover);
   }
 
   /* Fingers have no buttons */

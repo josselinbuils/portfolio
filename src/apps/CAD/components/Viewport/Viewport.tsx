@@ -17,7 +17,6 @@ import { useTouchpadPinch } from '@/apps/shared/hooks/useTouchpadPinch';
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
 import { MouseButton } from '@/platform/constants';
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
-import { useStoredState } from '@/platform/hooks/useStoredState';
 
 import {
   rebuild,
@@ -78,7 +77,12 @@ import { getExtrusionAxis } from './helpers/getExtrusionAxis';
 import { getPickedItems } from './helpers/getPickedItems';
 import { getTolerance } from './helpers/getTolerance';
 import { isTouch } from './helpers/isTouch';
-import { type Highlight, type PickResult, Scene3D } from './helpers/Scene3D';
+import {
+  type Highlight,
+  type PickResult,
+  Scene3D,
+  type Theme,
+} from './helpers/Scene3D';
 import { useFingers } from './hooks/useFingers';
 import { useHoleEditor } from './hooks/useHoleEditor';
 import { usePrintCheck } from './hooks/usePrintCheck';
@@ -114,9 +118,17 @@ const SKETCH_HINTS: Record<Exclude<SketchTool, ConstraintType>, string> = {
   trim: 'Click the part to remove: it stops where another shape crosses it',
 };
 
-export type ViewportProps = { active: boolean };
+export type ViewportProps = {
+  active: boolean;
+  onToggleTheme: () => void;
+  theme: Theme;
+};
 
-export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
+export const Viewport: FunctionComponent<ViewportProps> = ({
+  active,
+  onToggleTheme,
+  theme,
+}) => {
   const {
     draft,
     editedSize,
@@ -194,9 +206,6 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     () => (planeJson ? (JSON.parse(planeJson) as Plane) : undefined),
     [planeJson],
   );
-  const [background, setBackground] = useStoredState('cad-editor-background');
-  // The sizes of a sketch are light
-  const isLight = background === 'light' && !sketchPlane && !hasFailed;
   const cutPlane = useSection(scene, sketchPlane !== undefined);
   const editor = useSketchEditor(scene, sketchPlane, sketch, active);
   const { cursor, getLook, pendingShapes, shapes } = editor;
@@ -339,10 +348,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
     toggledIds,
   ]);
 
-  useEffect(
-    () => scene?.setBackground(isLight ? 'light' : 'dark'),
-    [isLight, scene],
-  );
+  useEffect(() => scene?.setTheme(theme), [scene, theme]);
 
   const mirrorPlane = mirror?.plane;
   const lidAxis = useMemo(
@@ -732,7 +738,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
 
   return (
     <div
-      className={cn(classes.viewport, { [classes.light]: isLight })}
+      className={classes.viewport}
       onWheel={handleWheel}
       ref={viewportRef}
       {...fingers.handlers}
@@ -900,14 +906,9 @@ export const Viewport: FunctionComponent<ViewportProps> = ({ active }) => {
           <FontAwesomeIcon icon={faCube} />
         </button>
         <button
-          aria-pressed={isLight}
-          disabled={sketchPlane !== undefined}
-          onClick={() => setBackground(isLight ? 'dark' : 'light')}
-          title={
-            sketchPlane
-              ? 'The background stays dark in a sketch'
-              : 'Light background'
-          }
+          aria-pressed={theme === 'light'}
+          onClick={onToggleTheme}
+          title="Light theme"
           type="button"
         >
           <FontAwesomeIcon icon={faCircleHalfStroke} />

@@ -31,7 +31,7 @@
   }
 
   &:hover {
-    background: rgb(255 255 255 / 9%);
+    background: var(--cad-hover);
   }
 
   &[aria-pressed='true'] {
@@ -62,7 +62,7 @@
   border: 0.1rem solid var(--cad-border-strong);
   border-radius: var(--radius-8);
   background: var(--cad-bg);
-  box-shadow: 0 0.6rem 2.4rem rgb(0 0 0 / 40%);
+  box-shadow: 0 0.6rem 2.4rem var(--cad-shadow);
   position-area: bottom span-right;
   position-try-fallbacks:
     flip-inline,

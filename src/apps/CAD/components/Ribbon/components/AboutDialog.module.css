@@ -22,7 +22,7 @@ a.link {
   border: 0.1rem solid var(--cad-border);
   border-radius: var(--radius-4);
   white-space: pre-wrap;
-  background: rgb(0 0 0 / 25%);
+  background: var(--cad-field);
 }
 
 .summary {

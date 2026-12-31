@@ -6,6 +6,7 @@ import { Window } from '@/platform/components/Window/Window';
 import { type WindowComponent } from '@/platform/components/Window/WindowComponent';
 import { useFileDrop } from '@/platform/hooks/useFileDrop';
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
+import { useStoredState } from '@/platform/hooks/useStoredState';
 
 import classes from './CAD.module.css';
 import { Browser } from './components/Browser/Browser';
@@ -53,6 +54,8 @@ const CAD: WindowComponent = ({
     ({ draft }) => draft?.present.type === 'sketch',
   );
   const isSignedIn = useProjectStore((state) => state.isSignedIn);
+  const [theme, setTheme] = useStoredState('cad-editor-theme');
+  const isLight = theme === 'light';
   const { coverProps, dropProps, isDraggingFiles } = useFileDrop((files) =>
     files.forEach((file) => {
       if (isProject(file)) {
@@ -114,7 +117,7 @@ const CAD: WindowComponent = ({
   return (
     <Window
       active={active}
-      className={classes.cadWindow}
+      className={cn(classes.cadWindow, { [classes.light]: isLight })}
       minHeight={720}
       minWidth={1120}
       ref={windowRef}
@@ -128,7 +131,11 @@ const CAD: WindowComponent = ({
       <div className={classes.cad} {...dropProps}>
         <Ribbon />
         <div className={classes.workspace}>
-          <Viewport active={active} />
+          <Viewport
+            active={active}
+            onToggleTheme={() => setTheme(isLight ? 'dark' : 'light')}
+            theme={isLight ? 'light' : 'dark'}
+          />
           <Browser />
           <FeaturePanel active={active} />
           {message && (

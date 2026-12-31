@@ -96,7 +96,7 @@
   height: 4.8rem;
 
   &:has(+ :popover-open) {
-    background: rgb(255 255 255 / 9%);
+    background: var(--cad-hover);
   }
 
   /* The tool in use is in the menu */
@@ -127,7 +127,7 @@
   flex-wrap: wrap;
   row-gap: var(--spacing-4);
   padding: var(--spacing-8) 0;
-  border-bottom: 0.1rem solid black;
+  border-bottom: 0.1rem solid var(--cad-edge);
   background: var(--cad-bg);
 
   /* What is under the tools on a phone or in a narrow window, for a finger */

@@ -32,7 +32,7 @@
   }
 
   &:hover:not(:disabled) {
-    background: rgb(255 255 255 / 9%);
+    background: var(--cad-hover);
   }
 
   &:focus-visible {
@@ -58,8 +58,41 @@
 }
 
 .cadWindow {
-  border-color: black;
+  border-color: var(--cad-edge);
   background: var(--cad-bg);
+}
+
+.light {
+  --cad-accent: #b85500;
+  --cad-bg: #f6f8fa;
+  --cad-border: rgb(20 40 60 / 12%);
+  --cad-border-strong: rgb(20 40 60 / 26%);
+  --cad-danger: #c0291d;
+  --cad-edge: #c3ccd6;
+  --cad-field: white;
+  --cad-hover: rgb(20 40 60 / 8%);
+  --cad-on-accent: white;
+  --cad-shadow: rgb(20 40 60 / 20%);
+  --cad-size: #1b4f7c;
+  --cad-size-bg: rgb(255 255 255 / 85%);
+  --cad-sketch: #1474c4;
+  --cad-sketch-defined: #18202a;
+  --cad-sketch-hovered: #e08a2e;
+  --cad-sketch-projected: #7c3aed;
+  --cad-surface: rgb(250 251 253 / 94%);
+  --cad-text: #1b242e;
+  --cad-text-muted: #566473;
+  --cad-value-bg: white;
+  --cad-view: radial-gradient(
+    120% 100% at 50% 0%,
+    #f4f6f9 0%,
+    #d8dee6 55%,
+    #bcc6d1 100%
+  );
+
+  input::-webkit-search-cancel-button {
+    filter: grayscale(1);
+  }
 }
 
 /* Covers the app, so that a drag only leaves it once out of the window */
@@ -89,7 +122,7 @@
   border: 0.1rem solid hsl(from var(--cad-danger) h s l / 40%);
   border-radius: var(--radius-8);
   background: var(--cad-bg);
-  box-shadow: 0 0.6rem 2.4rem rgb(0 0 0 / 40%);
+  box-shadow: 0 0.6rem 2.4rem var(--cad-shadow);
 
   button {
     width: 2.4rem;
