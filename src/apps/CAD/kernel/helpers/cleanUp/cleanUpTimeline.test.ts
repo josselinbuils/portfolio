@@ -268,6 +268,20 @@ describe('cleanUpTimeline', () => {
     expect(
       await cleanUp([
         base,
+        { ...move('go', 'file', false), isAll: true } as Feature,
+        { ...move('further', 'file/2', false), isAll: true } as Feature,
+      ]),
+    ).toMatchObject([{}, { id: 'go', x: 20 }]);
+    expect(
+      await cleanUp([
+        base,
+        { ...move('go', 'file', false), isAll: true } as Feature,
+        move('part', 'file', false),
+      ]),
+    ).toHaveLength(3);
+    expect(
+      await cleanUp([
+        base,
         move('go', 'file', true),
         move('part', 'file', false),
       ]),

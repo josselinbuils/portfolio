@@ -871,6 +871,22 @@ describe('applyFeature', () => {
       });
     });
 
+    it('moves and turns all the bodies of the project', async () => {
+      const moveAll: Feature = { ...move, isAll: true, isWhole: undefined };
+
+      expect(await getCenters(moveAll)).toEqual({
+        file: [0, 0, 10],
+        'file/2': [20, 0, 10],
+        table: [0, 50, 10],
+      });
+      // Around the middle of what they take together
+      expect(await getCenters({ ...moveAll, rotationZ: 180, z: 0 })).toEqual({
+        file: [20, 50, 5],
+        'file/2': [0, 50, 5],
+        table: [20, 0, 5],
+      });
+    });
+
     it('turns all its bodies around their common center', async () => {
       expect(await getCenters({ ...move, rotationZ: 90, z: 0 })).toEqual({
         file: [10, -10, 5],

@@ -34,12 +34,15 @@ export function findRounding(
     const previousBodies = steps[position - 1].state.bodies;
 
     if (feature.type === 'move' || feature.type === 'scale') {
-      const face = findSurface(state.bodies.get(feature.bodyId), surface);
-      const previousBody = previousBodies.get(feature.bodyId);
+      const [movedId, movedBody] =
+        [...state.bodies].find(
+          ([, shape]) => findSurface(shape, surface) >= 0,
+        ) ?? [];
+      const previousBody = movedId && previousBodies.get(movedId);
 
       // The faces of the body stay in the same order
-      if (previousBody && face >= 0) {
-        surface = getSurfaces(previousBody)[face];
+      if (previousBody) {
+        surface = getSurfaces(previousBody)[findSurface(movedBody, surface)];
       }
     } else if (
       [...previousBodies.values()].every(

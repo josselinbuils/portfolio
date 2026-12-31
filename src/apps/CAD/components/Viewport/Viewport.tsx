@@ -169,6 +169,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({
   const assembly = feature?.type === 'assemble' ? feature : undefined;
   const combination = feature?.type === 'combine' ? feature : undefined;
   const holes = feature?.type === 'hole' ? feature : undefined;
+  const isMovingAll = feature?.type === 'move' && feature.isAll;
   const mirror = feature?.type === 'mirror' ? feature : undefined;
   const pattern = feature?.type === 'pattern' ? feature : undefined;
   const screw = feature?.type === 'screw' ? feature : undefined;
@@ -575,6 +576,9 @@ export const Viewport: FunctionComponent<ViewportProps> = ({
     if (isSectionOpen) {
       return 'Drag the arrow to move the cut, or click a flat face';
     }
+    if (isMovingAll) {
+      return 'Drag an arrow to move the bodies, or a ring to turn them';
+    }
     if (feature?.type === 'move') {
       return 'Drag an arrow to move it, a ring to turn it, or click another body';
     }
@@ -721,6 +725,9 @@ export const Viewport: FunctionComponent<ViewportProps> = ({
     }
     if (paintedBodyId !== undefined) {
       return scene?.pick(event, 'body');
+    }
+    if (isMovingAll) {
+      return;
     }
     return scene?.pick(
       event,

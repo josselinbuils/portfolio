@@ -14,6 +14,9 @@ export function getMovedIds(
   ) {
     return [];
   }
+  if (feature.type === 'move' && feature.isAll) {
+    return [...bodies.keys()];
+  }
   const bodyId =
     feature.type === 'assemble' ? feature.from?.bodyId : feature.bodyId;
 

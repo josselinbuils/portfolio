@@ -57,6 +57,8 @@ export type Feature = (
       ))
   | (Position & {
       bodyId: string;
+      /** Takes every body that exists at this step. */
+      isAll?: boolean;
       isWhole?: boolean;
       rotationX: number;
       rotationY: number;

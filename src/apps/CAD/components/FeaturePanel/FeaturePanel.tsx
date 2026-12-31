@@ -218,6 +218,8 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
     ((feature.type === 'move' || feature.type === 'scale') && feature.bodyId) ||
     '';
 
+  const isMovingAll = feature.type === 'move' && feature.isAll;
+
   const getBodyOptions = (currentId: string) =>
     [
       ...new Set([
@@ -353,7 +355,17 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
             value={feature.bodyIds.includes(id)}
           />
         ))}
-      {'bodyId' in feature && (
+      {feature.type === 'move' &&
+        bodies.some(
+          ({ id }) => id !== movedId && !haveSameImport(features, id, movedId),
+        ) && (
+          <CheckboxField
+            label="All bodies"
+            onChange={(isAll) => setValue('isAll', isAll)}
+            value={feature.isAll ?? false}
+          />
+        )}
+      {'bodyId' in feature && !isMovingAll && (
         <SelectField
           label="Body"
           onChange={(bodyId) =>
@@ -370,6 +382,7 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
         />
       )}
       {['assemble', 'move', 'scale'].includes(feature.type) &&
+        !isMovingAll &&
         isImportPart(movedId) && (
           <CheckboxField
             label={

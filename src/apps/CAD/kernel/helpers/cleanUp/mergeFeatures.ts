@@ -142,11 +142,13 @@ function mergeMoves(
   second: Move,
 ): Move | undefined {
   const isSameObject =
-    (first.isWhole &&
-      second.isWhole &&
-      haveSameImport(features, first.bodyId, second.bodyId)) ||
-    (first.bodyId === second.bodyId &&
-      (first.isWhole ?? false) === (second.isWhole ?? false));
+    (first.isAll ?? false) === (second.isAll ?? false) &&
+    (first.isAll ||
+      (first.isWhole &&
+        second.isWhole &&
+        haveSameImport(features, first.bodyId, second.bodyId)) ||
+      (first.bodyId === second.bodyId &&
+        (first.isWhole ?? false) === (second.isWhole ?? false)));
   const isTurning = [first, second].some(
     ({ rotationX, rotationY, rotationZ }) =>
       rotationX !== 0 || rotationY !== 0 || rotationZ !== 0,
