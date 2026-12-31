@@ -23,10 +23,6 @@ export const MODEL_SITES = [
     name: 'GrabCAD',
     searchUrl: 'https://grabcad.com/library?softwares=step-slash-iges&query=',
   },
-  {
-    name: 'CGTrader',
-    searchUrl: 'https://www.cgtrader.com/3d-models?keywords=',
-  },
 ];
 
 /** The home page when there is nothing to search. */
