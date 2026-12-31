@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { getSearchUrl, getSiteName, PRINT_SITES } from './printSites';
+import { getSearchUrl, getSiteName, MODEL_SITES } from './modelSites';
 
-describe('printSites', () => {
+describe('modelSites', () => {
   const getUrls = (query: string) =>
-    PRINT_SITES.map(({ searchUrl }) => getSearchUrl(searchUrl, query));
+    MODEL_SITES.map(({ searchUrl }) => getSearchUrl(searchUrl, query));
 
   it('searches the words on each site', () => {
     expect(getUrls(' vis M3 & écrou/50% ')).toEqual(
@@ -16,6 +16,7 @@ describe('printSites', () => {
         'https://cults3d.com/en/search?q=',
         'https://thangs.com/search/',
         'https://grabcad.com/library?softwares=step-slash-iges&query=',
+        'https://www.cgtrader.com/3d-models?keywords=',
       ].map((url) => `${url}vis%20M3%20%26%20%C3%A9crou%2F50%25`),
     );
   });
@@ -29,6 +30,7 @@ describe('printSites', () => {
       'https://cults3d.com',
       'https://thangs.com',
       'https://grabcad.com',
+      'https://www.cgtrader.com',
     ]);
   });
 

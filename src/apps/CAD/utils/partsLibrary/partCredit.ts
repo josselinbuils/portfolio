@@ -1,7 +1,7 @@
 import { type CataloguePart } from '../../types/CataloguePart';
 import { type Feature, type PartCredit } from '../../types/Feature';
+import { getSiteName } from './modelSites';
 import { getPartName } from './partNames';
-import { getSiteName } from './printSites';
 
 /** Where the catalogue tells which licence goes with which source. */
 export const LICENCES_URL =

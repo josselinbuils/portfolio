@@ -1,5 +1,5 @@
 /** The words come at the end of the address. */
-export const PRINT_SITES = [
+export const MODEL_SITES = [
   {
     name: 'MakerWorld',
     searchUrl: 'https://makerworld.com/en/search/models?keyword=',
@@ -23,6 +23,10 @@ export const PRINT_SITES = [
     name: 'GrabCAD',
     searchUrl: 'https://grabcad.com/library?softwares=step-slash-iges&query=',
   },
+  {
+    name: 'CGTrader',
+    searchUrl: 'https://www.cgtrader.com/3d-models?keywords=',
+  },
 ];
 
 /** The home page when there is nothing to search. */
@@ -39,7 +43,7 @@ export function getSiteName(url: string): string {
   const domain = getDomain(url);
 
   return (
-    PRINT_SITES.find(({ searchUrl }) => getDomain(searchUrl) === domain)
+    MODEL_SITES.find(({ searchUrl }) => getDomain(searchUrl) === domain)
       ?.name ?? domain
   );
 }

@@ -8,13 +8,13 @@ import { PART_KINDS } from '../../../../utils/partsLibrary/libraryClient';
 import { getCredits } from '../../../../utils/partsLibrary/partCredit';
 import { Modal } from '../../../Modal/Modal';
 import { CreditList } from './components/CreditList';
-import { PrintSites } from './components/PrintSites';
+import { ModelSites } from './components/ModelSites';
 import { StandardParts } from './components/StandardParts';
 import classes from './LibraryDialog.module.css';
 
 export type LibraryDialogProps = { onClose: () => void };
 
-const TABS = ['Standard parts', 'Print sites'];
+const TABS = ['Standard parts', '3D model sites'];
 
 /** Found again when the dialog is opened again. */
 let lastSearch = { kind: PART_KINDS[0], query: '', tab: TABS[0] };
@@ -81,7 +81,7 @@ export const LibraryDialog: FunctionComponent<LibraryDialogProps> = ({
                 query={query}
               />
             ) : (
-              <PrintSites
+              <ModelSites
                 files={files}
                 onChooseFiles={showFiles}
                 onClose={onClose}

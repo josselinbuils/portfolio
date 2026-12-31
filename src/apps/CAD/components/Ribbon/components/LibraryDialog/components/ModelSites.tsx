@@ -7,16 +7,16 @@ import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAweso
 
 import { IMPORT_EXTENSIONS, isImportable } from '../../../../../store/actions';
 import { addModel } from '../../../../../store/partActions';
-import { createModelCredit } from '../../../../../utils/partsLibrary/partCredit';
 import {
   getSearchUrl,
-  PRINT_SITES,
-} from '../../../../../utils/partsLibrary/printSites';
+  MODEL_SITES,
+} from '../../../../../utils/partsLibrary/modelSites';
+import { createModelCredit } from '../../../../../utils/partsLibrary/partCredit';
 import modalClasses from '../../../../Modal/Modal.module.css';
 import classes from '../LibraryDialog.module.css';
 import { SearchField } from './SearchField';
 
-export type PrintSitesProps = {
+export type ModelSitesProps = {
   /** Dropped or chosen, whatever they are. */
   files: File[];
   onChooseFiles: (files: File[]) => void;
@@ -26,7 +26,7 @@ export type PrintSitesProps = {
 };
 
 /** Sites that only their own pages can search, and what was downloaded from them. */
-export const PrintSites: FunctionComponent<PrintSitesProps> = ({
+export const ModelSites: FunctionComponent<ModelSitesProps> = ({
   files,
   onChooseFiles,
   onClose,
@@ -56,7 +56,7 @@ export const PrintSites: FunctionComponent<PrintSitesProps> = ({
         Search on another site. It opens in a new tab.
       </p>
       <ul className={classes.sites}>
-        {PRINT_SITES.map(({ name, searchUrl }) => (
+        {MODEL_SITES.map(({ name, searchUrl }) => (
           <li key={name}>
             <a
               className={classes.site}
