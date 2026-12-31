@@ -17,13 +17,18 @@ const TRACING_SHARE = 0.9;
  */
 export async function createTracer(onFail: () => void): Promise<Engine> {
   // The renderer would otherwise do without it, unlike the tracer
-  if (
-    !('gpu' in navigator) ||
-    (await navigator.gpu.requestAdapter()) === null
-  ) {
+  const adapter =
+    'gpu' in navigator ? await navigator.gpu.requestAdapter() : null;
+
+  if (adapter === null) {
     throw new Error('This browser has no WebGPU.');
   }
-  const renderer = new WebGPURenderer({ alpha: true });
+  const { maxBufferSize, maxStorageBufferBindingSize } = adapter.limits;
+  const renderer = new WebGPURenderer({
+    alpha: true,
+    // The default ones are too low for the big models
+    requiredLimits: { maxBufferSize, maxStorageBufferBindingSize },
+  });
   renderer.onDeviceLost = onFail;
   renderer.onError = onFail;
   await renderer.init();
