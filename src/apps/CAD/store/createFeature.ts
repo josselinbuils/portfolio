@@ -12,8 +12,9 @@ import {
 } from '../types/Feature';
 import { type Body } from '../types/Model';
 import { type Selection } from '../types/Selection';
+import { getFollowedIds, getFollowers } from '../utils/bodyGroups';
 import { createCut } from '../utils/cutAxis';
-import { haveSameImport, usesSketch } from '../utils/features';
+import { usesSketch } from '../utils/features';
 import { createSelectedHoles } from '../utils/holes';
 import { toggleScrewHole } from '../utils/screwPlan/planScrews';
 import { getHoleRadius } from '../utils/screws';
@@ -23,6 +24,7 @@ import {
   createFaceRef,
   createSeatRef,
 } from '../utils/topologyRefs';
+import { getSelectedBodyIds } from './getSelectedBodyIds';
 
 const POSITION = { x: 0, y: 0, z: 0 };
 
@@ -45,13 +47,20 @@ export function addSeat(
   feature: FeatureOf<'assemble'>,
   seat: SeatRef,
   features: Feature[],
+  bodyIds: string[],
 ): FeatureOf<'assemble'> {
-  const { from = seat, isWhole } = feature;
-  const isMoved =
-    seat.bodyId === from.bodyId ||
-    (isWhole && haveSameImport(features, seat.bodyId, from.bodyId));
+  const { bodyId } = seat;
+  const { from, isWhole } = feature;
+  const followedIds =
+    from && getFollowedIds(features, bodyIds, from.bodyId, feature);
 
-  return { ...feature, [isMoved ? 'from' : 'to']: seat };
+  return followedIds && !followedIds.includes(bodyId)
+    ? { ...feature, to: seat }
+    : {
+        ...feature,
+        ...(isWhole && getFollowers(features, bodyIds, bodyId, followedIds)),
+        from: seat,
+      };
 }
 
 /** Prepares a feature from what is selected. Throws what the user has to do first. */
@@ -60,9 +69,10 @@ export function createFeature(
   { bodies, features, hiddenIds, selectedFeatureId, selection }: Context,
 ): Feature {
   const base = { id: createGUID(), name: getFeatureName(type, features) };
+  const bodyIds = bodies.map(({ id }) => id);
   const bodyItems = selection.filter((item) => item.kind !== 'profile');
   const profileItems = selection.filter((item) => item.kind === 'profile');
-  const selectedBodyIds = [...new Set(bodyItems.map(({ bodyId }) => bodyId))];
+  const selectedBodyIds = getSelectedBodyIds(selection);
   const bodyId = selectedBodyIds.at(0) ?? bodies.at(-1)?.id ?? '';
   // Without a doubt on the body, there is no need to click it
   const pickedBodyId =
@@ -80,6 +90,15 @@ export function createFeature(
     selectedBodyIds.at(0) ??
     bodies.find(({ id }) => id === selectedFeatureId)?.id ??
     bodyId;
+  const areBodiesSelected =
+    selectedBodyIds.length > 1 &&
+    bodyItems.every(({ kind }) => kind === 'body');
+  const followers = getFollowers(
+    features,
+    bodyIds,
+    movedId,
+    areBodiesSelected ? selectedBodyIds : undefined,
+  );
 
   switch (type) {
     case 'assemble':
@@ -87,7 +106,7 @@ export function createFeature(
       return bodyItems
         .flatMap((item) => createSeatRef(item, bodies) ?? [])
         .reduce<FeatureOf<'assemble'>>(
-          (feature, seat) => addSeat(feature, seat, features),
+          (feature, seat) => addSeat(feature, seat, features, bodyIds),
           {
             ...base,
             angle: 0,
@@ -235,8 +254,8 @@ export function createFeature(
       return {
         ...base,
         ...POSITION,
+        ...followers,
         bodyId: movedId,
-        isWhole: true,
         rotationX: 0,
         rotationY: 0,
         rotationZ: 0,
@@ -274,7 +293,7 @@ export function createFeature(
 
     case 'scale':
       requireBodies(bodies, 1);
-      return { ...base, bodyId: movedId, factor: 1, isWhole: true, type };
+      return { ...base, ...followers, bodyId: movedId, factor: 1, type };
 
     case 'screw': {
       requireBodies(bodies, 1);
@@ -334,8 +353,15 @@ export function findFace(
 }
 
 export function getFeatureName(type: FeatureType, features: Feature[]): string {
-  const label = FEATURE_LABELS[type];
-  const numbers = features.map(({ name }) =>
+  return getNextName(
+    FEATURE_LABELS[type],
+    features.map(({ name }) => name),
+  );
+}
+
+/** Numbers what is called like others. */
+export function getNextName(label: string, names: string[]): string {
+  const numbers = names.map((name) =>
     name.startsWith(`${label} `) ? Number(name.slice(label.length)) || 0 : 0,
   );
   return `${label} ${Math.max(0, ...numbers) + 1}`;

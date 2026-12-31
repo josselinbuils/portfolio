@@ -13,7 +13,7 @@ import { isPartName } from './fasteners';
 import { replaceSketch } from './moveProfiles';
 import { getDefaultProfiles } from './sketchProfile';
 
-const LABELS = ['bodyLooks', 'bodyNames', 'name', 'printFaces'];
+const LABELS = ['bodyGroups', 'bodyLooks', 'bodyNames', 'name', 'printFaces'];
 
 /** Timeline with the feature being created or edited, if any. */
 export function applyDraft(features: Feature[], draft?: Feature): Feature[] {

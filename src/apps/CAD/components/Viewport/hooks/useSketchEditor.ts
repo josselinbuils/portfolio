@@ -25,6 +25,7 @@ import {
 } from '../../../types/Feature';
 import { type Plane } from '../../../types/Model';
 import { isDrawingTool } from '../../../utils/isDrawingTool';
+import { isTouch } from '../../../utils/isTouch';
 import { findCorner } from '../../../utils/roundCorner';
 import {
   canConstrain,
@@ -58,7 +59,6 @@ import { canClose } from '../../../utils/spline';
 import { getTrimmedPart } from '../../../utils/trimSketch';
 import { catchPoint, type CaughtPoint } from '../helpers/catchPoint';
 import { getTolerance } from '../helpers/getTolerance';
-import { isTouch } from '../helpers/isTouch';
 import { type Scene3D, type SketchLook } from '../helpers/Scene3D';
 import { createShape, findShapeAt, snap } from '../helpers/sketchShapes';
 

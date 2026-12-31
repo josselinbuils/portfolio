@@ -1,5 +1,8 @@
 export type BasePlane = 'XY' | 'XZ' | 'YZ';
 
+/** Bodies that the list shows together. */
+export type BodyGroup = { id: string; name: string };
+
 /** What is not set is the look the body has by default. */
 export type BodyLook = { color?: string; material?: MaterialId };
 
@@ -55,16 +58,16 @@ export type Feature = (
         | { diameter: number; height: number; type: 'cylinder' }
         | { diameter: number; type: 'sphere' }
       ))
-  | (Position & {
-      bodyId: string;
-      /** Takes every body that exists at this step. */
-      isAll?: boolean;
-      isWhole?: boolean;
-      rotationX: number;
-      rotationY: number;
-      rotationZ: number;
-      type: 'move';
-    })
+  | (Followers &
+      Position & {
+        bodyId: string;
+        /** Takes every body that exists at this step. */
+        isAll?: boolean;
+        rotationX: number;
+        rotationY: number;
+        rotationZ: number;
+        type: 'move';
+      })
   | (SketchProfile &
       SolidResult & {
         angle: number;
@@ -91,18 +94,16 @@ export type Feature = (
         start?: ExtrusionStart;
         type: 'extrude';
       })
-  | {
+  | (Followers & {
       /** Around the place where the body goes. */
       angle: number;
       distance: number;
       /** Undefined as long as the user has not picked it, like the other one. */
       from?: SeatRef;
       isFlipped: boolean;
-      /** The other bodies of an imported file follow, as for a move. */
-      isWhole?: boolean;
       to?: SeatRef;
       type: 'assemble';
-    }
+    })
   | {
       /** Data URL of the file. */
       data: string;
@@ -129,13 +130,7 @@ export type Feature = (
       plane: BasePlane | FaceRef;
       type: 'mirror';
     }
-  | {
-      bodyId: string;
-      factor: number;
-      /** The other bodies of an imported file follow, as for a move. */
-      isWhole?: boolean;
-      type: 'scale';
-    }
+  | (Followers & { bodyId: string; factor: number; type: 'scale' })
   | { edges: EdgeRef[]; size: number; type: 'chamfer' | 'fillet' }
   | {
       /** From the face to the end of the hole, unless it goes through the body. */
@@ -221,6 +216,8 @@ export type Feature = (
       type: 'combine';
     }
 ) & {
+  /** Given by the user, from the outermost one. By default, the bodies of a file are a group. */
+  bodyGroups?: Record<string, BodyGroup[]>;
   /** Given by the user or by an imported file, like the names. */
   bodyLooks?: Record<string, BodyLook>;
   /** Given by the user, the others come from the name of the feature. */
@@ -240,6 +237,14 @@ export type FeatureOf<Type extends FeatureType> = Extract<
 export type FeatureType = Feature['type'];
 
 export type FileFormat = '3mf' | 'step' | 'stl';
+
+/** What moves with a body. */
+export type Followers = {
+  /** Whether its group does. */
+  isWhole?: boolean;
+  /** The rest of the group. Undefined for the bodies of a file, which may have others later. */
+  otherBodyIds?: string[];
+};
 
 /** Where a hole starts on a flat face. */
 export type Hole = {

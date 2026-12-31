@@ -2,7 +2,7 @@ import { type TargetedPointerEvent } from 'preact';
 import { useRef } from 'preact/hooks';
 
 import { useCADStore } from '../../../store/useCADStore';
-import { isTouch } from '../helpers/isTouch';
+import { isTouch } from '../../../utils/isTouch';
 import { type SketchEditor } from './useSketchEditor';
 
 type Fingers = {

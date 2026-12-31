@@ -8,7 +8,7 @@ import {
   confirmDraft,
   editFeature,
   openDocument,
-  renameFile,
+  renameGroup,
   undoLast,
 } from './actions';
 import { addModel, addPart, replacePart } from './partActions';
@@ -96,7 +96,7 @@ describe('partActions', () => {
   });
 
   it('keeps the name that the user gave', async () => {
-    renameFile(getFeature().id, 'Lock');
+    renameGroup(getFeature().id, 'Lock');
     editFeature(getFeature().id);
     await replacePart(createNut('M5'), signal);
     confirmDraft();

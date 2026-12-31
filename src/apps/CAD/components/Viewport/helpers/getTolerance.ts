@@ -1,4 +1,4 @@
-import { isTouch } from './isTouch';
+import { isTouch } from '../../../utils/isTouch';
 
 const TOUCH_RATIO = 2;
 

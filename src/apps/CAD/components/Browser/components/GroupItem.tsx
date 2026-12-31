@@ -3,35 +3,54 @@ import { faEyeSlash } from '@fortawesome/free-regular-svg-icons/faEyeSlash';
 import { faTrashCan } from '@fortawesome/free-regular-svg-icons/faTrashCan';
 import { faChevronDown } from '@fortawesome/free-solid-svg-icons/faChevronDown';
 import { faChevronRight } from '@fortawesome/free-solid-svg-icons/faChevronRight';
+import { faDownload } from '@fortawesome/free-solid-svg-icons/faDownload';
+import { faObjectUngroup } from '@fortawesome/free-solid-svg-icons/faObjectUngroup';
 import { faPen } from '@fortawesome/free-solid-svg-icons/faPen';
 import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
 
-import { renameFile, toggleVisibility } from '../../../store/actions';
+import {
+  deleteBodies,
+  renameGroup,
+  selectBodies,
+  toggleVisibility,
+  ungroup,
+} from '../../../store/actions';
+import { isAdding } from '../../../utils/isAdding';
+import { ExportButton } from '../../ExportButton/ExportButton';
 import classes from '../Browser.module.css';
-import { BrowserItem, type BrowserItemProps } from './BrowserItem';
+import { type BrowserItemProps } from './BrowserItem';
 import { NameInput } from './NameInput';
 
-export type ImportItemProps = Pick<
-  BrowserItemProps,
-  'id' | 'name' | 'onDelete'
-> & {
+export type GroupItemProps = {
+  /** Whether a group that was just made is inside of it. */
+  hasNewGroup: boolean;
+  id: string;
+  isEditing: boolean;
+  /** Its name is typed at once. */
+  isNew: boolean;
   items: BrowserItemProps[];
+  name: string;
 };
 
-/** Bodies of an imported file, folded to leave the place to the other ones. */
-export const ImportItem: FunctionComponent<ImportItemProps> = ({
+/** Bodies that are folded to leave the place to the other ones. */
+export const GroupItem: FunctionComponent<GroupItemProps> = ({
+  children,
+  hasNewGroup,
   id,
+  isEditing,
+  isNew,
   items,
   name,
-  onDelete,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
-  const [isRenaming, setIsRenaming] = useState(false);
-  const isVisible = items.some((item) => item.isVisible);
+  const [isRenaming, setIsRenaming] = useState(isNew);
+  const bodyIds = items.map((item) => item.id);
+  const visibleItems = items.filter((item) => item.isVisible);
+  const isVisible = visibleItems.length > 0;
   const label = isVisible ? 'Hide' : 'Show';
   const chevron = (
     <FontAwesomeIcon
@@ -39,6 +58,12 @@ export const ImportItem: FunctionComponent<ImportItemProps> = ({
       icon={isOpen ? faChevronDown : faChevronRight}
     />
   );
+
+  useEffect(() => {
+    if (hasNewGroup) {
+      setIsOpen(true);
+    }
+  }, [hasNewGroup]);
 
   return (
     <li>
@@ -54,9 +79,7 @@ export const ImportItem: FunctionComponent<ImportItemProps> = ({
             <NameInput
               name={name}
               onClose={(newName) => {
-                if (newName !== undefined) {
-                  renameFile(id, newName);
-                }
+                renameGroup(id, newName);
                 setIsRenaming(false);
               }}
             />
@@ -66,7 +89,13 @@ export const ImportItem: FunctionComponent<ImportItemProps> = ({
             <button
               aria-expanded={isOpen}
               className={classes.name}
-              onClick={() => setIsOpen(!isOpen)}
+              onClick={(event) => {
+                if (isAdding(event) && !isEditing) {
+                  selectBodies(bodyIds);
+                } else {
+                  setIsOpen(!isOpen);
+                }
+              }}
               title={name}
               type="button"
             >
@@ -74,6 +103,17 @@ export const ImportItem: FunctionComponent<ImportItemProps> = ({
               <span className={classes.text}>{name}</span>
               <span className={classes.count}>{items.length}</span>
             </button>
+            {!isEditing && (
+              <button
+                aria-label={`Ungroup ${name}`}
+                className={cn(classes.action, classes.secondary)}
+                onClick={() => ungroup(id)}
+                title="Ungroup"
+                type="button"
+              >
+                <FontAwesomeIcon icon={faObjectUngroup} />
+              </button>
+            )}
             <button
               aria-label={`Rename ${name}`}
               className={cn(classes.action, classes.secondary)}
@@ -83,11 +123,22 @@ export const ImportItem: FunctionComponent<ImportItemProps> = ({
             >
               <FontAwesomeIcon icon={faPen} />
             </button>
-            {onDelete && (
+            <ExportButton
+              bodyIds={
+                isVisible ? visibleItems.map((item) => item.id) : bodyIds
+              }
+              className={cn(classes.action, classes.secondary)}
+              fileName={name}
+              label={`Export ${name}`}
+              title="Export"
+            >
+              <FontAwesomeIcon icon={faDownload} />
+            </ExportButton>
+            {!isEditing && (
               <button
                 aria-label={`Delete ${name}`}
                 className={cn(classes.action, classes.secondary)}
-                onClick={onDelete}
+                onClick={() => deleteBodies(bodyIds)}
                 title="Delete"
                 type="button"
               >
@@ -97,7 +148,7 @@ export const ImportItem: FunctionComponent<ImportItemProps> = ({
             <button
               aria-label={`${label} ${name}`}
               className={classes.action}
-              onClick={() => toggleVisibility(items.map((item) => item.id))}
+              onClick={() => toggleVisibility(bodyIds)}
               title={label}
               type="button"
             >
@@ -106,13 +157,7 @@ export const ImportItem: FunctionComponent<ImportItemProps> = ({
           </>
         )}
       </div>
-      {isOpen && (
-        <ul className={classes.parts}>
-          {items.map((item) => (
-            <BrowserItem key={item.id} {...item} />
-          ))}
-        </ul>
-      )}
+      {isOpen && <ul className={classes.parts}>{children}</ul>}
     </li>
   );
 };

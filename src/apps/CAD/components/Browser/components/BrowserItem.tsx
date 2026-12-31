@@ -26,7 +26,7 @@ export type BrowserItemProps = {
   isSelected: boolean;
   isVisible: boolean;
   name: string;
-  onClick: () => void;
+  onClick: (event: MouseEvent) => void;
   /** Undefined for what cannot be deleted from the list, or while something is edited. */
   onDelete?: () => void;
   title: string;
@@ -106,7 +106,7 @@ export const BrowserItem: FunctionComponent<BrowserItemProps> = ({
           </button>
           {isBody && (
             <ExportButton
-              bodyId={id}
+              bodyIds={[id]}
               className={cn(classes.action, classes.secondary)}
               label={`Export ${name}`}
               title="Export"

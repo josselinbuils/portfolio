@@ -3,7 +3,8 @@ import {
   type FeatureOf,
   type SketchProfile,
 } from '../../../types/Feature';
-import { haveSameImport, usesSketch } from '../../../utils/features';
+import { getFollowedIds } from '../../../utils/bodyGroups';
+import { usesSketch } from '../../../utils/features';
 import { getDefaultProfiles } from '../../../utils/sketchProfile';
 
 type Move = FeatureOf<'move'>;
@@ -14,6 +15,7 @@ const HOLE_KEYS = ['depth', 'kind', 'play', 'screw', 'throughAll'] as const;
 
 /** What two features that can be merged may have different. */
 const OWN_KEYS = [
+  'bodyGroups',
   'bodyLooks',
   'bodyNames',
   'id',
@@ -141,20 +143,24 @@ function mergeMoves(
   first: Move,
   second: Move,
 ): Move | undefined {
-  const isSameObject =
-    (first.isAll ?? false) === (second.isAll ?? false) &&
-    (first.isAll ||
-      (first.isWhole &&
-        second.isWhole &&
-        haveSameImport(features, first.bodyId, second.bodyId)) ||
-      (first.bodyId === second.bodyId &&
-        (first.isWhole ?? false) === (second.isWhole ?? false)));
+  const [object, otherObject] = [first, second].map((move) => {
+    const { bodyId, isAll, isWhole = false, otherBodyIds } = move;
+    const bodyIds = [first.bodyId, second.bodyId];
+
+    return isAll
+      ? 'all'
+      : JSON.stringify([
+          isWhole,
+          otherBodyIds !== undefined,
+          getFollowedIds(features, bodyIds, bodyId, move).sort(),
+        ]);
+  });
   const isTurning = [first, second].some(
     ({ rotationX, rotationY, rotationZ }) =>
       rotationX !== 0 || rotationY !== 0 || rotationZ !== 0,
   );
 
-  return isSameObject && !isTurning
+  return object === otherObject && !isTurning
     ? {
         ...first,
         x: first.x + second.x,

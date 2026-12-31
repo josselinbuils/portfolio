@@ -15,13 +15,15 @@ import {
   type FeatureType,
   type RevolveAxis,
 } from '../../types/Feature';
+import {
+  getBodyGroups,
+  getFollowedIds,
+  getFollowers,
+  getGroupBodyIds,
+} from '../../utils/bodyGroups';
 import { createCut } from '../../utils/cutAxis';
 import { isOnFace } from '../../utils/extrusion';
-import {
-  getBodyName,
-  getCreatorId,
-  haveSameImport,
-} from '../../utils/features';
+import { getBodyName } from '../../utils/features';
 import { formatMeasure } from '../../utils/formatMeasure';
 import { CheckboxField } from '../CheckboxField';
 import fieldClasses from '../Field.module.css';
@@ -219,6 +221,32 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
     '';
 
   const isMovingAll = feature.type === 'move' && feature.isAll;
+  const bodyIds = bodies.map(({ id }) => id);
+  const groups = getBodyGroups(features, bodyIds);
+  const movedGroups = (groups.get(movedId) ?? []).map(({ id, name }) => {
+    const file = features.find((other) => other.id === id);
+    const fileLabel =
+      file?.type === 'screw' ? 'All the screws' : 'Whole import';
+
+    return {
+      bodyIds: getGroupBodyIds(groups, id),
+      id,
+      label: file ? fileLabel : `All of ${name}`,
+    };
+  });
+  const followedIds =
+    feature.type === 'assemble' ||
+    feature.type === 'move' ||
+    feature.type === 'scale'
+      ? getFollowedIds(features, bodyIds, movedId, feature).filter((id) =>
+          bodyIds.includes(id),
+        )
+      : [];
+  const isWholeGroup = movedGroups.some(
+    (group) =>
+      group.bodyIds.length === followedIds.length &&
+      group.bodyIds.every((id) => followedIds.includes(id)),
+  );
 
   const getBodyOptions = (currentId: string) =>
     [
@@ -250,27 +278,23 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
     updateDraft(change);
   }
 
-  /** Whether other bodies come from the same file. */
-  function isImportPart(bodyId: string): boolean {
-    return bodies.some(
-      ({ id }) => id !== bodyId && haveSameImport(features, id, bodyId),
-    );
-  }
-
   function setValue(key: string, value: unknown): void {
     updateDraft({ ...feature, [key]: value } as Feature);
   }
 
-  function setWhole(isWhole: boolean): void {
-    if (feature?.type === 'assemble') {
-      const { to } = feature;
-      const isOnItself =
-        isWhole && to && haveSameImport(features, to.bodyId, movedId);
+  /** Without bodies, nothing follows the one that moves. */
+  function setFollowedIds(ids?: string[]): void {
+    const followers = ids
+      ? getFollowers(features, bodyIds, movedId, ids)
+      : { isWhole: false, otherBodyIds: undefined };
 
-      updateDraft({ ...feature, isWhole, to: isOnItself ? undefined : to });
-    } else {
-      setValue('isWhole', isWhole);
-    }
+    updateDraft({
+      ...feature,
+      ...followers,
+      ...(feature?.type === 'assemble' &&
+        feature.to &&
+        ids?.includes(feature.to.bodyId) && { to: undefined }),
+    } as Feature);
   }
 
   return (
@@ -356,9 +380,7 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
           />
         ))}
       {feature.type === 'move' &&
-        bodies.some(
-          ({ id }) => id !== movedId && !haveSameImport(features, id, movedId),
-        ) && (
+        bodies.length > (movedGroups.at(0)?.bodyIds.length ?? 1) && (
           <CheckboxField
             label="All bodies"
             onChange={(isAll) => setValue('isAll', isAll)}
@@ -371,6 +393,9 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
           onChange={(bodyId) =>
             updateDraft({
               ...feature,
+              ...('isWhole' in feature &&
+                feature.isWhole &&
+                getFollowers(features, bodyIds, bodyId)),
               bodyId,
               ...('faces' in feature && { faces: [] }),
               ...(feature.type === 'lid' &&
@@ -381,20 +406,27 @@ export const FeaturePanel: FunctionComponent<FeaturePanelProps> = ({
           value={feature.bodyId}
         />
       )}
-      {['assemble', 'move', 'scale'].includes(feature.type) &&
+      {followedIds.length > 0 &&
         !isMovingAll &&
-        isImportPart(movedId) && (
+        movedGroups.map((group, depth) => (
           <CheckboxField
-            label={
-              features.find(({ id }) => id === getCreatorId(movedId))?.type ===
-              'screw'
-                ? 'All the screws'
-                : 'Whole import'
+            key={group.id}
+            label={group.label}
+            onChange={(isFollowing) =>
+              setFollowedIds(
+                (isFollowing ? group : movedGroups.at(depth + 1))?.bodyIds,
+              )
             }
-            onChange={setWhole}
-            value={('isWhole' in feature && feature.isWhole) || false}
+            value={group.bodyIds.every((id) => followedIds.includes(id))}
           />
-        )}
+        ))}
+      {followedIds.length > 1 && !isMovingAll && !isWholeGroup && (
+        <CheckboxField
+          label={`With ${followedIds.length - 1} more`}
+          onChange={() => setFollowedIds()}
+          value
+        />
+      )}
       {feature.type === 'hole' && <HoleFields feature={feature} />}
       {feature.type === 'screw' && <ScrewFields feature={feature} />}
       {feature.type === 'thread' && <ThreadFields feature={feature} />}

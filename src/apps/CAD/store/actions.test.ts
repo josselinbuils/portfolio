@@ -7,6 +7,7 @@ import {
   type Feature,
   type FeatureOf,
   type Point2,
+  type SeatRef,
   type SketchShape,
 } from '../types/Feature';
 import { type Body, type Model } from '../types/Model';
@@ -25,13 +26,15 @@ import {
   editFeature,
   escape,
   exportDocument,
+  groupSelected,
   importFile,
   openDocument,
   openFile,
   previewSizeValue,
   redoLast,
-  renameFile,
+  renameGroup,
   renameItem,
+  selectBodies,
   selectConstraint,
   selectEntity,
   selectItem,
@@ -49,8 +52,10 @@ import {
   toggleVisibility,
   trimEdge,
   undoLast,
+  ungroup,
   updateDraft,
 } from './actions';
+import { addSeat } from './createFeature';
 import { getDocumentLink } from './documentLinks';
 import { useCADStore } from './useCADStore';
 
@@ -157,9 +162,9 @@ describe('actions', () => {
     });
     download.mockClear();
 
-    await exportDocument('stl', { projectName: 'Screen case' });
+    await exportDocument('stl', { name: 'Screen case' });
     await exportDocument('step');
-    await exportDocument('3mf', { bodyId: 'lid', projectName: 'Screen case' });
+    await exportDocument('3mf', { bodyIds: ['lid'] });
 
     expect(download.mock.calls.map(([filename]) => filename)).toEqual([
       'Screen case.stl',
@@ -700,7 +705,7 @@ describe('actions', () => {
 
       it('renames a file, but not its first body', () => {
         renameItem('file', 'Shaft');
-        renameFile('file', 'Motor');
+        renameGroup('file', 'Motor');
         expect(getFeatures()[0]).toMatchObject({
           bodyNames: { file: 'Shaft' },
           name: 'Motor',
@@ -762,6 +767,93 @@ describe('actions', () => {
         to: { bodyId: 'file' },
       });
       cancelDraft();
+    });
+
+    const WHEELS = { id: 'wheels', name: 'Wheels' };
+
+    it('groups the selected bodies, then moves them together', () => {
+      const bodies = ['file', 'file/2', 'file/3'].map((id) => ({
+        id,
+      })) as Body[];
+      const getState = () => useCADStore.getState();
+      const getGroups = () => getState().history.present[0].bodyGroups;
+
+      openDocument([file]);
+      useCADStore.setState({ model: { bodies } as Model });
+      selectBodies(['file/2', 'file/3']);
+      groupSelected();
+      const id = getState().newGroupId!;
+      expect(getGroups()?.['file/2']).toEqual([
+        { id: 'file', name: file.name },
+        { id, name: 'Group 1' },
+      ]);
+
+      renameGroup(id, 'Wheels');
+      expect(getGroups()?.['file/3'].at(-1)).toEqual({ id, name: 'Wheels' });
+      expect(getState().newGroupId).toBeUndefined();
+
+      startFeature('move');
+      expect(getState().draft?.present).toMatchObject({
+        bodyId: 'file/2',
+        otherBodyIds: ['file/3'],
+      });
+      cancelDraft();
+
+      ungroup('file');
+      expect(getGroups()).toEqual({
+        file: [],
+        'file/2': [{ id, name: 'Wheels' }],
+        'file/3': [{ id, name: 'Wheels' }],
+      });
+      undoLast();
+      undoLast();
+      undoLast();
+      expect(getGroups()).toBeUndefined();
+    });
+
+    it('keeps what is assembled when its face changes', () => {
+      const features = [
+        { ...file, bodyGroups: { 'file/2': [WHEELS], 'file/3': [WHEELS] } },
+      ];
+      const bodyIds = ['file', 'file/2', 'file/3'];
+      const pick = (feature: FeatureOf<'assemble'>, bodyId: string) =>
+        addSeat(feature, { bodyId } as SeatRef, features, bodyIds);
+      const empty: FeatureOf<'assemble'> = {
+        angle: 0,
+        distance: 0,
+        id: 'assembly',
+        isFlipped: false,
+        isWhole: true,
+        name: 'Assembly',
+        type: 'assemble',
+      };
+      const first = pick(empty, 'file/2');
+
+      expect(first).toMatchObject({
+        from: { bodyId: 'file/2' },
+        otherBodyIds: ['file/3'],
+      });
+      expect(pick(first, 'file/3')).toMatchObject({
+        from: { bodyId: 'file/3' },
+        otherBodyIds: ['file/2'],
+      });
+      expect(pick(first, 'file')).toMatchObject({
+        from: { bodyId: 'file/2' },
+        to: { bodyId: 'file' },
+      });
+    });
+
+    it('selects bodies with the other ones, or leaves them out', () => {
+      const getIds = () =>
+        useCADStore
+          .getState()
+          .selection.map((item) => 'bodyId' in item && item.bodyId);
+
+      selectItem({ bodyId: 'file', kind: 'body' }, false);
+      selectBodies(['file', 'file/2']);
+      expect(getIds()).toEqual(['file', 'file/2']);
+      selectBodies(['file', 'file/2']);
+      expect(getIds()).toEqual([]);
     });
 
     it('hides several bodies together', () => {

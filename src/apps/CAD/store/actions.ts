@@ -14,6 +14,7 @@ import { download } from '@/platform/utils/download';
 import { kernelClient, stopKernel } from '../kernel/kernelClient';
 import {
   type BasePlane,
+  type BodyGroup,
   type BodyLook,
   type EdgeRef,
   type FaceRef,
@@ -32,6 +33,12 @@ import { type MeasuredItem } from '../types/Measure';
 import { type Body } from '../types/Model';
 import { type Sample } from '../types/Project';
 import { type Selection } from '../types/Selection';
+import {
+  getBodyGroups,
+  getFollowers,
+  getGroupBodyIds,
+  groupBodies,
+} from '../utils/bodyGroups';
 import { createCut } from '../utils/cutAxis';
 import { getMissingPart } from '../utils/extrusion';
 import { isPartName } from '../utils/fasteners';
@@ -93,6 +100,7 @@ import {
   createFeature,
   findFace,
   getFeatureName,
+  getNextName,
   type StartableType,
 } from './createFeature';
 import {
@@ -101,6 +109,7 @@ import {
   startDocument,
 } from './documentLinks';
 import { getPrintedBody } from './getPrintedBody';
+import { getSelectedBodyIds } from './getSelectedBodyIds';
 import { getVisibleBodies } from './getVisibleBodies';
 import { inferConstraints } from './inferConstraints';
 import { EMPTY_MODEL, isImporting } from './isLoading';
@@ -554,12 +563,12 @@ export function escape(): void {
 }
 
 /**
- * Exports the visible bodies together, under the name of the project if it has one,
- * or a single body. They lie on their chosen sides in the files to print.
+ * Exports the visible bodies together, or the given ones. The file is named after
+ * them by default. They lie on their chosen sides in the files to print.
  */
 export async function exportDocument(
   format: FileFormat,
-  { bodyId, projectName }: { bodyId?: string; projectName?: string } = {},
+  { bodyIds, name }: { bodyIds?: string[]; name?: string } = {},
 ): Promise<void> {
   const { history, model, toggledIds } = getState();
   const features = history.present;
@@ -571,7 +580,7 @@ export async function exportDocument(
       name: getBodyName(features, body.id),
     }))
     .filter(({ id }) =>
-      bodyId ? id === bodyId : isVisible(features, toggledIds, id),
+      bodyIds ? bodyIds.includes(id) : isVisible(features, toggledIds, id),
     );
 
   if (bodies.length === 0) {
@@ -582,7 +591,6 @@ export async function exportDocument(
 
   try {
     const { file, warning } = await kernelClient.exportFile(format, bodies);
-    const name = bodyId ? undefined : projectName;
     download(`${name ?? getFileName(bodies)}.${format}`, file);
 
     if (warning) {
@@ -607,6 +615,22 @@ export function exportProject(projectName?: string): void {
     new Blob([serialiseCurrentDocument()]),
   );
   getDocumentLink(history.present).savedFeatures = history.present;
+}
+
+/** Of what is selected, unless a group is selected with it: the rest joins this group. */
+export function groupSelected(): void {
+  const { history, selection } = getState();
+  const groups = getBodyGroups(history.present, getBodyIds());
+  const names = [...groups.values()].flat().map(({ name }) => name);
+  const newGroup = { id: createGUID(), name: getNextName('Group', names) };
+  const result = groupBodies(groups, getSelectedBodyIds(selection), newGroup);
+
+  if (result) {
+    setState({
+      newGroupId: result.group === newGroup ? newGroup.id : undefined,
+    });
+    setGroups(result.groups);
+  }
 }
 
 /** Adds the content of a file to the document. A picture is traced in the edited sketch. */
@@ -786,12 +810,23 @@ export function redoLast(): void {
   moveInHistory(redo);
 }
 
-/** Renames a sketch or a body. */
-/** Its first body has the same identifier, and keeps its own name. */
-export function renameFile(id: string, name: string): void {
-  changeCreator(id, (feature) => ({ ...feature, name }));
+/** Without a name, it keeps the one it has. The group of a file is named after its import. */
+export function renameGroup(id: string, name?: string): void {
+  setState({ newGroupId: undefined });
+
+  if (name === undefined) {
+    return;
+  }
+  if (getState().history.present.some((feature) => feature.id === id)) {
+    changeCreator(id, (feature) => ({ ...feature, name }));
+  } else {
+    changeGroup(id, (groups) =>
+      groups.map((group) => (group.id === id ? { ...group, name } : group)),
+    );
+  }
 }
 
+/** Renames a sketch or a body. */
 export function renameItem(id: string, name: string): void {
   changeCreator(id, (feature) =>
     feature.type === 'sketch'
@@ -816,6 +851,25 @@ export async function saveInBrowser(): Promise<void> {
         'This document is too large to be saved in the browser. Export it to keep it.',
     });
   }
+}
+
+/** Selects them with the other ones, or leaves them out when they all were. */
+export function selectBodies(bodyIds: string[]): void {
+  const { selection } = getState();
+  const others = selection.filter(
+    (item) => item.kind !== 'body' || !bodyIds.includes(item.bodyId),
+  );
+  const isSelected = selection.length - others.length === bodyIds.length;
+
+  setState({
+    selectedFeatureId: undefined,
+    selection: [
+      ...others,
+      ...(isSelected
+        ? []
+        : bodyIds.map((bodyId) => ({ bodyId, kind: 'body' as const }))),
+    ],
+  });
 }
 
 /** Also opens its value when it is a size, unless told not to. */
@@ -966,7 +1020,7 @@ export function selectItem(
     const seat = createSeatRef(item, model?.pickableBodies ?? []);
 
     if (seat) {
-      updateDraft(addSeat(feature, seat, history.present));
+      updateDraft(addSeat(feature, seat, history.present, getBodyIds()));
     }
     return;
   }
@@ -1041,7 +1095,14 @@ export function selectItem(
     item.kind !== 'profile' &&
     (feature?.type === 'move' || feature?.type === 'scale')
   ) {
-    updateDraft({ ...feature, bodyId: item.bodyId });
+    const { bodyId } = item;
+
+    updateDraft({
+      ...feature,
+      ...(feature.isWhole &&
+        getFollowers(history.present, getBodyIds(), bodyId)),
+      bodyId,
+    });
     return;
   }
 
@@ -1397,6 +1458,11 @@ export function undoLast(): void {
   moveInHistory(undo);
 }
 
+/** Its bodies go where it was. */
+export function ungroup(groupId: string): void {
+  changeGroup(groupId, (groups) => groups.filter(({ id }) => id !== groupId));
+}
+
 /** The changes of a same movement are undone together. */
 export function updateDraft(feature: Feature, isMoving = false): void {
   const { draft } = getState();
@@ -1479,6 +1545,23 @@ function changeCreator(
   });
 }
 
+/** Changes the groups that the bodies of one of them are in. */
+function changeGroup(
+  groupId: string,
+  change: (groups: BodyGroup[]) => BodyGroup[],
+): void {
+  const groups = getBodyGroups(getState().history.present, getBodyIds());
+
+  setGroups(
+    new Map(
+      getGroupBodyIds(groups, groupId).map((bodyId) => [
+        bodyId,
+        change(groups.get(bodyId)!),
+      ]),
+    ),
+  );
+}
+
 /** Leaves the material as it is. */
 function copyColor(fromId: string, toId: string): void {
   const { history, model } = getState();
@@ -1531,6 +1614,10 @@ function followBodies(): void {
   if (features.some((feature, index) => feature !== history.present[index])) {
     setState({ history: { ...history, present: features } });
   }
+}
+
+function getBodyIds(): string[] {
+  return (getState().model?.bodies ?? []).map(({ id }) => id);
 }
 
 function getEditedSketch({
@@ -1740,6 +1827,30 @@ async function selectRounding(): Promise<void> {
   if (selection === getState().selection) {
     setState({ selectedFeatureId });
   }
+}
+
+function setGroups(groups: Map<string, BodyGroup[]>): void {
+  const { draft, history } = getState();
+  const change = (feature: Feature): Feature => {
+    const ownGroups = [...groups].filter(
+      ([bodyId]) => getCreatorId(bodyId) === feature.id,
+    );
+
+    return ownGroups.length > 0
+      ? {
+          ...feature,
+          bodyGroups: {
+            ...feature.bodyGroups,
+            ...Object.fromEntries(ownGroups),
+          },
+        }
+      : feature;
+  };
+
+  setState({
+    draft: draft && { ...draft, present: change(draft.present) },
+    history: commit(history, history.present.map(change)),
+  });
 }
 
 function startDraft(feature: Feature): void {

@@ -23,6 +23,9 @@ export function getMovedIds(
   if (bodyId === undefined) {
     return [];
   }
+  if (feature.isWhole && feature.otherBodyIds) {
+    return [bodyId, ...feature.otherBodyIds.filter((id) => bodies.has(id))];
+  }
   const creatorId = getCreatorId(bodyId);
 
   return feature.isWhole && importedLabels.has(creatorId)

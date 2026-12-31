@@ -1,4 +1,5 @@
 import { faChevronRight } from '@fortawesome/free-solid-svg-icons/faChevronRight';
+import { faObjectGroup } from '@fortawesome/free-solid-svg-icons/faObjectGroup';
 import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 import { useState } from 'preact/hooks';
@@ -7,27 +8,34 @@ import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAweso
 
 import {
   deleteBodies,
-  deleteFeature,
   editFeature,
+  groupSelected,
+  selectBodies,
   selectItem,
 } from '../../store/actions';
+import { getSelectedBodyIds } from '../../store/getSelectedBodyIds';
 import { getShownBodies } from '../../store/getShownBodies';
 import { useCADStore } from '../../store/useCADStore';
-import { type Feature } from '../../types/Feature';
+import {
+  getBodyGroups,
+  groupBodies,
+  sortByGroup,
+} from '../../utils/bodyGroups';
 import {
   applyDraft,
   getBodyLook,
   getBodyName,
-  getCreatorId,
   hasCreator,
-  haveSameImport,
   isVisible,
   nameScrews,
 } from '../../utils/features';
+import { isAdding } from '../../utils/isAdding';
 import classes from './Browser.module.css';
-import { BrowserItem, type BrowserItemProps } from './components/BrowserItem';
-import { ImportItem } from './components/ImportItem';
+import { BodyList } from './components/BodyList';
+import { BrowserItem } from './components/BrowserItem';
 
+/** Until it is made. */
+const NEW_GROUP = { id: '', name: '' };
 /** As in the styles, where the lists would cover the view. */
 const SMALL_SCREEN_QUERY = '(max-width: 599px), (max-height: 500px)';
 
@@ -38,6 +46,7 @@ export const Browser: FunctionComponent = () => {
     history,
     isPickingPlane,
     isSectionOpen,
+    isSelectingBodies,
     paintedBodyId,
     printedBodyId,
     selection,
@@ -53,6 +62,15 @@ export const Browser: FunctionComponent = () => {
   const isEditing = draft !== undefined || isPickingPlane || isSectionOpen;
   const sketches = features.filter(({ type }) => type === 'sketch');
 
+  const bodyIds = bodies
+    .map(({ id }) => id)
+    .filter((id) => hasCreator(features, id));
+  const groups = getBodyGroups(features, bodyIds);
+  const selectedIds = getSelectedBodyIds(selection);
+  const grouping = isEditing
+    ? undefined
+    : groupBodies(groups, selectedIds, NEW_GROUP);
+
   const bodyItems = bodies
     .map(({ id }, index) => ({
       color: getBodyLook(features, id, index).color,
@@ -62,14 +80,14 @@ export const Browser: FunctionComponent = () => {
       isSelected:
         paintedBodyId === id ||
         printedBodyId === id ||
-        selection.some((item) => item.kind !== 'profile' && item.bodyId === id),
+        selectedIds.includes(id),
       isVisible: isVisible(features, toggledIds, id),
       name: getBodyName(features, id),
-      onClick: () => selectItem({ bodyId: id, kind: 'body' }, false),
+      onClick: (event: MouseEvent) => selectBody(event, id),
       onDelete: isEditing ? undefined : () => deleteBodies([id]),
       title: 'Select the body',
     }))
-    .filter(({ id }) => hasCreator(features, id));
+    .filter(({ id }) => bodyIds.includes(id));
   const sketchItems = sketches.map(({ id, name }) => ({
     color: 'var(--cad-sketch)',
     id,
@@ -81,6 +99,33 @@ export const Browser: FunctionComponent = () => {
     title: 'Edit the sketch',
   }));
 
+  function selectBody(event: MouseEvent, bodyId: string): void {
+    const lastId = selectedIds.at(-1);
+
+    if (event.shiftKey && lastId !== undefined && !isEditing) {
+      const ids = sortByGroup(groups, bodyIds);
+      const [from, to] = [lastId, bodyId]
+        .map((id) => ids.indexOf(id))
+        .sort((first, second) => first - second);
+      const newIds = ids
+        .slice(from, to + 1)
+        .filter((id) => !selectedIds.includes(id));
+
+      if (newIds.length > 0) {
+        selectBodies(newIds);
+        return;
+      }
+    }
+    selectItem(
+      { bodyId, kind: 'body' },
+      isAdding(event) ||
+        // A finger has no key to hold
+        (isSelectingBodies &&
+          !isEditing &&
+          matchMedia('(pointer: coarse)').matches),
+    );
+  }
+
   return (
     <nav
       aria-label="Browser"
@@ -89,9 +134,39 @@ export const Browser: FunctionComponent = () => {
       })}
     >
       {[
-        { items: bodyItems, title: 'Bodies' },
-        { items: sketchItems, title: 'Sketches' },
-      ].map(({ items, title: listTitle }) => (
+        {
+          button: grouping && (
+            <button
+              className={classes.group}
+              onClick={({ currentTarget }) => {
+                groupSelected();
+                // To type the name
+                currentTarget.closest('details')!.open = true;
+              }}
+              type="button"
+            >
+              <FontAwesomeIcon icon={faObjectGroup} />
+              <span className={classes.text}>
+                {grouping.group === NEW_GROUP
+                  ? `Group ${selectedIds.length}`
+                  : `Add to ${grouping.group.name}`}
+              </span>
+            </button>
+          ),
+          content: (
+            <BodyList groups={groups} isEditing={isEditing} items={bodyItems} />
+          ),
+          count: bodyItems.length,
+          title: 'Bodies',
+        },
+        {
+          content: sketchItems.map((item) => (
+            <BrowserItem key={item.id} {...item} />
+          )),
+          count: sketchItems.length,
+          title: 'Sketches',
+        },
+      ].map(({ button, content, count, title: listTitle }) => (
         <details key={listTitle} open={isOpen}>
           <summary>
             <h2 className={classes.title}>
@@ -100,38 +175,12 @@ export const Browser: FunctionComponent = () => {
                 icon={faChevronRight}
               />
               {listTitle}
-              <span className={classes.count}>{items.length}</span>
+              {button ?? <span className={classes.count}>{count}</span>}
             </h2>
           </summary>
-          <ul className={classes.list}>
-            {groupImports(items, features).map(([id, group]) =>
-              group.length > 1 ? (
-                <ImportItem
-                  id={id}
-                  items={group}
-                  key={id}
-                  name={features.find((feature) => feature.id === id)!.name}
-                  onDelete={isEditing ? undefined : () => deleteFeature(id)}
-                />
-              ) : (
-                <BrowserItem key={id} {...group[0]} />
-              ),
-            )}
-          </ul>
+          <ul className={classes.list}>{content}</ul>
         </details>
       ))}
     </nav>
   );
 };
-
-/** Gives the bodies of a same file under the id of its import. */
-function groupImports(
-  items: BrowserItemProps[],
-  features: Feature[],
-): [string, BrowserItemProps[]][] {
-  return [
-    ...Map.groupBy(items, ({ id }) =>
-      haveSameImport(features, id, id) ? getCreatorId(id) : id,
-    ),
-  ];
-}

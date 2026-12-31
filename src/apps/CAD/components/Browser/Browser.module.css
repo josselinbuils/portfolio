@@ -19,6 +19,11 @@
 
   scrollbar-width: thin;
 
+  /* Its buttons are always shown */
+  @media (hover: none) {
+    width: 26rem;
+  }
+
   @media (max-width: 599px), (max-height: 500px) {
     padding: var(--spacing-4);
 
@@ -72,6 +77,26 @@
 .editing {
   @media (max-width: 599px), (max-height: 500px) {
     display: none;
+  }
+}
+
+.group {
+  font-size: 1.2rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  height: 2.4rem;
+  /* The title keeps its height */
+  margin: -0.6rem -0.4rem -0.6rem auto;
+  padding: 0 var(--spacing-8);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--cad-on-accent);
+  background: var(--cad-accent);
+
+  &:hover {
+    background: hsl(from var(--cad-accent) h s calc(l + 6));
   }
 }
 

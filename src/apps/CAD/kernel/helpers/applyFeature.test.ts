@@ -863,6 +863,14 @@ describe('applyFeature', () => {
         'file/2': [20, 0, 10],
         table: [0, 50, 5],
       });
+      // Or a group, without the bodies that no longer exist
+      expect(
+        await getCenters({ ...move, otherBodyIds: ['table', 'gone'] }),
+      ).toEqual({
+        file: [0, 0, 5],
+        'file/2': [20, 0, 10],
+        table: [0, 50, 10],
+      });
       // Nothing else follows
       expect(await getCenters({ ...move, bodyId: 'table' })).toEqual({
         file: [0, 0, 5],

@@ -70,6 +70,8 @@ type CADState = {
   message?: string;
   /** Undefined until the kernel is loaded. */
   model?: Model;
+  /** Group that was just made, whose name is being typed. */
+  newGroupId?: string;
   /** What was done, until the document changes. */
   notice?: string;
   /** Of the printer, in millimetres. */

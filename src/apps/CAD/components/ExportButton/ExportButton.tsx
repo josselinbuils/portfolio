@@ -14,8 +14,10 @@ import classes from './ExportButton.module.css';
 
 export type ExportButtonProps = {
   /** All the visible bodies are exported by default. */
-  bodyId?: string;
+  bodyIds?: string[];
   className?: string;
+  /** The name of the bodies by default, or the one of the project when they all are exported. */
+  fileName?: string;
   label?: string;
   title: string;
 };
@@ -42,9 +44,10 @@ const USES: {
 
 /** Opens the list of the formats. */
 export const ExportButton: FunctionComponent<ExportButtonProps> = ({
-  bodyId,
+  bodyIds,
   children,
   className,
+  fileName,
   label,
   title,
 }) => (
@@ -59,7 +62,7 @@ export const ExportButton: FunctionComponent<ExportButtonProps> = ({
       <section key={use}>
         <h2 className={classes.use}>
           {use}
-          {isLaid && <LaidNote bodyId={bodyId} />}
+          {isLaid && <LaidNote bodyIds={bodyIds} />}
         </h2>
         {formats.map(({ format, note }) => (
           <PopoverItem
@@ -69,8 +72,8 @@ export const ExportButton: FunctionComponent<ExportButtonProps> = ({
             note={note}
             onClick={() =>
               void exportDocument(format, {
-                bodyId,
-                projectName: getCurrentProject()?.name,
+                bodyIds,
+                name: bodyIds ? fileName : getCurrentProject()?.name,
               })
             }
           >
@@ -79,8 +82,8 @@ export const ExportButton: FunctionComponent<ExportButtonProps> = ({
         ))}
       </section>
     ))}
-    {/* A single body does not have its own history */}
-    {bodyId === undefined && (
+    {/* A part of the bodies does not have its own history */}
+    {!bodyIds && (
       <div className={classes.project}>
         <PopoverItem
           detail={PROJECT_EXTENSION}
@@ -95,8 +98,8 @@ export const ExportButton: FunctionComponent<ExportButtonProps> = ({
   </PopoverMenu>
 );
 
-const LaidNote: FunctionComponent<Pick<ExportButtonProps, 'bodyId'>> = ({
-  bodyId,
+const LaidNote: FunctionComponent<Pick<ExportButtonProps, 'bodyIds'>> = ({
+  bodyIds,
 }) => {
   const isShown = useCADStore((state) => {
     const { history, model } = state;
@@ -104,9 +107,9 @@ const LaidNote: FunctionComponent<Pick<ExportButtonProps, 'bodyId'>> = ({
     return (
       // Each body has this button
       history.present.some(({ printFaces }) => printFaces) &&
-      (bodyId === undefined
-        ? getVisibleBodies(state)
-        : (model?.bodies ?? []).filter(({ id }) => id === bodyId)
+      (bodyIds
+        ? (model?.bodies ?? []).filter(({ id }) => bodyIds.includes(id))
+        : getVisibleBodies(state)
       ).some((body) => getPrintDirection(history.present, body))
     );
   });

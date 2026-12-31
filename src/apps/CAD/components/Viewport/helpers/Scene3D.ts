@@ -45,6 +45,7 @@ import {
   type BodySelection,
   type ProfileSelection,
 } from '../../../types/Selection';
+import { isTouch } from '../../../utils/isTouch';
 import { createPlane, planeToWorld, worldToPlane } from '../../../utils/plane';
 import { isProjectedToPoint, projectEdge } from '../../../utils/projectEdge';
 import { type PointerRay } from '../../../utils/screwPlan/planScrews';
@@ -65,7 +66,6 @@ import { createCap, createStencilMaterials, getOutline } from './createSection';
 import { createSketchObject } from './createSketchObject';
 import { getPlaneMatrix } from './getPlaneMatrix';
 import { getTolerance } from './getTolerance';
-import { isTouch } from './isTouch';
 import {
   DEFAULT_MOUSE_SETTINGS,
   getMouseButtons,

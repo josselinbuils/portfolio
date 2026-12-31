@@ -43,7 +43,9 @@ import {
   usesSketch,
 } from '../../utils/features';
 import { ignoreTyping } from '../../utils/ignoreTyping';
+import { isAdding } from '../../utils/isAdding';
 import { isDrawingTool } from '../../utils/isDrawingTool';
+import { isTouch } from '../../utils/isTouch';
 import { createPlane } from '../../utils/plane';
 import { findScrewHole } from '../../utils/screwPlan/planScrews';
 import {
@@ -76,7 +78,6 @@ import { ViewCube } from './components/ViewCube';
 import { getExtrusionAxis } from './helpers/getExtrusionAxis';
 import { getPickedItems } from './helpers/getPickedItems';
 import { getTolerance } from './helpers/getTolerance';
-import { isTouch } from './helpers/isTouch';
 import {
   type Highlight,
   type PickResult,
@@ -662,7 +663,10 @@ export const Viewport: FunctionComponent<ViewportProps> = ({
       } else if (holes) {
         holeEditor.placeHole(event, result);
       } else if (result?.kind !== 'plane') {
-        selectItem(result, isAdding(event));
+        // A finger has no key to hold
+        const isAddingTouched =
+          isSelectingBodies && isTouch(event) && !feature && result;
+        selectItem(result, isAdding(event) || Boolean(isAddingTouched));
       }
       setHovered(undefined);
     }
@@ -966,11 +970,6 @@ function handleWheel(event: TargetedWheelEvent<HTMLDivElement>): void {
       canvas?.dispatchEvent(new WheelEvent('wheel', event));
     }
   }
-}
-
-/** The keys that select several items. */
-function isAdding({ ctrlKey, metaKey, shiftKey }: PointerEvent): boolean {
-  return ctrlKey || metaKey || shiftKey;
 }
 
 function isHighlighted(item: PickResult): item is Highlight['item'] {
