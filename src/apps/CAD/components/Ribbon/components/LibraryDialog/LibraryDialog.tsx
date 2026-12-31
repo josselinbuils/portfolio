@@ -14,12 +14,12 @@ import classes from './LibraryDialog.module.css';
 
 export type LibraryDialogProps = { onClose: () => void };
 
-const TABS = ['Standard parts', '3D model sites'];
+const TABS = ['step.parts', '3D model sites'];
 
 /** Found again when the dialog is opened again. */
 let lastSearch = { kind: PART_KINDS[0], query: '', tab: TABS[0] };
 
-/** Standard parts, and models of the sites for 3D printers. */
+/** The parts of step.parts, and models of other sites. */
 export const LibraryDialog: FunctionComponent<LibraryDialogProps> = ({
   onClose,
 }) => {
