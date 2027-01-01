@@ -1,9 +1,13 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three';
 
-const { PI, random } = Math;
+import { createRandom } from '@/apps/shared/utils/createRandom';
+
+const { PI } = Math;
 const CREAM = '#f4efe0';
 const INK = '#1b1c1f';
 const RED = '#a3161c';
+/** The bricks and the planks are then the same each time. */
+const random = createRandom(7);
 
 /** As wide as 22 dm of wall, and half as high. */
 export const BRICKS = draw(1024, 1024, (context) => {

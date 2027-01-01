@@ -8,10 +8,17 @@ import {
 import { MeshBVH, SAH } from 'three-mesh-bvh';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+import { SHADE_SIZE } from '@/apps/Garage/vehicles';
+
 import { type Part } from './createParts';
 
-/** What is known of the floor, centered on the vehicle: 3.4 by 5.6 metres, like in the app. */
-export const FLOOR = { cell: 0.02, height: 280, width: 170 };
+/** In metres. */
+const CELL = 0.02;
+/** What is known of the floor, centered on the vehicle, in cells. */
+export const FLOOR = {
+  height: Math.round(SHADE_SIZE[1] / CELL),
+  width: Math.round(SHADE_SIZE[0] / CELL),
+};
 const FLOOR_RAYS = createDirections(160);
 const UP = new Vector3(0, 1, 0);
 const VERTEX_RAYS = createDirections(40);
@@ -53,15 +60,15 @@ export function createTree(parts: Part[]): MeshBVH {
 
 /** The part of the light of the garage that gets to each cell of the floor. */
 export function getFloorLight(parts: Part[]): Float32Array {
-  const { cell, height, width } = FLOOR;
+  const { height, width } = FLOOR;
   const tree = createTree(parts);
   const ray = new Ray();
 
   return Float32Array.from({ length: height * width }, (_, index) => {
     ray.origin.set(
-      ((index % width) + 0.5 - width / 2) * cell,
+      ((index % width) + 0.5 - width / 2) * CELL,
       0.0005,
-      (Math.floor(index / width) + 0.5 - height / 2) * cell,
+      (Math.floor(index / width) + 0.5 - height / 2) * CELL,
     );
     const freeRays = FLOOR_RAYS.filter((direction) => {
       ray.direction.copy(direction).add(UP).normalize();
@@ -128,13 +135,13 @@ function getLight(ray: Ray, tree: MeshBVH, floor: Float32Array): number {
   if (direction.y > -0.02) {
     return 1;
   }
-  const { cell, height, width } = FLOOR;
+  const { height, width } = FLOOR;
   const distance = -origin.y / direction.y;
   const column = Math.floor(
-    (origin.x + distance * direction.x) / cell + width / 2,
+    (origin.x + distance * direction.x) / CELL + width / 2,
   );
   const row = Math.floor(
-    (origin.z + distance * direction.z) / cell + height / 2,
+    (origin.z + distance * direction.z) / CELL + height / 2,
   );
   const isNear = column >= 0 && column < width && row >= 0 && row < height;
 

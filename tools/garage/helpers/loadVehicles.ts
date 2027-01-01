@@ -6,9 +6,8 @@ import {
   MeshPhysicalMaterial,
   type Object3D,
 } from 'three';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
+import { loadModel } from '@/apps/Garage/utils/loadModel';
 import { type Stand, VEHICLES } from '@/apps/Garage/vehicles';
 
 /** In the picture of the garage, by id. */
@@ -21,21 +20,19 @@ const PLACES: Record<string, Pick<Stand, 'turn' | 'x' | 'z'>> = {
 
 /** The ones of the app, at their place. */
 export function loadVehicles(): Promise<Object3D[]> {
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-
   return Promise.all(
     VEHICLES.map(async ({ id, modelUrl }) => {
-      const { scene } = await loader.loadAsync(modelUrl);
+      const model = await loadModel(modelUrl);
       const { turn, x, z } = PLACES[id];
 
-      scene.position.set(x, 0, z);
-      scene.rotation.y = turn;
-      scene.traverse((object) => {
+      model.position.set(x, 0, z);
+      model.rotation.y = turn;
+      model.traverse((object) => {
         if (object instanceof Mesh) {
           prepareMesh(object as Mesh<BufferGeometry, Material>);
         }
       });
-      return scene;
+      return model;
     }),
   );
 }

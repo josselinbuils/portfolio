@@ -20,6 +20,8 @@ export type NamedBody = ShownBody & { name: string };
 
 /** In millimetres, what goes past the sides of the tyres. */
 const AXLE_MARGIN = new Vector3(40, 0, 0);
+/** Nobody rides with it. */
+const SIDE_STAND = /side stand/i;
 /** In millimetres. */
 const SIZE_MIN = 14;
 
@@ -54,6 +56,7 @@ export function createRaceNodes(
     bodies.filter(
       (body) =>
         getBox(body).getSize(new Vector3()).length() >= SIZE_MIN &&
+        !SIDE_STAND.test(body.name) &&
         (body.look.material !== 'glass' || DARK_GLASS.test(body.name)),
     ),
     (body) => {
