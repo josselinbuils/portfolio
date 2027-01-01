@@ -11,11 +11,10 @@ export function useElementSize(
       return;
     }
     const observer = new ResizeObserver(() => {
-      const clientRect = elementRef.current?.getBoundingClientRect();
-
-      if (clientRect !== undefined) {
-        const { height, width } = clientRect;
-        setSize([Math.round(width), Math.round(height)]);
+      // Unlike its rectangle on the screen, does not depend on the transforms
+      if (elementRef.current) {
+        const { offsetHeight, offsetWidth } = elementRef.current;
+        setSize([offsetWidth, offsetHeight]);
       }
     });
     observer.observe(elementRef.current);
