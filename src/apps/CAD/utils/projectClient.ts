@@ -1,3 +1,8 @@
+import {
+  type RequestOptions,
+  request as sendRequest,
+} from '@/platform/utils/request';
+
 import { type Model } from '../types/Model';
 import {
   type Project,
@@ -10,22 +15,6 @@ import { decodeModel, encodeModel } from './modelFile';
 
 /** The page and the server are on the same site, which receives the cookie of the session. */
 const API_URL = '/api/CAD';
-
-type RequestOptions = {
-  body?: unknown;
-  method?: 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT';
-  signal?: AbortSignal;
-};
-
-export class RequestError extends Error {
-  readonly status: number;
-
-  constructor(status: number, message: string) {
-    super(message);
-    this.name = 'RequestError';
-    this.status = status;
-  }
-}
 
 /** Shown to the next ones who open this version, until they have built it. */
 export async function addModel(
@@ -118,32 +107,11 @@ export async function getVersions(
   return requestJSON(`/projects/${projectId}/versions`);
 }
 
-export async function hasSession(): Promise<boolean> {
-  const { isSignedIn } = await requestJSON<{ isSignedIn: boolean }>('/session');
-  return isSignedIn;
-}
-
 /** Gives them back in this order. */
 export async function orderProjects(projectIds: string[]): Promise<Project[]> {
   return requestJSON('/projects/order', {
     body: { ids: projectIds },
     method: 'PUT',
-  });
-}
-
-export async function signIn(
-  password: string,
-  isRemembered: boolean,
-): Promise<void> {
-  await request('/session', {
-    body: { isRemembered, password },
-    method: 'POST',
-  });
-}
-
-export async function signOut(isEverywhere: boolean): Promise<void> {
-  await request(`/session${isEverywhere ? '?everywhere=true' : ''}`, {
-    method: 'DELETE',
   });
 }
 
@@ -157,41 +125,15 @@ export async function updateProject(
   });
 }
 
-async function getMessage(response: Response): Promise<string> {
-  try {
-    const { error } = (await response.json()) as { error: string };
-    return error;
-  } catch {
-    return `The server answered with an error (${response.status})`;
-  }
-}
-
 function getModelPath(projectId: string, version: number): string {
   return `/projects/${projectId}/versions/${version}/model`;
 }
 
 async function request(
   path: string,
-  { body, method = 'GET', signal }: RequestOptions = {},
+  options?: RequestOptions,
 ): Promise<Response> {
-  const isFile = body instanceof Blob;
-  const response = await fetch(`${API_URL}${path}`, {
-    ...(body !== undefined && {
-      body: isFile ? body : JSON.stringify(body),
-      headers: {
-        'Content-Type': isFile
-          ? 'application/octet-stream'
-          : 'application/json',
-      },
-    }),
-    method,
-    signal,
-  });
-
-  if (!response.ok) {
-    throw new RequestError(response.status, await getMessage(response));
-  }
-  return response;
+  return sendRequest(`${API_URL}${path}`, options);
 }
 
 async function requestJSON<Content>(

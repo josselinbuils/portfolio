@@ -44,9 +44,17 @@ describe('CAD.api', () => {
     const { default: registerAPI } = await import('./CAD.api');
     const router = express.Router();
 
-    ({ setPassword } = await import('./auth/password'));
+    const { default: registerSessionAPI } =
+      await import('@/platform/api/Session.api');
+    const sessionRouter = express.Router();
+
+    ({ setPassword } = await import('@/platform/api/auth/password'));
     await registerAPI(router);
-    server = express().use('/api/CAD', router).listen(0);
+    registerSessionAPI(sessionRouter);
+    server = express()
+      .use('/api/CAD', router)
+      .use('/api/Session', sessionRouter)
+      .listen(0);
     await once(server, 'listening');
     origin = `http://localhost:${(server.address() as AddressInfo).port}`;
   });
@@ -68,18 +76,20 @@ describe('CAD.api', () => {
   async function request(
     url: string,
     {
+      api = 'CAD',
       body,
       cookie: sentCookie = '',
       headers = {},
       method = body === undefined ? 'GET' : 'POST',
     }: {
+      api?: string;
       body?: unknown;
       cookie?: string;
       headers?: Record<string, string>;
       method?: string;
     } = {},
   ): Promise<Response> {
-    return fetch(`${origin}/api/CAD${url}`, {
+    return fetch(`${origin}/api/${api}${url}`, {
       body: body === undefined ? undefined : JSON.stringify(body),
       headers: {
         'content-type': 'application/json',
@@ -106,7 +116,8 @@ describe('CAD.api', () => {
     client: string,
     isRemembered = true,
   ): Promise<Response> {
-    return request('/session', {
+    return request('', {
+      api: 'Session',
       body: { isRemembered, password },
       headers: { 'cf-connecting-ip': client },
     });
@@ -143,7 +154,7 @@ describe('CAD.api', () => {
 
       expect(setCookie).toContain('HttpOnly');
       expect(setCookie).toContain('Max-Age=2592000');
-      expect(setCookie).toContain('Path=/api/CAD');
+      expect(setCookie).toContain('Path=/;');
       expect(setCookie).toContain('SameSite=Strict');
       expect(setCookie).toContain('Secure');
 
@@ -171,12 +182,12 @@ describe('CAD.api', () => {
       const ownCookie = await signIn('out');
       const otherCookie = await signIn('out');
 
-      expect(await read('/session', { cookie: ownCookie })).toEqual({
+      expect(await read('', { api: 'Session', cookie: ownCookie })).toEqual({
         isSignedIn: true,
       });
-      await read('/session', { cookie: ownCookie, method: 'DELETE' });
+      await read('', { api: 'Session', cookie: ownCookie, method: 'DELETE' });
 
-      expect(await read('/session', { cookie: ownCookie })).toEqual({
+      expect(await read('', { api: 'Session', cookie: ownCookie })).toEqual({
         isSignedIn: false,
       });
       expect((await request('/projects', { cookie: ownCookie })).status).toBe(
@@ -198,7 +209,8 @@ describe('CAD.api', () => {
         );
 
       expect(await getStatuses()).toEqual([200, 200]);
-      await read('/session?everywhere=true', {
+      await read('?everywhere=true', {
+        api: 'Session',
         cookie: cookies[0],
         method: 'DELETE',
       });
@@ -213,9 +225,9 @@ describe('CAD.api', () => {
     it('does not let anyone else sign out the owner', async () => {
       const ownCookie = await signIn('owner');
 
-      await request('/session?everywhere=true', { method: 'DELETE' });
+      await request('?everywhere=true', { api: 'Session', method: 'DELETE' });
 
-      expect(await read('/session', { cookie: ownCookie })).toEqual({
+      expect(await read('', { api: 'Session', cookie: ownCookie })).toEqual({
         isSignedIn: true,
       });
     });
@@ -260,7 +272,7 @@ describe('CAD.api', () => {
 
     it('refuses a body that is not a password, without logging it', async () => {
       const logInfo = vi.spyOn(Logger, 'info').mockImplementation(() => {});
-      const response = await fetch(`${origin}/api/CAD/session`, {
+      const response = await fetch(`${origin}/api/Session`, {
         body: '{"password": secret',
         headers: { 'content-type': 'application/json', origin },
         method: 'POST',
@@ -268,7 +280,9 @@ describe('CAD.api', () => {
 
       expect(response.status).toBe(400);
       expect(JSON.stringify(logInfo.mock.calls)).not.toContain('secret');
-      expect((await request('/session', { body: {} })).status).toBe(400);
+      expect((await request('', { api: 'Session', body: {} })).status).toBe(
+        400,
+      );
     });
   });
 
@@ -283,7 +297,7 @@ describe('CAD.api', () => {
       const url = `/projects/${project.id}`;
       const statuses = await Promise.all([
         request('/projects'),
-        request('/projects', { cookie: '__Secure-cad-session=invented' }),
+        request('/projects', { cookie: '__Host-session=invented' }),
         request('/projects', { body: createContent() }),
         request(url, { body: { name: 'Mine' }, method: 'PATCH' }),
         request('/projects/order', { body: { ids: [] }, method: 'PUT' }),

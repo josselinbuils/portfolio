@@ -5,13 +5,13 @@ import { type FunctionComponent } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
+import { signOut } from '@/platform/services/session';
 import { download } from '@/platform/utils/download';
 
 import {
   changeProject,
   getCurrentProject,
   refreshProjects,
-  signOut,
   zipProjects,
 } from '../../../store/projectActions';
 import { useProjectStore } from '../../../store/useProjectStore';

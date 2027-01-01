@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { commit } from '@/apps/shared/utils/history';
+import {
+  signIn as signInToSite,
+  signOut,
+  useSessionStore,
+} from '@/platform/services/session';
 
 import { type Feature } from '../types/Feature';
 import { type Model } from '../types/Model';
@@ -19,7 +24,6 @@ import {
   saveAnyway,
   saveProject,
   signIn,
-  signOut,
 } from './projectActions';
 import { useCADStore } from './useCADStore';
 import { useProjectStore } from './useProjectStore';
@@ -95,7 +99,7 @@ function startServer() {
     };
     const version = /versions\/(\d+)\/document/.exec(path)?.[1];
 
-    if (path === '/session') {
+    if (path === '/api/Session') {
       server.isSignedIn = method !== 'DELETE';
       return answer(200, { isSignedIn: server.isSignedIn });
     }
@@ -137,6 +141,7 @@ function toggle(id: string): void {
 describe('projectActions', () => {
   beforeEach(() => {
     storage.clear();
+    useSessionStore.setState({ isSignedIn: false });
     openDocument([]);
     useProjectStore.setState({
       dialog: undefined,
@@ -519,5 +524,14 @@ describe('projectActions', () => {
     });
     expect(useCADStore.getState().toggledIds).toEqual(['a']);
     expect(storage.has('cad-editor-signed-in')).toBe(false);
+  });
+
+  it('finds the projects when the owner signs in from elsewhere', async () => {
+    const { versions } = startServer();
+    versions.push('');
+    await signInToSite('password', true);
+    await vi.waitUntil(() => useProjectStore.getState().isSignedIn);
+
+    expect(useProjectStore.getState().projects).toHaveLength(1);
   });
 });

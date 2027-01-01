@@ -13,12 +13,9 @@ export type BMError = {
 };
 
 export type BMMessage =
-  | { type: 'authToken' | 'success'; value: string }
-  | { type: 'error'; value?: BMError }
-  | { type: 'logs'; value: Log[] };
+  { type: 'error'; value?: BMError } | { type: 'logs'; value: Log[] };
 
-export type MessageType =
-  'authToken' | 'command' | 'error' | 'logs' | 'success';
+export type MessageType = 'command' | 'error' | 'logs';
 
 export class BuildManagerClient {
   private closeHandler: () => void = noop;

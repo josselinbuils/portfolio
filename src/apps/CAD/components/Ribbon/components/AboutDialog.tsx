@@ -4,9 +4,9 @@ import { type FunctionComponent } from 'preact';
 import { useState } from 'preact/hooks';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
+import { signOut } from '@/platform/services/session';
 
 import { showError } from '../../../store/actions';
-import { signOut } from '../../../store/projectActions';
 import { useProjectStore } from '../../../store/useProjectStore';
 import { Modal } from '../../Modal/Modal';
 import modalClasses from '../../Modal/Modal.module.css';

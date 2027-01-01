@@ -1,8 +1,7 @@
 import { type NextFunction, type Request, type Response } from 'express';
 
-import { HttpError } from '@/platform/api/HttpError';
-
 import { HTTP_FORBIDDEN } from '../constants';
+import { HttpError } from '../HttpError';
 
 const SAFE_METHODS = ['GET', 'HEAD'];
 

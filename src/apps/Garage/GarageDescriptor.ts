@@ -8,5 +8,6 @@ export const GarageDescriptor: AppDescriptor = {
   factory: () => import('./Garage'),
   icon: faWarehouse,
   iconScale: 0.9,
+  isPrivate: true,
   name: 'Garage',
 };

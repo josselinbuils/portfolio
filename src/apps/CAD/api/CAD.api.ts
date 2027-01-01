@@ -1,25 +1,12 @@
-import express, {
-  type NextFunction,
-  type Request,
-  type Response,
-  type Router,
-} from 'express';
+import express, { type Response, type Router } from 'express';
 
-import {
-  HTTP_BAD_REQUEST,
-  HTTP_INTERNAL_ERROR,
-} from '@/platform/api/constants';
+import { protect } from '@/platform/api/auth/protect';
+import { requireSession } from '@/platform/api/auth/sessionRoutes';
+import { HTTP_BAD_REQUEST } from '@/platform/api/constants';
+import { handleError } from '@/platform/api/handleError';
 import { HttpError } from '@/platform/api/HttpError';
 import { Logger } from '@/platform/api/Logger';
-import { sendError } from '@/platform/api/sendError';
 
-import { protect } from './auth/protect';
-import {
-  getSession,
-  requireSession,
-  signIn,
-  signOut,
-} from './auth/sessionRoutes';
 import { addSamples } from './projects/addSamples';
 import {
   parseChange,
@@ -54,12 +41,6 @@ const PUBLIC = { 'Cache-Control': 'no-cache' };
 
 export default async (router: Router) => {
   router.use(protect);
-
-  router
-    .route('/session')
-    .get(getSession)
-    .post(express.json({ limit: MAX_SMALL_SIZE }), signIn)
-    .delete(signOut);
 
   // What anyone can see
 
@@ -169,28 +150,6 @@ export default async (router: Router) => {
     Logger.error(String((error as Error).stack));
   }
 };
-
-function handleError(
-  error: Error & { status?: number },
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): void {
-  if (res.headersSent) {
-    next(error);
-    return;
-  }
-  const { status = HTTP_INTERNAL_ERROR } = error;
-
-  sendError(
-    req,
-    res,
-    error instanceof HttpError || status >= HTTP_INTERNAL_ERROR
-      ? error
-      : // The message of a body that cannot be read would show a part of it in the logs
-        new HttpError(status, 'Invalid request'),
-  );
-}
 
 async function sendDocument(
   res: Response,

@@ -40,6 +40,7 @@ export type UnsentVersion = {
 
 type ProjectState = {
   dialog?: ProjectDialog;
+  /** Once the projects are loaded. */
   isSignedIn: boolean;
   openedVersions: Record<string, OpenedVersion | undefined>;
   /** Also the ones in the trash. */

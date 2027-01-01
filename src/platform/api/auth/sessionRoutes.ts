@@ -5,15 +5,14 @@ import {
   type Response,
 } from 'express';
 
-import { HTTP_BAD_REQUEST } from '@/platform/api/constants';
-import { HttpError } from '@/platform/api/HttpError';
-import { Logger } from '@/platform/api/Logger';
-
 import {
+  HTTP_BAD_REQUEST,
   HTTP_TOO_MANY_REQUESTS,
   HTTP_UNAUTHORIZED,
   HTTP_UNAVAILABLE,
 } from '../constants';
+import { HttpError } from '../HttpError';
+import { Logger } from '../Logger';
 import { createLimiter } from './createLimiter';
 import { isPasswordRight } from './password';
 import {
@@ -23,8 +22,16 @@ import {
   isSessionValid,
 } from './sessions';
 
-/** The prefix makes the browsers refuse it when it does not come from a secure page. */
-const COOKIE_NAME = '__Secure-cad-session';
+/** The prefix makes the browsers refuse it when it does not come from a secure page of this domain. */
+const COOKIE_NAME = '__Host-session';
+const COOKIE_OPTIONS = {
+  // Out of reach of the scripts
+  httpOnly: true,
+  // The build manager gets it too, and asks here whether it is valid
+  path: '/',
+  sameSite: 'strict',
+  secure: true,
+} as const;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
 
@@ -81,11 +88,11 @@ export const signIn: RequestHandler = async (req, res) => {
 
   const durationMs = (isRemembered === true ? 30 : 1) * DAY_MS;
   const token = await createSession(durationMs);
-  Logger.info('CAD: signed in');
+  Logger.info('Signed in');
 
   res
     .cookie(COOKIE_NAME, token, {
-      ...getCookieOptions(req),
+      ...COOKIE_OPTIONS,
       // Otherwise until the browser is closed
       ...(isRemembered === true && { maxAge: durationMs }),
     })
@@ -101,24 +108,13 @@ export const signOut: RequestHandler = async (req, res) => {
       ? deleteAllSessions()
       : deleteSession(token));
   }
-  res.clearCookie(COOKIE_NAME, getCookieOptions(req));
+  res.clearCookie(COOKIE_NAME, COOKIE_OPTIONS);
   res.json({ isSignedIn: false });
 };
 
 /** Address of the browser. Cloudflare gives it, but it can be made up by who gets around it. */
 function getClient(req: Request): string {
   return req.get('cf-connecting-ip') ?? req.socket.remoteAddress ?? '';
-}
-
-function getCookieOptions({ baseUrl }: Request) {
-  return {
-    // Out of reach of the scripts
-    httpOnly: true,
-    // Not sent to the other servers of the domain
-    path: baseUrl,
-    sameSite: 'strict',
-    secure: true,
-  } as const;
 }
 
 function getToken(req: Request): string | undefined {

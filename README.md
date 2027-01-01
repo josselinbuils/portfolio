@@ -12,18 +12,17 @@ taskbar, and a set of apps written from scratch.
 
 ## Apps
 
-| App      | What it does                                                                                                  |
-| -------- | ------------------------------------------------------------------------------------------------------------- |
-| Terminal | A command line that introduces me, opens the other apps and drives build-manager (builds, logs)               |
-| CAD      | A parametric 3D CAD editor: sketches, timeline, parts library, print check, renders, STEP, 3MF                |
-| Sheet    | A spreadsheet editor for Excel files and csv: formulas, charts, pivot tables, filters, printing               |
-| PDF      | A PDF editor: text, pictures, notes, forms, signatures, redaction, pages to move and merge                    |
-| Code     | A collaborative editor with TypeScript type info, and games where your code plays the computer                |
-| DICOM    | A medical image viewer: slices, a tilted cut linked to 3 planes, 3D views from skin to bones                  |
-| Music    | A royalty-free music player backed by the Jamendo API, with 16 Winamp-inspired themes                         |
-| Paint    | A raster image editor: shapes, lasso, text, and in-browser AI to erase objects or enlarge images              |
-| Garage   | My cars and motorbikes in 3D in a garage, with their characteristics on a blackboard, and a race between them |
-| Minitel  | Reddit in pictures and Hacker News on a Minitel, the French terminal of the 1980s                             |
+| App      | What it does                                                                                     |
+| -------- | ------------------------------------------------------------------------------------------------ |
+| Terminal | A command line that introduces me, opens the other apps and drives build-manager (builds, logs)  |
+| CAD      | A parametric 3D CAD editor: sketches, timeline, parts library, print check, renders, STEP, 3MF   |
+| Sheet    | A spreadsheet editor for Excel files and csv: formulas, charts, pivot tables, filters, printing  |
+| PDF      | A PDF editor: text, pictures, notes, forms, signatures, redaction, pages to move and merge       |
+| Code     | A collaborative editor with TypeScript type info, and games where your code plays the computer   |
+| DICOM    | A medical image viewer: slices, a tilted cut linked to 3 planes, 3D views from skin to bones     |
+| Music    | A royalty-free music player backed by the Jamendo API, with 16 Winamp-inspired themes            |
+| Paint    | A raster image editor: shapes, lasso, text, and in-browser AI to erase objects or enlarge images |
+| Minitel  | Reddit in pictures and Hacker News on a Minitel, the French terminal of the 1980s                |
 
 The DICOM app needs WebGPU: without it, a message replaces its content.
 
@@ -92,10 +91,11 @@ create the file on the host (`echo '{}' > persistentState.json`) and bind-mount 
 (`-v "$PWD/persistentState.json:/portfolio/persistentState.json"`).
 
 The CAD app saves the projects of its owner online, with their versions, in `/portfolio/data`. Bind-mount that
-folder too (`-v "$PWD/data:/portfolio/data"`), then choose the password that Sign in asks for, in About:
+folder too (`-v "$PWD/data:/portfolio/data"`), then choose the password of the owner. It is the one of the whole site:
+`login` asks for it in the Terminal, then `logout` signs out.
 
 ```sh
-docker exec -it <container> node --import tsx src/apps/CAD/api/setPassword.ts
+docker exec -it <container> node --import tsx src/platform/api/auth/setPassword.ts
 ```
 
 The server only keeps a hash of it, and running the command again signs out every computer. The visitors only see the

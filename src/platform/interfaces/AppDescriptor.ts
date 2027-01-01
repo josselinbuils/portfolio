@@ -9,5 +9,7 @@ export type AppDescriptor = {
   factory: () => Promise<{ default: WindowComponent }>;
   icon: IconDefinition;
   iconScale?: number;
+  /** Only there for the owner of the site. */
+  isPrivate?: boolean;
   name: string;
 };

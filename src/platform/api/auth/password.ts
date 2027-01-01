@@ -2,9 +2,9 @@ import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { DATA_PATH } from '../constants';
 import { createQueue } from '../utils/createQueue';
 import { readJSON, writeFile } from '../utils/files';
+import { AUTH_PATH } from './constants';
 import { SESSIONS_PATH } from './sessions';
 
 type StoredPassword = { cost: number; hash: string; salt: string };
@@ -15,7 +15,7 @@ const BLOCK_SIZE = 8;
 /** Takes a few tenths of a second and 128 MB. */
 const COST = 2 ** 17;
 const HASH_LENGTH = 32;
-const PASSWORD_PATH = path.join(DATA_PATH, 'password.json');
+const PASSWORD_PATH = path.join(AUTH_PATH, 'password.json');
 
 /** One at a time, because of the memory it takes. */
 const enqueue = createQueue();

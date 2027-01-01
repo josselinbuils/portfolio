@@ -12,6 +12,7 @@ import { Window } from '@/platform/components/Window/Window';
 import { type WindowComponent } from '@/platform/components/Window/WindowComponent';
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
 import { useList } from '@/platform/hooks/useList';
+import { useSessionStore } from '@/platform/services/session';
 import { isMacOs } from '@/platform/utils/keys';
 
 import { About } from './executors/About/About';
@@ -29,6 +30,8 @@ const executors: Record<string, () => Promise<AsyncExecutor | Executor>> = {
     (await import('./executors/BuildManager/BuildManager')).BuildManager,
   help: async () => (await import('./executors/Help')).Help,
   kill: async () => (await import('./executors/Kill')).Kill,
+  login: async () => (await import('./executors/Login')).Login,
+  logout: async () => (await import('./executors/Logout')).Logout,
   open: async () => (await import('./executors/Open')).Open,
   ps: async () => (await import('./executors/Ps')).Ps,
 };
@@ -45,6 +48,9 @@ const initialExecutions: Execution[] = [
     id: 1,
   },
 ];
+
+/** The visitors are not told about them. */
+const OWNER_COMMANDS = ['login', 'logout'];
 
 /** Of what Command writes before its text. */
 const PROMPT_LENGTH = 4;
@@ -68,10 +74,11 @@ const Terminal: WindowComponent = ({
     match: string;
   }>(undefined);
   const executorIdRef = useRef(initialExecutions.length - 1);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const inputRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const terminalRef = useRef<HTMLDivElement>(null);
   const lastExec = executions.at(-1);
   const query = lastExec?.query;
+  const hasQuery = query !== undefined;
   const waiting = lastExec?.inProgress === true;
 
   const readInput = useCallback(() => {
@@ -147,6 +154,14 @@ const Terminal: WindowComponent = ({
     }
   }, [active]);
 
+  // The field is another one while a password is asked
+  useLayoutEffect(() => {
+    if (hasQuery) {
+      focusInput();
+      return focusInput;
+    }
+  }, [hasQuery]);
+
   useEffect(() => {
     document.addEventListener('selectionchange', readInput);
     return () => document.removeEventListener('selectionchange', readInput);
@@ -194,12 +209,7 @@ const Terminal: WindowComponent = ({
       lastExec.inProgress = false;
 
       if (query) {
-        const { hideAnswer, str } = query;
-
-        await loadExecutor(UserQuery, [
-          str,
-          formatAnswer(userInput, hideAnswer),
-        ]);
+        await loadExecutor(UserQuery, [query.str, formatAnswer(userInput)]);
         delete lastExec.query;
       }
       executionManager.update();
@@ -229,10 +239,7 @@ const Terminal: WindowComponent = ({
 
     if (query) {
       write('');
-      await loadExecutor(UserQuery, [
-        query.str,
-        formatAnswer(str, query.hideAnswer),
-      ]);
+      await loadExecutor(UserQuery, [query.str, formatAnswer(str)]);
       // oxlint-disable-next-line react-hooks/immutability
       delete lastExec.query;
 
@@ -242,7 +249,7 @@ const Terminal: WindowComponent = ({
         return [...execs, userQuery, currentExec];
       });
 
-      query.callback(cleanStr);
+      query.callback(str);
       return;
     }
 
@@ -287,8 +294,8 @@ const Terminal: WindowComponent = ({
     inputRef.current?.focus({ preventScroll: true });
   }
 
-  function formatAnswer(str: string, hide: boolean): string {
-    return hide ? str.replace(/./g, '*') : str;
+  function formatAnswer(str: string): string {
+    return hasQuery ? str.replace(/./g, '*') : str;
   }
 
   function handleClick({ target }: MouseEvent): void {
@@ -322,8 +329,8 @@ const Terminal: WindowComponent = ({
 
       execution.inProgress = true;
       execution.releaseHandler = deferred.resolve;
-      execution.queryUserHandler = (str, callback, hideAnswer = false) => {
-        execution.query = { callback, hideAnswer, str };
+      execution.queryUserHandler = (str, callback) => {
+        execution.query = { callback, str };
         executionManager.update();
       };
       executionManager.push(execution);
@@ -380,9 +387,15 @@ const Terminal: WindowComponent = ({
     const [command, arg] = args;
 
     if (args.length === 1) {
+      const { isSignedIn } = useSessionStore.getState();
+
       return ['clear', ...Object.keys(executors)]
         .sort()
-        .filter((name) => name.startsWith(command.toLowerCase()));
+        .filter(
+          (name) =>
+            name.startsWith(command.toLowerCase()) &&
+            (isSignedIn || !OWNER_COMMANDS.includes(name)),
+        );
     }
 
     if (!Object.hasOwn(executors, command) || args.length > 2) {
@@ -402,7 +415,7 @@ const Terminal: WindowComponent = ({
     moveCaret(text.length);
   }
 
-  const shownInput = formatAnswer(userInput, query?.hideAnswer === true);
+  const shownInput = formatAnswer(userInput);
   // The whole character, some have two units
   const [caretCharacter = '\u00A0'] = shownInput.slice(caretIndex);
   const editedInput = (
@@ -417,6 +430,18 @@ const Terminal: WindowComponent = ({
   if (waiting) {
     promptLength = query ? query.str.length + 1 : 0;
   }
+
+  const fieldProps = {
+    'aria-label': query?.str ?? 'Command',
+    autoCapitalize: 'off',
+    autoCorrect: 'off',
+    className: classes.field,
+    enterkeyhint: 'go',
+    onInput: readInput,
+    ref: inputRef,
+    spellcheck: false,
+    style: { textIndent: `${promptLength}ch` },
+  } as const;
 
   return (
     <Window
@@ -459,19 +484,31 @@ const Terminal: WindowComponent = ({
           ✘ failed to run command bin/zsh: JavaScript disabled
         </noscript>
         <div className={classes.userInput}>
-          <textarea
-            aria-label={query?.str ?? 'Command'}
-            autoCapitalize="off"
-            autoComplete="off"
-            autoCorrect="off"
-            className={classes.field}
-            enterkeyhint="go"
-            onInput={readInput}
-            ref={inputRef}
-            rows={1}
-            spellcheck={false}
-            style={{ textIndent: `${promptLength}ch` }}
-          />
+          {hasQuery ? (
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void exec(userInput);
+              }}
+            >
+              {/* The password managers keep the password with a name */}
+              <input
+                autoComplete="username"
+                hidden
+                name="username"
+                readOnly
+                value="CAD"
+              />
+              <input
+                {...fieldProps}
+                autoComplete="current-password"
+                name="password"
+                type="password"
+              />
+            </form>
+          ) : (
+            <textarea {...fieldProps} autoComplete="off" rows={1} />
+          )}
           <div aria-hidden className={classes.editedInput}>
             {!waiting && <Command args={[]}>{editedInput}</Command>}
             {query && <UserQuery args={[query.str]}>{editedInput}</UserQuery>}
@@ -500,14 +537,12 @@ type Execution = {
   id: number;
   inProgress?: boolean;
   query?: {
-    callback: (userInput: string) => void;
-    hideAnswer: boolean;
+    callback: (password: string) => void;
     str: string;
   };
   queryUserHandler?: (
     query: string,
-    callback: (userInput: string) => void,
-    hideAnswer?: boolean,
+    callback: (password: string) => void,
   ) => void;
   releaseHandler?: (error: Error | undefined) => void;
 };

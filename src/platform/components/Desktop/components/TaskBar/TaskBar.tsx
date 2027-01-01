@@ -1,9 +1,11 @@
 import { faExpand } from '@fortawesome/free-solid-svg-icons/faExpand';
 import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
+import { useMemo } from 'preact/hooks';
 
-import { APP_DESCRIPTORS } from '@/platform/appDescriptors';
 import { useToolbar } from '@/platform/hooks/useToolbar';
+import { useSessionStore } from '@/platform/services/session';
+import { getAvailableApps } from '@/platform/utils/getAppDescriptors';
 
 import { useAppTaskDescriptors } from './hooks/useAppTaskDescriptors';
 import { useTaskBarOrientation } from './hooks/useTaskBarOrientation';
@@ -33,7 +35,10 @@ export type TaskBarProps = {
 export const TaskBar: FunctionComponent<TaskBarProps> = ({ className }) => {
   const orientation = useTaskBarOrientation();
   const { getToolProps, isToolActive, toolbarProps } = useToolbar(orientation);
-  const taskDescriptors = useAppTaskDescriptors(APP_DESCRIPTORS);
+  const session = useSessionStore();
+  const taskDescriptors = useAppTaskDescriptors(
+    useMemo(() => getAvailableApps(session), [session]),
+  );
   const { className: toolbarClassName, ...otherToolbarProps } = toolbarProps;
   // The iPhone cannot show a page in fullscreen
   const hasFullscreen =

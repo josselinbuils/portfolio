@@ -2,7 +2,7 @@ import { stdin, stdout } from 'node:process';
 import { createInterface } from 'node:readline/promises';
 import { Writable } from 'node:stream';
 
-import { MIN_PASSWORD_LENGTH, setPassword } from './auth/password';
+import { MIN_PASSWORD_LENGTH, setPassword } from './password';
 
 const readline = createInterface({
   input: stdin,
@@ -18,7 +18,7 @@ async function ask(question: string): Promise<string> {
   return answer;
 }
 
-const password = await ask('New password of the CAD app: ');
+const password = await ask('New password of the site: ');
 
 if (password.length < MIN_PASSWORD_LENGTH) {
   console.error(`It needs at least ${MIN_PASSWORD_LENGTH} characters.`);

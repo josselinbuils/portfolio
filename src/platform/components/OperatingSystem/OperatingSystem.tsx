@@ -3,6 +3,11 @@ import { useEffect, useState } from 'preact/hooks';
 
 import '../../global.css';
 import { type AppDescriptor } from '../../interfaces/AppDescriptor';
+import {
+  isOwnerBrowser,
+  loadSession,
+  useSessionStore,
+} from '../../services/session';
 import { windowManager } from '../../services/windowManager/windowManager';
 import { getAppDescriptor } from '../../utils/getAppDescriptors';
 import { getAppPath } from '../../utils/getAppPath';
@@ -35,6 +40,11 @@ export const OperatingSystem: FunctionComponent<OperatingSystemProps> = ({
     typeof window === 'undefined' ? [] : loadWindows(),
   );
   const [areWindowsOpen, setAreWindowsOpen] = useState(false);
+  const [isNotFound, setIsNotFound] = useState(
+    () =>
+      lazyApp !== undefined && !getAppDescriptor(lazyApp) && !isOwnerBrowser(),
+  );
+  const { isSignedIn } = useSessionStore();
   const hasDefaultApp = defaultApp !== undefined;
 
   if (hasDefaultApp && !initialised) {
@@ -49,10 +59,16 @@ export const OperatingSystem: FunctionComponent<OperatingSystemProps> = ({
     initialised = true;
   }
 
-  const lazyAppDescriptor = lazyApp && getAppDescriptor(lazyApp);
-
   useEffect(() => {
     const openWindows = async () => {
+      // The private apps depend on it
+      await loadSession();
+      const lazyAppDescriptor = lazyApp && getAppDescriptor(lazyApp);
+
+      if (lazyApp && !lazyAppDescriptor) {
+        setIsNotFound(true);
+        return;
+      }
       if (savedWindows.length > 0) {
         await restoreWindows(
           hasDefaultApp ? savedWindows.slice(0, -1) : savedWindows,
@@ -66,7 +82,7 @@ export const OperatingSystem: FunctionComponent<OperatingSystemProps> = ({
       setAreWindowsOpen(true);
     };
     void openWindows();
-  }, [hasDefaultApp, lazyAppDescriptor, savedWindows]);
+  }, [hasDefaultApp, lazyApp, savedWindows]);
 
   useEffect(() => {
     if (areWindowsOpen) {
@@ -78,5 +94,14 @@ export const OperatingSystem: FunctionComponent<OperatingSystemProps> = ({
     }
   }, [areWindowsOpen]);
 
-  return lazyApp && !lazyAppDescriptor ? <NotFound /> : <Desktop />;
+  useEffect(() => {
+    if (!isSignedIn) {
+      windowManager
+        .getWindowInstances()
+        .filter(({ appDescriptor }) => appDescriptor.isPrivate)
+        .forEach(({ windowRef }) => windowRef.current?.close());
+    }
+  }, [isSignedIn]);
+
+  return isNotFound ? <NotFound /> : <Desktop />;
 };

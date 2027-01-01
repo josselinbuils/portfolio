@@ -10,7 +10,9 @@ import { SheetDescriptor } from '@/apps/Sheet/SheetDescriptor';
 import { TeraviaDescriptor } from '@/apps/Teravia/TeraviaDescriptor';
 import { TerminalDescriptor } from '@/apps/Terminal/TerminalDescriptor';
 
-export const APP_DESCRIPTORS = [
+import { type AppDescriptor } from './interfaces/AppDescriptor';
+
+export const APP_DESCRIPTORS: AppDescriptor[] = [
   TerminalDescriptor,
   CodeDescriptor,
   DICOMDescriptor,

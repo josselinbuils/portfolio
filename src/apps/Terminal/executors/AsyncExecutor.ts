@@ -11,11 +11,8 @@ export type AsyncExecutor = FunctionComponent<
 
 type AsyncExecutorProps = {
   alive: boolean;
-  onQueryUser: (
-    query: string,
-    callback: (userInput: string) => void,
-    hideAnswer?: boolean,
-  ) => void;
+  /** Asks for a password, which stays hidden. */
+  onQueryUser: (query: string, callback: (password: string) => void) => void;
   onRelease: () => void;
   userInput: string | undefined;
 };

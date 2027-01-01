@@ -6,6 +6,8 @@ import { gzip } from 'node:zlib';
 
 import { HTTP_BAD_REQUEST, HTTP_NOT_FOUND } from '@/platform/api/constants';
 import { HttpError } from '@/platform/api/HttpError';
+import { createQueue } from '@/platform/api/utils/createQueue';
+import { readFile, readJSON, writeFile } from '@/platform/api/utils/files';
 
 import {
   type Project,
@@ -14,8 +16,6 @@ import {
   type Sample,
 } from '../../types/Project';
 import { DATA_PATH, HTTP_CONFLICT } from '../constants';
-import { createQueue } from '../utils/createQueue';
-import { readFile, readJSON, writeFile } from '../utils/files';
 import { type PictureType } from './picture';
 
 /** Already checked. */

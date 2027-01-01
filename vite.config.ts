@@ -65,6 +65,8 @@ export default defineConfig(({ isSsrBuild }) => ({
     },
   },
   server: { port: 3000 },
+  // Otherwise it imports React instead of Preact
+  ssr: { noExternal: ['zustand'] },
   // The same names, so that an asset used on both sides is not duplicated
   // Without the sources, which would show how the computer plays in the games
   worker: {

@@ -1,9 +1,9 @@
 import { createHash, randomBytes } from 'node:crypto';
 import path from 'node:path';
 
-import { DATA_PATH } from '../constants';
 import { createQueue } from '../utils/createQueue';
 import { readJSON, writeFile } from '../utils/files';
+import { AUTH_PATH } from './constants';
 
 type StoredSession = {
   expiresAt: number;
@@ -11,7 +11,7 @@ type StoredSession = {
   hash: string;
 };
 
-export const SESSIONS_PATH = path.join(DATA_PATH, 'sessions.json');
+export const SESSIONS_PATH = path.join(AUTH_PATH, 'sessions.json');
 
 const MAX_SESSION_COUNT = 20;
 

@@ -1,4 +1,11 @@
 import { blobToBase64 } from '@/apps/shared/utils/blobToBase64';
+import {
+  isOwnerBrowser,
+  loadSession as loadSiteSession,
+  signIn as signInToSite,
+  useSessionStore,
+} from '@/platform/services/session';
+import { RequestError } from '@/platform/utils/request';
 
 import { type Project, type ProjectChange } from '../types/Project';
 import {
@@ -9,11 +16,7 @@ import {
   getModel,
   getPicture,
   getProjects,
-  hasSession,
   orderProjects,
-  RequestError,
-  signIn as requestSignIn,
-  signOut as requestSignOut,
   updateProject,
 } from '../utils/projectClient';
 import { PROJECT_EXTENSION } from '../utils/savedDocument';
@@ -44,12 +47,11 @@ type SavedLink = Omit<OpenedVersion, 'json'> & {
 const LINK_KEY = 'cad-editor-project';
 const OFFLINE_STATUSES = [502, 503, 504];
 const RETRY_MS = 30_000;
-/** Tells the browsers of the owner from the ones of the visitors. */
-const SIGNED_IN_KEY = 'cad-editor-signed-in';
 
 const { getState, setState } = useProjectStore;
 
 let isSending = false;
+let loading: Promise<void> | undefined;
 /** Version of each project that the server has without its bodies. */
 const modellessVersions = new Map<string, number>();
 let retryId: ReturnType<typeof setTimeout> | undefined;
@@ -72,6 +74,14 @@ useCADStore.subscribe((state, previousState) => {
   }
   if (previousState.isBusy && !state.isBusy) {
     void sendModel();
+  }
+});
+// The owner can also sign in or out from the Terminal
+useSessionStore.subscribe(({ isSignedIn }, previousState) => {
+  if (isSignedIn && !previousState.isSignedIn) {
+    void loadSession();
+  } else if (!isSignedIn) {
+    forgetProjects();
   }
 });
 useProjectStore.subscribe((state, previousState) => {
@@ -164,14 +174,11 @@ export function leaveDocument(next: () => unknown): void {
   }
 }
 
-/** Only asks the server in the browsers of the owner. */
+/** Finds the projects again when the owner is signed in. */
 export async function loadSession(): Promise<void> {
-  if (localStorage.getItem(SIGNED_IN_KEY) === null) {
-    return;
-  }
   try {
-    if (await hasSession()) {
-      setState({ isSignedIn: true, projects: await getProjects() });
+    if (await loadSiteSession()) {
+      await loadProjects();
     }
   } catch (error) {
     // The app also works offline
@@ -243,7 +250,7 @@ export async function saveAnyway(
 /** Online for the owner, in a file for the visitors. Then does what comes next, unless it failed. */
 export async function saveProject(next?: () => unknown): Promise<void> {
   if (!getState().isSignedIn) {
-    if (localStorage.getItem(SIGNED_IN_KEY) === null) {
+    if (!isOwnerBrowser()) {
       exportProject();
       await next?.();
       return;
@@ -288,33 +295,13 @@ export async function signIn(
   isRemembered: boolean,
 ): Promise<void> {
   const { dialog } = getState();
-  await requestSignIn(password, isRemembered);
-  localStorage.setItem(SIGNED_IN_KEY, 'true');
-
-  setState({
-    dialog: undefined,
-    isSignedIn: true,
-    projects: await getProjects(),
-  });
+  await signInToSite(password, isRemembered);
+  await loadProjects();
+  setState({ dialog: undefined });
 
   if (dialog?.kind === 'signIn') {
     await dialog.next?.();
   }
-}
-
-/** The open document stays there. */
-export async function signOut(isEverywhere = false): Promise<void> {
-  await requestSignOut(isEverywhere);
-  localStorage.removeItem(SIGNED_IN_KEY);
-  unsentVersions.clear();
-  clearTimeout(retryId);
-
-  setState({
-    dialog: undefined,
-    isSignedIn: false,
-    projects: [],
-    saving: undefined,
-  });
 }
 
 /** A file of each project, as they were last saved. */
@@ -337,6 +324,19 @@ export async function zipProjects(): Promise<Blob> {
     }
   }
   return new Blob([zipSync(files)], { type: 'application/zip' });
+}
+
+/** The open document stays there. */
+function forgetProjects(): void {
+  unsentVersions.clear();
+  clearTimeout(retryId);
+
+  setState({
+    dialog: undefined,
+    isSignedIn: false,
+    projects: [],
+    saving: undefined,
+  });
 }
 
 /** Asks what to do, unless the last version is this one: the connection was lost before the answer. */
@@ -464,6 +464,16 @@ function loadLink(): void {
   } catch {
     // The storage is not available
   }
+}
+
+/** Only once for those who ask at the same time. */
+async function loadProjects(): Promise<void> {
+  loading ??= getProjects()
+    .then((projects) => setState({ isSignedIn: true, projects }))
+    .finally(() => {
+      loading = undefined;
+    });
+  return loading;
 }
 
 function saveLink(): void {
