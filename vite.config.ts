@@ -7,9 +7,9 @@ import { defineConfig } from 'vite';
 import { vitePluginPage } from './config/vitePluginPage.ts';
 
 const output = {
-  // Cloudflare looks at the extension to cache a file, and leaves out .wasm
+  // Cloudflare looks at the extension to cache a file, and leaves out these
   assetFileNames: ({ names: [name] }: { names: string[] }) =>
-    `assets/[name]-[hash:7].${name.endsWith('.wasm') ? 'wasm.bin' : '[ext]'}`,
+    `assets/[name]-[hash:7].${/\.(glb|wasm)$/.test(name) ? '[ext].bin' : '[ext]'}`,
   chunkFileNames: 'assets/[name]-[hash:7].js',
   entryFileNames: 'assets/[name]-[hash:7].js',
 };

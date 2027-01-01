@@ -1,6 +1,7 @@
 import { CADDescriptor } from '@/apps/CAD/CADDescriptor';
 import { CodeDescriptor } from '@/apps/Code/CodeDescriptor';
 import { DICOMDescriptor } from '@/apps/DICOM/DICOMDescriptor';
+import { GarageDescriptor } from '@/apps/Garage/GarageDescriptor';
 import { MinitelDescriptor } from '@/apps/Minitel/MinitelDescriptor';
 import { MusicDescriptor } from '@/apps/Music/MusicDescriptor';
 import { PaintDescriptor } from '@/apps/Paint/PaintDescriptor';
@@ -18,6 +19,7 @@ export const APP_DESCRIPTORS = [
   SheetDescriptor,
   PDFDescriptor,
   PaintDescriptor,
+  GarageDescriptor,
   TeraviaDescriptor,
   MinitelDescriptor,
 ];

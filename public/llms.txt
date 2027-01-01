@@ -34,6 +34,8 @@ Each app opens on its own URL, `https://josselinbuils.dev/app/<name>`. They need
   cut, layers, hologram, X-ray), in WebGPU
 - [Music](https://josselinbuils.dev/app/Music): a royalty-free music player backed by the Jamendo API, with 16 Winamp-inspired themes
 - [Paint](https://josselinbuils.dev/app/Paint): a raster image editor, with AI models that run in the browser to select, move, erase or cut out objects, to blur the background and to enlarge images
+- [Garage](https://josselinbuils.dev/app/Garage): the cars and motorbikes of Josselin in 3D, parked in a garage, with
+  their characteristics on a blackboard
 - [Minitel](https://josselinbuils.dev/app/Minitel): Reddit in pictures and Hacker News on a Minitel, the French terminal of the 1980s
 
 ## Optional

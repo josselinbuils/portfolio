@@ -1,0 +1,174 @@
+.overview {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  transition:
+    opacity 0.5s,
+    transform 0.6s,
+    visibility 0.6s;
+}
+
+/* As if we walked up to the vehicle */
+.behind {
+  visibility: hidden;
+  transform: scale(1.6);
+  opacity: 0;
+}
+
+.stage {
+  position: relative;
+  overflow: hidden;
+  flex: 1;
+  min-height: 0;
+}
+
+.place {
+  font: inherit;
+  position: absolute;
+  top: 595px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 392px;
+  padding: 0;
+  cursor: pointer;
+  border: none;
+  outline: none;
+  background: none;
+}
+
+.plate {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 256px;
+  height: 126px;
+  padding: 11px 14px 12px;
+  text-align: left;
+  transition: transform 0.15s;
+
+  button:hover > & {
+    transform: translateY(-4px);
+  }
+
+  button:focus-visible > & {
+    outline-color: #ffd400;
+  }
+}
+
+.name {
+  font:
+    31px/1 'League Gothic',
+    Impact,
+    sans-serif;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  white-space: nowrap;
+
+  span {
+    font:
+      600 17px/1 'Archivo Narrow',
+      'Arial Narrow',
+      sans-serif;
+  }
+}
+
+.figures {
+  display: flex;
+  justify-content: space-between;
+
+  small {
+    font-size: max(15px, calc(12px / var(--scale, 1)));
+    font-weight: 600;
+    line-height: 1.1;
+  }
+
+  strong {
+    font-size: 21px;
+    display: block;
+    white-space: nowrap;
+  }
+}
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(28rem, 1fr));
+  align-content: safe center;
+  flex: 1;
+  gap: 1.4rem;
+  margin: 0;
+  padding: 1.6rem;
+  list-style: none;
+
+  button {
+    font: inherit;
+    width: 100%;
+    padding: 0;
+    cursor: pointer;
+    border: none;
+    outline: none;
+    background: none;
+  }
+
+  .plate {
+    width: 100%;
+    height: auto;
+    padding: 8px 14px 9px;
+    gap: 6px;
+  }
+
+  .name {
+    font-size: 26px;
+  }
+
+  .figures small {
+    font-size: 14px;
+  }
+
+  strong {
+    font-size: 18px;
+    display: inline;
+  }
+}
+
+/* All the vehicles fit in a picture that is not higher than it is wide */
+.split .stage {
+  flex-grow: 1000;
+  max-height: 100cqw;
+}
+
+/* A phone held sideways */
+@container garage (orientation: landscape) {
+  .split {
+    flex-direction: row;
+
+    .list {
+      overflow-y: auto;
+      flex: none;
+      gap: 1.2rem;
+      box-sizing: border-box;
+      width: 32rem;
+      padding: 1rem 1.4rem;
+    }
+
+    .plate {
+      padding: 5px 14px 6px;
+      gap: 3px;
+    }
+
+    small {
+      display: none;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overview,
+  .plate {
+    transition: none;
+  }
+}

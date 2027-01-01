@@ -22,6 +22,7 @@ taskbar, and a set of apps written from scratch.
 | DICOM    | A medical image viewer: slices, a tilted cut linked to 3 planes, 3D views from skin to bones     |
 | Music    | A royalty-free music player backed by the Jamendo API, with 16 Winamp-inspired themes            |
 | Paint    | A raster image editor: shapes, lasso, text, and in-browser AI to erase objects or enlarge images |
+| Garage   | My cars and motorbikes in 3D in a garage, with their characteristics on a blackboard             |
 | Minitel  | Reddit in pictures and Hacker News on a Minitel, the French terminal of the 1980s                |
 
 The DICOM app needs WebGPU: without it, a message replaces its content.

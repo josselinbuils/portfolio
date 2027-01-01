@@ -1,0 +1,67 @@
+@font-face {
+  font-family: 'Archivo Narrow';
+  font-weight: 600;
+  font-display: swap;
+  src: url('https://cdn.jsdelivr.net/fontsource/fonts/archivo-narrow@latest/latin-600-normal.woff2')
+    format('woff2');
+}
+
+@font-face {
+  font-family: 'Archivo Narrow';
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://cdn.jsdelivr.net/fontsource/fonts/archivo-narrow@latest/latin-700-normal.woff2')
+    format('woff2');
+}
+
+@font-face {
+  font-family: 'League Gothic';
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://cdn.jsdelivr.net/fontsource/fonts/league-gothic@latest/latin-400-normal.woff2')
+    format('woff2');
+}
+
+@font-face {
+  font-family: 'Patrick Hand';
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://cdn.jsdelivr.net/fontsource/fonts/patrick-hand@latest/latin-400-normal.woff2')
+    format('woff2');
+}
+
+.window {
+  color: #f5ecd8;
+  border-color: #0d0806;
+  background: #211610;
+}
+
+.titleBar {
+  background: #211610;
+}
+
+.garage {
+  font-family: 'Archivo Narrow', 'Arial Narrow', sans-serif;
+  position: relative;
+  container: garage / size;
+  overflow: hidden;
+  height: 100%;
+  background: #1a100a;
+}
+
+/* As the old plates of the garages. The whole one reacts when it is in a larger button. */
+.enamel {
+  color: #1d2b3a;
+  border: 2px solid currentColor;
+  border-radius: 5px;
+  outline: 3px solid #f3e9d2;
+  background: #f3e9d2;
+  box-shadow: 0 6px 14px rgb(30 15 5 / 45%);
+}
+
+.enamel[aria-current='true'],
+button.enamel:hover,
+button:hover > .enamel {
+  color: #fff5e0;
+  background: #a3161c;
+}
