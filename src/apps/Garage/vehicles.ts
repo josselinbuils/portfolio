@@ -79,7 +79,7 @@ export const VEHICLES: Vehicle[] = [
     mainFigures: [
       ['Power', '154 hp'],
       ['0 to 100', '8.3 s'],
-      ['Range', '222 km'],
+      ['Weight', '1,595 kg'],
     ],
     modelUrl: hondaModelUrl,
     name: 'Honda e',
