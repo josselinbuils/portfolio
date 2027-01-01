@@ -21,7 +21,7 @@ void startServer(async (router) => {
     maxAge: ASSETS_MAX_AGE_MS,
     // Browsers only compile a file while they download it if it has this type
     setHeaders: (res: Response, filePath: string) => {
-      if (filePath.endsWith('.wasm.bin')) {
+      if (/\.wasm\.bin(\.br)?$/.test(filePath)) {
         res.type('application/wasm');
       }
     },
@@ -41,7 +41,28 @@ void startServer(async (router) => {
     });
   }
 
-  router.use(ASSETS_URL_PATH, express.static(DIST_ASSETS_PATH, options));
+  const compressedPaths = new Set(
+    await Array.fromAsync(
+      glob('*.br', { cwd: DIST_ASSETS_PATH }),
+      (filePath) => `/${path.basename(filePath, '.br')}`,
+    ),
+  );
+
+  router.use(
+    ASSETS_URL_PATH,
+    (req, res, next) => {
+      if (compressedPaths.has(req.path)) {
+        res.vary('Accept-Encoding');
+
+        if (req.acceptsEncodings('br')) {
+          res.set('Content-Encoding', 'br');
+          req.url = `${req.path}.br`;
+        }
+      }
+      next();
+    },
+    express.static(DIST_ASSETS_PATH, options),
+  );
   router.use(express.static(DIST_PATH));
   // cv.pdf, robots.txt, sitemap.xml...: fixed names, so no long-term caching
   router.use(express.static(PUBLIC_PATH));

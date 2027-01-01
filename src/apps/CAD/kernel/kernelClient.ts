@@ -18,6 +18,11 @@ export const kernelClient: Kernel = {
   rebuild: async (...args) => exec('rebuild', args),
 };
 
+/** It takes a while, so it can be done before the first request. */
+export function startKernel(): void {
+  worker ??= startWorker();
+}
+
 /** The next request starts a new worker. */
 export function stopKernel(reason = 'The CAD kernel is stopped.'): void {
   worker?.terminate();
@@ -35,8 +40,8 @@ async function exec<Method extends keyof Kernel>(
   const id = nextId++;
 
   deferredMap.set(id, deferred);
-  worker ??= startWorker();
-  worker.postMessage({ args, id, method } satisfies KernelRequest);
+  startKernel();
+  worker!.postMessage({ args, id, method } satisfies KernelRequest);
 
   return deferred.promise;
 }

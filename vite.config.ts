@@ -4,12 +4,13 @@ import path from 'node:path';
 import { visualizer } from 'rollup-plugin-visualizer';
 import { defineConfig } from 'vite';
 
+import { vitePluginBrotli } from './config/vitePluginBrotli.ts';
 import { vitePluginPage } from './config/vitePluginPage.ts';
 
 const output = {
   // Cloudflare looks at the extension to cache a file, and leaves out these
   assetFileNames: ({ names: [name] }: { names: string[] }) =>
-    `assets/[name]-[hash:7].${/\.(glb|wasm)$/.test(name) ? '[ext].bin' : '[ext]'}`,
+    `assets/[name]${name.endsWith('.wasm') ? '.' : '-'}[hash:7].${/\.(glb|wasm)$/.test(name) ? '[ext].bin' : '[ext]'}`,
   chunkFileNames: 'assets/[name]-[hash:7].js',
   entryFileNames: 'assets/[name]-[hash:7].js',
 };
@@ -52,6 +53,7 @@ export default defineConfig(({ isSsrBuild }) => ({
   },
   plugins: [
     vitePluginPage(),
+    vitePluginBrotli(),
     preact(),
     process.env.ANALYSE === 'true' && visualizer({ open: true }),
   ].filter(Boolean),
