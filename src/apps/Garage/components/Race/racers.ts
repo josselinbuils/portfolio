@@ -8,19 +8,11 @@ import { type Figures } from './engine/figures';
 /** How much the top of these leans towards the front, in degrees. */
 export type Dashboard = { dialTilt: number; steeringTilt: number };
 
-/** Where the left side of a rider is, in metres: to the left, up and to the front. */
-export type Posture = Record<
-  'foot' | 'hand' | 'hip',
-  [number, number, number]
-> & { helmetColor: string; jacketColor: string };
-
 export type Racer = {
   /** In the cars only. */
   dashboard?: Dashboard;
   figures: Figures;
   modelUrl: string;
-  /** On the motorbikes only. */
-  posture?: Posture;
   vehicle: Vehicle;
 };
 
@@ -65,13 +57,6 @@ const RACERS: Record<string, Omit<Racer, 'vehicle'>> = {
       width: 0.75,
     },
     modelUrl: triumphModelUrl,
-    posture: {
-      foot: [0.2, 0.37, -0.27],
-      hand: [0.3, 1.02, 0.33],
-      helmetColor: '#e9e4d6',
-      hip: [0.09, 0.93, -0.34],
-      jacketColor: '#7d1218',
-    },
   },
   'yamaha-xt500': {
     figures: {
@@ -85,13 +70,6 @@ const RACERS: Record<string, Omit<Racer, 'vehicle'>> = {
       width: 0.85,
     },
     modelUrl: yamahaModelUrl,
-    posture: {
-      foot: [0.17, 0.3, -0.27],
-      hand: [0.37, 1.16, 0.14],
-      helmetColor: '#a3161c',
-      hip: [0.09, 0.95, -0.38],
-      jacketColor: '#5b4630',
-    },
   },
 };
 

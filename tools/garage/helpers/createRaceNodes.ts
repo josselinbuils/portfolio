@@ -1,12 +1,14 @@
 import { Box3, Vector3 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { type ShownBody } from '@/apps/CAD/components/Viewport/helpers/Scene3D';
 
 import { bakeLight, createDirections } from './bakeLight';
 import { type VehicleNode } from './createGlb';
-import { createParts, FROM_CAD } from './createParts';
+import { createParts, FROM_CAD, type Part } from './createParts';
 import { type MaterialColors } from './materials';
 import { removeHiddenTriangles } from './removeHiddenTriangles';
+import { createRider } from './rider/createRider';
 
 export type NamedBody = ShownBody & { name: string };
 
@@ -28,8 +30,9 @@ const EYES = createDirections(100)
   .filter(({ y }) => y > -0.12)
   .map((direction) => direction.multiplyScalar(100));
 
-/** Only what can be seen from outside, with the wheels apart. */
+/** Only what can be seen from outside, with the wheels and the head of the rider apart. */
 export function createRaceNodes(
+  id: string,
   bodies: NamedBody[],
   materialColors: MaterialColors,
   floor: Float32Array,
@@ -73,6 +76,14 @@ export function createRaceNodes(
     }),
     position: hub,
   }));
+  const rider = createRider(id);
+
+  if (rider) {
+    const body = nodes.find(({ name }) => name === chassis.name)!;
+
+    body.parts = mergeParts([...body.parts, ...rider.body]);
+    nodes.push(rider.head);
+  }
   const parts = nodes.flatMap((node) => node.parts);
 
   removeHiddenTriangles(parts, EYES);
@@ -83,4 +94,14 @@ export function createRaceNodes(
 
 export function getBox({ body }: ShownBody): Box3 {
   return new Box3().setFromArray(body.vertices);
+}
+
+/** With a single part for each material. */
+function mergeParts(parts: Part[]): Part[] {
+  return [...Map.groupBy(parts, ({ material }) => material)].map(
+    ([material, group]) => ({
+      geometry: mergeGeometries(group.map(({ geometry }) => geometry)),
+      material,
+    }),
+  );
 }

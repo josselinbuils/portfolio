@@ -45,7 +45,7 @@ export async function saveVehicle(id: string): Promise<void> {
   );
   download(
     `${id}-race.glb`,
-    createGlb(createRaceNodes(bodies, materialColors, floor)),
+    createGlb(createRaceNodes(id, bodies, materialColors, floor)),
   );
   const cabin = VEHICLES.find(({ id: other }) => other.startsWith(id))?.cabin;
 

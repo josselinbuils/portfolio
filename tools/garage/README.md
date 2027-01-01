@@ -21,7 +21,8 @@ await saveVehicle('honda');
 The page does not answer meanwhile, for one to three minutes. It gives:
 
 - `honda.glb`, for the app: the bodies are simplified, merged by material, and know how much light gets to them.
-- `honda-race.glb`, for the race: lighter, without what cannot be seen from outside, and with the wheels apart.
+- `honda-race.glb`, for the race: lighter, without what cannot be seen from outside, with the wheels apart, and with a
+  rider when it is a motorbike.
 - `honda-cabin.glb`, for a car with a `cabin` in `vehicles.ts`: only what its driver sees, from the `eye` that is given
   there, with the steering wheel, the needles, the mirrors and the screen of the speed apart.
 - `honda-shade.webp`, the floor below the vehicle, seen from above.
@@ -29,6 +30,10 @@ The page does not answer meanwhile, for one to three minutes. It gives:
 The color of a body tells its material, as listed in `helpers/materials.ts`. The nose of the vehicle has to look at the
 front of the CAD app, with the wheels on the ground. The race needs a few names: `Tyre front left` or `Front tyre` for
 the tyres, and `rim`, `spoke`, `disc`, `hub`… for what turns with them.
+
+The riders are in `helpers/rider`. They are not in CAD: their clothes are made of shapes that melt into each other, in
+`createJacket.ts` and the like. `riders.ts` tells who rides what, with which colors, and where the grips, the pegs and the
+seat of the motorbike are.
 
 ## The pictures
 

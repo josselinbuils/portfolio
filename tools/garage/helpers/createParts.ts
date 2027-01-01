@@ -58,27 +58,18 @@ export function createParts(
 
   return [...groups].map(([material, group]) => ({
     geometry: mergeGeometries(
-      group.map((shownBody) => simplify(shownBody, simplification)),
+      group.map((shownBody) => createGeometry(shownBody, simplification)),
     ).applyMatrix4(FROM_CAD),
     material,
   }));
 }
 
-function simplify(
-  { body, look }: ShownBody,
-  { errorMax, errorRatio, normalWeight }: Simplification,
+/** Removes the vertices that are the least useful, up to an error in the unit of the geometry. */
+export function simplify(
+  geometry: BufferGeometry,
+  error: number,
+  normalWeight: number,
 ): BufferGeometry {
-  const geometry = mergeVertices(
-    new BufferGeometry()
-      .setAttribute('normal', new BufferAttribute(body.normals, 3))
-      .setAttribute('position', new BufferAttribute(body.vertices, 3))
-      .setIndex(new BufferAttribute(body.triangles, 1)),
-    WELDING_DISTANCE,
-  );
-  geometry.computeBoundingBox();
-
-  const size = geometry.boundingBox!.getSize(new Vector3()).length();
-  const error = MathUtils.clamp(size * errorRatio, ERROR_MIN, errorMax);
   const { normal, position } = geometry.attributes;
   const weight = error * normalWeight;
   const [indices] = MeshoptSimplifier.simplifyWithAttributes(
@@ -93,16 +84,38 @@ function simplify(
     error,
     ['ErrorAbsolute', 'Prune'],
   );
+  geometry.setIndex(new BufferAttribute(indices, 1));
+
+  // Also removes the vertices that are not used anymore
+  return mergeVertices(geometry);
+}
+
+function createGeometry(
+  { body, look }: ShownBody,
+  { errorMax, errorRatio, normalWeight }: Simplification,
+): BufferGeometry {
+  const geometry = mergeVertices(
+    new BufferGeometry()
+      .setAttribute('normal', new BufferAttribute(body.normals, 3))
+      .setAttribute('position', new BufferAttribute(body.vertices, 3))
+      .setIndex(new BufferAttribute(body.triangles, 1)),
+    WELDING_DISTANCE,
+  );
+  geometry.computeBoundingBox();
+
+  const size = geometry.boundingBox!.getSize(new Vector3()).length();
   const { b, g, r } = new Color(look.color);
-  const colors = new Float32Array(4 * position.count);
+  const colors = new Float32Array(4 * geometry.attributes.position.count);
 
   for (let index = 0; index < colors.length; index += 4) {
     // The alpha is the part of the light that gets there
     colors.set([r, g, b, 1], index);
   }
   geometry.setAttribute('color', new BufferAttribute(colors, 4));
-  geometry.setIndex(new BufferAttribute(indices, 1));
 
-  // Also removes the vertices that are not used anymore
-  return mergeVertices(geometry);
+  return simplify(
+    geometry,
+    MathUtils.clamp(size * errorRatio, ERROR_MIN, errorMax),
+    normalWeight,
+  );
 }
