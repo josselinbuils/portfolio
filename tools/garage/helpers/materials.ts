@@ -53,20 +53,19 @@ export const MATERIAL_COLORS: Record<string, MaterialColors> = {
       '#cfcdc6',
       '#dad8d1',
     ],
-    metal: ['#7b848a', '#8b949a', '#9da0a3', '#a8a49e', '#d5d8dc', '#dfe4e8'],
+    metal: ['#8b949a', '#9da0a3', '#a8a49e', '#d5d8dc', '#dfe4e8'],
     mirror: ['#8fa3b3'],
-    paint: ['#26282b', '#eceeed'],
+    paint: ['#0d0e10', '#26282b', '#eceeed'],
   },
   mazda: {
     matte: ['#1b1b1c', '#1b1b1d', '#232325', '#2a2b2d'],
     metal: ['#6a6d72', '#a9adb1', '#b9bdc1', '#cfd3d6', '#d5d8dc'],
     mirror: ['#aab4bb'],
-    paint: ['#930b1a'],
+    paint: ['#7a0a1c'],
   },
   triumph: {
     matte: ['#1c1c1d', '#1f2022'],
     metal: [
-      '#57504e',
       '#7d7f82',
       '#8f9295',
       '#94806b',
