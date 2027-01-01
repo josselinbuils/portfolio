@@ -21,6 +21,7 @@ import {
   type KernelState,
 } from './helpers/applyFeature';
 import { getSeat } from './helpers/assemble';
+import { BrowserStore } from './helpers/BrowserStore';
 import { cleanUpTimeline } from './helpers/cleanUp/cleanUpTimeline';
 import { deleteUnusedShapes } from './helpers/deleteUnusedShapes';
 import {
@@ -35,7 +36,11 @@ import { getPivot } from './helpers/getPivot';
 import { measure } from './helpers/measure';
 import { meshShape } from './helpers/meshShape';
 import { checkPrint } from './helpers/printCheck/checkPrint';
-import { rebuildTimeline, type TimelineStep } from './helpers/rebuildTimeline';
+import {
+  rebuildTimeline,
+  serialise,
+  type TimelineStep,
+} from './helpers/rebuildTimeline';
 
 const HINTS: Partial<Record<FeatureType, string>> = {
   chamfer: 'The chamfer does not fit on these edges. Try a smaller distance.',
@@ -50,6 +55,20 @@ const HINTS: Partial<Record<FeatureType, string>> = {
   thread: 'This thread cannot be made here. Try another pitch.',
 };
 
+/** Once nothing has changed for this long. */
+const SAVE_DELAY_MS = 1000;
+/** The documents that are built faster are not worth the room. */
+const SLOW_BUILD_MS = 500;
+
+/** The address of the worker changes with the kernel, which may then build other shapes. */
+const savedModels = new BrowserStore<Model>(
+  'cad-editor-models',
+  import.meta.url,
+);
+
+/** Time spent on the document since it was opened. */
+let buildTime = 0;
+let saveTimer: number | undefined;
 let steps: TimelineStep<KernelState>[] = [];
 
 const kernel = {
@@ -102,6 +121,13 @@ const kernel = {
 
   /** Also gives what the feature being created or edited needs to be shown. */
   async rebuild(features: Feature[], draftId?: string): Promise<Model> {
+    const start = performance.now();
+
+    self.clearTimeout(saveTimer);
+
+    if (isOtherDocument(features)) {
+      buildTime = 0;
+    }
     await updateSteps(features);
 
     const { bodies, importedLabels, sketches } = getState(steps);
@@ -113,7 +139,7 @@ const kernel = {
     const isDraftValid =
       draft && steps[features.indexOf(draft)].error === undefined;
 
-    return {
+    const model: Model = {
       axis: isDraftValid ? getAxis(previousState, draft) : undefined,
       bodies: meshBodies(bodies, features),
       errors: Object.fromEntries(
@@ -166,6 +192,15 @@ const kernel = {
         [...sketches].map(([id, { plane }]) => [id, plane]),
       ),
     };
+    buildTime += performance.now() - start;
+
+    if (!draft && buildTime > SLOW_BUILD_MS) {
+      saveTimer = self.setTimeout(
+        () => void savedModels.add(encodeShapes(features), model),
+        SAVE_DELAY_MS,
+      );
+    }
+    return model;
   },
 };
 
@@ -180,6 +215,7 @@ export type KernelRequest = {
 export type KernelResponse =
   | { error: string; id: number }
   | { id: number; result: unknown }
+  | { preview: Model }
   | { progress: Progress };
 
 // Nothing reads it, and it can be large
@@ -201,7 +237,14 @@ let queue: Promise<unknown> = ready;
 self.addEventListener(
   'message',
   ({ data: { args, id, method } }: MessageEvent<KernelRequest>) => {
+    // At once, as the kernel may still be loading
+    const preview =
+      method === 'rebuild'
+        ? showSavedModel(...(args as [Feature[], string?]))
+        : undefined;
+
     queue = queue
+      .then(() => preview)
       .then(() =>
         (kernel[method] as (...params: unknown[]) => Promise<unknown>)(...args),
       )
@@ -215,6 +258,10 @@ self.addEventListener(
       );
   },
 );
+
+function encodeShapes(features: Feature[]): Uint8Array<ArrayBuffer> {
+  return new TextEncoder().encode(features.map(serialise).join());
+}
 
 /** Axis the arrow of the feature being edited is dragged along. */
 function getAxis(state: KernelState, feature: Feature): Plane | undefined {
@@ -258,6 +305,10 @@ function getState(items: TimelineStep<KernelState>[]): KernelState {
   return items.at(-1)?.state ?? INITIAL_STATE;
 }
 
+function isOtherDocument(features: Feature[]): boolean {
+  return steps.at(0)?.feature.id !== features.at(0)?.id;
+}
+
 function meshBodies(
   bodies: ReadonlyMap<string, AnyShape>,
   features: Feature[],
@@ -275,6 +326,21 @@ function meshBodies(
 
 function showProgress(progress: Progress): void {
   self.postMessage({ progress } satisfies KernelResponse);
+}
+
+/** What is opened is shown before it is built, when the browser has kept its bodies. */
+async function showSavedModel(
+  features: Feature[],
+  draftId?: string,
+): Promise<void> {
+  const preview =
+    draftId === undefined && isOtherDocument(features)
+      ? await savedModels.get(encodeShapes(features))
+      : undefined;
+
+  if (preview) {
+    self.postMessage({ preview } satisfies KernelResponse);
+  }
 }
 
 async function updateSteps(features: Feature[]): Promise<void> {

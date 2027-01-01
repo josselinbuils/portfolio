@@ -44,7 +44,7 @@ export async function rebuildTimeline<State>(
 }
 
 /** The groups, the names, the looks and the sides to print on do not change the shapes. */
-function serialise(feature: Feature): string {
+export function serialise(feature: Feature): string {
   return JSON.stringify({
     ...feature,
     bodyGroups: undefined,

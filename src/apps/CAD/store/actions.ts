@@ -112,11 +112,11 @@ import { getPrintedBody } from './getPrintedBody';
 import { getSelectedBodyIds } from './getSelectedBodyIds';
 import { getVisibleBodies } from './getVisibleBodies';
 import { inferConstraints } from './inferConstraints';
-import { EMPTY_MODEL, isImporting } from './isLoading';
+import { EMPTY_MODEL, isImporting, isLoading } from './isLoading';
 import { isUsingTool } from './isUsingTool';
 import { pickPart } from './pickPart';
 import { type Section, type SketchTool, useCADStore } from './useCADStore';
-import { followDownload } from './useProgressStore';
+import { followDownload, useProgressStore } from './useProgressStore';
 
 const NOTHING_SELECTED = {
   editedSize: undefined,
@@ -191,6 +191,12 @@ useCADStore.subscribe((state, previousState) => {
   // What was measured may have changed
   if (hasDocumentChanged && state.measurement) {
     setState({ measurement: { items: [] } });
+  }
+});
+
+useProgressStore.subscribe(({ preview }, previousState) => {
+  if (preview && preview !== previousState.preview && isLoading(getState())) {
+    setState({ model: preview });
   }
 });
 

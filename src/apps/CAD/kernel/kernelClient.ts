@@ -29,7 +29,7 @@ export function stopKernel(reason = 'The CAD kernel is stopped.'): void {
   worker = undefined;
   deferredMap.forEach((deferred) => deferred.reject(new Error(reason)));
   deferredMap.clear();
-  useProgressStore.setState({ progress: undefined });
+  useProgressStore.setState({ preview: undefined, progress: undefined });
 }
 
 async function exec<Method extends keyof Kernel>(
@@ -56,13 +56,15 @@ function startWorker(): Worker {
     ({ data }: MessageEvent<KernelResponse>) => {
       if ('progress' in data) {
         useProgressStore.setState({ progress: data.progress });
+      } else if ('preview' in data) {
+        useProgressStore.setState({ preview: data.preview });
       } else if ('error' in data) {
         console.error(data.error);
         stopKernel(
           'The CAD kernel failed on this operation. Undo it to go on.',
         );
       } else {
-        useProgressStore.setState({ progress: undefined });
+        useProgressStore.setState({ preview: undefined, progress: undefined });
         deferredMap.get(data.id)?.resolve(data.result);
         deferredMap.delete(data.id);
       }

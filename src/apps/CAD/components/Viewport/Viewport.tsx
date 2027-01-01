@@ -26,6 +26,7 @@ import {
 } from '../../store/actions';
 import { type DocumentLink, getDocumentLink } from '../../store/documentLinks';
 import { getShownBodies } from '../../store/getShownBodies';
+import { isLoading } from '../../store/isLoading';
 import { type SketchTool, useCADStore } from '../../store/useCADStore';
 import { type Plane } from '../../types/Model';
 import { type BodySelection } from '../../types/Selection';
@@ -163,6 +164,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({
     [feature, history],
   );
   const isLoaded = model !== undefined;
+  const isOpening = useCADStore(isLoading);
   const isPickingEdges = feature !== undefined && 'edges' in feature;
   const deletion = feature?.type === 'deleteFace' ? feature : undefined;
   const hollow = feature?.type === 'hollow' ? feature : undefined;
@@ -398,12 +400,18 @@ export const Viewport: FunctionComponent<ViewportProps> = ({
 
   // Resets the view for another document, and frames what comes first in it or what is imported
   useEffect(() => {
-    // The model only matches the features once it is rebuilt
-    if (!scene || !isLoaded || isBusy || sketchId) {
-      return;
-    }
     const framed = framedRef.current;
     const link = getDocumentLink(history.present);
+
+    // The model only matches the features once it is rebuilt, or kept from the last time they were opened
+    if (
+      !scene ||
+      !isLoaded ||
+      sketchId ||
+      (framed?.link === link ? isBusy : isOpening)
+    ) {
+      return;
+    }
     framedRef.current = { ids: features.map(({ id }) => id), link };
 
     // Two documents can have features with the same identifiers
@@ -418,7 +426,7 @@ export const Viewport: FunctionComponent<ViewportProps> = ({
     ) {
       scene.fit();
     }
-  }, [features, history, isBusy, isLoaded, scene, sketchId]);
+  }, [features, history, isBusy, isLoaded, isOpening, scene, sketchId]);
 
   useEffect(() => {
     const bodies = printView
