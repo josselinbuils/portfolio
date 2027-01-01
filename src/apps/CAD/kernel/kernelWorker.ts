@@ -182,6 +182,11 @@ export type KernelResponse =
   | { id: number; result: unknown }
   | { progress: Progress };
 
+// Nothing reads it, and it can be large
+if ('caches' in self) {
+  void caches.delete('cad-editor-solids-2');
+}
+
 const ready = initOpenCascade({
   locateFile: () => wasmUrl,
   print: () => {},

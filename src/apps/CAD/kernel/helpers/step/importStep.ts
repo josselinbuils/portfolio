@@ -6,9 +6,9 @@ import { readStepLabels } from './readStepLabels';
 const FILE_NAME = 'import.step';
 
 /** Like the import of replicad, with the names and the colors of the solids. */
-export async function importStep(file: Blob): Promise<ImportedSolid[]> {
+export function importStep(file: ArrayBuffer): ImportedSolid[] {
   const { FS, IFSelect_ReturnStatus, STEPControl_Reader } = getOC();
-  const data = new Uint8Array(await file.arrayBuffer());
+  const data = new Uint8Array(file);
   const [register, clean] = localGC();
 
   try {

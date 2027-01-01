@@ -54,7 +54,7 @@ import { getVolume } from './getVolume';
 import { hollowBody } from './hollowBody/hollowBody';
 import { type ImportedSolid } from './ImportedSolid';
 import { importFile } from './importFile';
-import { meshShape } from './meshShape';
+import { importedShapes, meshShape } from './meshShape';
 import { moveMesh } from './moveMesh';
 import { projectExactEdge } from './projectExactEdge';
 import { roundEdges } from './roundEdges';
@@ -289,6 +289,8 @@ export async function applyFeature(
       if (items.length === 0) {
         throw new FeatureError('This file does not contain any solid.');
       }
+      items.forEach(({ solid }) => importedShapes.add(solid));
+
       return {
         ...addSolids(
           state,

@@ -1,6 +1,6 @@
 import type { TopoDS_Shape } from 'replicad-opencascadejs';
 
-import { type AnyShape, getOC } from 'replicad';
+import { type AnyShape, BoundingBox, getOC } from 'replicad';
 
 import { type Point3 } from '../../types/Feature';
 import { type BodyMesh } from '../../types/Model';
@@ -13,6 +13,9 @@ import { meshFaces } from './meshFaces';
 
 const ANGULAR_TOLERANCE = 0.12;
 
+/** The solids as they are in the files, which can have thousands of curved faces. */
+export const importedShapes = new WeakSet<AnyShape>();
+
 /** The ones that were already made. */
 export const meshes = new WeakMap<AnyShape, BodyMesh>();
 
@@ -23,13 +26,12 @@ export function meshShape(shape: AnyShape): BodyMesh {
     return existingMesh;
   }
 
-  const { depth, height, width } = shape.boundingBox;
   const {
     mesh: { faceGroups, normals, triangles, vertices },
     options,
   } = meshFaces(shape, {
     angularTolerance: ANGULAR_TOLERANCE,
-    tolerance: Math.max(depth, height, width, 1) / 1000,
+    tolerance: Math.max(getSize(shape), 1) / 1000,
   });
   const { edgeGroups, lines } = shape.meshEdges(options);
   const seams = getSeams(shape);
@@ -154,4 +156,15 @@ function getShapesByHashCode(
   return new Map(
     [...explore(shape.wrapped, type)].map((item) => [getHashCode(item), item]),
   );
+}
+
+/** The exact size of curved faces takes as long as their mesh, for a hardly better one. */
+function getSize(shape: AnyShape): number {
+  const isImported = importedShapes.has(shape);
+  const box = isImported ? new BoundingBox() : shape.boundingBox;
+
+  if (isImported) {
+    getOC().BRepBndLib.Add(shape.wrapped, box.wrapped, false);
+  }
+  return Math.max(box.depth, box.height, box.width);
 }
