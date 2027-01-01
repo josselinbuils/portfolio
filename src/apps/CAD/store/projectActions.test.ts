@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { commit } from '@/apps/shared/utils/history';
 
 import { type Feature } from '../types/Feature';
+import { type Model } from '../types/Model';
 import { type Project } from '../types/Project';
 import { serialiseDocument } from '../utils/savedDocument';
 import { openDocument, undoLast } from './actions';
@@ -14,6 +15,7 @@ import {
   leaveDocument,
   moveProject,
   openProject,
+  refreshProjects,
   saveAnyway,
   saveProject,
   signIn,
@@ -38,10 +40,14 @@ const storage = vi.hoisted(() => {
 });
 
 const download = vi.hoisted(() => vi.fn<(name: string) => void>());
+const rebuild = vi.hoisted(() =>
+  vi.fn<() => Promise<Partial<Model>>>(() => Promise.resolve({ bodies: [] })),
+);
 
 vi.mock('@/platform/utils/download', () => ({ download }));
 vi.mock('../kernel/kernelClient', () => ({
-  kernelClient: { rebuild: () => Promise.resolve({ bodies: [] }) },
+  kernelClient: { rebuild },
+  stopKernel: () => {},
 }));
 
 /** Does what the server does, for a single project. */
@@ -52,6 +58,8 @@ function startServer() {
     isSignedIn: true,
     /** Makes the page believe that the server is out of reach once it has answered. */
     losesAnswer: false,
+    /** Bodies by version. */
+    models: {} as Record<string, Blob>,
     versions,
   };
   const getProject = (): Project => ({
@@ -66,6 +74,21 @@ function startServer() {
     });
 
   function handle(path: string, { body, method }: RequestInit): Response {
+    const modelVersion = /versions\/(\d+)\/model/.exec(path)?.[1];
+
+    if (modelVersion !== undefined) {
+      if (method === 'PUT') {
+        server.models[modelVersion] = body as Blob;
+        return answer(200, {});
+      }
+      const model = server.models[modelVersion] as Blob | undefined;
+
+      return model
+        ? new Response(
+            model.stream().pipeThrough(new DecompressionStream('gzip')),
+          )
+        : answer(404, { error: 'Not found' });
+    }
     const content = JSON.parse((body ?? '{}') as string) as {
       baseVersion: number;
       document: string;
@@ -251,6 +274,84 @@ describe('projectActions', () => {
     await saveProject();
     expect(server.versions).toHaveLength(4);
     expect(server.versions[3]).toBe(otherDocument);
+  });
+
+  describe('bodies', () => {
+    const feature: Feature = {
+      data: '',
+      format: 'step',
+      id: 'file',
+      name: 'File',
+      type: 'import',
+    };
+    const model: Model = {
+      bodies: [
+        {
+          edges: [],
+          faces: [],
+          id: 'file',
+          lines: new Float32Array(),
+          normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
+          triangles: new Uint32Array([0, 1, 2]),
+          vertices: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+        },
+      ],
+      errors: {},
+      importedLabels: {},
+      movedSketches: {},
+      sketchPlanes: {},
+    };
+    const getBodyIds = () =>
+      useCADStore.getState().model?.bodies.map(({ id }) => id);
+
+    it('are sent once they are built, and shown before that the next time', async () => {
+      const server = await startProject();
+      const builds: PromiseWithResolvers<Model>[] = [];
+      rebuild.mockImplementation(async () => {
+        builds.push(Promise.withResolvers<Model>());
+        return builds.at(-1)!.promise;
+      });
+      useCADStore.setState(({ history }) => ({
+        history: commit(history, [feature]),
+      }));
+      await saveProject();
+      expect(server.models).toEqual({});
+
+      builds[0].resolve(model);
+      await vi.waitUntil(() => '2' in server.models);
+
+      openDocument([]);
+      await openProject(useProjectStore.getState().projects[0]);
+      await vi.waitUntil(() => getBodyIds()?.length);
+      expect(getBodyIds()).toEqual(['file']);
+      expect(useCADStore.getState().isBusy).toBe(true);
+
+      // What was being built for the previous document is not shown in this one
+      openDocument([]);
+      builds.at(-1)!.resolve(model);
+      await vi.waitUntil(() => builds.length === 3);
+      expect(getBodyIds()).toEqual([]);
+
+      rebuild.mockReset();
+      rebuild.mockResolvedValue({ bodies: [] });
+      builds.at(-1)!.resolve({ ...model, bodies: [] });
+      await vi.waitUntil(() => !useCADStore.getState().isBusy);
+      expect(Object.keys(server.models)).toEqual(['2']);
+    });
+
+    it('are sent for the versions that are still without them', async () => {
+      const server = await startProject();
+      server.versions.push(
+        serialiseDocument({ features: [feature], toggledIds: [] }),
+      );
+      await refreshProjects();
+      rebuild.mockResolvedValue(model);
+      await openProject(useProjectStore.getState().projects[0]);
+      await vi.waitUntil(() => '2' in server.models);
+
+      expect(Object.keys(server.models)).toEqual(['2']);
+      rebuild.mockResolvedValue({ bodies: [] });
+    });
   });
 
   describe('leaving a document', () => {

@@ -30,7 +30,7 @@ import {
   type SketchSize,
 } from '../types/Feature';
 import { type MeasuredItem } from '../types/Measure';
-import { type Body } from '../types/Model';
+import { type Body, type Model } from '../types/Model';
 import { type Sample } from '../types/Project';
 import { type Selection } from '../types/Selection';
 import {
@@ -59,7 +59,7 @@ import {
 } from '../utils/features';
 import { replaceSketch } from '../utils/moveProfiles';
 import { findLowestFace, getPrintDirection } from '../utils/printFaces';
-import { getSampleDocument } from '../utils/projectClient';
+import { getSampleDocument, getSampleModel } from '../utils/projectClient';
 import { getProjectionKey } from '../utils/projectEdge';
 import { roundCorner } from '../utils/roundCorner';
 import {
@@ -165,6 +165,11 @@ useCADStore.subscribe((state, previousState) => {
   // The features of a document say nothing about how the bodies of another one look
   if (isOtherDocument && state.model) {
     setState({ model: EMPTY_MODEL });
+
+    // The kernel is loaded, and would first finish the previous document
+    if (isRebuilding) {
+      stopKernel();
+    }
   }
   if (
     isOtherDocument ||
@@ -552,12 +557,15 @@ export function escape(): void {
   } else if (isUsingTool(getState())) {
     cancelDraft();
   } else if (isImporting(getState())) {
+    const message = 'The import is stopped.';
+
     if (history.past.length > 0) {
       undoLast();
+      stopKernel(message);
     } else {
       openDocument([]);
+      setState({ message });
     }
-    stopKernel('The import is stopped.');
   } else {
     setState({
       message: undefined,
@@ -739,7 +747,9 @@ export function openJSON(json: string, projectId?: string): void {
 
 export async function openSample(sample: Sample): Promise<void> {
   try {
+    const model = getSampleModel(sample);
     openJSON(await followDownload(sample.name, getSampleDocument(sample)));
+    void showModel(model);
   } catch (error) {
     showError(error);
   }
@@ -795,17 +805,22 @@ export async function rebuild(): Promise<void> {
   // The changes made during a rebuild are all handled by the next one
   while (isRebuildNeeded) {
     isRebuildNeeded = false;
+    const isStillOpen = watchDocument();
 
     try {
-      setState({
-        model: await kernelClient.rebuild(
-          getTimeline(),
-          getState().draft?.present.id,
-        ),
-      });
-      followBodies();
+      const model = await kernelClient.rebuild(
+        getTimeline(),
+        getState().draft?.present.id,
+      );
+
+      if (isStillOpen()) {
+        setState({ model });
+        followBodies();
+      }
     } catch (error) {
-      showError(error);
+      if (isStillOpen()) {
+        showError(error);
+      }
     }
   }
   isRebuilding = false;
@@ -1241,6 +1256,18 @@ export function setSketch(sketchId: string, profiles?: number[]): void {
 
 export function showError(error: unknown): void {
   setState({ message: error instanceof Error ? error.message : String(error) });
+}
+
+/** Shows the bodies of the document that was just opened, unless they are built before. */
+export async function showModel(
+  savedModel: Promise<Model | undefined>,
+): Promise<void> {
+  const isStillOpen = watchDocument();
+  const model = await savedModel;
+
+  if (model && isStillOpen() && isLoading(getState())) {
+    setState({ model });
+  }
 }
 
 export function startFeature(type: StartableType): void {
@@ -1884,4 +1911,12 @@ async function startPicture(file: File): Promise<void> {
   } catch (error) {
     showError(error);
   }
+}
+
+/** Gives a function that tells whether the open document is still the same. */
+function watchDocument(): () => boolean {
+  const getLink = () => getDocumentLink(getState().history.present);
+  const link = getLink();
+
+  return () => getLink() === link;
 }

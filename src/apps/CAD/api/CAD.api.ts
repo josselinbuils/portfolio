@@ -5,7 +5,10 @@ import express, {
   type Router,
 } from 'express';
 
-import { HTTP_INTERNAL_ERROR } from '@/platform/api/constants';
+import {
+  HTTP_BAD_REQUEST,
+  HTTP_INTERNAL_ERROR,
+} from '@/platform/api/constants';
 import { HttpError } from '@/platform/api/HttpError';
 import { Logger } from '@/platform/api/Logger';
 import { sendError } from '@/platform/api/sendError';
@@ -30,15 +33,18 @@ import {
   addVersion,
   createProject,
   getDocument,
+  getModel,
   getPicture,
   getSampleVersion,
   getVersions,
   listProjects,
   listSamples,
   orderProjects,
+  saveModel,
   updateProject,
 } from './projects/projectStore';
 
+const GZIP = Buffer.from([0x1f, 0x8b]);
 const MAX_ORDER_SIZE = '100kb';
 /** A project can hold imported STEP, STL or 3MF files. */
 const MAX_PROJECT_SIZE = '40mb';
@@ -63,6 +69,10 @@ export default async (router: Router) => {
 
   router.get('/samples/:id/document', async ({ params: { id } }, res) => {
     await sendDocument(res.set(PUBLIC), id, await getSampleVersion(id));
+  });
+
+  router.get('/samples/:id/model', async ({ params: { id } }, res) => {
+    await sendModel(res.set(PUBLIC), id, await getSampleVersion(id));
   });
 
   router.get('/samples/:id/picture', async ({ params: { id } }, res) => {
@@ -127,6 +137,22 @@ export default async (router: Router) => {
     },
   );
 
+  router
+    .route('/projects/:id/versions/:version/model')
+    .get(async ({ params: { id, version } }, res) => {
+      await sendModel(res, id, parseVersion(version));
+    })
+    .put(
+      express.raw({ limit: MAX_PROJECT_SIZE }),
+      async ({ body, params: { id, version } }, res) => {
+        if (!Buffer.isBuffer(body) || !body.subarray(0, 2).equals(GZIP)) {
+          throw new HttpError(HTTP_BAD_REQUEST, 'Invalid model');
+        }
+        await saveModel(id, parseVersion(version), body);
+        res.json({});
+      },
+    );
+
   router.get(
     '/projects/:id/versions/:version/picture',
     async ({ params: { id, version } }, res) => {
@@ -173,6 +199,15 @@ async function sendDocument(
 ): Promise<void> {
   const document = await getDocument(id, version);
   res.set('Content-Encoding', 'gzip').type('json').send(document);
+}
+
+async function sendModel(
+  res: Response,
+  id: string,
+  version: number,
+): Promise<void> {
+  const model = await getModel(id, version);
+  res.set('Content-Encoding', 'gzip').type('bin').send(model);
 }
 
 async function sendPicture(

@@ -97,6 +97,12 @@ export async function getDocument(
   return checkFile(await readFile(getDocumentPath(id, number)));
 }
 
+/** Compressed. */
+export async function getModel(id: string, version: number): Promise<Buffer> {
+  const { number } = getStoredVersion(await getStoredProject(id), version);
+  return checkFile(await readFile(getModelPath(id, number)));
+}
+
 export async function getPicture(
   id: string,
   version: number,
@@ -151,6 +157,18 @@ export async function orderProjects(ids: string[]): Promise<void> {
   await enqueue(async () => {
     const knownIds = (await readProjects()).map(({ id }) => id);
     await writeOrder([...new Set(ids)].filter((id) => knownIds.includes(id)));
+  });
+}
+
+/** Bodies of a version, which are shown until the browsers have built them. */
+export async function saveModel(
+  id: string,
+  version: number,
+  model: Buffer,
+): Promise<void> {
+  await enqueue(async () => {
+    const { number } = getStoredVersion(await getStoredProject(id), version);
+    await writeFile(getModelPath(id, number), model);
   });
 }
 
@@ -220,6 +238,10 @@ function getDocumentPath(id: string, version: number): string {
 
 function getLatestVersion({ versions }: StoredProject): StoredVersion {
   return versions[versions.length - 1];
+}
+
+function getModelPath(id: string, version: number): string {
+  return path.join(getProjectPath(id), `${version}.model.gz`);
 }
 
 function getPicturePath(id: string, version: number): string {
@@ -343,6 +365,10 @@ async function writeVersion(
     if (!keptVersions.includes(version)) {
       await fs.rm(getDocumentPath(id, version.number), { force: true });
       await fs.rm(getPicturePath(id, version.number), { force: true });
+    }
+    // As large as the documents, and the older versions are seldom opened
+    if (version.number !== sampleVersion) {
+      await fs.rm(getModelPath(id, version.number), { force: true });
     }
   }
   return toProject(newProject);

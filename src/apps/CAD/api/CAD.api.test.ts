@@ -5,6 +5,7 @@ import { type Server } from 'node:http';
 import { type AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { gzipSync } from 'node:zlib';
 import {
   afterAll,
   afterEach,
@@ -557,6 +558,49 @@ describe('CAD.api', () => {
       await waitInTrash(31);
       expect(await isListed()).toBe(false);
       await expect(fs.access(projectPath)).rejects.toThrow('ENOENT');
+    });
+
+    it('keeps the bodies of the last version, and of the one of the visitors', async () => {
+      const { id } = await createProject({ isSample: true });
+      const model = new Uint8Array(gzipSync('bodies'));
+      const getPath = (version: number) =>
+        `/projects/${id}/versions/${version}/model`;
+      const send = async (version: number, body = model, sentCookie = cookie) =>
+        fetch(`${origin}/api/CAD${getPath(version)}`, {
+          body,
+          headers: {
+            'content-type': 'application/octet-stream',
+            cookie: sentCookie,
+            origin,
+          },
+          method: 'PUT',
+        });
+      const getStatuses = async () =>
+        Promise.all(
+          [1, 2, 3].map(
+            async (version) =>
+              (await request(getPath(version), { cookie })).status,
+          ),
+        );
+
+      expect((await request(`/samples/${id}/model`)).status).toBe(404);
+      expect((await send(1, model, '')).status).toBe(401);
+      expect((await send(1, new Uint8Array([1, 2]))).status).toBe(400);
+      expect((await send(2)).status).toBe(404);
+      expect((await send(1)).status).toBe(200);
+      expect(await (await request(`/samples/${id}/model`)).text()).toBe(
+        'bodies',
+      );
+
+      for (const baseVersion of [1, 2]) {
+        await read(`/projects/${id}/versions`, {
+          body: { ...createContent(), baseVersion },
+          cookie,
+        });
+        expect((await send(baseVersion + 1)).status).toBe(200);
+      }
+      expect(await getStatuses()).toEqual([200, 404, 200]);
+      expect((await request(getPath(3))).status).toBe(401);
     });
 
     it('only keeps the last versions, and the one of the visitors', async () => {

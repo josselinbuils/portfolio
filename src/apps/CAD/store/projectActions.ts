@@ -2,9 +2,11 @@ import { blobToBase64 } from '@/apps/shared/utils/blobToBase64';
 
 import { type Project, type ProjectChange } from '../types/Project';
 import {
+  addModel,
   addVersion,
   createProject,
   getDocument,
+  getModel,
   getPicture,
   getProjects,
   hasSession,
@@ -21,6 +23,7 @@ import {
   saveInBrowser,
   serialiseCurrentDocument,
   showError,
+  showModel,
 } from './actions';
 import { getDocumentLink, startDocument } from './documentLinks';
 import { useCADStore } from './useCADStore';
@@ -47,6 +50,8 @@ const SIGNED_IN_KEY = 'cad-editor-signed-in';
 const { getState, setState } = useProjectStore;
 
 let isSending = false;
+/** Version of each project that the server has without its bodies. */
+const modellessVersions = new Map<string, number>();
 let retryId: ReturnType<typeof setTimeout> | undefined;
 /** The last one of each project. */
 const unsentVersions = new Map<string, UnsentVersion>();
@@ -64,6 +69,9 @@ useCADStore.subscribe((state, previousState) => {
     state.toggledIds !== previousState.toggledIds
   ) {
     saveLink();
+  }
+  if (previousState.isBusy && !state.isBusy) {
+    void sendModel();
   }
 });
 useProjectStore.subscribe((state, previousState) => {
@@ -124,6 +132,8 @@ export async function createCurrentProject(
     json: document,
     version: project.latestVersion,
   });
+  modellessVersions.set(project.id, project.latestVersion);
+  void sendModel();
 
   if (dialog?.kind === 'create') {
     await dialog.next?.();
@@ -194,11 +204,20 @@ export async function openProject(
   { id, latestVersion, name }: Project,
   version = latestVersion,
 ): Promise<void> {
+  const download = getModel(id, version);
   openJSON(await followDownload(name, getDocument(id, version)), id);
+  void showModel(download);
   keepVersion(id, {
     baseVersion: latestVersion,
     json: serialiseCurrentDocument(),
     version,
+  });
+
+  void download.then((model) => {
+    if (!model) {
+      modellessVersions.set(id, version);
+      void sendModel();
+    }
   });
 }
 
@@ -478,6 +497,32 @@ function saveLink(): void {
   }
 }
 
+/** Once the open version is built, so that the next ones who open it see it sooner. */
+async function sendModel(): Promise<void> {
+  const { draft, history, isBusy, model } = useCADStore.getState();
+  const { projectId = '' } = getDocumentLink(history.present);
+  const version = modellessVersions.get(projectId);
+
+  if (
+    version === undefined ||
+    version !== getState().openedVersions[projectId]?.version ||
+    !isCurrentProjectSaved(projectId) ||
+    draft ||
+    isBusy ||
+    !model?.bodies.length
+  ) {
+    return;
+  }
+  modellessVersions.delete(projectId);
+
+  try {
+    await addModel(projectId, version, model);
+  } catch (error) {
+    // The project itself is saved
+    console.error(error);
+  }
+}
+
 async function sendVersions(): Promise<void> {
   // The current sending also takes what was just added
   if (isSending) {
@@ -503,6 +548,8 @@ async function sendVersions(): Promise<void> {
         json: document,
         version: project.latestVersion,
       });
+      modellessVersions.set(projectId, project.latestVersion);
+      void sendModel();
     } catch (error) {
       handleSendError(error, version);
       break;
