@@ -90,14 +90,14 @@ export const VEHICLES: Vehicle[] = [
   {
     characteristics: [
       [
-        ['Engine', '4 cylinders, 2.0 l'],
-        ['Power', '160 hp'],
-        ['Torque', '200 Nm'],
-        ['0 to 100 km/h', '7.5 s'],
-        ['Top speed', '215 km/h'],
+        ['Engine', '4 cylinders, 1.5 l'],
+        ['Power', '131 hp at 7,000 rpm'],
+        ['Torque', '150 Nm at 4,800 rpm'],
+        ['0 to 100 km/h', '8.6 s'],
+        ['Top speed', '203 km/h'],
       ],
       [
-        ['Weight', '1,045 kg'],
+        ['Weight', '1,015 kg'],
         ['Length', '3.92 m'],
         ['Drive', 'Rear'],
         ['Seats', '2'],
@@ -106,9 +106,9 @@ export const VEHICLES: Vehicle[] = [
     ],
     id: 'mazda-mx-5',
     mainFigures: [
-      ['Power', '160 hp'],
-      ['0 to 100', '7.5 s'],
-      ['Weight', '1,045 kg'],
+      ['Power', '131 hp'],
+      ['0 to 100', '8.6 s'],
+      ['Weight', '1,015 kg'],
     ],
     modelUrl: mazdaModelUrl,
     name: 'Mazda MX-5 RF',
