@@ -84,9 +84,9 @@ describe('createGlb', () => {
     });
     expect(vertices).toHaveLength(3);
     [
-      { light: 0.25, position: [-1.9543, 0.5, 1] },
-      { light: 0.5, position: [-1.9543, 0.5, 3] },
-      { light: 1, position: [-0.9543, 0.5, 1] },
+      { light: 0.25, position: [-1.9543, 0.5, 0] },
+      { light: 0.5, position: [-1.9543, 0.5, 2] },
+      { light: 1, position: [-0.9543, 0.5, 0] },
     ].forEach((expected) => {
       const vertex = vertices.find(
         ({ light }) => Math.abs(light - expected.light) < 0.001,

@@ -22,14 +22,31 @@ export const FLOOR = {
 const FLOOR_RAYS = createDirections(160);
 const UP = new Vector3(0, 1, 0);
 const VERTEX_RAYS = createDirections(40);
+/** The windows are small from there. */
+const VERTEX_RAYS_INSIDE = createDirections(120);
 
-/** Stores the part of the light of the garage that gets to each vertex, in the alpha of its color. */
-export function bakeLight(parts: Part[], floor: Float32Array): void {
-  const tree = createTree(parts);
+/**
+ * Stores the part of the light of the garage that gets to each vertex, in the
+ * alpha of its color. Inside, most of it comes from the other surfaces.
+ */
+export function bakeLight(
+  parts: Part[],
+  floor: Float32Array,
+  isInside = false,
+): void {
+  const passes = isInside
+    ? [VERTEX_RAYS, VERTEX_RAYS, VERTEX_RAYS_INSIDE]
+    : [VERTEX_RAYS];
 
-  parts
-    .filter(({ material }) => material !== 'glass')
-    .forEach(({ geometry }) => bakeGeometry(geometry, tree, floor));
+  passes.forEach((rays, pass) => {
+    const tree = createTree(parts);
+
+    parts
+      .filter(isOpaque)
+      .forEach(({ geometry }) =>
+        bakeGeometry(geometry, tree, floor, rays, pass > 0),
+      );
+  });
 }
 
 /** Spread evenly over a sphere. Added to a normal, they spread like the light that a surface gets. */
@@ -48,11 +65,7 @@ export function createDirections(count: number): Vector3[] {
 /** Of all that stops the light. */
 export function createTree(parts: Part[]): MeshBVH {
   return new MeshBVH(
-    mergeGeometries(
-      parts
-        .filter(({ material }) => material !== 'glass')
-        .map(({ geometry }) => geometry),
-    ),
+    mergeGeometries(parts.filter(isOpaque).map(({ geometry }) => geometry)),
     // Slower to make, faster to use
     { strategy: SAH },
   );
@@ -82,6 +95,8 @@ function bakeGeometry(
   geometry: BufferGeometry,
   tree: MeshBVH,
   floor: Float32Array,
+  rays: Vector3[],
+  isLit: boolean,
 ): void {
   const { color, normal: normals, position } = geometry.attributes;
   const index = geometry.index!;
@@ -101,7 +116,7 @@ function bakeGeometry(
     normal.fromBufferAttribute(normals, vertex);
     vertexPosition.fromBufferAttribute(position, vertex);
 
-    VERTEX_RAYS.forEach((direction, rayIndex) => {
+    rays.forEach((direction, rayIndex) => {
       const corner = vertexCorners[rayIndex % vertexCorners.length];
       const triangle = corner - (corner % 3);
 
@@ -119,18 +134,24 @@ function bakeGeometry(
         .lerp(vertexPosition, 1 - Math.random() / 2)
         .addScaledVector(normal, 0.0015);
       ray.direction.copy(direction).add(normal).normalize();
-      light += getLight(ray, tree, floor);
+      light += getLight(ray, tree, floor, isLit);
     });
-    color.setW(vertex, light / VERTEX_RAYS.length);
+    color.setW(vertex, light / rays.length);
   });
 }
 
 /** What comes from the vehicle is much darker than what comes from the garage. */
-function getLight(ray: Ray, tree: MeshBVH, floor: Float32Array): number {
+function getLight(
+  ray: Ray,
+  tree: MeshBVH,
+  floor: Float32Array,
+  isLit: boolean,
+): number {
   const { direction, origin } = ray;
+  const hit = tree.raycastFirst(ray, DoubleSide);
 
-  if (tree.raycastFirst(ray, DoubleSide)) {
-    return 0.1;
+  if (hit) {
+    return isLit ? getReflection(tree.geometry, hit.faceIndex!) : 0.1;
   }
   if (direction.y > -0.02) {
     return 1;
@@ -146,4 +167,21 @@ function getLight(ray: Ray, tree: MeshBVH, floor: Float32Array): number {
   const isNear = column >= 0 && column < width && row >= 0 && row < height;
 
   return MathUtils.lerp(0.15, 0.9, isNear ? floor[row * width + column] : 1);
+}
+
+/** What a triangle sends back of the light it gets. */
+function getReflection(
+  { attributes, index }: BufferGeometry,
+  triangle: number,
+): number {
+  const { color } = attributes;
+  const vertex = index!.getX(3 * triangle);
+  const [red, green, blue, light] = [0, 1, 2, 3].map((component) =>
+    color.getComponent(vertex, component),
+  );
+  return light * (0.21 * red + 0.72 * green + 0.07 * blue);
+}
+
+function isOpaque({ material }: Part): boolean {
+  return material !== 'glass' && material !== 'clearGlass';
 }

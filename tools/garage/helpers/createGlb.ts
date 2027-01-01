@@ -4,7 +4,13 @@ import { type BufferGeometry, type Vector3 } from 'three';
 import { type Part } from './createParts';
 import { MATERIALS } from './materials';
 
-export type VehicleNode = { name: string; parts: Part[]; position: Vector3 };
+export type VehicleNode = {
+  name: string;
+  /** Where they are on the vehicle. */
+  parts: Part[];
+  /** What they turn around. */
+  position: Vector3;
+};
 
 type Accessor = {
   componentType: number;
@@ -76,7 +82,11 @@ export function createGlb(nodes: VehicleNode[]): Blob {
       nodes.flatMap(({ parts }) => parts.map(({ material }) => material)),
     ),
   ];
-  const createPrimitive = ({ geometry, material }: Part) => {
+  const createPrimitive = (
+    { geometry, material }: Part,
+    { x, y, z }: Vector3,
+  ) => {
+    geometry.translate(-x, -y, -z);
     const { colors, count, indices, normals, positions } = quantize(geometry);
     const { max, min } = geometry.boundingBox!;
     const toSteps = (value: number) => Math.round(value / POSITION_STEP);
@@ -110,8 +120,8 @@ export function createGlb(nodes: VehicleNode[]): Blob {
       material: materials.indexOf(material),
     };
   };
-  const meshes = nodes.map(({ parts }) => ({
-    primitives: parts.map(createPrimitive),
+  const meshes = nodes.map(({ parts, position }) => ({
+    primitives: parts.map((part) => createPrimitive(part, position)),
   }));
   const requiredExtensions = [COMPRESSION, 'KHR_mesh_quantization'];
   const json = pad(
@@ -128,7 +138,11 @@ export function createGlb(nodes: VehicleNode[]): Blob {
         ],
         bufferViews,
         extensionsRequired: requiredExtensions,
-        extensionsUsed: [...requiredExtensions, 'KHR_materials_clearcoat'],
+        extensionsUsed: [
+          ...requiredExtensions,
+          'KHR_materials_clearcoat',
+          'KHR_materials_specular',
+        ],
         materials: materials.map((name) => ({ name, ...MATERIALS[name] })),
         meshes,
         nodes: nodes.flatMap(({ name, position }, mesh) => [

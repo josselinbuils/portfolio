@@ -31,6 +31,10 @@
     opacity: 1;
   }
 
+  &.inside {
+    touch-action: none;
+  }
+
   &:active {
     cursor: grabbing;
   }
@@ -142,16 +146,15 @@
   left: 2.4rem;
 }
 
-.cad {
-  position: absolute;
-  right: 12rem;
-  bottom: 2.6rem;
-}
-
-.race {
+.actions {
   position: absolute;
   right: 2.4rem;
   bottom: 2.6rem;
+  display: flex;
+  gap: 1.4rem;
+}
+
+.race {
   color: #fff5e0;
   background: #a3161c;
 }
@@ -200,24 +203,17 @@
     padding: 0 1rem;
   }
 
-  .back,
-  .cad {
-    top: 1.4rem;
-    bottom: auto;
-  }
-
   .back {
+    top: 1.4rem;
     left: 1.4rem;
   }
 
-  .race {
-    top: 6.8rem;
+  .actions {
+    top: 1.4rem;
     right: 1.4rem;
     bottom: auto;
-  }
-
-  .cad {
-    right: 1.4rem;
+    align-items: flex-end;
+    flex-direction: column;
   }
 
   .vehicles {
@@ -253,8 +249,7 @@
       font-size: 2.4rem;
     }
 
-    .cad,
-    .race {
+    .actions {
       right: 37.4rem;
     }
   }

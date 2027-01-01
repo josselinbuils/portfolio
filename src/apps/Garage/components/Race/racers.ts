@@ -5,6 +5,9 @@ import triumphModelUrl from './assets/triumph-race.glb?url';
 import yamahaModelUrl from './assets/yamaha-race.glb?url';
 import { type Figures } from './engine/figures';
 
+/** How much the top of these leans towards the front, in degrees. */
+export type Dashboard = { dialTilt: number; steeringTilt: number };
+
 /** Where the left side of a rider is, in metres: to the left, up and to the front. */
 export type Posture = Record<
   'foot' | 'hand' | 'hip',
@@ -12,6 +15,8 @@ export type Posture = Record<
 > & { helmetColor: string; jacketColor: string };
 
 export type Racer = {
+  /** In the cars only. */
+  dashboard?: Dashboard;
   figures: Figures;
   modelUrl: string;
   /** On the motorbikes only. */
@@ -21,6 +26,7 @@ export type Racer = {
 
 const RACERS: Record<string, Omit<Racer, 'vehicle'>> = {
   'honda-e': {
+    dashboard: { dialTilt: 6, steeringTilt: 24 },
     figures: {
       drag: 0.41,
       grip: 0.86,
@@ -34,6 +40,7 @@ const RACERS: Record<string, Omit<Racer, 'vehicle'>> = {
     modelUrl: hondaModelUrl,
   },
   'mazda-mx-5': {
+    dashboard: { dialTilt: 15, steeringTilt: 25.2 },
     figures: {
       drag: 0.38,
       grip: 0.95,

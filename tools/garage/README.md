@@ -18,10 +18,12 @@ const { saveVehicle } = await import('/tools/garage/saveVehicle.ts');
 await saveVehicle('honda');
 ```
 
-The page does not answer meanwhile, for one or two minutes. It gives:
+The page does not answer meanwhile, for one to three minutes. It gives:
 
 - `honda.glb`, for the app: the bodies are simplified, merged by material, and know how much light gets to them.
 - `honda-race.glb`, for the race: lighter, without what cannot be seen from outside, and with the wheels apart.
+- `honda-cabin.glb`, for a car with a `cabin` in `vehicles.ts`: only what its driver sees, from the `eye` that is given
+  there, with the steering wheel, the needles, the mirrors and the screen of the speed apart.
 - `honda-shade.webp`, the floor below the vehicle, seen from above.
 
 The color of a body tells its material, as listed in `helpers/materials.ts`. The nose of the vehicle has to look at the
@@ -38,7 +40,8 @@ await savePictures();
 ```
 
 It gives `garage.webp` with all the vehicles, `board.webp` with the blackboard behind a single one, `wall.webp` which is
-the same without the blackboard, and `light.webp`, what a vehicle reflects. They take about two minutes, in a tab that
+the same without the blackboard, `inside.webp`, all around the driver of a car, with the track of the race behind the
+door, and `light.webp`, what a vehicle reflects. They take about three minutes, in a tab that
 has to stay visible. `savePictures({ isDraft: true })` takes small ones in a few seconds.
 
 The garage is in `helpers/scene`. The cameras are at the top of `savePictures.ts`: the one of the vehicles has to stay the
@@ -50,7 +53,8 @@ same as in `VehicleScene.ts`, which draws the vehicle over the picture.
 2. Add its colors to `helpers/materials.ts`, run `saveVehicle`, and put the files in `src/apps/Garage/assets`, the one of
    the race in `src/apps/Garage/components/Race/assets`.
 3. Add it to `src/apps/Garage/vehicles.ts`, with its characteristics, the id of its project as `sampleId`, and the stand
-   of a car or of a motorbike.
+   of a car or of a motorbike. A car also needs the `cabin` with its `eye`, before `saveVehicle`. Then add it to
+   `src/apps/Garage/components/Race/racers.ts`, with what it does on the road.
 4. Give it a place on the floor in `helpers/loadVehicles.ts`, and move the others to make some room.
-5. Take the pictures again, first as a draft, and replace the four files of `src/apps/Garage/assets`.
+5. Take the pictures again, first as a draft, and replace the five files of `src/apps/Garage/assets`.
 6. Update the `place` of each vehicle in `vehicles.ts`: where it is in the new `garage.webp`.

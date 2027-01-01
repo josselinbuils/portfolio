@@ -62,6 +62,8 @@ export const Race: FunctionComponent<RaceProps> = ({
     `garage-best-lap-${vehicle.id}`,
   );
   const record = Number(storedLap) || Infinity;
+  const [storedView, setStoredView] = useStoredState('garage-race-view');
+  const isInside = vehicle.cabin !== undefined && storedView === 'inside';
   const bestLap = view?.bestLap;
   const isFinished =
     view?.ranking.some(
@@ -83,6 +85,8 @@ export const Race: FunctionComponent<RaceProps> = ({
     readKeys();
   };
 
+  const changeView = () => setStoredView(isInside ? 'behind' : 'inside');
+
   const start = () => {
     releaseKeys();
     session?.start();
@@ -91,6 +95,7 @@ export const Race: FunctionComponent<RaceProps> = ({
 
   useKeyMap(
     {
+      ...(vehicle.cabin && { C: changeView }),
       '*': (event) => {
         const isKnown = KEYS[event.code] !== undefined;
 
@@ -138,6 +143,8 @@ export const Race: FunctionComponent<RaceProps> = ({
       session?.resume();
     }
   }, [active, phase, session]);
+
+  useEffect(() => session?.setInside(isInside), [isInside, session]);
 
   useEffect(() => {
     if (bestLap !== undefined && bestLap < record) {
@@ -192,6 +199,15 @@ export const Race: FunctionComponent<RaceProps> = ({
             type="button"
           />
         </>
+      )}
+      {session && vehicle.cabin && phase !== 'paused' && !isFinished && (
+        <button
+          className={cn(garageClasses.enamel, classes.view)}
+          onClick={changeView}
+          type="button"
+        >
+          {isInside ? 'From behind' : 'From inside'} <kbd>C</kbd>
+        </button>
       )}
       {phase === 'paused' && (
         <Card title="Paused">

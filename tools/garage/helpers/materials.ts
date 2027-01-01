@@ -3,6 +3,7 @@ export type MaterialColors = Partial<Record<MaterialName, string[]>>;
 
 export type MaterialName =
   | 'body'
+  | 'clearGlass'
   | 'darkGlass'
   | 'glass'
   | 'matte'
@@ -14,6 +15,13 @@ export type MaterialName =
 /** In the words of glTF. */
 export const MATERIALS: Record<MaterialName, object> = {
   body: getMaterial(0, 0.5),
+  // Seen from inside, where it does not reflect much
+  clearGlass: {
+    ...getMaterial(0, 0.9, [1, 1, 1, 0.7]),
+    alphaMode: 'BLEND',
+    extensions: { KHR_materials_specular: { specularFactor: 0 } },
+    name: 'glass',
+  },
   // Nothing is behind
   darkGlass: {
     ...getMaterial(0, 0.05, [0.02, 0.025, 0.03, 1]),

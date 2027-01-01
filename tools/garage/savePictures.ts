@@ -25,6 +25,7 @@ import { download } from '@/platform/utils/download';
 import { loadVehicles } from './helpers/loadVehicles';
 import { createDaylight } from './helpers/scene/createDaylight';
 import { createGarage } from './helpers/scene/createGarage';
+import { createOutside } from './helpers/scene/createOutside';
 
 /** In metres, like everything here but the parts of the garage. */
 const OVERVIEW_CAMERA = createCamera(49.5, [-0.2, 1.4, 11.2], [-0.1, 1.15, 0]);
@@ -37,10 +38,16 @@ const VEHICLE_CAMERA = createCamera(
 /** From the place of the vehicle. */
 const LIGHT_CAMERA = new EquirectCamera();
 LIGHT_CAMERA.position.set(0, 0.8, 0.2);
+/** From the seat of the driver of a car. */
+const INSIDE_CAMERA = new EquirectCamera();
+INSIDE_CAMERA.position.set(-1, 1.15, -0.54);
 
 const EXPOSURE = 1.1;
+/** The open door is right in front. */
+const INSIDE_EXPOSURE = 0.9;
 /** What one stands for in the picture of the light, as in `VehicleScene`. */
 const LIGHT_INTENSITY = 16;
+const INSIDE_SIZE = { height: 2048, width: 4096 };
 const LIGHT_SIZE = { height: 1024, width: 2048 };
 /** Of the pictures, compared to the units that the app places things with. */
 const SCALE = 1.5;
@@ -99,6 +106,12 @@ export async function savePictures({ isDraft = false } = {}): Promise<void> {
   await savePicture('garage', OVERVIEW_CAMERA, [garage, ...vehicles]);
   await savePicture('wall', VEHICLE_CAMERA, [garage]);
   await savePicture('board', VEHICLE_CAMERA, [garageWithBlackboard]);
+  renderer.toneMappingExposure = INSIDE_EXPOSURE;
+  await savePicture('inside', INSIDE_CAMERA, [garageWithBlackboard], {
+    background: createOutside(),
+    quality: 0.75,
+    size: INSIDE_SIZE,
+  });
 
   renderer.toneMapping = LinearToneMapping;
   renderer.toneMappingExposure = 1 / LIGHT_INTENSITY;

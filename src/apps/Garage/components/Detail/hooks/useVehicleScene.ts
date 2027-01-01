@@ -9,17 +9,20 @@ import { type VehicleScene } from '../helpers/VehicleScene';
 
 type Status = 'failed' | 'loading' | 'ready';
 
-/** Draws a vehicle in the container, as large as the size. */
+/** Draws a vehicle in the container, or what its driver sees, as large as the size. */
 export function useVehicleScene(
   containerRef: RefObject<HTMLElement | null>,
   vehicle: Vehicle,
+  isInside: boolean,
   size: Size,
   view: View,
 ): { scene: VehicleScene | undefined; status: Status } {
   const [scene, setScene] = useState<VehicleScene>();
-  const [result, setResult] = useState<{ status: Status; vehicle?: Vehicle }>({
-    status: 'loading',
-  });
+  const [result, setResult] = useState<{
+    isInside?: boolean;
+    status: Status;
+    vehicle?: Vehicle;
+  }>({ status: 'loading' });
   const { height, width } = size;
   const { left, scale, top } = view;
 
@@ -51,17 +54,20 @@ export function useVehicleScene(
   }, [height, left, scale, scene, top, width]);
 
   useEffect(() => {
-    scene?.show(vehicle).then(
-      () => setResult({ status: 'ready', vehicle }),
+    scene?.show(vehicle, isInside).then(
+      () => setResult({ isInside, status: 'ready', vehicle }),
       (error: unknown) => {
         console.error(error);
-        setResult({ status: 'failed', vehicle });
+        setResult({ isInside, status: 'failed', vehicle });
       },
     );
-  }, [scene, vehicle]);
+  }, [isInside, scene, vehicle]);
 
   return {
     scene,
-    status: result.vehicle === vehicle || !scene ? result.status : 'loading',
+    status:
+      !scene || (result.vehicle === vehicle && result.isInside === isInside)
+        ? result.status
+        : 'loading',
   };
 }

@@ -9,6 +9,8 @@ import {
 
 /** To the sun, at the end of the afternoon. */
 export const SUN_DIRECTION = new Vector3(-0.72, 0.5, 0.42).normalize();
+export const SUN_COLOR = '#ffdcae';
+export const SUN_INTENSITY = 3.4;
 /** Of the sky just above the hills. */
 export const HAZE = new Color('#e3d3b8');
 

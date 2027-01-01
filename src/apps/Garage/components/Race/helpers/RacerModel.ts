@@ -11,6 +11,7 @@ import {
 
 import { loadModel } from '../../../utils/loadModel';
 import { SHADE_SIZE } from '../../../vehicles';
+import { type Motion } from '../engine/drive';
 import { GRAVITY } from '../engine/figures';
 import { type Contender } from '../engine/Game';
 import { type Racer } from '../racers';
@@ -24,8 +25,9 @@ const MAX_STEERING = 0.5;
 
 /** A vehicle on the track, and its rider. */
 export class RacerModel {
+  /** In the coordinates of the vehicle. */
+  readonly chassis: Object3D;
   readonly group = new Group();
-  private readonly chassis: Object3D;
   private lastSpeed = 0;
   private lean = 0;
   private nod = 0;
@@ -98,7 +100,7 @@ export class RacerModel {
 
   /** Puts it where a contender is, after a time in seconds. */
   update({ motion }: Contender, time: number): void {
-    const { heading, speed, steer, turnRate, x, z } = motion;
+    const { heading, speed, turnRate, x, z } = motion;
     const { group, racer, slope } = this;
     const { length, width } = racer.figures;
     const forwardX = Math.sin(heading);
@@ -131,11 +133,7 @@ export class RacerModel {
       this.chassis.rotation.z = this.lean;
       this.chassis.rotation.x = this.nod;
     }
-    const steering = MathUtils.clamp(
-      Math.abs(speed) > 1 ? (2.6 * turnRate) / speed : steer * MAX_STEERING,
-      -MAX_STEERING,
-      MAX_STEERING,
-    );
+    const steering = getSteering(motion);
 
     for (const { isFront, node, radius } of this.wheels) {
       node.children[0].rotation.x += (speed * time) / radius;
@@ -145,4 +143,13 @@ export class RacerModel {
       }
     }
   }
+}
+
+/** Of the front wheels to the right, in radians. */
+export function getSteering({ speed, steer, turnRate }: Motion): number {
+  return MathUtils.clamp(
+    Math.abs(speed) > 1 ? (2.6 * turnRate) / speed : steer * MAX_STEERING,
+    -MAX_STEERING,
+    MAX_STEERING,
+  );
 }

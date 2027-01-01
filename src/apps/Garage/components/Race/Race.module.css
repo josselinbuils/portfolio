@@ -219,6 +219,21 @@
   }
 }
 
+.view {
+  font: inherit;
+  position: absolute;
+  top: 11.4rem;
+  right: 2.4rem;
+  padding: 0.6rem 1.1rem;
+  cursor: pointer;
+
+  kbd {
+    font: inherit;
+    margin-left: 0.4rem;
+    opacity: 0.6;
+  }
+}
+
 .map {
   position: absolute;
   bottom: 2.4rem;
@@ -316,7 +331,8 @@
 /* The pedals take the place of the map and of the speed */
 @media (pointer: coarse) {
   .forKeys,
-  .keys {
+  .keys,
+  .view kbd {
     display: none;
   }
 
@@ -394,6 +410,11 @@
       border: solid currentColor;
       border-width: 0 0.5rem;
     }
+  }
+
+  .view {
+    top: 15.4rem;
+    right: 1.4rem;
   }
 
   .ranking {

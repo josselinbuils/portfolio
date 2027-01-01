@@ -4,7 +4,7 @@ import { type Vehicle } from '../../../vehicles';
 import { type Controls } from '../engine/drive';
 import { Game } from '../engine/Game';
 import { ALL_RACERS } from '../racers';
-import { RaceScene } from './RaceScene';
+import { RaceScene, type Viewpoint } from './RaceScene';
 
 export type RaceView = {
   /** In seconds, as the other times. */
@@ -44,12 +44,19 @@ export class RaceSession {
   private controls: Controls = { brake: 0, gas: 0, steer: 0 };
   private frameId = 0;
   private game: Game;
+  private isInside = false;
   private isStarted = false;
   private lastFrameTime?: number;
   private lastViewTime = 0;
 
-  private get isDriven(): boolean {
-    return this.isStarted && this.game.player.finishTime === undefined;
+  private get viewpoint(): Viewpoint {
+    if (this.game.player.finishTime !== undefined) {
+      return this.angle;
+    }
+    if (this.isInside) {
+      return 'inside';
+    }
+    return this.isStarted ? 'behind' : this.angle;
   }
 
   private constructor(
@@ -91,9 +98,18 @@ export class RaceSession {
     this.controls = { ...this.controls, ...controls };
   }
 
+  /** Whether the visitor drives from the seat of the car. */
+  setInside(isInside: boolean): void {
+    this.isInside = isInside;
+
+    if (isInside) {
+      this.scene.loadCabin(this.vehicle).catch(console.error);
+    }
+  }
+
   setSize(size: Size): void {
     this.scene.setSize(size);
-    this.scene.draw(this.game, 0, this.isDriven ? undefined : this.angle);
+    this.scene.draw(this.game, 0, this.viewpoint);
   }
 
   start(): void {
@@ -124,10 +140,10 @@ export class RaceSession {
     if (this.isStarted) {
       this.game.play(time, this.controls);
     }
-    if (!this.isDriven) {
+    if (typeof this.viewpoint === 'number') {
       this.angle += TURN_SPEED * time;
     }
-    this.scene.draw(this.game, time, this.isDriven ? undefined : this.angle);
+    this.scene.draw(this.game, time, this.viewpoint);
 
     if (now - this.lastViewTime > VIEW_INTERVAL * 1000) {
       this.lastViewTime = now;

@@ -1,5 +1,7 @@
+import hondaCabinUrl from './assets/honda-cabin.glb?url';
 import hondaShadeUrl from './assets/honda-shade.webp';
 import hondaModelUrl from './assets/honda.glb?url';
+import mazdaCabinUrl from './assets/mazda-cabin.glb?url';
 import mazdaShadeUrl from './assets/mazda-shade.webp';
 import mazdaModelUrl from './assets/mazda.glb?url';
 import triumphShadeUrl from './assets/triumph-shade.webp';
@@ -7,6 +9,13 @@ import triumphModelUrl from './assets/triumph.glb?url';
 import yamahaShadeUrl from './assets/yamaha-shade.webp';
 import yamahaModelUrl from './assets/yamaha.glb?url';
 import { type Area } from './utils/getView';
+
+/** The inside of a car. */
+export type Cabin = {
+  /** Of the driver, in metres: to the left, up and to the front. */
+  eye: [number, number, number];
+  modelUrl: string;
+};
 
 /** A label and its value. */
 export type Characteristic = [string, string];
@@ -23,6 +32,8 @@ export type Stand = {
 };
 
 export type Vehicle = {
+  /** Only in the cars. */
+  cabin?: Cabin;
   /** The two columns of the blackboard. */
   characteristics: [Characteristic[], Characteristic[]];
   id: string;
@@ -59,6 +70,7 @@ const CAR_STAND: Stand = {
 
 export const VEHICLES: Vehicle[] = [
   {
+    cabin: { eye: [0.365, 1.27, -0.33], modelUrl: hondaCabinUrl },
     characteristics: [
       [
         ['Motor', 'Electric'],
@@ -91,6 +103,7 @@ export const VEHICLES: Vehicle[] = [
     year: 2020,
   },
   {
+    cabin: { eye: [0.36, 1.03, -0.5], modelUrl: mazdaCabinUrl },
     characteristics: [
       [
         ['Engine', '4 cylinders, 1.5 l'],

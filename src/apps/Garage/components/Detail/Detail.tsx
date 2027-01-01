@@ -1,7 +1,7 @@
 import { faChevronLeft } from '@fortawesome/free-solid-svg-icons/faChevronLeft';
 import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
-import { useRef } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 
 import { followPointer } from '@/apps/shared/utils/followPointer';
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
@@ -29,6 +29,7 @@ export type DetailProps = {
 };
 
 const KEY_TURN = 0.15;
+const LOOK_PER_PIXEL = 0.003;
 const TURN_PER_PIXEL = 0.007;
 
 /** A vehicle to turn in front of the blackboard of its characteristics. */
@@ -43,6 +44,8 @@ export const Detail: FunctionComponent<DetailProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [width, height] = useElementSize(containerRef);
+  const [wantsInside, setWantsInside] = useState(false);
+  const isInside = wantsInside && vehicle.cabin !== undefined;
   const view = getView(
     { height, width },
     isSplit ? vehicle.stand.area : SAFE_AREA,
@@ -50,15 +53,18 @@ export const Detail: FunctionComponent<DetailProps> = ({
   const { scene, status } = useVehicleScene(
     containerRef,
     vehicle,
+    isInside,
     { height, width },
     view,
   );
 
   useKeyMap(
     {
-      ArrowLeft: () => scene?.turn(-KEY_TURN),
-      ArrowRight: () => scene?.turn(KEY_TURN),
-      Escape: onBack,
+      ArrowDown: () => scene?.turn(0, -KEY_TURN),
+      ArrowLeft: () => scene?.turn(isInside ? KEY_TURN : -KEY_TURN),
+      ArrowRight: () => scene?.turn(isInside ? -KEY_TURN : KEY_TURN),
+      ArrowUp: () => scene?.turn(0, KEY_TURN),
+      Escape: isInside ? () => setWantsInside(false) : onBack,
     },
     active,
   );
@@ -95,16 +101,26 @@ export const Detail: FunctionComponent<DetailProps> = ({
           {!isSplit && blackboard}
         </Backdrop>
         <div
-          aria-label={`${vehicle.name}, drag it to turn it`}
+          aria-label={
+            isInside
+              ? `Inside the ${vehicle.name}, drag to look around`
+              : `${vehicle.name}, drag it to turn it`
+          }
           className={cn(classes.vehicle, {
+            [classes.inside]: isInside,
             [classes.ready]: status === 'ready',
           })}
           onPointerDown={(downEvent) => {
-            let { clientX } = downEvent;
+            let { clientX, clientY } = downEvent;
 
             followPointer(downEvent, (event) => {
-              scene?.turn((event.clientX - clientX) * TURN_PER_PIXEL);
-              ({ clientX } = event);
+              const perPixel = isInside ? LOOK_PER_PIXEL : TURN_PER_PIXEL;
+
+              scene?.turn(
+                (event.clientX - clientX) * perPixel,
+                (event.clientY - clientY) * perPixel,
+              );
+              ({ clientX, clientY } = event);
             });
           }}
           ref={containerRef}
@@ -139,20 +155,31 @@ export const Detail: FunctionComponent<DetailProps> = ({
           </button>
         ))}
       </nav>
-      <button
-        className={cn(garageClasses.enamel, classes.button, classes.cad)}
-        onClick={() => void openInCAD(vehicle.sampleId)}
-        type="button"
-      >
-        Open in CAD
-      </button>
-      <button
-        className={cn(garageClasses.enamel, classes.button, classes.race)}
-        onClick={onRace}
-        type="button"
-      >
-        Race it
-      </button>
+      <div className={classes.actions}>
+        {vehicle.cabin && (
+          <button
+            className={cn(garageClasses.enamel, classes.button)}
+            onClick={() => setWantsInside(!isInside)}
+            type="button"
+          >
+            {isInside ? 'Get out' : 'Get in'}
+          </button>
+        )}
+        <button
+          className={cn(garageClasses.enamel, classes.button)}
+          onClick={() => void openInCAD(vehicle.sampleId)}
+          type="button"
+        >
+          Open in CAD
+        </button>
+        <button
+          className={cn(garageClasses.enamel, classes.button, classes.race)}
+          onClick={onRace}
+          type="button"
+        >
+          Race it
+        </button>
+      </div>
     </div>
   );
 };

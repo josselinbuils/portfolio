@@ -13,12 +13,20 @@ import {
 
 import { type Size } from '@/platform/interfaces/Size';
 
+import { type Vehicle } from '../../../vehicles';
 import { type Contender, type Game } from '../engine/Game';
 import { normaliseAngle } from '../engine/normaliseAngle';
 import { type Racer } from '../racers';
+import { CabinView } from './CabinView';
 import { createBarriers } from './createBarriers';
 import { createGround } from './createGround';
-import { createSky, HAZE, SUN_DIRECTION } from './createSky';
+import {
+  createSky,
+  HAZE,
+  SUN_COLOR,
+  SUN_DIRECTION,
+  SUN_INTENSITY,
+} from './createSky';
 import { createStart } from './createStart';
 import { createTrees } from './createTrees';
 import { getHeight } from './getHeight';
@@ -31,16 +39,22 @@ const PIXEL_RATIO_MAX = 2;
 const SHADOW_RANGE = 55;
 const SHADOW_SIZE = 2048;
 
+/** An angle around the vehicle of the visitor, in radians, or a place to drive from. */
+export type Viewpoint = 'behind' | 'inside' | number;
+
 /** Draws the track and the vehicles. */
 export class RaceScene {
+  /** The one of the visitor. */
+  private cabin?: CabinView;
   private readonly camera = new PerspectiveCamera(60, 1, 0.3, 1600);
   private cameraHeading?: number;
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
-  private readonly sun = new DirectionalLight('#ffdcae', 3.4);
+  private readonly sun = new DirectionalLight(SUN_COLOR, SUN_INTENSITY);
 
   private constructor(
     container: HTMLElement,
+    private readonly racers: Racer[],
     private readonly models: RacerModel[],
   ) {
     const { camera, scene, sun } = this;
@@ -96,33 +110,57 @@ export class RaceScene {
     const models = await Promise.all(
       racers.map((racer) => RacerModel.load(racer)),
     );
-    return new RaceScene(container, models);
+    return new RaceScene(container, racers, models);
   }
 
   dispose(): void {
+    this.cabin?.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
     this.renderer.domElement.remove();
   }
 
-  /**
-   * The time is the one since the last picture, in seconds. The camera is behind
-   * the vehicle of the visitor, or around it when there is an angle.
-   */
-  draw(game: Game, time: number, angle?: number): void {
+  /** The time is the one since the last picture, in seconds. */
+  draw(game: Game, time: number, viewpoint: Viewpoint = 'behind'): void {
+    const { camera, models, renderer, scene } = this;
     const { contenders, player } = game;
+    const model = models[contenders.indexOf(player)];
+    const cabin = viewpoint === 'inside' ? this.cabin : undefined;
 
     contenders.forEach((contender, index) =>
-      this.models[index].update(contender, time),
+      models[index].update(contender, time),
     );
-    if (angle === undefined) {
-      this.follow(player, time);
+    model.group.visible = !cabin;
+
+    if (cabin) {
+      cabin.update(player, model.chassis, camera, time);
+      this.cameraHeading = undefined;
+    } else if (typeof viewpoint === 'number') {
+      this.lookAround(player, viewpoint);
     } else {
-      this.lookAround(player, angle);
+      this.follow(player, time);
     }
-    this.camera.updateProjectionMatrix();
+    camera.updateProjectionMatrix();
     this.moveSun(player);
-    this.renderer.render(this.scene, this.camera);
+
+    if (cabin) {
+      cabin.render(renderer, scene, camera);
+    } else {
+      renderer.render(scene, camera);
+    }
+  }
+
+  /** For the views from inside, which are from behind until then. */
+  async loadCabin(vehicle: Vehicle): Promise<void> {
+    const racer = this.racers.find((other) => other.vehicle === vehicle);
+
+    if (racer && vehicle.cabin && !this.cabin) {
+      this.cabin = await CabinView.load(
+        vehicle.cabin,
+        racer,
+        this.scene.environment!,
+      );
+    }
   }
 
   setSize({ height, width }: Size): void {

@@ -9,10 +9,12 @@ import { Vector3 } from 'three';
 
 import { useCADStore } from '@/apps/CAD/store/useCADStore';
 import { getBodyName } from '@/apps/CAD/utils/features';
+import { VEHICLES } from '@/apps/Garage/vehicles';
 import { toBlob } from '@/apps/shared/utils/toBlob';
 import { download } from '@/platform/utils/download';
 
 import { bakeLight, FLOOR, getFloorLight } from './helpers/bakeLight';
+import { createCabinNodes } from './helpers/createCabinNodes';
 import { createGlb } from './helpers/createGlb';
 import { createParts } from './helpers/createParts';
 import { createRaceNodes } from './helpers/createRaceNodes';
@@ -45,6 +47,21 @@ export async function saveVehicle(id: string): Promise<void> {
     `${id}-race.glb`,
     createGlb(createRaceNodes(bodies, materialColors, floor)),
   );
+  const cabin = VEHICLES.find(({ id: other }) => other.startsWith(id))?.cabin;
+
+  if (cabin) {
+    download(
+      `${id}-cabin.glb`,
+      createGlb(
+        createCabinNodes(
+          bodies,
+          materialColors,
+          floor,
+          new Vector3(...cabin.eye),
+        ),
+      ),
+    );
+  }
   download(
     `${id}-shade.webp`,
     await toBlob(drawFloor(floor), 'image/webp', 0.88),
