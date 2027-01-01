@@ -6,8 +6,7 @@ import {
 } from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 
-/** What the textures of the shades show, in metres. */
-const SHADE_SIZE = new Vector2(3.4, 5.6);
+import { SHADE_SIZE } from '../../../vehicles';
 
 const vertexShader = `
   uniform mat4 textureMatrix;
@@ -63,7 +62,7 @@ export function createFloor() {
       uniforms: {
         color: { value: null },
         shade: { value: null },
-        shadeSize: { value: SHADE_SIZE },
+        shadeSize: { value: new Vector2(...SHADE_SIZE) },
         tDiffuse: { value: null },
         textureMatrix: { value: null },
       },

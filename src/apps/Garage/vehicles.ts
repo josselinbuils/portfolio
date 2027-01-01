@@ -41,6 +41,9 @@ export type Vehicle = {
   year: number;
 };
 
+/** What the pictures of the light on the floor show, in metres. */
+export const SHADE_SIZE: [number, number] = [3.4, 5.6];
+
 const BIKE_STAND: Stand = {
   area: { height: 460, width: 660, x: 377, y: 540 },
   turn: 0.95,

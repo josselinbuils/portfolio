@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { createRandom } from '@/apps/shared/utils/createRandom';
 import { type Position } from '@/platform/interfaces/Position';
 
-import { createRandom } from '../../shared/utils/createRandom';
 import { getScore, playSeries } from '../../shared/utils/playSeries';
 import { FLEET_SIZES, SEA_SIZE } from '../constants';
 import { type Memory, type Move, type Ship } from '../interfaces';

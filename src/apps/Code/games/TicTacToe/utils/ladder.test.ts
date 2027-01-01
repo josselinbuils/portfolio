@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { createRandom } from '@/apps/shared/utils/createRandom';
 import { type Position } from '@/platform/interfaces/Position';
 
 import { type Score } from '../../shared/interfaces';
-import { createRandom } from '../../shared/utils/createRandom';
 import { getScore, playSeries } from '../../shared/utils/playSeries';
 import { LEVELS } from '../levels';
 import { getComputerMove } from './computer/getComputerMove';

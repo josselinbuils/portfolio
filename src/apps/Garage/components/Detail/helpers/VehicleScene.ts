@@ -2,25 +2,21 @@ import {
   EquirectangularReflectionMapping,
   Group,
   MathUtils,
-  Mesh,
-  type MeshStandardMaterial,
   NeutralToneMapping,
   type Object3D,
   PerspectiveCamera,
   Scene,
-  ShaderChunk,
   SRGBColorSpace,
   type Texture,
   TextureLoader,
   WebGLRenderer,
 } from 'three';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 import { type Size } from '@/platform/interfaces/Size';
 
 import lightUrl from '../../../assets/light.webp';
 import { PICTURE, type View } from '../../../utils/getView';
+import { loadModel } from '../../../utils/loadModel';
 import { type Vehicle } from '../../../vehicles';
 import { createFloor } from './createFloor';
 
@@ -35,19 +31,6 @@ const EXPOSURE = 1.1;
 const LIGHT_INTENSITY = 16;
 const PIXEL_RATIO_MAX = 2;
 
-/** The alpha of the colors is the part of the light of the garage that gets there. */
-const OCCLUSION = ShaderChunk.aomap_fragment
-  .replace('#ifdef USE_AOMAP', '#if 1')
-  .replace(
-    /float ambientOcclusion = .+;/,
-    'float ambientOcclusion = vColor.a;',
-  );
-/** The color of a glass is what it lets through, and what it reflects is as visible as on any other material. */
-const GLASS = `
-  float cover = min(1.0 - luminance(diffuseColor.rgb) + luminance(totalSpecular), 1.0);
-  gl_FragColor = vec4(totalSpecular / max(cover, 0.01), cover);
-`;
-
 /** A vehicle that turns on the floor of the garage, over its picture. */
 export class VehicleScene {
   private angle = 0;
@@ -59,7 +42,6 @@ export class VehicleScene {
     40,
   );
   private readonly floor = createFloor();
-  private readonly loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   private readonly renderer = new WebGLRenderer({
     alpha: true,
     antialias: true,
@@ -158,9 +140,9 @@ export class VehicleScene {
     const loading =
       this.vehicles.get(id) ??
       Promise.all([
-        this.loader.loadAsync(modelUrl),
+        loadModel(modelUrl),
         this.textureLoader.loadAsync(shadeUrl),
-      ]).then(([{ scene }, shade]) => ({ model: prepareModel(scene), shade }));
+      ]).then(([model, shade]) => ({ model, shade }));
 
     this.vehicles.set(id, loading);
     // Another try is then possible
@@ -187,27 +169,4 @@ export class VehicleScene {
     this.stand.rotation.y = this.angle;
     this.render();
   }
-}
-
-function prepareMaterial(material: MeshStandardMaterial): void {
-  const isGlass = material.name === 'glass';
-
-  material.customProgramCacheKey = () => `garage-${isGlass}`;
-  material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <aomap_fragment>', OCCLUSION)
-      .replace(
-        '#include <opaque_fragment>',
-        isGlass ? GLASS : '#include <opaque_fragment>',
-      );
-  };
-}
-
-function prepareModel(model: Object3D): Object3D {
-  model.traverse((object) => {
-    if (object instanceof Mesh) {
-      prepareMaterial(object.material as MeshStandardMaterial);
-    }
-  });
-  return model;
 }

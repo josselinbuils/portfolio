@@ -1,0 +1,446 @@
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pop {
+  from {
+    transform: translate(-50%, -50%) scale(1.5);
+    opacity: 0;
+  }
+}
+
+.race {
+  font-size: 1.7rem;
+  position: absolute;
+  animation: appear 0.5s;
+  user-select: none;
+  background: #1a100a;
+  inset: 0;
+  -webkit-touch-callout: none;
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+
+  canvas {
+    display: block;
+    animation: appear 0.6s;
+  }
+}
+
+.veil {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  overflow: auto;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  pointer-events: none;
+  inset: 0;
+
+  &.isLow {
+    align-items: flex-end;
+    padding-bottom: 3.4rem;
+  }
+}
+
+.card {
+  display: flex;
+  align-items: stretch;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 42rem;
+  max-width: 100%;
+  margin: auto 0;
+  padding: 2rem 2.2rem 2.2rem;
+  pointer-events: auto;
+  gap: 1.1rem;
+
+  .isLow & {
+    margin-bottom: 0;
+  }
+
+  h3 {
+    font:
+      400 4rem/1 'League Gothic',
+      'Arial Narrow',
+      sans-serif;
+    margin: 0;
+  }
+
+  p {
+    line-height: 1.4;
+    margin: 0;
+  }
+
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: rank;
+  }
+
+  li {
+    display: flex;
+    padding: 0.6rem 0.8rem;
+    border-bottom: 1px solid rgb(29 43 58 / 22%);
+    font-variant-numeric: tabular-nums;
+    gap: 1rem;
+    counter-increment: rank;
+
+    &::before {
+      content: counter(rank);
+    }
+
+    span:first-child {
+      flex: 1;
+    }
+  }
+
+  button {
+    font:
+      600 1.9rem/1 'Archivo Narrow',
+      'Arial Narrow',
+      sans-serif;
+    height: 4.6rem;
+    cursor: pointer;
+    color: inherit;
+    border: 2px solid currentColor;
+    border-radius: 0.4rem;
+    background: none;
+
+    &:first-of-type {
+      margin-top: 0.4rem;
+      color: #fff5e0;
+      border-color: #a3161c;
+      background: #a3161c;
+    }
+
+    &:hover {
+      color: #fff5e0;
+      border-color: #1d2b3a;
+      background: #1d2b3a;
+    }
+
+    &:focus-visible {
+      outline: 3px solid #d79a00;
+      outline-offset: 2px;
+    }
+  }
+}
+
+.isMine {
+  color: #fff5e0;
+  border-radius: 0.3rem;
+  background: #a3161c;
+}
+
+.keys {
+  kbd {
+    font: inherit;
+    display: inline-block;
+    min-width: 2.2rem;
+    margin-left: 0.9rem;
+    padding: 0.1rem 0.4rem;
+    text-align: center;
+    border: 1.5px solid currentColor;
+    border-radius: 0.4rem;
+
+    &:first-child {
+      margin-left: 0;
+    }
+
+    & + kbd {
+      margin-left: 0.3rem;
+    }
+  }
+}
+
+.forFingers,
+.pause,
+.pedals {
+  display: none;
+}
+
+.ranking {
+  position: absolute;
+  top: 2.4rem;
+  left: 2.4rem;
+  width: 21rem;
+  padding: 0.9rem 1rem 1rem;
+  font-variant-numeric: tabular-nums;
+
+  p {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin: 0 0 0.5rem;
+  }
+
+  strong {
+    font:
+      400 4.2rem/0.9 'League Gothic',
+      'Arial Narrow',
+      sans-serif;
+  }
+
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.35rem 0.6rem;
+  }
+}
+
+.times {
+  position: absolute;
+  top: 2.4rem;
+  right: 2.4rem;
+  display: grid;
+  grid-template-columns: auto auto;
+  margin: 0;
+  padding: 0.9rem 1.2rem;
+  font-variant-numeric: tabular-nums;
+  gap: 0.3rem 1.4rem;
+
+  dd {
+    min-width: 6rem;
+    margin: 0;
+    text-align: right;
+  }
+}
+
+.map {
+  position: absolute;
+  bottom: 2.4rem;
+  left: 2.4rem;
+  width: 23rem;
+  filter: drop-shadow(0 2px 5px rgb(30 15 5 / 45%));
+
+  path {
+    fill: none;
+    stroke-linejoin: round;
+  }
+
+  circle {
+    fill: #1d2b3a;
+    stroke: #f3e9d2;
+    stroke-width: 3;
+
+    &.isMine {
+      fill: #a3161c;
+    }
+  }
+}
+
+.mapEdge {
+  stroke: #1d2b3a;
+  stroke-width: 19;
+}
+
+.mapRoad {
+  stroke: #f3e9d2;
+  stroke-width: 11;
+}
+
+.speed {
+  position: absolute;
+  right: 2.6rem;
+  bottom: 2.2rem;
+  margin: 0;
+  color: #fff8ea;
+  text-shadow: 0 2px 8px rgb(30 15 5 / 70%);
+
+  strong {
+    font:
+      400 9rem/0.8 'League Gothic',
+      'Arial Narrow',
+      sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.message {
+  font:
+    400 14rem/1 'League Gothic',
+    'Arial Narrow',
+    sans-serif;
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  animation: pop 0.25s;
+  white-space: nowrap;
+  color: #fff8ea;
+  text-shadow: 0 4px 18px rgb(30 15 5 / 65%);
+}
+
+/* The vehicle stays visible */
+@container garage (min-width: 900px) {
+  .isAside {
+    justify-content: flex-start;
+    padding-left: 5rem;
+  }
+}
+
+/* A phone held sideways */
+@container garage (max-height: 460px) {
+  .card {
+    padding: 1.2rem 1.6rem 1.4rem;
+    gap: 0.6rem;
+
+    h3 {
+      font-size: 3rem;
+    }
+
+    li {
+      padding: 0.3rem 0.8rem;
+    }
+
+    button {
+      height: 3.8rem;
+    }
+  }
+}
+
+/* The pedals take the place of the map and of the speed */
+@media (pointer: coarse) {
+  .forKeys,
+  .keys {
+    display: none;
+  }
+
+  .forFingers {
+    display: inline;
+  }
+
+  .pedals {
+    position: absolute;
+    right: 1.6rem;
+    bottom: 2.2rem;
+    left: 1.6rem;
+    display: flex;
+    align-items: flex-end;
+    gap: 1rem;
+
+    button,
+    .steering {
+      font:
+        600 1.9rem/1 'Archivo Narrow',
+        'Arial Narrow',
+        sans-serif;
+      color: #fff8ea;
+      border: 2px solid rgb(255 248 234 / 75%);
+      border-radius: 1.2rem;
+      background: rgb(29 20 14 / 38%);
+      touch-action: none;
+    }
+
+    button:active {
+      background: #a3161c;
+    }
+  }
+
+  .steering {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 16rem;
+    height: 8.4rem;
+    margin-right: auto;
+    padding: 0 2rem;
+
+    span {
+      font-size: 5rem;
+    }
+  }
+
+  .brake {
+    width: 7.4rem;
+    height: 7.4rem;
+  }
+
+  .gas {
+    width: 7.4rem;
+    height: 11rem;
+  }
+
+  .pause {
+    position: absolute;
+    top: 1.4rem;
+    left: 50%;
+    display: block;
+    width: 4.4rem;
+    height: 4.4rem;
+    transform: translateX(-50%);
+
+    /* Two bars */
+    &::before {
+      display: block;
+      width: 0.4rem;
+      height: 1.6rem;
+      margin: auto;
+      content: '';
+      border: solid currentColor;
+      border-width: 0 0.5rem;
+    }
+  }
+
+  .ranking {
+    top: 1.4rem;
+    left: 1.4rem;
+    width: 13rem;
+    padding: 0.7rem;
+
+    p {
+      display: block;
+      margin: 0;
+    }
+
+    strong {
+      display: block;
+    }
+
+    ol {
+      display: none;
+    }
+  }
+
+  .times {
+    top: 1.4rem;
+    right: 1.4rem;
+    padding: 0.7rem 0.9rem;
+    gap: 0.3rem 0.8rem;
+  }
+
+  .map {
+    top: 11rem;
+    bottom: auto;
+    left: 1.4rem;
+    width: 13rem;
+  }
+
+  .speed {
+    top: 9rem;
+    right: 1.6rem;
+    bottom: auto;
+
+    strong {
+      font-size: 6rem;
+    }
+  }
+
+  .message {
+    font-size: 11rem;
+  }
+}

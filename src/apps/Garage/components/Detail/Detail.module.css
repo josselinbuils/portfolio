@@ -144,8 +144,16 @@
 
 .cad {
   position: absolute;
+  right: 12rem;
+  bottom: 2.6rem;
+}
+
+.race {
+  position: absolute;
   right: 2.4rem;
   bottom: 2.6rem;
+  color: #fff5e0;
+  background: #a3161c;
 }
 
 .vehicles {
@@ -202,6 +210,12 @@
     left: 1.4rem;
   }
 
+  .race {
+    top: 6.8rem;
+    right: 1.4rem;
+    bottom: auto;
+  }
+
   .cad {
     right: 1.4rem;
   }
@@ -239,7 +253,8 @@
       font-size: 2.4rem;
     }
 
-    .cad {
+    .cad,
+    .race {
       right: 37.4rem;
     }
   }

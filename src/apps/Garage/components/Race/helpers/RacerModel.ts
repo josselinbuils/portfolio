@@ -1,0 +1,148 @@
+import {
+  Group,
+  MathUtils,
+  Mesh,
+  MeshBasicMaterial,
+  MultiplyBlending,
+  type Object3D,
+  PlaneGeometry,
+  TextureLoader,
+} from 'three';
+
+import { loadModel } from '../../../utils/loadModel';
+import { SHADE_SIZE } from '../../../vehicles';
+import { GRAVITY } from '../engine/figures';
+import { type Contender } from '../engine/Game';
+import { type Racer } from '../racers';
+import { createRider } from './createRider';
+import { getHeight } from './getHeight';
+
+/** Of the road above the fields, in metres. */
+const ROAD_HEIGHT = 0.04;
+const MAX_LEAN = 0.85;
+const MAX_STEERING = 0.5;
+
+/** A vehicle on the track, and its rider. */
+export class RacerModel {
+  readonly group = new Group();
+  private readonly chassis: Object3D;
+  private lastSpeed = 0;
+  private lean = 0;
+  private nod = 0;
+  /** Follows the ground. */
+  private readonly slope = new Group();
+  /** Leans in the turns. */
+  private readonly tilt = new Group();
+  private readonly wheels: {
+    isFront: boolean;
+    node: Object3D;
+    radius: number;
+  }[];
+
+  private constructor(
+    private readonly racer: Racer,
+    model: Object3D,
+    shade: Mesh,
+  ) {
+    const { posture } = racer;
+    const nodes = [...model.children];
+
+    this.chassis = nodes.find(({ name }) => name === 'body')!;
+    this.wheels = nodes
+      .filter((node) => node !== this.chassis)
+      .map((node) => ({
+        isFront: node.name.startsWith('wheel_front'),
+        node,
+        radius: node.position.y,
+      }));
+    this.tilt.add(model);
+
+    if (posture) {
+      this.chassis.add(createRider(posture));
+    }
+    model.traverse((object) => {
+      object.castShadow = true;
+      object.receiveShadow = true;
+    });
+    this.group.rotation.order = 'YXZ';
+    this.slope.add(this.tilt, shade);
+    this.group.add(this.slope);
+  }
+
+  static async load(racer: Racer): Promise<RacerModel> {
+    const { modelUrl, vehicle } = racer;
+    const [model, map] = await Promise.all([
+      loadModel(modelUrl),
+      new TextureLoader().loadAsync(vehicle.shadeUrl),
+    ]);
+    const shade = new Mesh(
+      new PlaneGeometry(...SHADE_SIZE),
+      new MeshBasicMaterial({
+        blending: MultiplyBlending,
+        depthWrite: false,
+        fog: false,
+        map,
+        polygonOffset: true,
+        polygonOffsetFactor: -6,
+        polygonOffsetUnits: -6,
+        premultipliedAlpha: true,
+        toneMapped: false,
+        transparent: true,
+      }),
+    );
+    shade.position.y = 0.02;
+    shade.rotation.x = -Math.PI / 2;
+
+    return new RacerModel(racer, model, shade);
+  }
+
+  /** Puts it where a contender is, after a time in seconds. */
+  update({ motion }: Contender, time: number): void {
+    const { heading, speed, steer, turnRate, x, z } = motion;
+    const { group, racer, slope } = this;
+    const { length, width } = racer.figures;
+    const forwardX = Math.sin(heading);
+    const forwardZ = Math.cos(heading);
+    const getSlope = (towardsX: number, towardsZ: number, size: number) =>
+      (getHeight(x + (towardsX * size) / 2, z + (towardsZ * size) / 2) -
+        getHeight(x - (towardsX * size) / 2, z - (towardsZ * size) / 2)) /
+      size;
+    const ease = 1 - Math.exp(-9 * time);
+    const push = (speed * turnRate) / GRAVITY;
+    const acceleration = time > 0 ? (speed - this.lastSpeed) / time : 0;
+
+    group.position.set(x, getHeight(x, z) + ROAD_HEIGHT, z);
+    group.rotation.y = heading;
+    slope.rotation.x = -Math.atan(getSlope(forwardX, forwardZ, length));
+    slope.rotation.z = Math.atan(getSlope(forwardZ, -forwardX, width));
+
+    this.lastSpeed = speed;
+    this.nod +=
+      (MathUtils.clamp(-acceleration, -9, 9) * 0.0035 - this.nod) * ease;
+
+    if (racer.posture) {
+      this.lean +=
+        (MathUtils.clamp(Math.atan(push), -MAX_LEAN, MAX_LEAN) - this.lean) *
+        ease;
+      this.tilt.rotation.z = this.lean;
+    } else {
+      // The wheels stay on the ground
+      this.lean += (-0.045 * push - this.lean) * ease;
+      this.chassis.rotation.z = this.lean;
+      this.chassis.rotation.x = this.nod;
+    }
+    const steering = MathUtils.clamp(
+      Math.abs(speed) > 1 ? (2.6 * turnRate) / speed : steer * MAX_STEERING,
+      -MAX_STEERING,
+      MAX_STEERING,
+    );
+
+    for (const { isFront, node, radius } of this.wheels) {
+      node.children[0].rotation.x += (speed * time) / radius;
+
+      if (isFront && !racer.posture) {
+        node.rotation.y = -steering;
+      }
+    }
+  }
+}

@@ -23,6 +23,7 @@ export type DetailProps = {
   isSplit: boolean;
   onBack: () => void;
   onChange: (vehicle: Vehicle) => void;
+  onRace: () => void;
   pictureUrl: string;
   vehicle: Vehicle;
 };
@@ -36,6 +37,7 @@ export const Detail: FunctionComponent<DetailProps> = ({
   isSplit,
   onBack,
   onChange,
+  onRace,
   pictureUrl,
   vehicle,
 }) => {
@@ -143,6 +145,13 @@ export const Detail: FunctionComponent<DetailProps> = ({
         type="button"
       >
         Open in CAD
+      </button>
+      <button
+        className={cn(garageClasses.enamel, classes.button, classes.race)}
+        onClick={onRace}
+        type="button"
+      >
+        Race it
       </button>
     </div>
   );
