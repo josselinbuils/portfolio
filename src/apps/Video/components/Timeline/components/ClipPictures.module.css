@@ -1,0 +1,14 @@
+.pictures {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+
+  > span {
+    position: absolute;
+    top: 0;
+  }
+
+  canvas {
+    display: block;
+  }
+}

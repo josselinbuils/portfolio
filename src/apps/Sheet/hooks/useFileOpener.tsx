@@ -1,13 +1,8 @@
 import { useRef } from 'preact/hooks';
 
-import { openLocalFile } from '../store/documentActions';
+import { type FilePickers } from '@/apps/shared/types/FilePickers';
 
-/** Missing from some browsers, which cannot save in the same file. */
-type FilePicker = {
-  showOpenFilePicker?: (options: {
-    types: { accept: Record<string, string[]>; description: string }[];
-  }) => Promise<FileSystemFileHandle[]>;
-};
+import { openLocalFile } from '../store/documentActions';
 
 const TYPES = {
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': [
@@ -41,7 +36,7 @@ export function useFileOpener() {
       />
     ),
     pickFile: () => {
-      const { showOpenFilePicker } = window as FilePicker;
+      const { showOpenFilePicker } = window as FilePickers;
 
       if (!showOpenFilePicker) {
         inputRef.current?.click();

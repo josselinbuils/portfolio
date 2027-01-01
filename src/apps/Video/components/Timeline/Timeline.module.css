@@ -1,0 +1,78 @@
+.timeline {
+  position: relative;
+  min-width: 0;
+}
+
+.scroller {
+  overflow: auto hidden;
+  height: 100%;
+  scrollbar-width: none;
+}
+
+.track {
+  width: max-content;
+}
+
+.lanes {
+  position: relative;
+}
+
+.head {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  bottom: 0;
+  left: -0.15rem;
+  width: 0.3rem;
+  pointer-events: none;
+  border-radius: 0.2rem;
+  background: var(--video-ink);
+  box-shadow: 0 0 0 0.15rem var(--video-butter);
+}
+
+.ruler {
+  position: relative;
+  overflow: hidden;
+  height: 2rem;
+  cursor: pointer;
+  color: #5b5029;
+  touch-action: none;
+
+  i {
+    font-size: 1.25rem;
+    font-style: normal;
+    line-height: 0.9rem;
+    position: absolute;
+    bottom: 0.2rem;
+    height: 0.5rem;
+    padding-left: 0.5rem;
+    pointer-events: none;
+    border-left: 0.1rem solid;
+  }
+
+  .long {
+    height: 1rem;
+  }
+}
+
+.phone {
+  padding-top: 0.4rem;
+
+  .head {
+    left: calc(50% - 0.15rem);
+  }
+
+  .hidden {
+    visibility: hidden;
+  }
+
+  .ruler {
+    height: 1.8rem;
+    touch-action: auto;
+  }
+
+  /* The film starts and ends in the middle */
+  .track {
+    padding: 0 50%;
+  }
+}

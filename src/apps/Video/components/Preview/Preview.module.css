@@ -1,0 +1,30 @@
+.movable {
+  cursor: move;
+}
+
+.picture {
+  cursor: pointer;
+  touch-action: none;
+  border-radius: 1rem;
+}
+
+.screen {
+  display: grid;
+  overflow: hidden;
+  place-content: center;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 1rem;
+  background: var(--video-deep);
+}
+
+@media only screen and (max-width: 1024px) {
+  .picture,
+  .screen {
+    border-radius: 0;
+  }
+
+  .screen {
+    background: none;
+  }
+}

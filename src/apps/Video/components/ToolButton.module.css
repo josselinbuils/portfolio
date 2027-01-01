@@ -1,0 +1,14 @@
+.toolButton {
+  font-size: 1.45rem;
+  font-weight: 500;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-width: 0;
+  white-space: nowrap;
+  gap: 0.5rem;
+
+  svg {
+    height: 1.9rem;
+  }
+}

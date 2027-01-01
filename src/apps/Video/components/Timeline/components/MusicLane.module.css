@@ -1,0 +1,57 @@
+.empty,
+.music {
+  position: relative;
+  display: block;
+  width: calc(100% - 0.2rem);
+  margin-top: 0.5rem;
+  text-align: left;
+  border-radius: 0.7rem;
+  background: var(--lane);
+
+  --lane: var(--video-deep);
+
+  > span {
+    font-size: 1.4rem;
+    position: sticky;
+    left: 0;
+    display: inline-flex;
+    align-items: center;
+    height: 100%;
+    padding: 0 1rem;
+    white-space: nowrap;
+    border-radius: inherit;
+    background: var(--lane);
+    gap: 0.6rem;
+
+    svg {
+      height: 1.1rem;
+    }
+  }
+}
+
+.empty:hover {
+  background: var(--video-pale);
+
+  --lane: var(--video-pale);
+}
+
+.music {
+  clip-path: inset(0 round 0.7rem);
+
+  > svg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    color: #75642a;
+  }
+
+  &[aria-pressed='true'] {
+    color: var(--video-butter);
+
+    --lane: var(--video-ink);
+
+    > svg {
+      color: inherit;
+    }
+  }
+}

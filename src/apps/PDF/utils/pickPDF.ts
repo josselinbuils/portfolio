@@ -1,17 +1,8 @@
+import {
+  type FilePickers,
+  type FileType,
+} from '@/apps/shared/types/FilePickers';
 import { pickFile } from '@/apps/shared/utils/pickFile';
-
-/** Missing from some browsers, which cannot save in the same file. */
-type FilePickers = {
-  showOpenFilePicker?: (options: {
-    types: FileType[];
-  }) => Promise<FileSystemFileHandle[]>;
-  showSaveFilePicker?: (options: {
-    suggestedName: string;
-    types: FileType[];
-  }) => Promise<FileSystemFileHandle>;
-};
-
-type FileType = { accept: Record<string, string[]>; description: string };
 
 const PDF_TYPE: FileType = {
   accept: { 'application/pdf': ['.pdf'] },

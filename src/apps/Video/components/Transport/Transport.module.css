@@ -1,0 +1,33 @@
+.play {
+  display: grid;
+  place-items: center;
+  color: var(--video-butter);
+  background: var(--video-ink);
+
+  &:hover {
+    background: var(--video-ink-hover);
+  }
+
+  svg {
+    width: 3.4rem;
+    height: 3.4rem;
+  }
+}
+
+.times {
+  font-variant-numeric: tabular-nums;
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+
+  b {
+    font-size: 4rem;
+    font-weight: 600;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+  }
+
+  span {
+    font-size: 1.7rem;
+  }
+}

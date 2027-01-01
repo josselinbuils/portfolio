@@ -112,4 +112,17 @@
   --sheet-surface: #f3f1fa;
   --sheet-text: #2b2740;
   --sheet-text-muted: #625d7a;
+
+  /* Video */
+  --video-butter: #f5e6a8;
+  --video-deep: #ecda91;
+  --video-field: #353022;
+  --video-field-height: 3.6rem;
+  --video-field-hover: #4a4432;
+  --video-font:
+    'Familjen Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --video-ink: #1f1b11;
+  --video-ink-hover: #3a3424;
+  --video-pale: #fbf3cf;
+  --video-pale-hover: #fffbe8;
 }

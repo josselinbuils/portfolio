@@ -1,0 +1,122 @@
+/* What is in the black row */
+
+.choice {
+  display: flex;
+  gap: 0.2rem;
+
+  button {
+    font-weight: 550;
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    height: var(--video-field-height);
+    padding: 0 0.8rem;
+    white-space: nowrap;
+    border-radius: 0.4rem;
+    background: var(--video-field);
+    gap: 0.6rem;
+
+    &:hover {
+      background: var(--video-field-hover);
+    }
+
+    &:first-child {
+      border-radius: 1rem 0.4rem 0.4rem 1rem;
+    }
+
+    &:last-child {
+      border-radius: 0.4rem 1rem 1rem 0.4rem;
+    }
+
+    &[aria-pressed='true'] {
+      color: var(--video-ink);
+      background: var(--video-butter);
+    }
+  }
+}
+
+.slider {
+  line-height: 1.8rem;
+  display: grid;
+  grid-template: 2.2rem var(--video-field-height) / 1fr auto;
+
+  output {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    grid-area: 1 / 2;
+  }
+
+  /* A line on both sides of the thumb */
+  input {
+    --line: linear-gradient(90deg, var(--video-butter) 50%, #80764f 0) 0 1 /
+      calc(50% - 0.2rem) 100vw / 0 calc(100vw + 0.4rem);
+
+    overflow: hidden;
+    width: 100%;
+    height: var(--video-field-height);
+    margin: 0;
+    cursor: pointer;
+    background: none;
+    appearance: none;
+    grid-area: 2 / 1 / 3 / 3;
+
+    &::-webkit-slider-thumb {
+      width: 2rem;
+      height: 2rem;
+      border-radius: 50%;
+      background: var(--video-butter);
+      border-image: var(--line);
+      appearance: none;
+    }
+
+    &::-moz-range-thumb {
+      width: 2rem;
+      height: 2rem;
+      border: 0;
+      border-radius: 50%;
+      background: var(--video-butter);
+      border-image: var(--line);
+    }
+  }
+}
+
+.textField {
+  font: inherit;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: var(--video-field-height);
+  padding: 0 1.2rem;
+  color: inherit;
+  border: 0.1rem solid #80764f;
+  border-radius: 1rem;
+  outline: none;
+  background: var(--video-field);
+
+  &:focus {
+    border-color: var(--video-butter);
+    box-shadow: 0 0 0 0.1rem var(--video-butter);
+  }
+}
+
+@media only screen and (max-width: 1024px) {
+  .slider {
+    grid-template: var(--video-field-height) / auto 1fr 4.8rem;
+    align-items: center;
+    gap: 1.4rem;
+
+    input {
+      grid-area: auto;
+    }
+
+    output {
+      grid-area: 1 / 3;
+    }
+  }
+
+  /* Otherwise an iPhone zooms on it */
+  .textField {
+    font-size: 1.6rem;
+  }
+}

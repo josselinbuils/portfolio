@@ -1,0 +1,92 @@
+@font-face {
+  font-family: 'Familjen Grotesk';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('https://cdn.jsdelivr.net/fontsource/fonts/familjen-grotesk:vf@latest/latin-wght-normal.woff2')
+    format('woff2');
+}
+
+.window {
+  color: var(--video-ink);
+  border-color: var(--video-ink);
+  background: var(--video-butter);
+}
+
+/* Only its buttons are in sight, over the content */
+.titleBar {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  left: 0;
+  pointer-events: none;
+
+  --title-bar-height: 4.8rem;
+
+  > * {
+    pointer-events: auto;
+  }
+
+  > :first-child {
+    left: 0.8rem;
+  }
+
+  h2 {
+    color: transparent;
+    /* Around the picture, where nothing else can be clicked */
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      100% 1.2rem,
+      14.7rem 1.2rem,
+      14.7rem 100%,
+      0 100%
+    );
+  }
+}
+
+.video {
+  font-family: var(--video-font);
+  font-size: 1.6rem;
+  line-height: 1.35;
+  position: relative;
+  container-type: size;
+  height: 100%;
+
+  :is(button, input):focus-visible {
+    outline: 0.2rem solid currentColor;
+    outline-offset: 0.1rem;
+  }
+}
+
+/* Each part changes it with a class */
+:where(.video) button {
+  font-family: inherit;
+  font-size: inherit;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+  color: inherit;
+  border: none;
+  border-radius: 1rem;
+  background: none;
+  touch-action: manipulation;
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.38;
+  }
+}
+
+.dropZone {
+  font-size: 3.2rem;
+  font-weight: 700;
+  position: absolute;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  border: 0.4rem dashed var(--video-ink);
+  border-radius: 1.4rem;
+  background: rgb(251 243 207 / 88%);
+  inset: 1.2rem;
+}

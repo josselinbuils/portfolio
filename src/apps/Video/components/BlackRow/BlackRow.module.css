@@ -1,0 +1,100 @@
+.blackRow {
+  display: flex;
+  padding: 0.8rem;
+  color: var(--video-butter);
+  border-radius: 1.4rem;
+  background: var(--video-ink);
+  gap: 2rem;
+
+  > button {
+    flex: 0 0 7.2rem;
+  }
+}
+
+.label {
+  line-height: 1.8rem;
+  display: block;
+  height: 2.2rem;
+}
+
+.name {
+  display: grid;
+  flex: 0 0 12.4rem;
+  align-self: center;
+  min-width: 0;
+  gap: 0.1rem;
+
+  b {
+    font-size: 2.1rem;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  span {
+    font-size: 1.5rem;
+  }
+
+  b,
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.settings {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 17.2rem minmax(0, 36rem) minmax(0, 36rem) 13.2rem;
+  min-width: 0;
+  gap: 3.2rem;
+
+  > div {
+    display: grid;
+    align-content: center;
+    min-width: 0;
+  }
+}
+
+@container (max-width: 1120px) {
+  .settings {
+    gap: 2rem;
+  }
+}
+
+.blackRow,
+.phoneTools {
+  button:hover:not(:disabled, [aria-pressed='true']) {
+    background: var(--video-field);
+  }
+
+  > button[aria-pressed='true'],
+  > div:first-child > button[aria-pressed='true'] {
+    color: var(--video-ink);
+    background: var(--video-butter);
+  }
+}
+
+.phoneTools {
+  display: grid;
+  grid-template-rows: 7.2rem 6rem;
+  color: var(--video-butter);
+  background: var(--video-ink);
+
+  > div:first-child {
+    display: flex;
+    padding: 0.6rem;
+    gap: 0.2rem;
+
+    button {
+      font-size: 1.3rem;
+      flex: 1;
+    }
+  }
+
+  > div:last-child {
+    display: grid;
+    align-items: center;
+    padding: 0 1.2rem 0.6rem;
+  }
+}

@@ -1,0 +1,128 @@
+.startScreen {
+  position: relative;
+  display: grid;
+  overflow: auto;
+  box-sizing: border-box;
+  grid-template-rows: 1fr auto auto;
+  height: 100%;
+  padding: 3.2rem;
+  gap: 1.6rem;
+
+  > div:first-child {
+    align-self: center;
+  }
+
+  h3 {
+    /* The width of the window, whatever it is */
+    font-size: min(12.8rem, 10.6cqw);
+    font-weight: 700;
+    line-height: 0.95;
+    margin: 0 0 0 -0.062em;
+    letter-spacing: -0.04em;
+  }
+
+  p {
+    font-size: 2.4rem;
+    max-width: 80rem;
+    margin: 1.8rem 0 0;
+  }
+}
+
+.about {
+  font-size: 1.5rem;
+  justify-self: start;
+  padding: 0.6rem 0;
+  text-decoration: underline;
+  text-underline-offset: 0.3rem;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 3.4rem;
+  gap: 0.8rem;
+}
+
+.cover {
+  position: absolute;
+  inset: 1.2rem;
+  border: 0.4rem dashed var(--video-ink);
+  border-radius: 1.4rem;
+  background: rgb(251 243 207 / 55%);
+}
+
+.main,
+.plain {
+  font-size: 2rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 6.4rem;
+  padding: 0 3rem;
+  gap: 1rem;
+
+  svg {
+    height: 1.8rem;
+  }
+}
+
+.main {
+  color: var(--video-butter);
+  background: var(--video-ink);
+
+  &:hover:not(:disabled) {
+    background: var(--video-ink-hover);
+  }
+}
+
+.plain,
+.saved {
+  background: var(--video-pale);
+
+  &:hover:not(:disabled) {
+    background: var(--video-pale-hover);
+  }
+}
+
+.saved {
+  display: flex;
+  align-items: center;
+  padding: 2rem 2.4rem;
+  text-align: left;
+  gap: 1.8rem;
+
+  svg {
+    height: 2.4rem;
+  }
+
+  span {
+    font-size: 1.6rem;
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  b {
+    font-size: 1.9rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media only screen and (max-width: 1024px) {
+  .startScreen {
+    padding: 2rem 1.6rem;
+
+    h3 {
+      font-size: min(6.8rem, 15.5cqw);
+    }
+
+    p {
+      font-size: 1.8rem;
+    }
+  }
+
+  .buttons > button {
+    flex: 1 1 auto;
+  }
+}

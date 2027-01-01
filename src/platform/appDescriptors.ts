@@ -9,6 +9,7 @@ import { PDFDescriptor } from '@/apps/PDF/PDFDescriptor';
 import { SheetDescriptor } from '@/apps/Sheet/SheetDescriptor';
 import { TeraviaDescriptor } from '@/apps/Teravia/TeraviaDescriptor';
 import { TerminalDescriptor } from '@/apps/Terminal/TerminalDescriptor';
+import { VideoDescriptor } from '@/apps/Video/VideoDescriptor';
 
 import { type AppDescriptor } from './interfaces/AppDescriptor';
 
@@ -21,6 +22,7 @@ export const APP_DESCRIPTORS: AppDescriptor[] = [
   SheetDescriptor,
   PDFDescriptor,
   PaintDescriptor,
+  VideoDescriptor,
   GarageDescriptor,
   TeraviaDescriptor,
   MinitelDescriptor,

@@ -1,3 +1,5 @@
+import { settleRequest } from '@/apps/shared/utils/settleRequest';
+
 const KEY = 'key';
 /** The oldest values are deleted beyond. */
 const MAX_VALUES = 10;
@@ -21,11 +23,11 @@ export class BrowserStore<Value> {
       const key = await this.getKey(source);
       const store = await this.open('readwrite');
 
-      if ((await settle(store.index(KEY).count(key))) > 0) {
+      if ((await settleRequest(store.index(KEY).count(key))) > 0) {
         return;
       }
-      await settle(store.add({ key, value }));
-      const ids = await settle(store.getAllKeys());
+      await settleRequest(store.add({ key, value }));
+      const ids = await settleRequest(store.getAllKeys());
       ids.slice(0, -MAX_VALUES).forEach((id) => store.delete(id));
     } catch {
       // Computed again the next time
@@ -39,7 +41,7 @@ export class BrowserStore<Value> {
       const request = store.index(KEY).get(key) as IDBRequest<
         { value: Value } | undefined
       >;
-      return (await settle(request))?.value;
+      return (await settleRequest(request))?.value;
     } catch {
       // As if it was not there
     }
@@ -58,15 +60,8 @@ export class BrowserStore<Value> {
         .createObjectStore(STORE_NAME, { autoIncrement: true })
         .createIndex(KEY, KEY),
     );
-    return (await settle(request))
+    return (await settleRequest(request))
       .transaction(STORE_NAME, mode)
       .objectStore(STORE_NAME);
   }
-}
-
-async function settle<Result>(request: IDBRequest<Result>): Promise<Result> {
-  return new Promise((resolve, reject) => {
-    request.addEventListener('success', () => resolve(request.result));
-    request.addEventListener('error', () => reject(request.error!));
-  });
 }

@@ -1,0 +1,15 @@
+.ratio {
+  box-sizing: border-box;
+  height: 1.3rem;
+  max-width: 1.7rem;
+  max-height: 1.6rem;
+  border: 0.16rem solid currentColor;
+  border-radius: 0.2rem;
+}
+
+/* Without enough room for them */
+@container (max-width: 1120px) and (min-width: 960px) {
+  .ratio {
+    display: none;
+  }
+}

@@ -1,0 +1,57 @@
+.aboutDialog {
+  font-family: var(--video-font);
+  font-size: 1.6rem;
+  line-height: 1.45;
+  box-sizing: border-box;
+  width: 56rem;
+  max-width: calc(100vw - 3.2rem);
+  max-height: calc(100dvh - 3.2rem);
+  padding: 2.4rem;
+  user-select: text;
+  color: var(--video-ink);
+  border: none;
+  border-radius: 1.4rem;
+  background: var(--video-pale);
+
+  &::backdrop {
+    background: rgb(31 27 17 / 45%);
+  }
+
+  h2 {
+    font-size: 2.4rem;
+    font-weight: 700;
+    margin: 0;
+  }
+
+  p {
+    margin: 1.2rem 0;
+  }
+
+  summary {
+    cursor: pointer;
+  }
+
+  pre {
+    font-size: 1.1rem;
+    overflow: auto;
+    height: 28rem;
+    white-space: pre-wrap;
+  }
+
+  button {
+    font: inherit;
+    font-weight: 600;
+    height: 4.4rem;
+    margin-top: 1.6rem;
+    padding: 0 2.4rem;
+    cursor: pointer;
+    color: var(--video-butter);
+    border: none;
+    border-radius: 1rem;
+    background: var(--video-ink);
+
+    &:hover {
+      background: var(--video-ink-hover);
+    }
+  }
+}

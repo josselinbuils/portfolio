@@ -1,0 +1,91 @@
+.clips {
+  position: relative;
+}
+
+.badge {
+  font-size: 1.3rem;
+  font-weight: 600;
+  line-height: 1.9rem;
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.4rem;
+  padding: 0 0.5rem;
+  color: white;
+  border-radius: 0.4rem;
+  background: rgb(0 0 0 / 65%);
+}
+
+.clip {
+  position: absolute;
+  top: 0;
+  overflow: hidden;
+  height: 100%;
+  cursor: grab;
+  border-radius: 0.7rem;
+  background: var(--video-deep);
+  -webkit-touch-callout: none;
+}
+
+.lifted {
+  z-index: 1;
+  cursor: grabbing;
+  opacity: 0.8;
+
+  &::after {
+    position: absolute;
+    content: '';
+    border: 0.4rem solid var(--video-ink);
+    border-radius: 0.7rem;
+    inset: 0;
+  }
+}
+
+.selected {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  box-sizing: border-box;
+  height: 100%;
+  pointer-events: none;
+  border: 0.4rem solid var(--video-ink);
+  border-radius: 0.8rem;
+
+  i {
+    position: absolute;
+    top: -0.4rem;
+    bottom: -0.4rem;
+    width: 1.4rem;
+    cursor: ew-resize;
+    pointer-events: auto;
+    background: var(--video-ink);
+    touch-action: none;
+
+    /* Easier to grab */
+    &::before {
+      position: absolute;
+      content: '';
+      inset: 0 -1.1rem;
+    }
+
+    &::after {
+      position: absolute;
+      top: calc(50% - 0.8rem);
+      left: 0.6rem;
+      width: 0.2rem;
+      height: 1.6rem;
+      content: '';
+      border-radius: 0.1rem;
+      background: var(--video-butter);
+    }
+
+    &:first-child {
+      left: -0.4rem;
+      border-radius: 0.8rem 0 0 0.8rem;
+    }
+
+    &:last-child {
+      right: -0.4rem;
+      border-radius: 0 0.8rem 0.8rem 0;
+    }
+  }
+}

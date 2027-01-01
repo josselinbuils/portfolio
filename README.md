@@ -22,6 +22,7 @@ taskbar, and a set of apps written from scratch.
 | DICOM    | A medical image viewer: slices, a tilted cut linked to 3 planes, 3D views from skin to bones     |
 | Music    | A royalty-free music player backed by the Jamendo API, with 16 Winamp-inspired themes            |
 | Paint    | A raster image editor: shapes, lasso, text, and in-browser AI to erase objects or enlarge images |
+| Video    | A video editor: cut, move, speed, zoom, fades, texts, music, and MP4 up to 4K, in the browser    |
 | Minitel  | Reddit in pictures and Hacker News on a Minitel, the French terminal of the 1980s                |
 
 The DICOM app needs WebGPU: without it, a message replaces its content.
@@ -131,3 +132,5 @@ The PDF app uses [PDFium](https://pdfium.googlesource.com/pdfium/), built by [Em
 under [Apache 2.0](src/apps/PDF/licenses.txt), and the [Liberation fonts](https://github.com/liberationfonts/liberation-fonts),
 under the [SIL Open Font License 1.1](src/apps/PDF/engine/edit/fonts/files/LICENSE.txt). The text of the scanned pages is
 recognized by [Tesseract](https://github.com/tesseract-ocr/tesseract), under [Apache 2.0](src/apps/PDF/licenses.txt).
+
+The Video app uses [Mediabunny](https://github.com/Vanilagy/mediabunny), under [MPL 2.0](src/apps/Video/licenses.txt).
