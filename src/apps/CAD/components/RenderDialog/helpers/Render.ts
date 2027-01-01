@@ -18,7 +18,7 @@ import { createFloor } from './createFloor';
 import { createModel } from './createModel';
 import { type Engine, PICTURE_SIZE, type Stage } from './Engine';
 import { frameCamera } from './frameCamera';
-import { type StudioId, STUDIOS } from './studios';
+import { getLamps, type StudioId, STUDIOS } from './studios';
 
 const FIELD_OF_VIEW = 20;
 /** Just above the floor. */
@@ -136,7 +136,7 @@ export class Render {
     this.controls.update();
     this.stage = {
       camera,
-      environment: createEnvironment(studio),
+      environment: createEnvironment(studio.ambient, getLamps(studio)),
       scene,
       studio,
     };

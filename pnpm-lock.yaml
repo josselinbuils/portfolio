@@ -288,6 +288,9 @@ importers:
       husky:
         specifier: 9.1.7
         version: 9.1.7
+      meshoptimizer:
+        specifier: 1.1.1
+        version: 1.1.1
       oidn-webgpu:
         specifier: 0.6.0
         version: 0.6.0

@@ -9,20 +9,17 @@ import {
 } from 'three';
 
 import { getLampAxes } from './getLampAxes';
-import { getLamps, type Studio } from './studios';
+import { type Lamp } from './studios';
 
 const HEIGHT = 512;
 /** Of the soft edge of the lamps, compared to them. */
 const SOFTNESS = 0.12;
 const WIDTH = 1024;
 
-/** All the light of a studio, as it is seen from the model. */
-export function createEnvironment(studio: Studio): DataTexture {
+/** All the light around, as it is seen from the model. */
+export function createEnvironment(ambient: number, lamps: Lamp[]): DataTexture {
   const data = new Float32Array(WIDTH * HEIGHT * 4).fill(1);
-  const lamps = getLamps(studio).map((lamp) => ({
-    ...lamp,
-    ...getLampAxes(lamp),
-  }));
+  const placedLamps = lamps.map((lamp) => ({ ...lamp, ...getLampAxes(lamp) }));
   const direction = new Vector3();
 
   for (let row = 0; row < HEIGHT; row++) {
@@ -35,9 +32,9 @@ export function createEnvironment(studio: Studio): DataTexture {
         Math.sin(elevation),
         Math.cos(elevation) * Math.sin(angle),
       );
-      let light = studio.ambient * (0.55 + 0.45 * Math.max(direction.y, -0.3));
+      let light = ambient * (0.55 + 0.45 * Math.max(direction.y, -0.3));
 
-      for (const { normal, power, size, x, y } of lamps) {
+      for (const { normal, power, size, x, y } of placedLamps) {
         const distance = direction.dot(normal);
 
         if (distance > 0) {
