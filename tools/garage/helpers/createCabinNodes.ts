@@ -69,6 +69,12 @@ export function createCabinNodes(
   }));
   const parts = nodes.flatMap((node) => node.parts);
 
+  for (const part of parts) {
+    if (part.material === 'paint') {
+      part.material = 'seenPaint';
+    }
+  }
+
   removeHiddenTriangles(
     parts,
     createDirections(24).map((direction) =>

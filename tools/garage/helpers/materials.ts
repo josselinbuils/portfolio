@@ -10,7 +10,8 @@ export type MaterialName =
   | 'metal'
   | 'mirror'
   | 'paint'
-  | 'satin';
+  | 'satin'
+  | 'seenPaint';
 
 /** In the words of glTF. */
 export const MATERIALS: Record<MaterialName, object> = {
@@ -35,6 +36,15 @@ export const MATERIALS: Record<MaterialName, object> = {
   satin: {
     ...getMaterial(0, 0.5),
     ...getVarnish(0.35, 0.35),
+    name: 'paint',
+  },
+  // From the seat, where the sky would hide its color
+  seenPaint: {
+    ...getMaterial(0, 0.35),
+    extensions: {
+      ...getVarnish(0.12, 0.2).extensions,
+      KHR_materials_specular: { specularFactor: 0.1 },
+    },
     name: 'paint',
   },
 };
@@ -106,10 +116,7 @@ function getMaterial(
   };
 }
 
-function getVarnish(
-  clearcoatFactor: number,
-  clearcoatRoughnessFactor: number,
-): object {
+function getVarnish(clearcoatFactor: number, clearcoatRoughnessFactor: number) {
   return {
     extensions: {
       KHR_materials_clearcoat: { clearcoatFactor, clearcoatRoughnessFactor },
