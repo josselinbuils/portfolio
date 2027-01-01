@@ -28,6 +28,8 @@ export type DetailProps = {
   vehicle: Vehicle;
 };
 
+/** Under the vehicle, in pixels. */
+const BUTTONS_HEIGHT = 82;
 const KEY_TURN = 0.15;
 const LOOK_PER_PIXEL = 0.003;
 const TURN_PER_PIXEL = 0.007;
@@ -46,10 +48,9 @@ export const Detail: FunctionComponent<DetailProps> = ({
   const [width, height] = useElementSize(containerRef);
   const [wantsInside, setWantsInside] = useState(false);
   const isInside = wantsInside && vehicle.cabin !== undefined;
-  const view = getView(
-    { height, width },
-    isSplit ? vehicle.stand.area : SAFE_AREA,
-  );
+  const view = isSplit
+    ? getView({ height, width }, vehicle.stand.area)
+    : getView({ height, width }, SAFE_AREA, BUTTONS_HEIGHT);
   const { scene, status } = useVehicleScene(
     containerRef,
     vehicle,

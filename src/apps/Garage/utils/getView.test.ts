@@ -26,6 +26,12 @@ describe('getView', () => {
     );
   });
 
+  it('shows the area above what covers the bottom', () => {
+    const { scale, top } = getView({ height: 770, width: 1400 }, SAFE_AREA, 70);
+    expect(top + SAFE_AREA.y * scale).toBeCloseTo(0);
+    expect(top + (SAFE_AREA.y + SAFE_AREA.height) * scale).toBeCloseTo(700);
+  });
+
   it('fills the height of a narrow window around the area', () => {
     expect(getView({ height: 1280, width: 400 }, left)).toEqual({
       left: -200,

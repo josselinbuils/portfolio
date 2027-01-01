@@ -10,11 +10,18 @@ export const PICTURE: Size = { height: 1280, width: 2000 };
 /** What is always seen of them when they fill the window. */
 export const SAFE_AREA: Area = { height: 770, width: 1280, x: 360, y: 255 };
 
-/** Shows an area as large as possible, without anything empty above or below the picture. */
-export function getView({ height, width }: Size, area: Area): View {
+/**
+ * Shows an area as large as possible, without anything empty above or below the
+ * picture. The bottom can be covered: the area is then above it.
+ */
+export function getView(
+  { height, width }: Size,
+  area: Area,
+  coveredHeight = 0,
+): View {
   const scale = Math.max(
     height / PICTURE.height,
-    Math.min(height / area.height, width / area.width),
+    Math.min((height - coveredHeight) / area.height, width / area.width),
   );
 
   return {
@@ -27,7 +34,7 @@ export function getView({ height, width }: Size, area: Area): View {
     top: place(
       height,
       PICTURE.height * scale,
-      (area.y + area.height / 2) * scale,
+      (area.y + area.height / 2) * scale + coveredHeight / 2,
     ),
   };
 }
