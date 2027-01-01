@@ -168,7 +168,7 @@ export const Detail: FunctionComponent<DetailProps> = ({
         )}
         <button
           className={cn(garageClasses.enamel, classes.button)}
-          onClick={() => void openInCAD(vehicle.sampleId)}
+          onClick={() => void openInCAD(vehicle.projectId)}
           type="button"
         >
           Open in CAD

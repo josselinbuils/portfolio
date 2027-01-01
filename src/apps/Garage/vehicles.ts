@@ -44,7 +44,7 @@ export type Vehicle = {
   /** Left and width in the picture of the garage. */
   place: [number, number];
   /** Of the project of CAD it comes from. */
-  sampleId: string;
+  projectId: string;
   /** The light it leaves on the floor, seen from above. */
   shadeUrl: string;
   shortName: string;
@@ -96,7 +96,7 @@ export const VEHICLES: Vehicle[] = [
     modelUrl: hondaModelUrl,
     name: 'Honda e',
     place: [420, 290],
-    sampleId: '65fe60a3-4a8d-4911-ab25-1fd98fc42a26',
+    projectId: '65fe60a3-4a8d-4911-ab25-1fd98fc42a26',
     shadeUrl: hondaShadeUrl,
     shortName: 'Honda e',
     stand: CAR_STAND,
@@ -129,7 +129,7 @@ export const VEHICLES: Vehicle[] = [
     modelUrl: mazdaModelUrl,
     name: 'Mazda MX-5 RF',
     place: [712, 352],
-    sampleId: '57ff8550-bcf2-48ea-94dc-cc69ca03152e',
+    projectId: '57ff8550-bcf2-48ea-94dc-cc69ca03152e',
     shadeUrl: mazdaShadeUrl,
     shortName: 'MX-5 RF',
     stand: CAR_STAND,
@@ -161,7 +161,7 @@ export const VEHICLES: Vehicle[] = [
     modelUrl: triumphModelUrl,
     name: 'Triumph Street Triple R',
     place: [1084, 256],
-    sampleId: '68754b82-8598-4620-81a7-9d0715ce3f74',
+    projectId: '68754b82-8598-4620-81a7-9d0715ce3f74',
     shadeUrl: triumphShadeUrl,
     shortName: 'Street Triple',
     stand: BIKE_STAND,
@@ -193,7 +193,7 @@ export const VEHICLES: Vehicle[] = [
     modelUrl: yamahaModelUrl,
     name: 'Yamaha XT500',
     place: [1360, 262],
-    sampleId: '9092cc02-6f5f-4a9c-99ec-228030347966',
+    projectId: '9092cc02-6f5f-4a9c-99ec-228030347966',
     shadeUrl: yamahaShadeUrl,
     shortName: 'XT500',
     stand: BIKE_STAND,
