@@ -7,6 +7,7 @@ import {
   type Object3D,
   PlaneGeometry,
   TextureLoader,
+  Vector3,
 } from 'three';
 
 import { loadModel } from '../../../utils/loadModel';
@@ -21,6 +22,8 @@ import { getHeight } from './getHeight';
 const ROAD_HEIGHT = 0.04;
 /** Of the head of a rider: what it keeps of the lean, and how much it looks into the turns. */
 const HEAD = { lean: 0.45, turn: 0.35 };
+/** From the middle of the head of a rider, in metres. */
+const EYES = new Vector3(0, 0.02, 0.09);
 const MAX_LEAN = 0.85;
 const MAX_STEERING = 0.5;
 
@@ -30,14 +33,18 @@ export class RacerModel {
   readonly chassis: Object3D;
   readonly group = new Group();
   /** Of the rider. */
-  private readonly head?: Object3D;
+  readonly head?: Object3D;
+  /** Where the driver looks from, to the front, without leaning with the vehicle. */
+  readonly seat = new Group();
+  /** Leans in the turns. */
+  readonly tilt = new Group();
+  /** Of who drives, in the coordinates of the vehicle. */
+  private readonly eye: Vector3;
   private lastSpeed = 0;
   private lean = 0;
   private nod = 0;
   /** Follows the ground. */
   private readonly slope = new Group();
-  /** Leans in the turns. */
-  private readonly tilt = new Group();
   private readonly wheels: {
     isFront: boolean;
     node: Object3D;
@@ -67,7 +74,11 @@ export class RacerModel {
       object.receiveShadow = true;
     });
     this.group.rotation.order = 'YXZ';
-    this.slope.add(this.tilt, shade);
+    this.eye = this.head
+      ? this.head.position.clone().add(EYES)
+      : new Vector3(...racer.vehicle.cabin!.eye);
+    this.seat.rotation.y = Math.PI;
+    this.slope.add(this.tilt, this.seat, shade);
     this.group.add(this.slope);
   }
 
@@ -134,6 +145,8 @@ export class RacerModel {
       this.chassis.rotation.z = this.lean;
       this.chassis.rotation.x = this.nod;
     }
+    this.seat.position.copy(this.eye).applyEuler(this.tilt.rotation);
+
     const steering = getSteering(motion);
 
     for (const { isFront, node, radius } of this.wheels) {

@@ -31,6 +31,8 @@ import { createStart } from './createStart';
 import { createTrees } from './createTrees';
 import { getHeight } from './getHeight';
 import { RacerModel } from './RacerModel';
+import { type RaceView } from './RaceSession';
+import { VrView } from './VrView';
 
 const ENVIRONMENT_INTENSITY = 0.85;
 const EXPOSURE = 1.05;
@@ -50,7 +52,9 @@ export class RaceScene {
   private cameraHeading?: number;
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
+  private size: Size = { height: 1, width: 1 };
   private readonly sun = new DirectionalLight(SUN_COLOR, SUN_INTENSITY);
+  private vr?: VrView;
 
   private constructor(
     container: HTMLElement,
@@ -99,7 +103,8 @@ export class RaceScene {
       createStart(),
       ...models.map(({ group }) => group),
     );
-    sky.onBeforeRender = () => sky.position.copy(camera.position);
+    sky.onBeforeRender = () =>
+      sky.position.setFromMatrixPosition(camera.matrixWorld);
     container.append(renderer.domElement);
   }
 
@@ -113,6 +118,10 @@ export class RaceScene {
     return new RaceScene(container, racers, models);
   }
 
+  centerVr(): void {
+    this.vr?.center();
+  }
+
   dispose(): void {
     this.cabin?.dispose();
     this.renderer.dispose();
@@ -122,7 +131,7 @@ export class RaceScene {
 
   /** The time is the one since the last picture, in seconds. */
   draw(game: Game, time: number, viewpoint: Viewpoint = 'behind'): void {
-    const { camera, models, renderer, scene } = this;
+    const { camera, models, renderer, scene, vr } = this;
     const { contenders, player } = game;
     const model = models[contenders.indexOf(player)];
     const cabin = viewpoint === 'inside' ? this.cabin : undefined;
@@ -130,10 +139,17 @@ export class RaceScene {
     contenders.forEach((contender, index) =>
       models[index].update(contender, time),
     );
-    model.group.visible = !cabin;
+    model.tilt.visible = !cabin;
 
-    if (cabin) {
-      cabin.update(player, model.chassis, camera, time);
+    if (model.head) {
+      model.head.visible = !vr;
+    }
+    cabin?.update(player, model.chassis);
+
+    if (vr) {
+      vr.prepare();
+    } else if (cabin) {
+      cabin.look(player, camera, time);
       this.cameraHeading = undefined;
     } else if (typeof viewpoint === 'number') {
       this.lookAround(player, viewpoint);
@@ -148,6 +164,25 @@ export class RaceScene {
     } else {
       renderer.render(scene, camera);
     }
+    vr?.render();
+  }
+
+  /** Until the end of the session, the vehicle is seen from its seat. */
+  async enterVr(session: XRSession, vehicle: Vehicle): Promise<void> {
+    const { camera, models, renderer } = this;
+    const { xr } = renderer;
+    const index = this.racers.findIndex((racer) => racer.vehicle === vehicle);
+
+    xr.enabled = true;
+    xr.setReferenceSpaceType('local');
+    await xr.setSession(session);
+    this.vr = new VrView(renderer, camera, models[index].seat, vehicle);
+
+    session.addEventListener('end', () => {
+      this.vr?.dispose();
+      this.vr = undefined;
+      this.setSize(this.size);
+    });
   }
 
   /** For the views from inside, which are from behind until then. */
@@ -163,11 +198,30 @@ export class RaceScene {
     }
   }
 
-  setSize({ height, width }: Size): void {
+  /** Calls it for each picture, of the screen or of the headset. */
+  setDrawFrame(drawFrame: ((now: number) => void) | null): void {
+    // The headset goes on with the same one
+    if (!this.vr || !drawFrame) {
+      this.renderer.setAnimationLoop(drawFrame);
+    }
+  }
+
+  setSize(size: Size): void {
+    const { height, width } = size;
+    this.size = size;
+
+    if (this.vr) {
+      return;
+    }
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, PIXEL_RATIO_MAX));
     this.renderer.setSize(width, height);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+  }
+
+  /** Without a view until the start. */
+  showInVr(view?: RaceView): void {
+    this.vr?.show(view);
   }
 
   /** From behind, further away as it goes faster. */

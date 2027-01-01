@@ -4,6 +4,7 @@ import { type Vehicle } from '../../../vehicles';
 import { type Controls } from '../engine/drive';
 import { Game } from '../engine/Game';
 import { ALL_RACERS } from '../racers';
+import { getVrControls } from './getVrControls';
 import { RaceScene, type Viewpoint } from './RaceScene';
 
 export type RaceView = {
@@ -42,18 +43,19 @@ const VIEW_INTERVAL = 0.08;
 export class RaceSession {
   private angle = START_ANGLE;
   private controls: Controls = { brake: 0, gas: 0, steer: 0 };
-  private frameId = 0;
   private game: Game;
   private isInside = false;
   private isStarted = false;
   private lastFrameTime?: number;
   private lastViewTime = 0;
+  /** As long as the visitor has the headset on. */
+  private vrSession?: XRSession;
 
   private get viewpoint(): Viewpoint {
-    if (this.game.player.finishTime !== undefined) {
+    if (this.game.player.finishTime !== undefined && !this.vrSession) {
       return this.angle;
     }
-    if (this.isInside) {
+    if (this.isInside || this.vrSession) {
       return 'inside';
     }
     return this.isStarted ? 'behind' : this.angle;
@@ -80,18 +82,44 @@ export class RaceSession {
   }
 
   dispose(): void {
+    this.leaveVr();
     this.pause();
     this.scene.dispose();
   }
 
+  leaveVr(): void {
+    this.vrSession?.end().catch(console.error);
+  }
+
   pause(): void {
-    cancelAnimationFrame(this.frameId);
-    this.frameId = 0;
+    this.scene.setDrawFrame(null);
+    this.lastFrameTime = undefined;
+  }
+
+  /** In a headset, until the visitor leaves: it is then ready for another race. */
+  async playInVr(onLeave: () => void): Promise<void> {
+    const session = await navigator.xr!.requestSession('immersive-vr');
+
+    session.addEventListener('end', () => {
+      this.vrSession = undefined;
+      this.lastFrameTime = undefined;
+      this.isStarted = false;
+      this.game = this.createGame();
+      onLeave();
+    });
+    try {
+      await this.scene.loadCabin(this.vehicle);
+      await this.scene.enterVr(session, this.vehicle);
+    } catch (error) {
+      await session.end();
+      throw error;
+    }
+    this.vrSession = session;
     this.lastFrameTime = undefined;
   }
 
   resume(): void {
-    this.frameId ||= requestAnimationFrame(this.drawFrame);
+    this.scene.setDrawFrame(this.drawFrame);
   }
 
   setControls(controls: Partial<Controls>): void {
@@ -119,6 +147,7 @@ export class RaceSession {
     this.isStarted = true;
     this.angle = START_ANGLE;
     this.lastViewTime = 0;
+    this.scene.centerVr();
     this.resume();
   }
 
@@ -130,14 +159,16 @@ export class RaceSession {
   }
 
   private readonly drawFrame = (now: number): void => {
-    const time = Math.min(
-      (now - (this.lastFrameTime ?? now)) / 1000,
-      MAX_FRAME_TIME,
-    );
+    const isStopped = this.vrSession?.visibilityState === 'visible-blurred';
+    // Everything waits behind the menu of a headset
+    const time = isStopped
+      ? 0
+      : Math.min((now - (this.lastFrameTime ?? now)) / 1000, MAX_FRAME_TIME);
     this.lastFrameTime = now;
-    this.frameId = requestAnimationFrame(this.drawFrame);
 
-    if (this.isStarted) {
+    if (this.vrSession) {
+      this.playVrFrame(this.vrSession, time);
+    } else if (this.isStarted) {
       this.game.play(time, this.controls);
     }
     if (typeof this.viewpoint === 'number') {
@@ -146,8 +177,11 @@ export class RaceSession {
     this.scene.draw(this.game, time, this.viewpoint);
 
     if (now - this.lastViewTime > VIEW_INTERVAL * 1000) {
+      const view = this.getView();
+
       this.lastViewTime = now;
-      this.onView(this.getView());
+      this.onView(view);
+      this.scene.showInVr(this.isStarted ? view : undefined);
     }
   };
 
@@ -170,5 +204,24 @@ export class RaceSession {
       speed: Math.abs(motion.speed) * 3.6,
       time,
     };
+  }
+
+  /** With the controllers, or still with the keyboard. */
+  private playVrFrame(session: XRSession, time: number): void {
+    const { isAgainPressed, ...controls } = getVrControls(session.inputSources);
+    const { brake, gas, steer } = this.controls;
+    const allControls = {
+      brake: Math.max(brake, controls.brake),
+      gas: Math.max(gas, controls.gas),
+      steer: steer || controls.steer,
+    };
+    const isFinished = this.game.player.finishTime !== undefined;
+
+    if (this.isStarted ? isFinished && isAgainPressed : allControls.gas > 0.5) {
+      this.start();
+    }
+    if (this.isStarted) {
+      this.game.play(time, allControls);
+    }
   }
 }

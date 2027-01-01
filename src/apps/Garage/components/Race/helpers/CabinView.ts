@@ -53,6 +53,7 @@ export class CabinView {
   private readonly camera = new PerspectiveCamera(60, 1, 0.03, 12);
   private glance = 0;
   private hasSpeedScreen = false;
+  private isRearReady = false;
   private readonly rear = new WebGLRenderTarget(REAR.width, REAR.height, {
     type: HalfFloatType,
   });
@@ -129,49 +130,18 @@ export class CabinView {
     this.rear.dispose();
   }
 
-  /** Draws the track as the driver sees it, then the car around. */
-  render(
-    renderer: WebGLRenderer,
-    track: Scene,
-    trackCamera: PerspectiveCamera,
-  ) {
-    const { camera, rear, rearCamera, scene } = this;
-    const { shadowMap } = renderer;
-
-    renderer.render(track, trackCamera);
-
-    // With the same shadows
-    shadowMap.autoUpdate = false;
-    renderer.setRenderTarget(rear);
-    renderer.render(track, rearCamera);
-    renderer.setRenderTarget(null);
-    shadowMap.autoUpdate = true;
-
-    renderer.autoClear = false;
-    renderer.clearDepth();
-    renderer.render(scene, camera);
-    renderer.autoClear = true;
-  }
-
-  /** Puts everything where the chassis is, after a time in seconds. */
-  update(
-    { figures, motion }: Contender,
-    chassis: Object3D,
+  /** Looks at the road from the seat, after a time in seconds. */
+  look(
+    { motion }: Contender,
     trackCamera: PerspectiveCamera,
     time: number,
   ): void {
-    const { cabin, camera, eye, rearCamera, sun } = this;
+    const { cabin, camera } = this;
     const { aspect } = trackCamera;
-    const { dialTilt, steeringTilt } = this.dashboard;
-    const speed = Math.abs(motion.speed);
 
     this.glance +=
       (-LOOK.turn * motion.turnRate - this.glance) * (1 - Math.exp(-4 * time));
-    chassis.updateWorldMatrix(true, false);
-    cabin.matrix.copy(chassis.matrixWorld);
-    cabin.updateMatrixWorld(true);
-
-    camera.position.copy(eye).applyMatrix4(cabin.matrix);
+    camera.position.copy(this.eye).applyMatrix4(cabin.matrix);
     camera.rotation.set(
       // Less of the ceiling on the screens that are higher than wide
       LOOK.pitch - (aspect < 1 ? 0.13 : 0),
@@ -179,20 +149,62 @@ export class CabinView {
       0,
       'YXZ',
     );
-    camera.quaternion.premultiply(
-      chassis.getWorldQuaternion(rearCamera.quaternion),
-    );
+    camera.quaternion.premultiply(this.rearCamera.quaternion);
     camera.aspect = aspect;
     camera.fov = getCabinFieldOfView(aspect);
     camera.updateProjectionMatrix();
     trackCamera.position.copy(camera.position);
     trackCamera.quaternion.copy(camera.quaternion);
     trackCamera.fov = camera.fov;
+  }
+
+  /** Draws the track as the driver sees it, then the car around. */
+  render(
+    renderer: WebGLRenderer,
+    track: Scene,
+    trackCamera: PerspectiveCamera,
+  ) {
+    const { camera, rear, rearCamera, scene } = this;
+    const { shadowMap, xr } = renderer;
+    const isInVr = xr.isPresenting;
+    const target = renderer.getRenderTarget();
+
+    // One picture out of two in a headset, which needs many more of them
+    this.isRearReady = isInVr && !this.isRearReady;
+
+    if (!this.isRearReady) {
+      xr.enabled = false;
+      renderer.setRenderTarget(rear);
+      renderer.render(track, rearCamera);
+      renderer.setRenderTarget(target);
+      xr.enabled = isInVr;
+      // The same shadows are fine for the track
+      shadowMap.autoUpdate = false;
+    }
+    renderer.render(track, trackCamera);
+    shadowMap.autoUpdate = true;
+
+    renderer.autoClear = false;
+    renderer.clearDepth();
+    renderer.render(scene, isInVr ? trackCamera : camera);
+    renderer.autoClear = true;
+  }
+
+  /** Puts everything where the chassis is. */
+  update({ figures, motion }: Contender, chassis: Object3D): void {
+    const { cabin, eye, rearCamera, sun } = this;
+    const { dialTilt, steeringTilt } = this.dashboard;
+    const speed = Math.abs(motion.speed);
+
+    chassis.updateWorldMatrix(true, false);
+    cabin.matrix.copy(chassis.matrixWorld);
+    cabin.updateMatrixWorld(true);
 
     // A camera looks at -z, which is the back of the car
     rearCamera.position.set(0, 1.1, -0.9).applyMatrix4(cabin.matrix);
-    sun.target.position.copy(camera.position);
-    sun.position.copy(camera.position).addScaledVector(SUN_DIRECTION, 4);
+    chassis.getWorldQuaternion(rearCamera.quaternion);
+    sun.target.position.copy(eye).applyMatrix4(cabin.matrix);
+    sun.position.copy(sun.target.position).addScaledVector(SUN_DIRECTION, 4);
 
     this.turn(
       'steering_wheel',

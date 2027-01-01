@@ -15,7 +15,10 @@ import { Pedals } from './components/Pedals';
 import { type Controls } from './engine/drive';
 import { LAP_COUNT } from './engine/Game';
 import { formatTime } from './helpers/formatTime';
+import { getMessage } from './helpers/getMessage';
+import { getRank } from './helpers/getRank';
 import { type RaceView } from './helpers/RaceSession';
+import { useHasVr } from './hooks/useHasVr';
 import { useRaceSession } from './hooks/useRaceSession';
 import classes from './Race.module.css';
 
@@ -26,7 +29,7 @@ export type RaceProps = {
   vehicle: Vehicle;
 };
 
-type Phase = 'parked' | 'paused' | 'racing';
+type Phase = 'parked' | 'paused' | 'racing' | 'vr';
 
 /** By place on the keyboard, whatever its language. */
 const KEYS: Partial<Record<string, [keyof Controls, number]>> = {
@@ -40,7 +43,6 @@ const KEYS: Partial<Record<string, [keyof Controls, number]>> = {
   KeyW: ['gas', 1],
   Space: ['brake', 1],
 };
-const RANKS = ['1st', '2nd', '3rd', '4th'];
 
 /** A race of a vehicle against the other ones. */
 export const Race: FunctionComponent<RaceProps> = ({
@@ -57,6 +59,7 @@ export const Race: FunctionComponent<RaceProps> = ({
     height,
   );
   const [phase, setPhase] = useState<Phase>('parked');
+  const hasVr = useHasVr();
   const pressedKeysRef = useRef(new Set<string>());
   const [storedLap, setStoredLap] = useStoredState(
     `garage-best-lap-${vehicle.id}`,
@@ -64,6 +67,7 @@ export const Race: FunctionComponent<RaceProps> = ({
   const record = Number(storedLap) || Infinity;
   const [storedView, setStoredView] = useStoredState('garage-race-view');
   const isInside = vehicle.cabin !== undefined && storedView === 'inside';
+  const isDriving = phase === 'racing' || phase === 'vr';
   const bestLap = view?.bestLap;
   const isFinished =
     view?.ranking.some(
@@ -85,12 +89,20 @@ export const Race: FunctionComponent<RaceProps> = ({
     readKeys();
   };
 
+  const hasViewButton = phase === 'parked' || phase === 'racing';
+
   const changeView = () => setStoredView(isInside ? 'behind' : 'inside');
 
   const start = () => {
     releaseKeys();
     session?.start();
     setPhase('racing');
+  };
+
+  const playInVr = async () => {
+    releaseKeys();
+    await session?.playInVr(() => setPhase('parked'));
+    setPhase('vr');
   };
 
   useKeyMap(
@@ -101,7 +113,7 @@ export const Race: FunctionComponent<RaceProps> = ({
 
         if (phase === 'parked' && session && !isCommand(event)) {
           start();
-        } else if (!isKnown || phase !== 'racing' || isCommand(event)) {
+        } else if (!isKnown || !isDriving || isCommand(event)) {
           return false;
         }
         if (isKnown) {
@@ -110,7 +122,9 @@ export const Race: FunctionComponent<RaceProps> = ({
         }
       },
       Escape: () => {
-        if (phase === 'parked' || isFinished) {
+        if (phase === 'vr') {
+          session?.leaveVr();
+        } else if (phase === 'parked' || isFinished) {
           onLeave();
         } else {
           setPhase(phase === 'paused' ? 'racing' : 'paused');
@@ -137,7 +151,7 @@ export const Race: FunctionComponent<RaceProps> = ({
   }, [active, phase]);
 
   useEffect(() => {
-    if (phase === 'paused' || !active) {
+    if (phase !== 'vr' && (phase === 'paused' || !active)) {
       session?.pause();
     } else {
       session?.resume();
@@ -184,9 +198,24 @@ export const Race: FunctionComponent<RaceProps> = ({
             <span className={classes.forKeys}>Press any key to start</span>
             <span className={classes.forFingers}>Start</span>
           </button>
+          {hasVr && (
+            <button
+              onClick={() => playInVr().catch(console.error)}
+              type="button"
+            >
+              Play in VR
+            </button>
+          )}
         </Card>
       )}
-      {view && phase !== 'parked' && !isFinished && (
+      {phase === 'vr' && (
+        <Card title="In your headset">
+          <button onClick={() => session?.leaveVr()} type="button">
+            Leave VR
+          </button>
+        </Card>
+      )}
+      {view && (phase === 'racing' || phase === 'paused') && !isFinished && (
         <Dashboard record={record} vehicle={vehicle} view={view} />
       )}
       {session && phase === 'racing' && !isFinished && (
@@ -200,7 +229,7 @@ export const Race: FunctionComponent<RaceProps> = ({
           />
         </>
       )}
-      {session && vehicle.cabin && phase !== 'paused' && !isFinished && (
+      {session && vehicle.cabin && hasViewButton && !isFinished && (
         <button
           className={cn(garageClasses.enamel, classes.view)}
           onClick={changeView}
@@ -222,7 +251,7 @@ export const Race: FunctionComponent<RaceProps> = ({
           </button>
         </Card>
       )}
-      {view && isFinished && phase !== 'paused' && (
+      {view && isFinished && phase === 'racing' && (
         <Card isAside title={`You finish ${getRank(view, vehicle)}`}>
           <ol>
             {view.ranking.map(({ finishTime, vehicle: other }) => (
@@ -294,15 +323,8 @@ const Dashboard: FunctionComponent<{
   vehicle: Vehicle;
   view: RaceView;
 }> = ({ record, vehicle, view }) => {
-  const { isWrongWay, laps, lapStart, ranking, speed, time } = view;
-  const message =
-    time < 0
-      ? String(Math.ceil(-time))
-      : time < 1
-        ? 'Go!'
-        : isWrongWay
-          ? 'Wrong way'
-          : undefined;
+  const { laps, lapStart, ranking, speed, time } = view;
+  const message = getMessage(view);
 
   return (
     <>
@@ -344,10 +366,6 @@ const Dashboard: FunctionComponent<{
     </>
   );
 };
-
-function getRank({ ranking }: RaceView, vehicle: Vehicle): string {
-  return RANKS[ranking.findIndex((racer) => racer.vehicle === vehicle)];
-}
 
 /** Whether it is for the browser, or only the start of another one. */
 function isCommand({ altKey, ctrlKey, key, metaKey }: KeyboardEvent): boolean {
