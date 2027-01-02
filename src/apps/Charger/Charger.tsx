@@ -6,18 +6,27 @@ import { type WindowComponent } from '@/platform/components/Window/WindowCompone
 import { download } from '@/platform/utils/download';
 
 import classes from './Charger.module.css';
-import { ChargeDetail } from './components/ChargeDetail/ChargeDetail';
-import { ChargeList } from './components/ChargeList/ChargeList';
-import { FilterBar } from './components/FilterBar/FilterBar';
-import { LevelIcon } from './components/LevelIcon/LevelIcon';
-import { StatePanel } from './components/StatePanel/StatePanel';
-import { Timeline } from './components/Timeline/Timeline';
+import { ChargeScreen } from './components/ChargeScreen/ChargeScreen';
+import { Dashboard } from './components/Dashboard/Dashboard';
+import { Icon } from './components/Icon/Icon';
+import { Log } from './components/Log/Log';
+import { Navigation, type Screen } from './components/Navigation/Navigation';
+import { Weeks } from './components/Weeks/Weeks';
 import { useLog } from './hooks/useLog';
 import { type Kind } from './interfaces';
 import { buildJournal } from './utils/buildJournal';
+import { describeNow } from './utils/describeNow';
 import { filterEntries, type Filters } from './utils/filterEntries';
+import { getChargeEnd } from './utils/getChargeEnd';
+import { getDays, getPeriods } from './utils/getPeriods';
 import { serialiseEntries } from './utils/serialiseEntries';
 
+const BACK_LABELS: Record<Screen, string> = {
+  dashboard: 'Back to the dashboard',
+  log: 'Back to the log',
+  weeks: 'Back to the two weeks',
+};
+const DAY_COUNT = 14;
 const DEFAULT_FILTERS: Filters = {
   // Without the robots that try the address of the relay, and the readings as the charts show them
   kinds: ['charge', 'command', 'link', 'setting', 'state'],
@@ -29,24 +38,23 @@ const DEFAULT_FILTERS: Filters = {
 
 const Charger: WindowComponent = ({ windowRef, ...injectedWindowProps }) => {
   const { error, lastMessageTime, now, records } = useLog();
-  const { charges, entries, state } = useMemo(
-    () => buildJournal(records ?? []),
-    [records],
+  const journal = useMemo(() => buildJournal(records ?? []), [records]);
+  const { entries, maxCurrent } = journal;
+  const charges = useMemo(
+    () =>
+      journal.charges.map((charge) => ({ charge, end: getChargeEnd(charge) })),
+    [journal],
   );
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const [screen, setScreen] = useState<Screen>('dashboard');
   /** The charges are built again with each new message. */
   const [chargeStart, setChargeStart] = useState<number>();
-  const charge = charges.find(({ start }) => start === chargeStart);
+  const charge = charges.find((other) => other.charge.start === chargeStart);
 
-  const keptEntries = filterEntries(entries, filters, charge, now);
-  const counts: Partial<Record<Kind, number>> = {};
-
-  for (const { kind } of keptEntries) {
-    counts[kind] = (counts[kind] ?? 0) + 1;
-  }
-  const shownEntries = keptEntries.filter(({ kind }) =>
-    filters.kinds.includes(kind),
-  );
+  const openScreen = (newScreen: Screen) => {
+    setChargeStart(undefined);
+    setScreen(newScreen);
+  };
 
   return (
     <Window
@@ -61,63 +69,101 @@ const Charger: WindowComponent = ({ windowRef, ...injectedWindowProps }) => {
       <div className={classes.charger}>
         {error && (
           <p className={classes.error} role="alert">
-            <LevelIcon level="warning" /> {error}
+            <Icon name="warning" /> {error}
           </p>
         )}
         {records ? (
-          <div className={classes.columns}>
-            <div className={classes.side}>
-              <StatePanel
-                lastMessageTime={lastMessageTime}
-                now={now}
-                state={state}
-              />
-              <ChargeList
-                charges={charges}
-                now={now}
-                onSelect={(selected) => setChargeStart(selected?.start)}
-                selectedCharge={charge}
-              />
-            </div>
-            <div className={classes.main}>
-              {charge && (
-                <ChargeDetail
+          <>
+            {/* Each screen starts from its top */}
+            <main
+              className={classes.screen}
+              key={`${screen} ${charge?.charge.start}`}
+            >
+              {charge ? (
+                <ChargeScreen
+                  backLabel={BACK_LABELS[screen]}
                   charge={charge}
-                  key={charge.start}
+                  charges={charges}
+                  entries={entries}
                   now={now}
-                  onClose={() => setChargeStart(undefined)}
+                  onBack={() => setChargeStart(undefined)}
+                  onCompare={() => openScreen('weeks')}
                 />
-              )}
-              <FilterBar
-                counts={counts}
-                filters={filters}
-                hasCharge={charge !== undefined}
-                onChange={(changes) => setFilters({ ...filters, ...changes })}
-                onDownload={
-                  shownEntries.length > 0
-                    ? () =>
-                        download(
-                          'charger.jsonl',
-                          new Blob([serialiseEntries(shownEntries)]),
-                        )
-                    : undefined
-                }
-              />
-              {shownEntries.length > 0 ? (
-                <Timeline entries={shownEntries} />
               ) : (
-                <p className={classes.empty}>
-                  Nothing matches. Try a longer period or fewer filters.
-                </p>
+                renderScreen()
               )}
-            </div>
-          </div>
+            </main>
+            <Navigation currentScreen={screen} onChange={openScreen} />
+          </>
         ) : (
-          !error && <Spinner color="#0b4aa0" />
+          !error && <Spinner color="#1a5fb4" />
         )}
       </div>
     </Window>
   );
+
+  function renderLog() {
+    const keptEntries = filterEntries(entries, filters, now);
+    const counts: Partial<Record<Kind, number>> = {};
+
+    for (const { kind } of keptEntries) {
+      counts[kind] = (counts[kind] ?? 0) + 1;
+    }
+    const shownEntries = keptEntries.filter(({ kind }) =>
+      filters.kinds.includes(kind),
+    );
+
+    return (
+      <Log
+        charges={charges}
+        counts={counts}
+        entries={shownEntries}
+        filters={filters}
+        onChange={(changes) => setFilters({ ...filters, ...changes })}
+        onDownload={() =>
+          download('charger.jsonl', new Blob([serialiseEntries(shownEntries)]))
+        }
+      />
+    );
+  }
+
+  function renderScreen() {
+    switch (screen) {
+      case 'dashboard':
+        return (
+          <Dashboard
+            charges={charges}
+            lastMessageTime={lastMessageTime}
+            maxCurrent={maxCurrent}
+            now={now}
+            onSelect={setChargeStart}
+            state={describeNow(journal, lastMessageTime, now)}
+          />
+        );
+      case 'log':
+        return renderLog();
+      case 'weeks':
+        return renderWeeks();
+    }
+  }
+
+  function renderWeeks() {
+    const logStart = entries.at(-1)?.time ?? now;
+    const days = getDays(
+      getPeriods(journal, lastMessageTime, now),
+      logStart,
+      now,
+      DAY_COUNT,
+    );
+    return (
+      <Weeks
+        charges={charges}
+        days={days}
+        logStart={days.length < DAY_COUNT ? logStart : undefined}
+        onSelect={setChargeStart}
+      />
+    );
+  }
 };
 
 export default Charger;

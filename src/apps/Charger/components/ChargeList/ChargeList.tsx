@@ -1,7 +1,5 @@
 import { type FunctionComponent } from 'preact';
 
-import { type Charge } from '../../interfaces';
-import { describeStop } from '../../utils/descriptions';
 import {
   formatDuration,
   formatHour,
@@ -9,68 +7,85 @@ import {
   formatShortDay,
 } from '../../utils/format';
 import { getChargeEnergy } from '../../utils/getChargeEnergy';
-import { LevelIcon } from '../LevelIcon/LevelIcon';
+import { getChargePower } from '../../utils/getChargePower';
+import {
+  type EndedCharge,
+  getChargeDuration,
+  getEndTone,
+} from '../../utils/summariseCharges';
+import { Sparkline } from '../Sparkline/Sparkline';
 import classes from './ChargeList.module.css';
 
+const HOUR_MS = 60 * 60 * 1000;
+const SCALE_MIN_HOURS = 4;
+
 export type ChargeListProps = {
-  charges: Charge[];
+  charges: EndedCharge[];
   now: number;
-  onSelect: (charge: Charge | undefined) => void;
-  selectedCharge?: Charge;
+  onSelect: (start: number) => void;
 };
 
 export const ChargeList: FunctionComponent<ChargeListProps> = ({
   charges,
   now,
   onSelect,
-  selectedCharge,
-}) => (
-  <section className={classes.charges}>
-    <h3>Charges</h3>
-    {charges.length > 0 ? (
+}) => {
+  const scaleHours = Math.max(
+    SCALE_MIN_HOURS,
+    ...charges.map((charge) =>
+      Math.ceil(getChargeDuration(charge, now) / HOUR_MS),
+    ),
+  );
+  const hasPower = charges.some(
+    ({ charge }) => getChargePower(charge).length > 1,
+  );
+
+  return (
+    <div className={classes.charges}>
+      <div aria-hidden="true" className={classes.header}>
+        <span>Started</span>
+        <span>
+          {hasPower ? 'Power' : 'Length'}, on a scale of {scaleHours} hours
+        </span>
+        <span>Duration</span>
+        <span>Energy</span>
+        <span>How it ended</span>
+      </div>
       <ul>
-        {charges.map((charge) => {
-          const { end, id, start } = charge;
+        {charges.map((endedCharge) => {
+          const { charge, end } = endedCharge;
           const energy = getChargeEnergy(charge);
-          const { label, level } = describeEnd(charge);
-          const isSelected = charge === selectedCharge;
 
           return (
-            <li key={id}>
-              <button
-                aria-pressed={isSelected}
-                onClick={() => onSelect(isSelected ? undefined : charge)}
-                type="button"
-              >
+            <li key={charge.start}>
+              <button onClick={() => onSelect(charge.start)} type="button">
                 <strong>
-                  {formatShortDay(start)}, {formatHour(start)}
+                  {formatShortDay(charge.start)}, {formatHour(charge.start)}
                 </strong>
-                <span>
-                  {formatDuration((end ?? now) - start)}
-                  {energy !== undefined &&
-                    `, ${formatMetric('energy', energy)}`}
+                <Sparkline
+                  charge={endedCharge}
+                  now={now}
+                  scaleMs={scaleHours * HOUR_MS}
+                />
+                <span className={classes.duration}>
+                  {formatDuration(getChargeDuration(endedCharge, now))}
                 </span>
-                <span className={classes.end}>
-                  <LevelIcon level={level} /> {label}
+                <span className={classes.energy}>
+                  {energy === undefined
+                    ? 'Unknown'
+                    : formatMetric('energy', energy)}
+                </span>
+                <span
+                  className={classes.end}
+                  data-tone={getEndTone(endedCharge)}
+                >
+                  {end.label}
                 </span>
               </button>
             </li>
           );
         })}
       </ul>
-    ) : (
-      <p>None in the last 30 days. The next one shows here as it starts.</p>
-    )}
-  </section>
-);
-
-function describeEnd({ reason, status }: Charge) {
-  switch (status) {
-    case 'lost':
-      return { label: 'End never told', level: 'warning' as const };
-    case 'running':
-      return { label: 'In progress', level: 'info' as const };
-    case 'stopped':
-      return describeStop(reason);
-  }
-}
+    </div>
+  );
+};

@@ -10,16 +10,16 @@
   user-select: text;
   color: var(--charger-text);
   border-radius: 0.8rem;
-  background: var(--charger-bg);
+  background: var(--charger-panel);
   scrollbar-width: thin;
 }
 
 .keyword {
-  color: var(--charger-json-keyword);
+  color: var(--charger-text-warning);
 }
 
 .number {
-  color: var(--charger-json-number);
+  color: var(--charger-text-warning);
 }
 
 .punctuation {
@@ -27,9 +27,9 @@
 }
 
 .property {
-  color: var(--charger-sign);
+  color: var(--charger-text-info);
 }
 
 .string {
-  color: var(--charger-json-string);
+  color: var(--charger-text-good);
 }

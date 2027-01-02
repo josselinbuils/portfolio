@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { type Entry } from '../interfaces';
-import { filterEntries, MARGIN_MS } from './filterEntries';
+import { filterEntries } from './filterEntries';
 
 const HOUR_MS = 60 * 60 * 1000;
 const NOW = 100 * HOUR_MS;
@@ -36,9 +36,7 @@ describe('filterEntries', () => {
     }),
   ];
   const filter = (filters: Partial<Parameters<typeof filterEntries>[1]>) =>
-    filterEntries(entries, { ...FILTERS, ...filters }, undefined, NOW).map(
-      ({ id }) => id,
-    );
+    filterEntries(entries, { ...FILTERS, ...filters }, NOW).map(({ id }) => id);
 
   it('applies each filter', () => {
     expect(filter({})).toEqual([1, 2, 3]);
@@ -51,26 +49,5 @@ describe('filterEntries', () => {
     expect(filter({ search: 'paused' })).toEqual([1]);
     expect(filter({ search: 'WAIT info' })).toEqual([3]);
     expect(filter({ search: 'wait paused' })).toEqual([]);
-  });
-
-  it('only keeps what is around a charge, whatever the period', () => {
-    const start = NOW - 30 * HOUR_MS + MARGIN_MS;
-    const charge = {
-      end: start + 1,
-      id: 1,
-      readings: [],
-      start,
-      states: [],
-      status: 'stopped',
-    } as const;
-
-    expect(
-      filterEntries(
-        entries,
-        { ...FILTERS, period: '24-hours' },
-        { ...charge, readings: [], states: [] },
-        NOW,
-      ).map(({ id }) => id),
-    ).toEqual([2]);
   });
 });

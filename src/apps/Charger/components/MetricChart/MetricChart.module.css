@@ -6,7 +6,7 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
-    font-weight: 700;
+    font-weight: 600;
     gap: 0 1.2rem;
   }
 
@@ -38,14 +38,35 @@
   stroke: var(--charger-text-muted);
 }
 
+.cut {
+  stroke: var(--charger-text-bad);
+  stroke-width: 2;
+}
+
 .dot {
   fill: var(--charger-line);
-  stroke: var(--charger-surface);
+  stroke: var(--charger-bg);
   stroke-width: 2;
 }
 
 .grid {
   stroke: var(--charger-border);
+}
+
+.limit {
+  line {
+    stroke: var(--charger-text-warning);
+    stroke-width: 1.5;
+    stroke-dasharray: 6 5;
+  }
+
+  .chart & text {
+    fill: var(--charger-text-warning);
+    /* Over the grid */
+    stroke: var(--charger-bg);
+    stroke-width: 4;
+    paint-order: stroke;
+  }
 }
 
 .line {

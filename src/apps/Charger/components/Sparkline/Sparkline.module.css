@@ -1,0 +1,59 @@
+.sparkline {
+  --color: var(--charger-line);
+
+  position: relative;
+  display: block;
+  height: 3rem;
+  /* The mark can be at the end */
+  margin-right: 1.4rem;
+  border-bottom: 0.1rem solid var(--charger-border);
+
+  svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+}
+
+.area {
+  opacity: 0.16;
+  fill: var(--color);
+}
+
+.cut {
+  --color: var(--charger-text-bad);
+}
+
+.line {
+  fill: none;
+  stroke: var(--color);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.mark {
+  position: absolute;
+  top: 50%;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  background: var(--color);
+  translate: -50% -50%;
+
+  /* A cross */
+  .cut & {
+    width: 1.4rem;
+    height: 1.4rem;
+    border-radius: 0;
+    background:
+      linear-gradient(var(--color) 0 0) center / 100% 0.25rem no-repeat,
+      linear-gradient(var(--color) 0 0) center / 0.25rem 100% no-repeat;
+    rotate: 45deg;
+    translate: 0.2rem -50%;
+  }
+}
+
+.running {
+  --color: var(--charger-charging);
+}

@@ -1,0 +1,44 @@
+.charges {
+  display: flex;
+  flex-direction: column;
+  padding: 1.8rem 3.2rem 2rem;
+  gap: 1rem;
+
+  header {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    min-height: 4.4rem;
+    gap: 0.4rem 2.4rem;
+  }
+
+  header div {
+    display: flex;
+    gap: 0.4rem;
+  }
+
+  h2 {
+    font-size: 2.2rem;
+    font-weight: 600;
+    line-height: 1.2;
+    margin: 0;
+    text-wrap: balance;
+  }
+
+  > p {
+    margin: 0;
+    color: var(--charger-text-muted);
+  }
+}
+
+@container charger (max-width: 900px) {
+  .charges {
+    padding: 1.2rem 2rem 1.6rem;
+    gap: 0.4rem;
+
+    h2 {
+      font-size: 1.9rem;
+    }
+  }
+}

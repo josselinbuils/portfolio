@@ -1,0 +1,147 @@
+.hero {
+  display: flex;
+  flex-direction: column;
+  padding: 2.2rem 3.2rem 2rem;
+  border-bottom: 0.1rem solid var(--charger-border);
+  background: var(--charger-panel);
+  gap: 1.4rem;
+}
+
+.age {
+  font-size: 1.4rem;
+  color: var(--charger-text-muted);
+}
+
+.bottom {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1.6rem 4rem;
+}
+
+.car {
+  flex: 3 1 48rem;
+  min-width: 0;
+  max-width: 80rem;
+  margin: 0 auto;
+}
+
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.6rem 4.4rem;
+}
+
+.gauge {
+  display: flex;
+  flex: 1 1 22rem;
+  justify-content: center;
+}
+
+/* The gauge tells it when there is room for it */
+.power {
+  display: none;
+}
+
+.state {
+  display: flex;
+  flex: 1 1 22rem;
+  flex-direction: column;
+  gap: 0.8rem;
+
+  h1 {
+    font-size: 4.4rem;
+    font-weight: 600;
+    line-height: 1.05;
+    margin: 0;
+    color: var(--tone);
+  }
+
+  p {
+    margin: 0;
+    text-wrap: pretty;
+  }
+
+  p:not(.age) {
+    font-size: 1.7rem;
+  }
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+}
+
+@container charger (max-width: 900px) {
+  .hero {
+    padding: 2.4rem 2rem 1.8rem;
+    gap: 1.2rem;
+  }
+
+  .bottom,
+  .figures {
+    gap: 1.2rem 2rem;
+  }
+
+  .car {
+    order: 1;
+    flex: 1 0 100%;
+  }
+
+  .figures {
+    flex: 1 1 auto;
+    justify-content: space-between;
+  }
+
+  .gauge {
+    display: none;
+  }
+
+  .power {
+    font-size: 4.4rem;
+    font-weight: 300;
+    line-height: 1;
+    display: block;
+    margin: 0;
+    white-space: nowrap;
+
+    span {
+      font-size: 1.7rem;
+      font-weight: 400;
+    }
+  }
+
+  .state {
+    flex: 1 1 0;
+    gap: 0.6rem;
+
+    h1 {
+      font-size: 3.6rem;
+    }
+
+    p:not(.age) {
+      font-size: 1.5rem;
+    }
+  }
+
+  .top {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 1.2rem;
+  }
+}
+
+@container charger (max-width: 600px) {
+  .car {
+    flex-basis: calc(100% + 2.4rem);
+    margin: 0 -1.2rem;
+  }
+
+  .bottom {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 1.4rem;
+  }
+}

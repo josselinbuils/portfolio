@@ -10,7 +10,8 @@ export function getChargeEnergy({
     meterStop ??
     readings.findLast(({ energy }) => energy !== undefined)?.energy;
 
-  return last === undefined || meterStart === undefined
+  // The meter never goes back, unless the charger set it to zero meanwhile
+  return last === undefined || meterStart === undefined || last < meterStart
     ? undefined
     : last - meterStart;
 }

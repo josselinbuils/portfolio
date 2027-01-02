@@ -1,0 +1,165 @@
+.header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 1.8rem 3.2rem;
+  border-bottom: 0.1rem solid var(--charger-border);
+  background: var(--charger-panel);
+  gap: 1.2rem 2.8rem;
+
+  h1 {
+    font-size: 3rem;
+    font-weight: 600;
+    line-height: 1.15;
+    margin: 0;
+    outline: none;
+    text-wrap: balance;
+  }
+}
+
+.back > button {
+  background: var(--charger-bg);
+}
+
+.car {
+  flex: 0 1 33rem;
+  min-width: 0;
+}
+
+.cause {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.2rem;
+
+  > svg {
+    width: 3rem;
+    height: 3rem;
+    color: var(--tone);
+  }
+
+  p {
+    font-size: 1.7rem;
+    margin: 0.3rem 0 0;
+    text-wrap: pretty;
+  }
+
+  strong {
+    font-weight: 600;
+    color: var(--tone);
+  }
+}
+
+.charts {
+  display: flex;
+  flex: 999 1 56rem;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1.4rem;
+}
+
+.columns {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 2rem 3.2rem;
+  gap: 2.4rem 3.6rem;
+}
+
+.empty {
+  margin: 0;
+  color: var(--charger-text-muted);
+}
+
+.side {
+  flex: 1 1 29rem;
+  min-width: 0;
+
+  h2 {
+    font-size: 1.8rem;
+    font-weight: 600;
+    margin: 0 0 0.4rem;
+  }
+
+  ol {
+    margin: 0 0 1.4rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    padding: 1.1rem 0;
+    border-bottom: 0.1rem solid var(--charger-border);
+    gap: 1.4rem;
+
+    > div {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  li p {
+    font-size: 1.4rem;
+    margin: 0;
+    color: var(--charger-text-muted);
+  }
+
+  strong {
+    font-weight: 600;
+    color: var(--tone, inherit);
+  }
+
+  time {
+    font-family: var(--charger-font-data), monospace;
+    font-size: 1.4rem;
+    line-height: 2.1rem;
+    color: var(--charger-text-muted);
+  }
+
+  > p {
+    margin: 0 0 1.4rem;
+    text-wrap: pretty;
+  }
+}
+
+.text {
+  display: flex;
+  flex: 1 1 42rem;
+  flex-direction: column;
+  min-width: 0;
+  gap: 0.6rem;
+}
+
+@container charger (max-width: 900px) {
+  .header {
+    align-items: flex-start;
+    flex-wrap: nowrap;
+    padding: 1.6rem 2rem;
+    gap: 1.2rem;
+
+    h1 {
+      font-size: 2.4rem;
+      min-height: 4.4rem;
+      align-content: center;
+    }
+  }
+
+  .car {
+    display: none;
+  }
+
+  .cause p {
+    font-size: 1.5rem;
+  }
+
+  .charts {
+    flex-basis: 100%;
+  }
+
+  .columns {
+    padding: 1.6rem 2rem;
+  }
+
+  .text {
+    flex: 1;
+  }
+}

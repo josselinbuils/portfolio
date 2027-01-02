@@ -1,0 +1,57 @@
+.log {
+  display: flex;
+  flex-direction: column;
+  padding: 2rem 3.2rem;
+  gap: 2.4rem;
+
+  /* The navigation already tells it */
+  h1 {
+    position: absolute;
+    overflow: hidden;
+    width: 0.1rem;
+    height: 0.1rem;
+    margin: 0;
+    clip-path: inset(50%);
+  }
+
+  h2 {
+    font-size: 1.8rem;
+    font-weight: 600;
+    margin: 0;
+  }
+
+  header {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    padding-bottom: 0.8rem;
+    border-bottom: 0.1rem solid var(--charger-control);
+    gap: 0.2rem 1.4rem;
+
+    span {
+      color: var(--tone);
+    }
+  }
+
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}
+
+.empty {
+  margin: 2.4rem 0;
+  text-align: center;
+  color: var(--charger-text-muted);
+}
+
+.more {
+  text-align: center;
+}
+
+@container charger (max-width: 900px) {
+  .log {
+    padding: 1.6rem 2rem;
+  }
+}

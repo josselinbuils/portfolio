@@ -36,6 +36,16 @@ export function readMeter(
       }
     }
   }
+  const { current, voltage } = reading;
+
+  // The charger may leave it out
+  if (
+    reading.power === undefined &&
+    current !== undefined &&
+    voltage !== undefined
+  ) {
+    reading.power = current * voltage;
+  }
   return reading;
 }
 

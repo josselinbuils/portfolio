@@ -70,21 +70,26 @@
   );
 
   /* Charger */
-  --charger-bg: #eef1f6;
-  --charger-border: #d5dbe6;
-  --charger-critical: #dc3c3d;
+  --charger-bg: #ffffff;
+  --charger-border: #cfdae2;
+  --charger-button: #dfe8ee;
+  --charger-charging: #0d9668;
+  --charger-control: #748797;
   --charger-font: 'Overpass', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --charger-font-data: 'Overpass Mono', ui-monospace, SFMono-Regular, Menlo;
-  --charger-hover: #e3e9f3;
-  --charger-json-keyword: #7b2fa6;
-  --charger-json-number: #a33d00;
-  --charger-json-string: #1d6b41;
-  --charger-line: #257de0;
-  --charger-sign: #0b4aa0;
-  --charger-surface: #ffffff;
-  --charger-text: #14213a;
-  --charger-text-muted: #566179;
-  --charger-warning: #fbb315;
+  --charger-icon: #566878;
+  --charger-line: #1a5fb4;
+  --charger-offline: #7d8e9d;
+  --charger-panel: #e8eff4;
+  --charger-plugged: #c3d1dc;
+  --charger-plugged-border: #7f97ab;
+  --charger-text: #15212c;
+  --charger-text-bad: #bd1f2a;
+  --charger-text-good: #08704e;
+  --charger-text-info: #1a5fb4;
+  --charger-text-muted: #4d5e6e;
+  --charger-text-warning: #875000;
+  --charger-track: #c9d6df;
 
   /* DICOM */
   --dv-accent: #6cc4e8;

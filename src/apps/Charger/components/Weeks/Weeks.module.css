@@ -1,0 +1,196 @@
+.weeks {
+  display: flex;
+  flex-direction: column;
+  padding: 2.2rem 3.2rem;
+  gap: 1.6rem;
+
+  h1 {
+    font-size: 3rem;
+    font-weight: 600;
+    line-height: 1.15;
+    margin: 0 0 0.6rem;
+    text-wrap: balance;
+  }
+
+  header p {
+    font-size: 1.7rem;
+    margin: 0;
+    color: var(--charger-text-muted);
+    text-wrap: pretty;
+  }
+
+  ol,
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}
+
+.charging {
+  background: var(--charger-charging);
+}
+
+.chart {
+  --day-width: 9.6rem;
+
+  /* Half of the last hour */
+  padding-right: 2rem;
+
+  li {
+    display: flex;
+    align-items: center;
+    height: 3.3rem;
+    border-bottom: 0.1rem solid
+      color-mix(in srgb, var(--charger-border) 60%, transparent);
+  }
+
+  li:last-child .day {
+    font-weight: 600;
+    color: var(--charger-text);
+  }
+}
+
+.common {
+  position: absolute;
+  top: 0;
+  bottom: -0.1rem;
+  background: color-mix(in srgb, var(--charger-text-bad) 10%, transparent);
+}
+
+.cut {
+  display: block;
+  flex: none;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  background:
+    linear-gradient(white 0 0) center / 1.2rem 0.2rem no-repeat,
+    linear-gradient(white 0 0) center / 0.2rem 1.2rem no-repeat,
+    var(--charger-text-bad);
+  rotate: 45deg;
+}
+
+.day {
+  font-size: 1.4rem;
+  flex: none;
+  width: var(--day-width);
+  white-space: nowrap;
+  color: var(--charger-text-muted);
+}
+
+.hours {
+  position: relative;
+  height: 2.4rem;
+  margin-left: var(--day-width);
+
+  span {
+    font-size: 1.3rem;
+    position: absolute;
+    color: var(--charger-text-muted);
+    font-variant-numeric: tabular-nums;
+    translate: -50% 0;
+  }
+}
+
+.key {
+  width: 2.6rem;
+  height: 1.4rem;
+  border-radius: 0.4rem;
+}
+
+.legend {
+  font-size: 1.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem 2.8rem;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+  }
+
+  .cut {
+    width: 1.8rem;
+    height: 1.8rem;
+  }
+}
+
+.period {
+  position: absolute;
+  top: 0.8rem;
+  bottom: 0.8rem;
+  min-width: 0.3rem;
+  border-radius: 0.4rem;
+}
+
+.plugged {
+  box-sizing: border-box;
+  border: 0.1rem solid var(--charger-plugged-border);
+  background: var(--charger-plugged);
+}
+
+.silent {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--charger-panel) 0 0.4rem,
+    var(--charger-offline) 0.4rem 0.7rem
+  );
+}
+
+.track {
+  position: relative;
+  flex: 1;
+  align-self: stretch;
+  /* Every 3 hours */
+  background: linear-gradient(
+      to right,
+      var(--charger-border) 0.1rem,
+      transparent 0.1rem
+    )
+    0 0 / 12.5% 100%;
+
+  button {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    display: grid;
+    place-items: center;
+    width: 3.3rem;
+    height: 3.3rem;
+    border-radius: 50%;
+    translate: -50% 0;
+  }
+
+  button .cut {
+    box-shadow: 0 0 0 0.2rem var(--charger-bg);
+  }
+
+  button:hover .cut {
+    scale: 1.15;
+  }
+}
+
+@container charger (max-width: 900px) {
+  .weeks {
+    padding: 1.6rem 2rem;
+
+    h1 {
+      font-size: 2.4rem;
+    }
+
+    header p {
+      font-size: 1.5rem;
+    }
+  }
+
+  .chart {
+    --day-width: 8.4rem;
+  }
+
+  /* Only every 6 hours */
+  .hours span:nth-child(even) {
+    display: none;
+  }
+}

@@ -1,0 +1,49 @@
+.gauge {
+  display: block;
+  width: 100%;
+  max-width: 25rem;
+  height: auto;
+
+  path {
+    fill: none;
+    stroke-linecap: round;
+  }
+
+  text {
+    fill: var(--charger-text-muted);
+    text-anchor: middle;
+  }
+}
+
+/* In the units of the drawing */
+.label {
+  font-size: 14px;
+}
+
+.limit {
+  stroke: var(--charger-text);
+  stroke-width: 3;
+}
+
+.power {
+  stroke: var(--charger-charging);
+  stroke-width: 13;
+}
+
+.track {
+  stroke: var(--charger-track);
+  stroke-width: 13;
+}
+
+.unit {
+  font-size: 17px;
+}
+
+.value {
+  font-size: 58px;
+  font-weight: 300;
+
+  .gauge & {
+    fill: var(--charger-text);
+  }
+}

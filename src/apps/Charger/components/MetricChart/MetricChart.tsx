@@ -4,17 +4,25 @@ import { useRef } from 'preact/hooks';
 import { useElementSize } from '@/platform/hooks/useElementSize';
 
 import { type Metric, type Reading } from '../../interfaces';
+import { CHART_MARGIN } from '../../utils/chartFrame';
 import { formatHour, formatMetric, formatTime } from '../../utils/format';
 import { getScale } from '../../utils/getScale';
+import { getTimeTicks } from '../../utils/getTimeTicks';
+import { MAX_VOLTAGE, MIN_VOLTAGE } from '../../utils/voltage';
 import classes from './MetricChart.module.css';
 
 /** Without readings for longer, the line stops rather than making them up. */
 const GAP_MIN_MS = 5 * 60 * 1000;
 const HEIGHT_PX = 132;
-const MARGIN = { bottom: 22, left: 44, right: 10, top: 8 };
-const TIME_TICK_GAP_PX = 110;
+const MARGIN = CHART_MARGIN;
+const TIME_LABEL_PX = 34;
+const TIME_TICK_GAP_PX = 80;
+/** A voltage that goes over this is close enough to the highest normal one to compare them. */
+const HIGH_VOLTAGE = 245;
 
 export type MetricChartProps = {
+  /** When the power stopped by itself. */
+  cutTime?: number;
   end: number;
   /** Shared by the charts, so that they can be compared. */
   hoveredTime?: number;
@@ -26,6 +34,7 @@ export type MetricChartProps = {
 };
 
 export const MetricChart: FunctionComponent<MetricChartProps> = ({
+  cutTime,
   end,
   hoveredTime,
   label,
@@ -39,8 +48,18 @@ export const MetricChart: FunctionComponent<MetricChartProps> = ({
   const points = readings.flatMap(({ [metric]: value, time }) =>
     value === undefined ? [] : [{ time, value }],
   );
+  const values = points.map(({ value }) => value);
+  const limits =
+    metric === 'voltage'
+      ? [
+          { label: 'Lowest normal voltage', value: MIN_VOLTAGE },
+          ...(Math.max(...values) > HIGH_VOLTAGE
+            ? [{ label: 'Highest normal voltage', value: MAX_VOLTAGE }]
+            : []),
+        ]
+      : [];
   const { max, min, ticks } = getScale(
-    points.map(({ value }) => value),
+    [...values, ...limits.map(({ value }) => value)],
     metric !== 'voltage',
   );
   const plotWidth = Math.max(width - MARGIN.left - MARGIN.right, 1);
@@ -58,9 +77,20 @@ export const MetricChart: FunctionComponent<MetricChartProps> = ({
     })
     .join('');
 
-  const shownPoint =
-    hoveredTime === undefined ? points.at(-1) : getNearest(points, hoveredTime);
-  const timeTickCount = Math.max(Math.floor(plotWidth / TIME_TICK_GAP_PX), 1);
+  const isAtCut = cutTime !== undefined && hoveredTime === undefined;
+  const shownPoint = isAtCut
+    ? points.findLast(({ time }) => time <= cutTime)
+    : hoveredTime === undefined
+      ? points.at(-1)
+      : getNearest(points, hoveredTime);
+  const timeTicks = getTimeTicks(
+    start,
+    end,
+    Math.max(Math.floor(plotWidth / TIME_TICK_GAP_PX), 2),
+  ).filter(
+    (time) =>
+      getX(time) >= MARGIN.left && getX(time) <= width - TIME_LABEL_PX / 2,
+  );
 
   return (
     <figure className={classes.chart} ref={ref}>
@@ -68,14 +98,14 @@ export const MetricChart: FunctionComponent<MetricChartProps> = ({
         {label}
         {shownPoint && (
           <span>
-            <strong>{formatMetric(metric, shownPoint.value)}</strong> at{' '}
-            {formatTime(shownPoint.time)}
+            <strong>{formatMetric(metric, shownPoint.value)}</strong>{' '}
+            {isAtCut ? 'at the cut' : `at ${formatTime(shownPoint.time)}`}
           </span>
         )}
       </figcaption>
       {width > 0 && (
         <svg
-          aria-label={`${label} during the charge. The readings of the list have each value.`}
+          aria-label={`${label} during the charge, from ${formatMetric(metric, Math.min(...values))} to ${formatMetric(metric, Math.max(...values))}`}
           height={HEIGHT_PX}
           onPointerDown={handlePointer}
           onPointerLeave={() => onHover(undefined)}
@@ -102,26 +132,39 @@ export const MetricChart: FunctionComponent<MetricChartProps> = ({
               </text>
             </g>
           ))}
-          {Array.from({ length: timeTickCount + 1 }, (_, index) => {
-            const time = start + (duration * index) / timeTickCount;
-            return (
-              <text
-                key={time}
-                text-anchor={
-                  index === 0
-                    ? 'start'
-                    : index === timeTickCount
-                      ? 'end'
-                      : 'middle'
-                }
-                x={getX(time)}
-                y={HEIGHT_PX - 4}
-              >
-                {formatHour(time)}
+          {timeTicks.map((time) => (
+            <text
+              key={time}
+              text-anchor="middle"
+              x={getX(time)}
+              y={HEIGHT_PX - 4}
+            >
+              {formatHour(time)}
+            </text>
+          ))}
+          {limits.map(({ label: limitLabel, value }) => (
+            <g className={classes.limit} key={value}>
+              <line
+                x1={MARGIN.left}
+                x2={width - MARGIN.right}
+                y1={getY(value)}
+                y2={getY(value)}
+              />
+              <text x={MARGIN.left + 6} y={getY(value) - 6}>
+                {limitLabel}, {formatMetric('voltage', value)}
               </text>
-            );
-          })}
+            </g>
+          ))}
           <path className={classes.line} d={line} />
+          {cutTime !== undefined && (
+            <line
+              className={classes.cut}
+              x1={getX(cutTime)}
+              x2={getX(cutTime)}
+              y1={0}
+              y2={MARGIN.top + plotHeight}
+            />
+          )}
           {shownPoint && (
             <>
               {hoveredTime !== undefined && (

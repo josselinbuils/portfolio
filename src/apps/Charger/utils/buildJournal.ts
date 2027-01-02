@@ -4,6 +4,7 @@ import {
   type Entry,
   type Journal,
   type LogRecord,
+  type Span,
 } from '../interfaces';
 import { describeCall } from './describeCall';
 import { describeEvent } from './describeEvent';
@@ -15,14 +16,20 @@ type Payload = Record<string, unknown>;
 const AFTER_STOP_MS = 60_000;
 const CALL = 2;
 const CALL_ERROR = 4;
+const MAX_CURRENT_KEY = 'G_MaxCurrent';
 
 /** Puts each answer with its message, and finds the charges. */
 export function buildJournal(records: LogRecord[]): Journal {
   const charges: Charge[] = [];
   const entries: Entry[] = [];
-  const pending = new Map<string, { charge?: Charge; entry: Entry }>();
+  const pending = new Map<
+    string,
+    { charge?: Charge; entry: Entry; payload: Payload }
+  >();
+  const silences: Span[] = [];
+  const states: ChargerState[] = [];
   let charge: Charge | undefined;
-  let state: ChargerState | undefined;
+  let maxCurrent: number | undefined;
 
   const sortedRecords = records
     .map((record, id) => ({ id, record }))
@@ -33,6 +40,9 @@ export function buildJournal(records: LogRecord[]): Journal {
     const { from, message, time } = record;
 
     if (!message) {
+      if (record.silenceMs !== undefined) {
+        silences.push({ end: time, start: time - record.silenceMs });
+      }
       entries.push({
         from,
         id,
@@ -51,10 +61,16 @@ export function buildJournal(records: LogRecord[]): Journal {
       if (call) {
         pending.delete(key);
         addAnswer(call.entry, record);
+        const answer = toPayload(message[2]);
+        maxCurrent =
+          readMaxCurrent(
+            answer.status === 'Accepted'
+              ? [call.payload]
+              : answer.configurationKey,
+          ) ?? maxCurrent;
 
         if (call.charge) {
-          const { transactionId } = toPayload(message[2]);
-          call.charge.transactionId = toNumber(transactionId);
+          call.charge.transactionId = toNumber(answer.transactionId);
         }
       }
       continue;
@@ -70,9 +86,22 @@ export function buildJournal(records: LogRecord[]): Journal {
     };
 
     entries.push(entry);
-    pending.set(`${from} ${String(messageId)}`, { entry });
+    pending.set(`${from} ${String(messageId)}`, { entry, payload });
 
     switch (action) {
+      case 'BootNotification':
+        // A charge does not survive a restart, even if the charger never tells that it is over
+        if (charge) {
+          const silence = silences.at(-1);
+          Object.assign(charge, {
+            end: silence?.end === time ? silence.start : time,
+            reason: 'Reboot',
+            status: 'lost',
+          } satisfies Partial<Charge>);
+          charge = undefined;
+        }
+        break;
+
       case 'MeterValues':
         charge?.readings.push(readMeter(payload, time));
         break;
@@ -86,11 +115,11 @@ export function buildJournal(records: LogRecord[]): Journal {
           meterStart: toNumber(payload.meterStart),
           readings: [],
           start: time,
-          states: state ? [state] : [],
+          states: states.slice(-1),
           status: 'running',
         };
         charges.push(charge);
-        pending.set(`${from} ${String(messageId)}`, { charge, entry });
+        pending.set(`${from} ${String(messageId)}`, { charge, entry, payload });
         break;
 
       case 'StatusNotification':
@@ -100,12 +129,33 @@ export function buildJournal(records: LogRecord[]): Journal {
             payload.errorCode === 'NoError'
               ? undefined
               : toText(payload.errorCode);
+          const info = [payload.info, payload.vendorErrorCode]
+            .filter((text) => typeof text === 'string' && text)
+            .join(', ');
           const name = toText(payload.status) ?? 'Unknown';
+          const lastState = states.at(-1);
 
           // The charger can repeat its state
-          if (name !== state?.name || error !== state.error) {
+          if (name !== lastState?.name || error !== lastState.error) {
             const lastCharge = charges.at(-1);
-            state = { ...(error && { error }), name, time };
+            const state: ChargerState = {
+              ...(error && { error }),
+              ...(info && { info }),
+              name,
+              time,
+            };
+
+            states.push(state);
+
+            if (
+              charge &&
+              name === 'Preparing' &&
+              charge.states.some((other) => other.name === 'Charging')
+            ) {
+              // It waits for another charge
+              Object.assign(charge, { end: time, status: 'lost' });
+              charge = undefined;
+            }
 
             if (
               lastCharge &&
@@ -128,7 +178,8 @@ export function buildJournal(records: LogRecord[]): Journal {
 
         if (stopped) {
           Object.assign(stopped, {
-            end: time,
+            // A restart told it before
+            end: stopped.end ?? time,
             meterStop: toNumber(payload.meterStop),
             reason: toText(payload.reason),
             status: 'stopped',
@@ -142,10 +193,18 @@ export function buildJournal(records: LogRecord[]): Journal {
   }
 
   // The cable cannot be unplugged during a charge
-  if (charge && state?.name === 'Available') {
-    Object.assign(charge, { end: state.time, status: 'lost' });
+  const lastState = states.at(-1);
+
+  if (charge && lastState?.name === 'Available') {
+    Object.assign(charge, { end: lastState.time, status: 'lost' });
   }
-  return { charges: charges.reverse(), entries: entries.reverse(), state };
+  return {
+    charges: charges.reverse(),
+    entries: entries.reverse(),
+    maxCurrent,
+    silences,
+    states,
+  };
 }
 
 function addAnswer(entry: Entry, record: LogRecord): void {
@@ -167,6 +226,19 @@ function addAnswer(entry: Entry, record: LogRecord): void {
       entry.level = 'warning';
     }
   }
+}
+
+/** From the settings as the charger gives them. */
+function readMaxCurrent(settings: unknown): number | undefined {
+  if (!Array.isArray(settings)) {
+    return;
+  }
+  const setting = settings
+    .map(toPayload)
+    .find(({ key }) => key === MAX_CURRENT_KEY);
+  const value = Number.parseFloat(String(setting?.value));
+
+  return value > 0 ? value : undefined;
 }
 
 function toNumber(value: unknown): number | undefined {

@@ -1,0 +1,204 @@
+.scene {
+  --black: #1f2a34;
+  --cable: #34465a;
+  --dark-glass: #3f4f5d;
+  --edge: #54687a;
+  --glass: #a7bcc8;
+  --inside: #141c24;
+  --paint: #ffffff;
+  --rim: #aebbc6;
+  --seam: #7b8d9c;
+  --shade: #d9e2e9;
+  --tyre: #2b3742;
+
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.charging {
+  --state: #0d9668;
+}
+
+.cut {
+  --state: #d32733;
+}
+
+.paused {
+  --state: #c97700;
+}
+
+.plugged,
+.ready {
+  --state: #2a78d0;
+}
+
+/* Nothing tells that it is still like this */
+.offline {
+  --black: #c3cfd8;
+  --cable: #8ca0b1;
+  --dark-glass: #d3dde4;
+  --edge: #8ca0b1;
+  --glass: #e1e9ee;
+  --inside: #d3dde4;
+  --paint: #f6f9fb;
+  --rim: #eef3f6;
+  --seam: #a9b9c5;
+  --shade: #eef3f6;
+  --state: #7d8e9d;
+  --tyre: #c3cfd8;
+
+  .body {
+    stroke-dasharray: 17 13;
+  }
+
+  .frontLight,
+  .rearLight {
+    fill: #eef3f6;
+  }
+
+  .glow {
+    opacity: 0.15;
+  }
+}
+
+.arch {
+  fill: var(--inside);
+}
+
+.black {
+  fill: var(--black);
+}
+
+.body {
+  stroke: var(--edge);
+  stroke-width: 6;
+}
+
+.cable {
+  fill: none;
+  stroke: var(--cable);
+  stroke-width: 8;
+  stroke-linecap: round;
+}
+
+.car {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.charger {
+  fill: white;
+  stroke: #54687a;
+  stroke-width: 2;
+}
+
+.darkGlass {
+  fill: var(--dark-glass);
+}
+
+.flap {
+  stroke-width: 5;
+}
+
+/* Energy that goes to the car */
+.flow {
+  animation: flow 1.4s linear infinite;
+  fill: none;
+  stroke: #5ff0bb;
+  stroke-width: 3.5;
+  stroke-dasharray: 2 14;
+  stroke-linecap: round;
+}
+
+.frontLight {
+  fill: #f3faff;
+}
+
+.glass {
+  fill: var(--glass);
+}
+
+.glow {
+  opacity: 0.32;
+  fill: var(--state);
+}
+
+.ground {
+  stroke: #b3c2ce;
+  stroke-width: 2;
+}
+
+.handle {
+  stroke-width: 14;
+}
+
+.hub {
+  fill: none;
+  stroke: var(--seam);
+  stroke-width: 4;
+}
+
+.light {
+  fill: var(--state);
+}
+
+.paint {
+  stop-color: var(--paint);
+}
+
+.pillar {
+  stroke: var(--black);
+  stroke-width: 8;
+}
+
+.port {
+  fill: white;
+  stroke: var(--state);
+  stroke-width: 4;
+}
+
+.rearLight {
+  fill: #e0343f;
+}
+
+.rim {
+  fill: var(--rim);
+  stroke: var(--black);
+  stroke-width: 11;
+}
+
+.seam {
+  fill: none;
+  stroke: var(--seam);
+  stroke-width: 5;
+}
+
+.shade {
+  stop-color: var(--shade);
+}
+
+.spoke {
+  stroke: var(--black);
+  stroke-width: 17;
+}
+
+.tyre {
+  fill: var(--tyre);
+}
+
+@keyframes flow {
+  from {
+    stroke-dashoffset: 32;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flow {
+    animation: none;
+  }
+}

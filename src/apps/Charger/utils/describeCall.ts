@@ -1,14 +1,24 @@
 import { type Entry, type Metric } from '../interfaces';
 import { describeState, describeStop } from './descriptions';
-import { formatMetric } from './format';
+import { formatMetric, toLowerFirst } from './format';
 import { readMeter } from './readMeter';
 
-type CallDescription = Pick<Entry, 'detail' | 'kind' | 'level' | 'title'>;
+type CallDescription = Pick<
+  Entry,
+  'code' | 'detail' | 'kind' | 'level' | 'title'
+>;
 
 const METRICS: Metric[] = ['power', 'current', 'voltage', 'energy'];
 
 /** Sums up an OCPP message. What it does not know is still there, with its content. */
 export function describeCall(
+  action: string,
+  payload: Record<string, unknown>,
+): CallDescription {
+  return { code: action, ...describe(action, payload) };
+}
+
+function describe(
   action: string,
   payload: Record<string, unknown>,
 ): CallDescription {
@@ -66,10 +76,11 @@ export function describeCall(
       const { label, level } = describeState(text('status'));
       const hasError = payload.errorCode !== 'NoError';
       return {
+        code: text('status'),
         detail: join(
-          text('status'),
           hasError ? text('errorCode') : '',
-          text('info'),
+          // The charger can repeat its state there
+          text('info') === text('status') ? '' : text('info'),
           text('vendorErrorCode'),
         ),
         kind: 'state',
@@ -88,7 +99,9 @@ export function describeCall(
         ),
         kind: 'charge',
         level,
-        title: `Charge stopped: ${label.charAt(0).toLowerCase()}${label.slice(1)}`,
+        title: label.startsWith('Stopped')
+          ? `Charge ${toLowerFirst(label)}`
+          : `Charge stopped: ${toLowerFirst(label)}`,
       };
     }
     default:

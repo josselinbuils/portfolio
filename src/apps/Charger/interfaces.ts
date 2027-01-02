@@ -14,10 +14,18 @@ export type Charge = {
   transactionId?: number;
 };
 
-export type ChargerState = { error?: string; name: string; time: number };
+export type ChargerState = {
+  error?: string;
+  /** What the charger adds in its own words. */
+  info?: string;
+  name: string;
+  time: number;
+};
 
 /** A message with its answer, or an event of the relay. */
 export type Entry = {
+  /** In the words of OCPP. */
+  code?: string;
   detail: string;
   from: Sender;
   id: number;
@@ -32,7 +40,12 @@ export type Journal = {
   /** The last one first, as the entries. */
   charges: Charge[];
   entries: Entry[];
-  state?: ChargerState;
+  /** In A, as set in the charger. */
+  maxCurrent?: number;
+  /** When the charger said nothing, not even a heartbeat. */
+  silences: Span[];
+  /** The first one first. */
+  states: ChargerState[];
 };
 
 export type Kind =
@@ -67,3 +80,8 @@ export type Metric = 'current' | 'energy' | 'power' | 'voltage';
 export type Reading = Partial<Record<Metric, number>> & { time: number };
 
 export type Sender = 'charger' | 'relay' | 'server';
+
+export type Span = { end: number; start: number };
+
+/** What a color means, whatever shows it. */
+export type Tone = 'bad' | 'good' | 'info' | 'muted' | 'warning';

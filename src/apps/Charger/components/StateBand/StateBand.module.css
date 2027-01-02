@@ -1,0 +1,33 @@
+.band {
+  ol {
+    position: relative;
+    height: 2.8rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    font-size: 1.4rem;
+    font-weight: 600;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    display: flex;
+    overflow: hidden;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    white-space: nowrap;
+    color: white;
+    /* Apart from each other */
+    border-right: 0.1rem solid var(--charger-bg);
+    border-radius: 0.5rem;
+    background: var(--tone);
+  }
+
+  li[data-tone='muted'] {
+    color: var(--charger-text);
+    background: var(--charger-border);
+  }
+}

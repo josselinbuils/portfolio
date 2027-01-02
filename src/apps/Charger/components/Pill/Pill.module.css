@@ -1,0 +1,34 @@
+.pill {
+  font-weight: 600;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 4.4rem;
+  padding: 0 1.8rem;
+  text-align: center;
+  color: var(--charger-text);
+  border-radius: 2.2rem;
+  background: var(--charger-button);
+  gap: 1rem;
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--charger-button) 92%, black);
+  }
+
+  &[aria-pressed='true']:not(.quiet) {
+    color: white;
+    background: var(--charger-text);
+  }
+}
+
+.quiet:not([aria-pressed='true']) {
+  color: var(--charger-text-muted);
+  background: none;
+}
+
+.round {
+  width: 4.4rem;
+  padding: 0;
+}

@@ -75,7 +75,7 @@ describe('buildJournal', () => {
   });
 
   it('follows a charge until it stops', () => {
-    const { charges, state: lastState } = buildJournal([
+    const { charges, states } = buildJournal([
       state(10, 'Preparing'),
       ...start(20, '1', 7),
       state(30, 'Charging'),
@@ -119,11 +119,11 @@ describe('buildJournal', () => {
       'Available',
     ]);
     expect(getChargeEnergy(charges[0])).toBe(1500);
-    expect(lastState).toMatchObject({ name: 'Faulted', time: 120_000 });
+    expect(states.at(-1)).toMatchObject({ name: 'Faulted', time: 120_000 });
   });
 
   it('keeps the time of a state that is repeated', () => {
-    const { charges, state: lastState } = buildJournal([
+    const { charges, states } = buildJournal([
       ...start(10, '1', 1),
       state(20, 'SuspendedEV'),
       state(30, 'SuspendedEV'),
@@ -132,7 +132,7 @@ describe('buildJournal', () => {
     ]);
 
     expect(charges[0].states.map(({ time }) => time)).toEqual([20, 40]);
-    expect(lastState).toMatchObject({ error: 'UnderVoltage', time: 40 });
+    expect(states.at(-1)).toMatchObject({ error: 'UnderVoltage', time: 40 });
   });
 
   it('tells a charge in progress from one that never ended', () => {
@@ -152,15 +152,16 @@ describe('buildJournal', () => {
   });
 
   it('reports the errors of the charger', () => {
-    const { entries, state: lastState } = buildJournal([
+    const { entries, states } = buildJournal([
       state(10, 'Faulted', 'GroundFailure'),
     ]);
 
     expect(entries[0]).toMatchObject({
-      detail: 'Faulted, GroundFailure',
+      code: 'Faulted',
+      detail: 'GroundFailure',
       level: 'critical',
     });
-    expect(lastState?.error).toBe('GroundFailure');
+    expect(states.at(-1)?.error).toBe('GroundFailure');
   });
 
   it('puts the events of the relay in their place', () => {
@@ -177,7 +178,7 @@ describe('buildJournal', () => {
     ]);
 
     expect(entries.map(({ kind, title }) => [kind, title])).toEqual([
-      ['state', 'Plugged in, not charging'],
+      ['state', 'Plugged in'],
       ['link', 'The charger was silent for 10 min'],
       ['visit', 'Visit refused'],
       ['link', 'Link closed'],
@@ -187,6 +188,67 @@ describe('buildJournal', () => {
       detail: 'charger side, code=1006',
       level: 'warning',
     });
+  });
+
+  it('ends a charge when the charger restarts', () => {
+    const boot = (time: number) =>
+      fromCharger(time, 2, `boot-${time}`, 'BootNotification', {});
+    const [charge] = buildJournal([
+      ...start(10, '1', 1),
+      state(20, 'Charging'),
+      boot(1000),
+      fromCharger(1100, 2, '2', 'StopTransaction', {
+        meterStop: 3000,
+        reason: 'PowerLoss',
+        transactionId: 1,
+      }),
+    ]).charges;
+
+    expect(charge).toMatchObject({
+      end: 1000,
+      meterStop: 3000,
+      reason: 'PowerLoss',
+      status: 'stopped',
+    });
+    // It stopped when the charger went silent
+    expect(
+      buildJournal([
+        ...start(10, '1', 1),
+        { from: 'relay', silenceMs: 600_000, time: 700_000 },
+        boot(700_000),
+      ]),
+    ).toMatchObject({
+      charges: [{ end: 100_000, reason: 'Reboot', status: 'lost' }],
+      silences: [{ end: 700_000, start: 100_000 }],
+    });
+  });
+
+  it('reads the current limit, and its changes once they are accepted', () => {
+    const settings = [
+      fromServer(1, 2, 'a', 'GetConfiguration', {}),
+      fromCharger(2, 3, 'a', {
+        configurationKey: [
+          { key: 'Other', value: '1' },
+          { key: 'G_MaxCurrent', value: '21.00' },
+        ],
+      }),
+    ];
+    const change = (status: string) => [
+      fromServer(3, 2, 'b', 'ChangeConfiguration', {
+        key: 'G_MaxCurrent',
+        value: '16',
+      }),
+      fromCharger(4, 3, 'b', { status }),
+    ];
+
+    expect(buildJournal([]).maxCurrent).toBeUndefined();
+    expect(buildJournal(settings).maxCurrent).toBe(21);
+    expect(buildJournal([...settings, ...change('Rejected')]).maxCurrent).toBe(
+      21,
+    );
+    expect(buildJournal([...settings, ...change('Accepted')]).maxCurrent).toBe(
+      16,
+    );
   });
 
   it('accepts messages that make no sense', () => {
