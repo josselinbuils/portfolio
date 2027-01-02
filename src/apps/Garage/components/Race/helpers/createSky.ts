@@ -25,6 +25,7 @@ const vertexShader = `
 
 const fragmentShader = `
   uniform vec3 haze;
+  uniform float light;
   uniform vec3 sun;
   varying vec3 vDirection;
 
@@ -69,21 +70,26 @@ const fragmentShader = `
     // What the vehicles reflect of the ground
     color = mix(color, vec3(0.13, 0.13, 0.08), smoothstep(0.0, -0.06, direction.y));
     color += vec3(1.0, 0.74, 0.42) * (0.35 * pow(toSun, 6.0) + 3.0 * pow(toSun, 420.0));
-    gl_FragColor = vec4(color, 1.0);
+    gl_FragColor = vec4(light * color, 1.0);
 
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
 `;
 
-export function createSky(): Mesh {
+/** Without any sun when it has no direction. Its light is one as it is seen. */
+export function createSky(sun = SUN_DIRECTION, light = 1): Mesh {
   return new Mesh(
     new SphereGeometry(900, 48, 24),
     new ShaderMaterial({
       depthWrite: false,
       fragmentShader,
       side: BackSide,
-      uniforms: { haze: { value: HAZE }, sun: { value: SUN_DIRECTION } },
+      uniforms: {
+        haze: { value: HAZE },
+        light: { value: light },
+        sun: { value: sun },
+      },
       vertexShader,
     }),
   );

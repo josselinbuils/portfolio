@@ -1,7 +1,15 @@
 import hondaCabinUrl from './assets/honda-cabin.glb?url';
+import hondaFrontUrl from './assets/honda-inside-front.webp';
+import hondaInsideUrl from './assets/honda-inside.webp';
+import hondaWheelLightUrl from './assets/honda-light-wheel.webp';
+import hondaLightUrl from './assets/honda-light.webp';
 import hondaShadeUrl from './assets/honda-shade.webp';
 import hondaModelUrl from './assets/honda.glb?url';
 import mazdaCabinUrl from './assets/mazda-cabin.glb?url';
+import mazdaFrontUrl from './assets/mazda-inside-front.webp';
+import mazdaInsideUrl from './assets/mazda-inside.webp';
+import mazdaWheelLightUrl from './assets/mazda-light-wheel.webp';
+import mazdaLightUrl from './assets/mazda-light.webp';
 import mazdaShadeUrl from './assets/mazda-shade.webp';
 import mazdaModelUrl from './assets/mazda.glb?url';
 import triumphShadeUrl from './assets/triumph-shade.webp';
@@ -14,7 +22,14 @@ import { type Area } from './utils/getView';
 export type Cabin = {
   /** Of the driver, in metres: to the left, up and to the front. */
   eye: [number, number, number];
+  /** What its driver sees in the garage: in front, then all around. */
+  frontUrl: string;
+  insideUrl: string;
+  /** What the sky lights of the model, from the seat. */
+  lightUrl: string;
+  /** For the race. */
   modelUrl: string;
+  wheelLightUrl: string;
 };
 
 /** A label and its value. */
@@ -70,7 +85,14 @@ const CAR_STAND: Stand = {
 
 export const VEHICLES: Vehicle[] = [
   {
-    cabin: { eye: [0.365, 1.27, -0.33], modelUrl: hondaCabinUrl },
+    cabin: {
+      eye: [0.365, 1.27, -0.33],
+      frontUrl: hondaFrontUrl,
+      insideUrl: hondaInsideUrl,
+      lightUrl: hondaLightUrl,
+      modelUrl: hondaCabinUrl,
+      wheelLightUrl: hondaWheelLightUrl,
+    },
     characteristics: [
       [
         ['Motor', 'Electric'],
@@ -103,7 +125,14 @@ export const VEHICLES: Vehicle[] = [
     year: 2020,
   },
   {
-    cabin: { eye: [0.36, 1.03, -0.5], modelUrl: mazdaCabinUrl },
+    cabin: {
+      eye: [0.36, 1.03, -0.5],
+      frontUrl: mazdaFrontUrl,
+      insideUrl: mazdaInsideUrl,
+      lightUrl: mazdaLightUrl,
+      modelUrl: mazdaCabinUrl,
+      wheelLightUrl: mazdaWheelLightUrl,
+    },
     characteristics: [
       [
         ['Engine', '4 cylinders, 1.5 l'],

@@ -52,12 +52,6 @@ export const Race: FunctionComponent<RaceProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [width, height] = useElementSize(containerRef);
-  const { hasFailed, session, view } = useRaceSession(
-    containerRef,
-    vehicle,
-    width,
-    height,
-  );
   const [phase, setPhase] = useState<Phase>('parked');
   const hasVr = useHasVr();
   const pressedKeysRef = useRef(new Set<string>());
@@ -69,6 +63,13 @@ export const Race: FunctionComponent<RaceProps> = ({
   const [storedSound, setStoredSound] = useStoredState('garage-race-sound');
   const isMuted = storedSound === 'off';
   const isInside = vehicle.cabin !== undefined && storedView === 'inside';
+  const { hasFailed, session, view } = useRaceSession(
+    containerRef,
+    vehicle,
+    isInside,
+    width,
+    height,
+  );
   const isDriving = phase === 'racing' || phase === 'vr';
   const bestLap = view?.bestLap;
   const isFinished =
@@ -163,7 +164,9 @@ export const Race: FunctionComponent<RaceProps> = ({
     }
   }, [active, phase, session]);
 
-  useEffect(() => session?.setInside(isInside), [isInside, session]);
+  useEffect(() => {
+    void session?.setInside(isInside);
+  }, [isInside, session]);
 
   useEffect(() => session?.setMuted(isMuted), [isMuted, session]);
 

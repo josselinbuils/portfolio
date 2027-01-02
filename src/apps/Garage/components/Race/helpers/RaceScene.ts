@@ -49,6 +49,7 @@ export type Viewpoint = 'behind' | 'inside' | number;
 export class RaceScene {
   /** The one of the visitor. */
   private cabin?: CabinView;
+  private cabinLoad?: Promise<CabinView>;
   private readonly camera = new PerspectiveCamera(60, 1, 0.3, 1600);
   private cameraHeading?: number;
   private readonly renderer: WebGLRenderer;
@@ -145,7 +146,12 @@ export class RaceScene {
     if (model.head) {
       model.head.visible = !vr;
     }
-    cabin?.update(player, model.chassis);
+    cabin?.update(
+      player,
+      contenders.filter((contender) => contender !== player),
+      model.chassis,
+      time,
+    );
 
     if (vr) {
       vr.prepare();
@@ -190,12 +196,15 @@ export class RaceScene {
   async loadCabin(vehicle: Vehicle): Promise<void> {
     const racer = this.racers.find((other) => other.vehicle === vehicle);
 
-    if (racer && vehicle.cabin && !this.cabin) {
-      this.cabin = await CabinView.load(
+    if (racer && vehicle.cabin) {
+      this.cabinLoad ??= CabinView.load(
         vehicle.cabin,
         racer,
-        this.scene.environment!,
+        this.renderer,
+        this.scene,
       );
+      this.cabinLoad.catch(() => (this.cabinLoad = undefined));
+      this.cabin = await this.cabinLoad;
     }
   }
 

@@ -22,6 +22,17 @@ describe('removeHiddenTriangles', () => {
     expect(countTriangles(parts[2].geometry)).toBeGreaterThan(0);
   });
 
+  it('leaves the whole ceiling', () => {
+    const geometry = new BoxGeometry(1, 1, 1);
+
+    removeHiddenTriangles(
+      [{ geometry, material: 'headliner' }],
+      [new Vector3(0, 0, 10)],
+    );
+
+    expect(countTriangles(geometry)).toBe(12);
+  });
+
   it('does not count what is behind the eyes', () => {
     const seat = new BoxGeometry(1, 1, 1).translate(0, 0, 4);
     const dashboard = new BoxGeometry(1, 1, 1);

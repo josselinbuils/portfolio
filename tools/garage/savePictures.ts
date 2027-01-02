@@ -15,17 +15,16 @@ import {
 import { EquirectCamera } from 'three-gpu-pathtracer';
 import { LinearToneMapping } from 'three/webgpu';
 
-import { createPathTracer } from '@/apps/CAD/components/RenderDialog/helpers/createPathTracer';
 import { type Point3 } from '@/apps/CAD/types/Feature';
 import { PICTURE } from '@/apps/Garage/utils/getView';
 import { toBlob } from '@/apps/shared/utils/toBlob';
 import { type Size } from '@/platform/interfaces/Size';
 import { download } from '@/platform/utils/download';
 
+import { createStudio } from './helpers/createStudio';
 import { loadVehicles } from './helpers/loadVehicles';
 import { createDaylight } from './helpers/scene/createDaylight';
 import { createGarage } from './helpers/scene/createGarage';
-import { createOutside } from './helpers/scene/createOutside';
 
 /** In metres, like everything here but the parts of the garage. */
 const OVERVIEW_CAMERA = createCamera(49.5, [-0.2, 1.4, 11.2], [-0.1, 1.15, 0]);
@@ -38,16 +37,10 @@ const VEHICLE_CAMERA = createCamera(
 /** From the place of the vehicle. */
 const LIGHT_CAMERA = new EquirectCamera();
 LIGHT_CAMERA.position.set(0, 0.8, 0.2);
-/** From the seat of the driver of a car. */
-const INSIDE_CAMERA = new EquirectCamera();
-INSIDE_CAMERA.position.set(-1, 1.15, -0.54);
 
 const EXPOSURE = 1.1;
-/** The open door is right in front. */
-const INSIDE_EXPOSURE = 0.9;
 /** What one stands for in the picture of the light, as in `VehicleScene`. */
 const LIGHT_INTENSITY = 16;
-const INSIDE_SIZE = { height: 2048, width: 4096 };
 const LIGHT_SIZE = { height: 1024, width: 2048 };
 /** Of the pictures, compared to the units that the app places things with. */
 const SCALE = 1.5;
@@ -55,10 +48,8 @@ const SIZE = { height: PICTURE.height * SCALE, width: PICTURE.width * SCALE };
 
 /** The drafts are four times smaller, with more noise. */
 export async function savePictures({ isDraft = false } = {}): Promise<void> {
-  let hasFailed = false;
-  const { denoiser, renderer, tracer } = await createPathTracer(() => {
-    hasFailed = true;
-  });
+  const studio = await createStudio(isDraft ? 20 : 100);
+  const { renderer } = studio;
   const environment = createDaylight();
   const garage = createGarage(false);
   const garageWithBlackboard = createGarage(true);
@@ -79,19 +70,10 @@ export async function savePictures({ isDraft = false } = {}): Promise<void> {
 
     scene.background = background;
     scene.environment = environment;
-    scene.updateMatrixWorld();
-    renderer.setSize(size.width * scale, size.height * scale, false);
-    await tracer.setScene(scene, camera);
-
-    do {
-      await new Promise(requestAnimationFrame);
-
-      if (hasFailed) {
-        throw new Error('The graphics card gave up.');
-      }
-      tracer.renderSample();
-    } while (!tracer.complete);
-
+    await studio.takePicture(scene, camera, {
+      height: size.height * scale,
+      width: size.width * scale,
+    });
     download(
       `${name}.webp`,
       await toBlob(renderer.domElement, 'image/webp', quality),
@@ -99,19 +81,10 @@ export async function savePictures({ isDraft = false } = {}): Promise<void> {
     console.log(name);
   };
 
-  tracer.maxSamples = isDraft ? 20 : 100;
-  // The page has nothing else to do
-  tracer.targetFrameTime = 200;
   renderer.toneMappingExposure = EXPOSURE;
   await savePicture('garage', OVERVIEW_CAMERA, [garage, ...vehicles]);
   await savePicture('wall', VEHICLE_CAMERA, [garage]);
   await savePicture('board', VEHICLE_CAMERA, [garageWithBlackboard]);
-  renderer.toneMappingExposure = INSIDE_EXPOSURE;
-  await savePicture('inside', INSIDE_CAMERA, [garageWithBlackboard], {
-    background: createOutside(),
-    quality: 0.75,
-    size: INSIDE_SIZE,
-  });
 
   renderer.toneMapping = LinearToneMapping;
   renderer.toneMappingExposure = 1 / LIGHT_INTENSITY;
@@ -121,9 +94,7 @@ export async function savePictures({ isDraft = false } = {}): Promise<void> {
     size: LIGHT_SIZE,
   });
 
-  tracer.dispose();
-  denoiser.dispose();
-  await renderer.dispose();
+  await studio.dispose();
 }
 
 function createCamera(

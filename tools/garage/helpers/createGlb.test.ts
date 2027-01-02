@@ -7,9 +7,13 @@ import {
 } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createGlb } from './createGlb';
+
+vi.mock('@/apps/shared/utils/toBlob', () => ({
+  toBlob: () => Promise.resolve(new Blob(['picture'])),
+}));
 
 describe('createGlb', () => {
   const createTriangle = (x: number) =>
@@ -35,7 +39,7 @@ describe('createGlb', () => {
       .setIndex([0, 1, 2]);
 
   it('makes a file that the app can read', async () => {
-    const file = createGlb([
+    const file = await createGlb([
       {
         name: 'body',
         parts: [
@@ -96,5 +100,47 @@ describe('createGlb', () => {
       );
       expect(vertex?.normal[1]).toBeCloseTo(1, 2);
     });
+  });
+
+  it('keeps the picture of a part, apart from the others of the same material', async () => {
+    const geometry = createTriangle(0).setAttribute(
+      'uv',
+      new BufferAttribute(new Float32Array([0, 0, 0, 1, 1, 0]), 2),
+    );
+    const file = await createGlb([
+      {
+        name: 'body',
+        parts: [
+          { geometry: createTriangle(0), material: 'label' },
+          {
+            geometry,
+            material: 'label',
+            picture: {} as HTMLCanvasElement,
+          },
+        ],
+        position: new Vector3(),
+      },
+    ]);
+    const bytes = new DataView(await file.arrayBuffer());
+    const json = JSON.parse(
+      new TextDecoder().decode(
+        new Uint8Array(bytes.buffer, 20, bytes.getUint32(12, true)),
+      ),
+    ) as {
+      images: object[];
+      materials: { pbrMetallicRoughness: object }[];
+      meshes: { primitives: { attributes: object; material: number }[] }[];
+    };
+
+    expect(json.images).toHaveLength(1);
+    expect(
+      json.meshes[0].primitives.map(({ attributes, material }) => [
+        'TEXCOORD_0' in attributes,
+        'baseColorTexture' in json.materials[material].pbrMetallicRoughness,
+      ]),
+    ).toEqual([
+      [false, false],
+      [true, true],
+    ]);
   });
 });

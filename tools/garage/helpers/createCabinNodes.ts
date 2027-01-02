@@ -1,96 +1,92 @@
 import { Vector3 } from 'three';
 
-import { bakeLight, createDirections } from './bakeLight';
+import { HONDA } from './cabin/honda/honda';
+import { MAZDA } from './cabin/mazda/mazda';
+import { mergeParts } from './cabin/shapes';
 import { type VehicleNode } from './createGlb';
-import { createParts, FROM_CAD } from './createParts';
-import { getBox, type NamedBody } from './createRaceNodes';
-import { type MaterialColors } from './materials';
-import { removeHiddenTriangles } from './removeHiddenTriangles';
+import { createParts } from './createParts';
+import { type NamedBody } from './createRaceNodes';
+import { CLEAR, createWindscreen } from './createWindscreen';
+import { CABIN_MATERIALS, MATERIAL_COLORS } from './materials';
 
-/** What the race moves or draws by itself, around the hub or the first body. */
+/** What is made by code, and what it changes in the bodies of the project, by vehicle. */
+const CABINS: Record<
+  string,
+  {
+    createNodes: (bodies: NamedBody[]) => VehicleNode[];
+    prepare: (bodies: NamedBody[]) => NamedBody[];
+    replaced: RegExp;
+  }
+> = { honda: HONDA, mazda: MAZDA };
+/** The bodies of the projects that are not in `body`: what the race moves or draws by itself, and the glass. */
 const NODES: [name: string, bodies: RegExp][] = [
-  [
-    'steering wheel',
-    /^(steering wheel|airbag|paddle|spoke|wheel (buttons|emblem$|heating|keys|middle|roller|shell))/i,
-  ],
-  ['speed needle', /^speedometer (hub|needle)$/i],
-  ['engine needle', /^rev counter (hub|needle)$/i],
-  ['display', /^instruments/i],
-  ['mirror', /^(inside mirror glass|mirror screen)$/i],
-  ['mirror left', /^(camera picture left|mirror glass left)/i],
-  ['mirror right', /^(camera picture right|mirror glass right)/i],
+  ['steering wheel', /^(paddle|wheel shell)/i],
+  ['mirror left', /^mirror glass left/i],
+  ['mirror right', /^mirror glass right/i],
+  ['windscreen', /^windscreen$/i],
 ];
-/** The other ones are as clear as if they were open. */
-const TINTED_GLASS = /^(mirror screen|rear (side )?window)/i;
 /** Painted outside only. */
 const TRIM = {
   color: '#17181a',
-  names: /^(rear frame|roof|windscreen frame)/i,
+  names: /^(rear frame|roof)/i,
 };
-/** In metres, for the head to move a bit. */
-const EYE_MARGIN = 0.03;
 
-/** Only what the driver can see, with what moves apart. */
+/** The inside of a car, and what is around, with what moves apart. */
 export function createCabinNodes(
+  id: string,
   bodies: NamedBody[],
-  materialColors: MaterialColors,
-  floor: Float32Array,
-  eye: Vector3,
 ): VehicleNode[] {
+  const { createNodes, prepare, replaced } = CABINS[id];
+  const made = createNodes(bodies);
+  const kept = prepare(bodies.filter(({ name }) => !replaced.test(name)));
   const groups = Map.groupBy(
-    bodies
-      .filter(
-        ({ look, name }) =>
-          look.material !== 'glass' || TINTED_GLASS.test(name),
-      )
-      .map((body) =>
-        TRIM.names.test(body.name)
-          ? { ...body, look: { ...body.look, color: TRIM.color } }
-          : body,
-      ),
-    (body) => NODES.find(([, names]) => names.test(body.name))?.[0] ?? 'body',
+    kept.map((body) => {
+      const [material] =
+        CABIN_MATERIALS[id].find(([, names]) => names.test(body.name)) ?? [];
+      const color = TRIM.names.test(body.name) ? TRIM.color : body.look.color;
+
+      return {
+        ...body,
+        look: {
+          ...body.look,
+          color: material === 'windscreen' ? CLEAR : color,
+        },
+        material,
+      };
+    }),
+    ({ name }) => NODES.find(([, names]) => names.test(name))?.[0] ?? 'body',
   );
-  const nodes = [...groups].map(([name, group]) => ({
-    name,
-    parts: createParts(group, materialColors, {
+  const createNodeParts = (name: string, group: NamedBody[]) => {
+    const parts = createParts(group, MATERIAL_COLORS[id], {
       errorMax: 0.5,
       errorRatio: 0.004,
-      glass: name === 'mirror' ? 'mirror' : 'clearGlass',
       normalWeight: 1.2,
-    }),
-    position:
-      name === 'body'
-        ? new Vector3()
-        : getBox(
-            group.find(({ name: part }) => part.endsWith(' hub')) ?? group[0],
-          )
-            .getCenter(new Vector3())
-            .applyMatrix4(FROM_CAD),
-  }));
-  const parts = nodes.flatMap((node) => node.parts);
-
-  for (const part of parts) {
-    if (part.material === 'paint') {
-      part.material = 'seenPaint';
+    });
+    for (const part of parts) {
+      if (part.material === 'paint') {
+        part.material = 'seenPaint';
+      }
     }
-  }
+    return name === 'windscreen' ? parts.map(createWindscreen) : parts;
+  };
 
-  removeHiddenTriangles(
-    parts,
-    createDirections(24).map((direction) =>
-      direction.multiplyScalar(EYE_MARGIN).add(eye),
-    ),
-  );
-  bakeLight(parts, floor, true);
+  const nodes = [...groups].map(([name, group]) => {
+    const own = made.filter((node) => node.name === name);
 
-  for (const { geometry } of parts) {
-    const { color } = geometry.attributes;
+    return {
+      name,
+      parts: mergeParts([
+        ...createNodeParts(name, group),
+        ...own.flatMap(({ parts }) => parts),
+      ]),
+      position: own.at(0)?.position ?? new Vector3(),
+    };
+  });
 
-    // The eyes get used to the dark
-    for (let vertex = 0; vertex < color.count; vertex++) {
-      color.setW(vertex, color.getW(vertex) ** 0.7);
-    }
-  }
-
-  return nodes;
+  return [
+    ...nodes,
+    ...made
+      .filter(({ name }) => !groups.has(name))
+      .map((node) => ({ ...node, parts: mergeParts(node.parts) })),
+  ];
 }

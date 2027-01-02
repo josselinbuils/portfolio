@@ -1,5 +1,4 @@
 import {
-  AmbientLight,
   BackSide,
   EquirectangularReflectionMapping,
   Group,
@@ -18,12 +17,13 @@ import {
 
 import { type Size } from '@/platform/interfaces/Size';
 
-import insideUrl from '../../../assets/inside.webp';
 import lightUrl from '../../../assets/light.webp';
 import { getCabinFieldOfView } from '../../../utils/getCabinFieldOfView';
-import { PICTURE, type View } from '../../../utils/getView';
+import { type Area, PICTURE, type View } from '../../../utils/getView';
 import { loadModel } from '../../../utils/loadModel';
-import { type Vehicle } from '../../../vehicles';
+import { loadPicture } from '../../../utils/loadPicture';
+import { FRONT, WHOLE } from '../../../utils/surroundings';
+import { type Cabin, type Vehicle } from '../../../vehicles';
 import { createFloor } from './createFloor';
 
 /** The one that took the pictures of the garage. */
@@ -33,8 +33,6 @@ const ENTRANCE_MS = 1500;
 const EXPOSURE = 1.1;
 /** What one stands for in the picture of the light around. */
 const LIGHT_INTENSITY = 16;
-/** Most of it comes from the other parts of the car. */
-const INSIDE_LIGHT = { direct: 16, indirect: 4 };
 /** Towards the middle of the dashboard, in radians. */
 const LOOK = { pitch: -0.16, yaw: -0.14 };
 /** As far up or down as a head goes. */
@@ -54,10 +52,9 @@ export class VehicleScene {
   /** The one of the driver. */
   private readonly eye = new PerspectiveCamera(60, 1, 0.03, 20);
   private readonly floor = createFloor();
-  private readonly insideLight = new AmbientLight(
-    '#fff4e6',
-    INSIDE_LIGHT.indirect,
-  );
+  /** The sharp picture is over the one of everything around. */
+  private readonly front = createSurroundings(FRONT, 9);
+  private readonly inside = new Scene();
   private isInside = false;
   private readonly loads = new Map<string, Promise<unknown>>();
   private readonly renderer = new WebGLRenderer({
@@ -66,24 +63,22 @@ export class VehicleScene {
   });
   private readonly scene = new Scene();
   private readonly stand = new Group();
-  /** The garage, all around the driver. */
-  private readonly surroundings = new Mesh(
-    new SphereGeometry(10, 64, 32),
-    new MeshBasicMaterial({ side: BackSide, toneMapped: false }),
-  );
-  /** The model that is asked. */
+  private readonly surroundings = createSurroundings(WHOLE, 10);
+  /** The model or the picture that is asked. */
   private url?: string;
   private readonly whenLit = this.loadLight();
 
   constructor(container: HTMLElement) {
-    const { camera, eye, renderer, scene, stand, surroundings } = this;
+    const { camera, eye, front, inside, renderer, scene, stand, surroundings } =
+      this;
     const { height, slope, z } = CAMERA;
 
     camera.position.set(0, height, z);
     camera.lookAt(0, height - slope * z, 0);
     eye.rotation.order = 'YXZ';
-    // As the directions of the picture
-    surroundings.scale.z = -1;
+    inside.add(surroundings, front);
+    // Its edges fade
+    front.material.transparent = true;
     renderer.toneMapping = NeutralToneMapping;
     renderer.toneMappingExposure = EXPOSURE;
     scene.add(stand);
@@ -118,43 +113,10 @@ export class VehicleScene {
 
   /** Resolves once it is there, or once something else is asked. */
   async show(vehicle: Vehicle, isInside: boolean): Promise<void> {
-    const { cabin, shadeUrl, stand: place } = vehicle;
-    const url = isInside && cabin ? cabin.modelUrl : vehicle.modelUrl;
-    this.url = url;
-
-    const [model, texture] = await Promise.all([
-      this.load(url, loadModel),
-      this.load(isInside ? insideUrl : shadeUrl, loadTexture),
-      this.whenLit,
-    ]);
-
-    if (this.url !== url) {
-      return;
-    }
-    const { eye, floor, insideLight, scene, stand, surroundings } = this;
-
-    this.isInside = isInside;
-    stand.clear();
-    stand.position.set(place.x, 0, place.z);
-    scene.remove(surroundings, insideLight);
-
-    if (isInside && cabin) {
-      texture.colorSpace = SRGBColorSpace;
-      surroundings.material.map = texture;
-      eye.position.set(...cabin.eye);
-      eye.rotation.set(LOOK.pitch, Math.PI + LOOK.yaw, 0);
-      stand.add(model, eye);
-      scene.add(surroundings, insideLight);
-      scene.environmentIntensity = INSIDE_LIGHT.direct;
-      cancelAnimationFrame(this.animationId);
-      this.setAngle(place.turn);
-      eye.getWorldPosition(surroundings.position);
-      this.render();
+    if (isInside && vehicle.cabin) {
+      await this.showInside(vehicle.cabin);
     } else {
-      floor.setShade(texture);
-      stand.add(model, floor.mesh);
-      scene.environmentIntensity = LIGHT_INTENSITY;
-      this.enter(place.turn);
+      await this.showOutside(vehicle);
     }
   }
 
@@ -213,7 +175,11 @@ export class VehicleScene {
   }
 
   private render(): void {
-    this.renderer.render(this.scene, this.isInside ? this.eye : this.camera);
+    if (this.isInside) {
+      this.renderer.render(this.inside, this.eye);
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
   }
 
   private setAngle(angle: number): void {
@@ -221,6 +187,90 @@ export class VehicleScene {
     this.stand.rotation.y = this.angle;
     this.render();
   }
+
+  /** What is light first, then what is sharp. */
+  private async showInside({ frontUrl, insideUrl }: Cabin): Promise<void> {
+    const { eye, front, surroundings } = this;
+    this.url = insideUrl;
+
+    const picture = await this.load(insideUrl, loadPicture);
+
+    if (this.url !== insideUrl) {
+      return;
+    }
+    cancelAnimationFrame(this.animationId);
+
+    if (surroundings.material.map !== picture) {
+      // The graphics card only keeps the ones of a car
+      surroundings.material.map?.dispose();
+      front.material.map?.dispose();
+    }
+    surroundings.material.map = picture;
+    front.visible = false;
+    eye.rotation.set(LOOK.pitch, Math.PI + LOOK.yaw, 0);
+    this.isInside = true;
+    this.render();
+
+    this.load(frontUrl, loadPicture).then(
+      (sharpPicture) => {
+        if (this.url === insideUrl) {
+          front.material.map = sharpPicture;
+          front.visible = true;
+          this.render();
+        }
+      },
+      // The other one is enough
+      (error: unknown) => console.error(error),
+    );
+  }
+
+  private async showOutside({
+    modelUrl,
+    shadeUrl,
+    stand: place,
+  }: Vehicle): Promise<void> {
+    const { floor, stand } = this;
+    this.url = modelUrl;
+
+    const [model, shade] = await Promise.all([
+      this.load(modelUrl, loadModel),
+      this.load(shadeUrl, loadTexture),
+      this.whenLit,
+    ]);
+
+    if (this.url !== modelUrl) {
+      return;
+    }
+    this.isInside = false;
+    floor.setShade(shade);
+    stand.clear();
+    stand.position.set(place.x, 0, place.z);
+    stand.add(model, floor.mesh);
+    this.enter(place.turn);
+  }
+}
+
+/** A part of a picture of everything around the eyes. */
+function createSurroundings(
+  { height, width, x, y }: Area,
+  radius: number,
+): Mesh<SphereGeometry, MeshBasicMaterial> {
+  const surroundings = new Mesh(
+    new SphereGeometry(
+      radius,
+      64,
+      32,
+      2 * Math.PI * x,
+      2 * Math.PI * width,
+      Math.PI * (1 - y - height),
+      Math.PI * height,
+    ),
+    new MeshBasicMaterial({ side: BackSide, toneMapped: false }),
+  );
+  // As the directions of the picture
+  surroundings.scale.z = -1;
+
+  return surroundings;
 }
 
 function loadTexture(url: string): Promise<Texture> {

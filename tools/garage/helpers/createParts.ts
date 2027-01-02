@@ -17,7 +17,16 @@ import { type ShownBody } from '@/apps/CAD/components/Viewport/helpers/Scene3D';
 import { type MaterialColors, type MaterialName } from './materials';
 
 /** What is made of the same material. */
-export type Part = { geometry: BufferGeometry; material: MaterialName };
+export type Part = {
+  /** In metres, with the color of each vertex, and where it is in the picture. */
+  geometry: BufferGeometry;
+  material: MaterialName;
+  /** What is drawn on it. */
+  picture?: HTMLCanvasElement;
+};
+
+/** Its material is the one of its color, unless it is given. */
+type PartBody = ShownBody & { material?: MaterialName };
 
 type Simplification = {
   /** In millimetres, between the surfaces and the simplified ones. */
@@ -42,18 +51,21 @@ await MeshoptSimplifier.ready;
 
 /** Simplifies the bodies, and merges them by material. */
 export function createParts(
-  bodies: ShownBody[],
+  bodies: PartBody[],
   materialColors: MaterialColors,
   simplification: Simplification,
 ): Part[] {
   const { glass = 'glass' } = simplification;
   const names = Object.keys(materialColors) as MaterialName[];
-  const groups = Map.groupBy(bodies, ({ look }) =>
-    look.material === 'glass'
-      ? glass
-      : (names.find((name) =>
-          materialColors[name]?.includes(look.color.toLowerCase()),
-        ) ?? 'body'),
+  const groups = Map.groupBy(
+    bodies,
+    ({ look, material }) =>
+      material ??
+      (look.material === 'glass'
+        ? glass
+        : (names.find((name) =>
+            materialColors[name]?.includes(look.color.toLowerCase()),
+          ) ?? 'body')),
   );
 
   return [...groups].map(([material, group]) => ({

@@ -1,5 +1,7 @@
 import { MeshoptEncoder } from 'meshoptimizer/encoder';
-import { type BufferGeometry, type Vector3 } from 'three';
+import { MathUtils, type Vector3 } from 'three';
+
+import { toBlob } from '@/apps/shared/utils/toBlob';
 
 import { type Part } from './createParts';
 import { MATERIALS } from './materials';
@@ -18,20 +20,22 @@ type Accessor = {
   max?: number[];
   min?: number[];
   normalized?: boolean;
-  type: 'SCALAR' | 'VEC3' | 'VEC4';
+  type: 'SCALAR' | 'VEC2' | 'VEC3' | 'VEC4';
 };
 
 const COMPRESSION = 'EXT_meshopt_compression';
+const PICTURE_QUALITY = 0.86;
 /** In metres. */
 const POSITION_STEP = 0.0001;
 const SHORT = 5122;
 const UNSIGNED_INT = 5125;
 const UNSIGNED_SHORT = 5123;
+const WEBP = 'EXT_texture_webp';
 
 await MeshoptEncoder.ready;
 
-/** With a primitive per material in each node. */
-export function createGlb(nodes: VehicleNode[]): Blob {
+/** With a primitive per part in each node. */
+export async function createGlb(nodes: VehicleNode[]): Promise<Blob> {
   const accessors: object[] = [];
   const bufferViews: object[] = [];
   const chunks: Uint8Array[] = [];
@@ -77,17 +81,38 @@ export function createGlb(nodes: VehicleNode[]): Blob {
     return accessors.push({ ...accessor, bufferView: accessors.length }) - 1;
   };
 
+  const addPicture = async (picture: HTMLCanvasElement): Promise<number> => {
+    const file = await toBlob(picture, 'image/webp', PICTURE_QUALITY);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+
+    bufferViews.push({
+      buffer: 0,
+      byteLength: bytes.length,
+      byteOffset: compressedLength,
+    });
+    chunks.push(pad(bytes));
+    compressedLength += chunks.at(-1)!.length;
+
+    return bufferViews.length - 1;
+  };
+
+  const allParts = nodes.flatMap(({ parts }) => parts);
+  const pictures = allParts.filter(({ picture }) => picture);
+  /** One for each picture, then one for each material without any. */
   const materials = [
+    ...pictures.map(({ material }) => material),
     ...new Set(
-      nodes.flatMap(({ parts }) => parts.map(({ material }) => material)),
+      allParts.flatMap(({ material, picture }) => (picture ? [] : [material])),
     ),
   ];
-  const createPrimitive = (
-    { geometry, material }: Part,
-    { x, y, z }: Vector3,
-  ) => {
+  const getMaterialIndex = (part: Part) =>
+    part.picture
+      ? pictures.indexOf(part)
+      : materials.indexOf(part.material, pictures.length);
+  const createPrimitive = (part: Part, { x, y, z }: Vector3) => {
+    const { geometry, picture } = part;
     geometry.translate(-x, -y, -z);
-    const { colors, count, indices, normals, positions } = quantize(geometry);
+    const { colors, count, indices, normals, positions, uvs } = quantize(part);
     const { max, min } = geometry.boundingBox!;
     const toSteps = (value: number) => Math.round(value / POSITION_STEP);
 
@@ -111,19 +136,39 @@ export function createGlb(nodes: VehicleNode[]): Blob {
           min: min.toArray().map(toSteps),
           type: 'VEC3',
         }),
+        ...(picture && {
+          TEXCOORD_0: addAccessor(uvs, {
+            componentType: UNSIGNED_SHORT,
+            count,
+            normalized: true,
+            type: 'VEC2',
+          }),
+        }),
       },
       indices: addAccessor(indices, {
         componentType: UNSIGNED_INT,
         count: indices.length,
         type: 'SCALAR',
       }),
-      material: materials.indexOf(material),
+      material: getMaterialIndex(part),
     };
   };
   const meshes = nodes.map(({ parts, position }) => ({
     primitives: parts.map((part) => createPrimitive(part, position)),
   }));
-  const requiredExtensions = [COMPRESSION, 'KHR_mesh_quantization'];
+  const images: object[] = [];
+
+  for (const { picture } of pictures) {
+    images.push({
+      bufferView: await addPicture(picture!),
+      mimeType: 'image/webp',
+    });
+  }
+  const requiredExtensions = [
+    COMPRESSION,
+    'KHR_mesh_quantization',
+    ...(images.length > 0 ? [WEBP] : []),
+  ];
   const json = pad(
     new TextEncoder().encode(
       JSON.stringify({
@@ -143,7 +188,24 @@ export function createGlb(nodes: VehicleNode[]): Blob {
           'KHR_materials_clearcoat',
           'KHR_materials_specular',
         ],
-        materials: materials.map((name) => ({ name, ...MATERIALS[name] })),
+        ...(images.length > 0 && {
+          images,
+          textures: images.map((_, source) => ({
+            extensions: { [WEBP]: { source } },
+          })),
+        }),
+        materials: materials.map((name, index) => {
+          const { pbrMetallicRoughness, ...material } = MATERIALS[name];
+
+          return {
+            name,
+            ...material,
+            pbrMetallicRoughness: {
+              ...pbrMetallicRoughness,
+              ...(index < images.length && { baseColorTexture: { index } }),
+            },
+          };
+        }),
         meshes,
         nodes: nodes.flatMap(({ name, position }, mesh) => [
           {
@@ -189,20 +251,23 @@ function pad(bytes: Uint8Array, filler = '\0'): Uint8Array {
 }
 
 /** In the order that compresses best, with four values for each vertex. */
-function quantize(geometry: BufferGeometry) {
-  const { color, normal, position } = geometry.attributes;
+function quantize({ geometry, picture }: Part) {
+  const { color, normal, position, uv } = geometry.attributes;
   const indices = Uint32Array.from(geometry.index!.array);
   const [order, count] = MeshoptEncoder.reorderMesh(indices, true, true);
   const colors = new Uint16Array(4 * count);
   const normals = new Float32Array(4 * count);
   const positions = new Int16Array(4 * count);
+  const uvs = new Uint16Array(2 * count);
 
   order.forEach((newVertex, vertex) => {
     for (let axis = 0; axis < 4; axis++) {
       const index = 4 * newVertex + axis;
 
-      // 12 bits are enough, and compress better
-      colors[index] = Math.round(4095 * color.getComponent(vertex, axis)) * 16;
+      // 12 bits are enough, and compress better. A picture already has its color
+      colors[index] =
+        Math.round(4095 * (picture ? 1 : color.getComponent(vertex, axis))) *
+        16;
 
       if (axis < 3) {
         normals[index] = normal.getComponent(vertex, axis);
@@ -211,8 +276,17 @@ function quantize(geometry: BufferGeometry) {
         );
       }
     }
+    if (picture) {
+      // The top of a picture is where the file starts
+      uvs[2 * newVertex] = toShort(uv.getX(vertex));
+      uvs[2 * newVertex + 1] = toShort(1 - uv.getY(vertex));
+    }
   });
   geometry.computeBoundingBox();
 
-  return { colors, count, indices, normals, positions };
+  return { colors, count, indices, normals, positions, uvs };
+}
+
+function toShort(value: number): number {
+  return Math.round(65535 * MathUtils.clamp(value, 0, 1));
 }

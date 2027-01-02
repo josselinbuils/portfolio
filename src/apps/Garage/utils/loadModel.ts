@@ -15,7 +15,7 @@ const OCCLUSION = ShaderChunk.aomap_fragment
     'float ambientOcclusion = vColor.a;',
   );
 /** The color of a glass is what it lets through, and what it reflects is as visible as on any other material. */
-const GLASS = `
+export const GLASS = `
   float cover = min(1.0 - luminance(diffuseColor.rgb) + luminance(totalSpecular), 1.0);
   gl_FragColor = vec4(totalSpecular / max(cover, 0.01), cover * diffuseColor.a);
 `;

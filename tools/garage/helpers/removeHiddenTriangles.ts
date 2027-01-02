@@ -14,7 +14,8 @@ export function removeHiddenTriangles(parts: Part[], eyes: Vector3[]): void {
   const triangle = new Triangle();
   const point = new Vector3();
 
-  for (const part of parts) {
+  // The ceiling keeps the sun out
+  for (const part of parts.filter(({ material }) => material !== 'headliner')) {
     const { attributes, index } = part.geometry;
     const indices = Array.from(index!.array);
     const isSeen = Array.from({ length: indices.length / 3 }, (_, position) => {

@@ -78,13 +78,17 @@ export class RaceSession {
   static async open(
     container: HTMLElement,
     vehicle: Vehicle,
+    isInside: boolean,
     onView: (view: RaceView) => void,
   ): Promise<RaceSession> {
-    return new RaceSession(
+    const session = new RaceSession(
       await RaceScene.open(container, ALL_RACERS),
       vehicle,
       onView,
     );
+    await session.setInside(isInside);
+
+    return session;
   }
 
   dispose(): void {
@@ -135,12 +139,12 @@ export class RaceSession {
     this.controls = { ...this.controls, ...controls };
   }
 
-  /** Whether the visitor drives from the seat of the car. */
-  setInside(isInside: boolean): void {
+  /** Whether the visitor drives from the seat of the car. Resolves once it can be seen from there. */
+  async setInside(isInside: boolean): Promise<void> {
     this.isInside = isInside;
 
     if (isInside) {
-      this.scene.loadCabin(this.vehicle).catch(console.error);
+      await this.scene.loadCabin(this.vehicle).catch(console.error);
     }
   }
 
