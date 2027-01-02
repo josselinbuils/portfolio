@@ -1,4 +1,3 @@
-import { blobToBase64 } from '@/apps/shared/utils/blobToBase64';
 import {
   commit,
   createHistory,
@@ -57,6 +56,7 @@ import {
   toggleProfile,
   usesSketch,
 } from '../utils/features';
+import { writeImportedData } from '../utils/importedData';
 import { replaceSketch } from '../utils/moveProfiles';
 import { findLowestFace, getPrintDirection } from '../utils/printFaces';
 import { getSampleDocument, getSampleModel } from '../utils/projectClient';
@@ -1800,7 +1800,7 @@ async function readImport(file: File): Promise<FeatureOf<'import'>> {
     );
   }
   return {
-    data: await blobToBase64(file),
+    data: await writeImportedData(file),
     format: extension.toLowerCase().replace('stp', 'step') as FileFormat,
     id: createGUID(),
     name: file.name.replace(FILE_EXTENSION, '') || file.name,

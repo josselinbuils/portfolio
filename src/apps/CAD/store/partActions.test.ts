@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { blobToBase64 } from '@/apps/shared/utils/blobToBase64';
-
 import { type CataloguePart } from '../types/CataloguePart';
+import { writeImportedData } from '../utils/importedData';
 import { downloadPart } from '../utils/partsLibrary/libraryClient';
 import {
   confirmDraft,
@@ -14,7 +13,7 @@ import {
 import { addModel, addPart, replacePart } from './partActions';
 import { useCADStore } from './useCADStore';
 
-vi.mock('@/apps/shared/utils/blobToBase64');
+vi.mock('../utils/importedData');
 vi.mock('../utils/partsLibrary/libraryClient');
 
 describe('partActions', () => {
@@ -40,7 +39,7 @@ describe('partActions', () => {
     vi.mocked(downloadPart).mockImplementation(({ id }) =>
       Promise.resolve(new File([id], 'ISO 4032 M3.step')),
     );
-    vi.mocked(blobToBase64).mockImplementation((file) => file.text());
+    vi.mocked(writeImportedData).mockImplementation((file) => file.text());
     openDocument([]);
     await addPart(createNut('M3'), signal);
   });

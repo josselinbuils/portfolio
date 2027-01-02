@@ -1,6 +1,5 @@
-import { blobToBase64 } from '@/apps/shared/utils/blobToBase64';
-
 import { type CataloguePart } from '../types/CataloguePart';
+import { writeImportedData } from '../utils/importedData';
 import { downloadPart } from '../utils/partsLibrary/libraryClient';
 import {
   createCredit,
@@ -29,7 +28,7 @@ export async function replacePart(
   part: CataloguePart,
   signal: AbortSignal,
 ): Promise<void> {
-  const data = await blobToBase64(await downloadPart(part, signal));
+  const data = await writeImportedData(await downloadPart(part, signal));
   const feature = useCADStore.getState().draft?.present;
 
   if (!signal.aborted && feature?.type === 'import' && feature.part) {

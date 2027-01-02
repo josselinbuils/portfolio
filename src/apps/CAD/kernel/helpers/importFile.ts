@@ -1,4 +1,5 @@
 import { type FileFormat } from '../../types/Feature';
+import { readImportedData } from '../../utils/importedData';
 import { readBinarySolid, writeBinarySolid } from './binarySolid';
 import { BrowserStore } from './BrowserStore';
 import { type ImportedSolid } from './ImportedSolid';
@@ -22,7 +23,7 @@ export async function importFile(
   format: FileFormat,
   dataUrl: string,
 ): Promise<ImportedSolid[]> {
-  const data = await (await fetch(dataUrl)).arrayBuffer();
+  const data = await readImportedData(dataUrl);
   const items = await savedSolids.get(data);
 
   if (items) {
