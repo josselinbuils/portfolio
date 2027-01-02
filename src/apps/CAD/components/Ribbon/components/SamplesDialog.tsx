@@ -1,12 +1,13 @@
 import { type FunctionComponent } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 
+import { Modal } from '@/platform/components/Modal/Modal';
+import modalClasses from '@/platform/components/Modal/Modal.module.css';
+
 import { openSample } from '../../../store/actions';
 import { leaveDocument } from '../../../store/projectActions';
 import { type Sample } from '../../../types/Project';
 import { getSamplePictureUrl, getSamples } from '../../../utils/projectClient';
-import { Modal } from '../../Modal/Modal';
-import modalClasses from '../../Modal/Modal.module.css';
 import { ProjectPicture } from '../../ProjectDialogs/components/ProjectPicture';
 import classes from './SamplesDialog.module.css';
 

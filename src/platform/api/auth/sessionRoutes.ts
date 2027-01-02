@@ -20,6 +20,8 @@ import {
   deleteAllSessions,
   deleteSession,
   isSessionValid,
+  REMEMBERED_MS,
+  renewSession,
 } from './sessions';
 
 /** The prefix makes the browsers refuse it when it does not come from a secure page of this domain. */
@@ -32,7 +34,6 @@ const COOKIE_OPTIONS = {
   sameSite: 'strict',
   secure: true,
 } as const;
-const DAY_MS = 24 * 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
 
 const limiter = createLimiter({
@@ -41,8 +42,17 @@ const limiter = createLimiter({
   windowMs: 15 * MINUTE_MS,
 });
 
+/** Asked each time the site is loaded, which makes the session last longer. */
 export const getSession: RequestHandler = async (req, res) => {
-  res.json({ isSignedIn: await hasSession(req) });
+  const token = getToken(req);
+  const isSignedIn = token !== undefined && (await isSessionValid(token));
+  const maxAge = isSignedIn ? await renewSession(token) : undefined;
+
+  if (isSignedIn && maxAge !== undefined) {
+    // Each time, as the browser may have missed the last answer
+    sendCookie(res, token, maxAge);
+  }
+  res.json({ isSignedIn });
 };
 
 /** Lets the next handlers answer to the owner only. */
@@ -86,17 +96,11 @@ export const signIn: RequestHandler = async (req, res) => {
   }
   limiter.forget(client);
 
-  const durationMs = (isRemembered === true ? 30 : 1) * DAY_MS;
-  const token = await createSession(durationMs);
+  const token = await createSession(isRemembered === true);
   Logger.info('Signed in');
 
-  res
-    .cookie(COOKIE_NAME, token, {
-      ...COOKIE_OPTIONS,
-      // Otherwise until the browser is closed
-      ...(isRemembered === true && { maxAge: durationMs }),
-    })
-    .json({ isSignedIn: true });
+  sendCookie(res, token, isRemembered === true ? REMEMBERED_MS : undefined);
+  res.json({ isSignedIn: true });
 };
 
 /** On this computer, or everywhere. */
@@ -128,4 +132,9 @@ function getToken(req: Request): string | undefined {
 async function hasSession(req: Request): Promise<boolean> {
   const token = getToken(req);
   return token !== undefined && isSessionValid(token);
+}
+
+/** Without a time, the browser keeps it until it is closed. */
+function sendCookie(res: Response, token: string, maxAge?: number): void {
+  res.cookie(COOKIE_NAME, token, { ...COOKIE_OPTIONS, maxAge });
 }

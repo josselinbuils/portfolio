@@ -247,6 +247,127 @@ describe('CAD.api', () => {
       );
     });
 
+    describe('renewal', () => {
+      const DAY_MS = 24 * 60 * 60 * 1000;
+      const SESSIONS_FILE = 'data/CAD/sessions.json';
+
+      /** What the site does each time it is loaded. */
+      async function loadSite(ownCookie: string) {
+        const response = await request('', {
+          api: 'Session',
+          cookie: ownCookie,
+        });
+        const [sentCookie, ...options] =
+          response.headers.get('set-cookie')?.split('; ') ?? [];
+        const maxAge = options.find((option) => option.startsWith('Max-Age='));
+
+        return {
+          ...((await response.json()) as { isSignedIn: boolean }),
+          days: maxAge && Number(maxAge.slice(8)) / 24 / 60 / 60,
+          sentCookie,
+        };
+      }
+
+      async function isOpen(ownCookie: string): Promise<boolean> {
+        return (await request('/projects', { cookie: ownCookie })).ok;
+      }
+
+      /** Stops the clock. */
+      async function signInNow(isRemembered = true): Promise<string> {
+        vi.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
+        const response = await trySignIn(PASSWORD, 'renewal', isRemembered);
+        return response.headers.get('set-cookie')!.split(';')[0];
+      }
+
+      it('starts 30 days again once half of them are over, with the same token', async () => {
+        const ownCookie = await signInNow();
+
+        vi.advanceTimersByTime(14 * DAY_MS);
+        expect((await loadSite(ownCookie)).days).toBe(16);
+
+        vi.advanceTimersByTime(2 * DAY_MS);
+        // Two tabs
+        expect(
+          await Promise.all([loadSite(ownCookie), loadSite(ownCookie)]),
+        ).toEqual(
+          Array(2).fill({ days: 30, isSignedIn: true, sentCookie: ownCookie }),
+        );
+
+        vi.advanceTimersByTime(29 * DAY_MS);
+        expect(await isOpen(ownCookie)).toBe(true);
+        vi.advanceTimersByTime(2 * DAY_MS);
+        expect(await isOpen(ownCookie)).toBe(false);
+      });
+
+      it('only comes from loading the site', async () => {
+        const ownCookie = await signInNow();
+
+        vi.advanceTimersByTime(29 * DAY_MS);
+        const response = await request('/projects', { cookie: ownCookie });
+        expect(response.ok).toBe(true);
+        expect(response.headers.has('set-cookie')).toBe(false);
+
+        vi.advanceTimersByTime(2 * DAY_MS);
+        expect(await loadSite(ownCookie)).toEqual({ isSignedIn: false });
+      });
+
+      it('stops 180 days after the login', async () => {
+        const ownCookie = await signInNow();
+
+        for (let day = 20; day < 180; day += 20) {
+          vi.advanceTimersByTime(20 * DAY_MS);
+          expect((await loadSite(ownCookie)).days).toBe(
+            Math.min(30, 180 - day),
+          );
+        }
+        vi.advanceTimersByTime(19 * DAY_MS);
+        expect((await loadSite(ownCookie)).days).toBe(1);
+        vi.advanceTimersByTime(2 * DAY_MS);
+        expect(await isOpen(ownCookie)).toBe(false);
+      });
+
+      it('leaves one day to the sessions that are not remembered', async () => {
+        const ownCookie = await signInNow(false);
+
+        vi.advanceTimersByTime(0.9 * DAY_MS);
+        expect(await loadSite(ownCookie)).toEqual({ isSignedIn: true });
+        vi.advanceTimersByTime(0.2 * DAY_MS);
+        expect(await isOpen(ownCookie)).toBe(false);
+      });
+
+      it('leaves their time to the sessions stored without any limit', async () => {
+        const ownCookie = await signInNow();
+        const sessionsPath = path.join(root, SESSIONS_FILE);
+        const sessions = JSON.parse(
+          await fs.readFile(sessionsPath, 'utf8'),
+        ) as { expiresAt: number; hash: string }[];
+
+        await fs.writeFile(
+          sessionsPath,
+          JSON.stringify(
+            sessions.map(({ expiresAt, hash }) => ({ expiresAt, hash })),
+          ),
+        );
+        vi.advanceTimersByTime(29 * DAY_MS);
+        expect(await loadSite(ownCookie)).toEqual({ isSignedIn: true });
+        vi.advanceTimersByTime(2 * DAY_MS);
+        expect(await isOpen(ownCookie)).toBe(false);
+      });
+
+      it('does not bring back a session that was closed', async () => {
+        const ownCookie = await signInNow();
+
+        vi.advanceTimersByTime(20 * DAY_MS);
+        await loadSite(ownCookie);
+        await read('?everywhere=true', {
+          api: 'Session',
+          cookie: ownCookie,
+          method: 'DELETE',
+        });
+        expect(await loadSite(ownCookie)).toEqual({ isSignedIn: false });
+      });
+    });
+
     it('slows down who looks for the password', async () => {
       const statuses: number[] = [];
 

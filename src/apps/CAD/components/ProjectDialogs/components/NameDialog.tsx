@@ -1,11 +1,12 @@
 import { type FunctionComponent } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 
+import { Modal } from '@/platform/components/Modal/Modal';
+import modalClasses from '@/platform/components/Modal/Modal.module.css';
+import { useTask } from '@/platform/hooks/useTask';
+
 import { useCADStore } from '../../../store/useCADStore';
-import { Modal } from '../../Modal/Modal';
-import modalClasses from '../../Modal/Modal.module.css';
 import { Switch } from '../../Switch/Switch';
-import { useTask } from '../useTask';
 import classes from './NameDialog.module.css';
 
 export type NameDialogProps = {

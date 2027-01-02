@@ -2,6 +2,7 @@ import { faXmark } from '@fortawesome/free-solid-svg-icons/faXmark';
 import cn from 'classnames';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
+import modalClasses from '@/platform/components/Modal/Modal.module.css';
 import { Window } from '@/platform/components/Window/Window';
 import { type WindowComponent } from '@/platform/components/Window/WindowComponent';
 import { useFileDrop } from '@/platform/hooks/useFileDrop';
@@ -128,7 +129,7 @@ const CAD: WindowComponent = ({
       })}
       {...injectedWindowProps}
     >
-      <div className={classes.cad} {...dropProps}>
+      <div className={cn(modalClasses.controls, classes.cad)} {...dropProps}>
         <Ribbon />
         <div className={classes.workspace}>
           <Viewport

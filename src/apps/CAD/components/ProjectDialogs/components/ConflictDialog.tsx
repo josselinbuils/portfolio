@@ -1,12 +1,13 @@
 import { type FunctionComponent } from 'preact';
 
+import { Modal } from '@/platform/components/Modal/Modal';
+import modalClasses from '@/platform/components/Modal/Modal.module.css';
+import { useTask } from '@/platform/hooks/useTask';
+
 import { openProject, saveAnyway } from '../../../store/projectActions';
 import { type UnsentVersion } from '../../../store/useProjectStore';
 import { type Project } from '../../../types/Project';
 import { formatDate } from '../../../utils/formatDate';
-import { Modal } from '../../Modal/Modal';
-import modalClasses from '../../Modal/Modal.module.css';
-import { useTask } from '../useTask';
 
 export type ConflictDialogProps = {
   onClose: () => void;

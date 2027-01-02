@@ -1,4 +1,5 @@
 import { faXmark } from '@fortawesome/free-solid-svg-icons/faXmark';
+import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 import { useId } from 'preact/hooks';
 
@@ -28,7 +29,7 @@ export const Modal: FunctionComponent<ModalProps> = ({
   return (
     <dialog
       aria-labelledby={titleId}
-      className={classes.dialog}
+      className={cn(classes.controls, classes.dialog)}
       closedby="any"
       onClose={onClose}
       ref={showModal}

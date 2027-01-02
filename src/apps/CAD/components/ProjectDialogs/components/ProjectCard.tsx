@@ -9,6 +9,7 @@ import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
+import { type Task } from '@/platform/hooks/useTask';
 import { download } from '@/platform/utils/download';
 
 import { showError } from '../../../store/actions';
@@ -25,7 +26,6 @@ import { getDocument, getPictureUrl } from '../../../utils/projectClient';
 import { PROJECT_EXTENSION } from '../../../utils/savedDocument';
 import { PopoverItem, PopoverMenu } from '../../PopoverMenu/PopoverMenu';
 import { Switch } from '../../Switch/Switch';
-import { type Task } from '../useTask';
 import { ProjectPicture } from './ProjectPicture';
 import classes from './ProjectsDialog.module.css';
 

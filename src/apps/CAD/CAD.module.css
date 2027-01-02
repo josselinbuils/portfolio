@@ -11,48 +11,6 @@
   scrollbar-color: var(--cad-border-strong) transparent;
 }
 
-/* Low specificity, so that the components can override it */
-:where(.cad) :is(a, button) {
-  font: inherit;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  cursor: pointer;
-  transition: background 0.12s ease;
-  text-decoration: none;
-  color: inherit;
-  border: 0.1rem solid transparent;
-  border-radius: var(--radius-4);
-  outline: none;
-  background: transparent;
-
-  &:disabled {
-    cursor: default;
-  }
-
-  &:hover:not(:disabled) {
-    background: var(--cad-hover);
-  }
-
-  &:focus-visible {
-    outline: 0.2rem solid var(--cad-accent);
-    outline-offset: -0.2rem;
-  }
-
-  &[aria-pressed='true'] {
-    border-color: var(--cad-accent);
-    background: hsl(from var(--cad-accent) h s l / 18%);
-  }
-}
-
-/* Safari zooms on the fields that have a smaller text */
-@media (pointer: coarse) {
-  .cad.cad :is(input, select) {
-    font-size: 1.6rem;
-  }
-}
-
 .cadTitleBar {
   color: var(--cad-text);
 }

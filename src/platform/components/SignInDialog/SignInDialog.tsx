@@ -1,16 +1,22 @@
 import { type FunctionComponent } from 'preact';
 import { useState } from 'preact/hooks';
 
-import { signIn } from '../../../store/projectActions';
-import { Modal } from '../../Modal/Modal';
-import modalClasses from '../../Modal/Modal.module.css';
-import { useTask } from '../useTask';
+import { Modal } from '@/platform/components/Modal/Modal';
+import modalClasses from '@/platform/components/Modal/Modal.module.css';
+import { useTask } from '@/platform/hooks/useTask';
+
 import classes from './SignInDialog.module.css';
 
-export type SignInDialogProps = { onClose: () => void };
+export type SignInDialogProps = {
+  note: string;
+  onClose: () => void;
+  signIn: (password: string, isRemembered: boolean) => Promise<unknown>;
+};
 
 export const SignInDialog: FunctionComponent<SignInDialogProps> = ({
+  note,
   onClose,
+  signIn,
 }) => {
   const [isRemembered, setIsRemembered] = useState(true);
   const [password, setPassword] = useState('');
@@ -25,9 +31,7 @@ export const SignInDialog: FunctionComponent<SignInDialogProps> = ({
           void run(async () => signIn(password, isRemembered));
         }}
       >
-        <p className={modalClasses.note}>
-          To save your projects online. Your work stays open.
-        </p>
+        <p className={modalClasses.note}>{note}</p>
         {/* The password managers keep the password with a name */}
         <input
           autoComplete="username"
@@ -54,7 +58,7 @@ export const SignInDialog: FunctionComponent<SignInDialogProps> = ({
             }
             type="checkbox"
           />
-          Stay signed in on this computer for 30 days
+          Stay signed in on this computer
         </label>
         {error && (
           <p className={modalClasses.error} role="alert">

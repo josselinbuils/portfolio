@@ -3,6 +3,9 @@ import { type FunctionComponent } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
+import { Modal } from '@/platform/components/Modal/Modal';
+import modalClasses from '@/platform/components/Modal/Modal.module.css';
+import { useTask } from '@/platform/hooks/useTask';
 
 import { showError } from '../../../store/actions';
 import {
@@ -15,9 +18,6 @@ import { useProjectStore } from '../../../store/useProjectStore';
 import { type Project, type ProjectVersion } from '../../../types/Project';
 import { formatDate } from '../../../utils/formatDate';
 import { getPictureUrl, getVersions } from '../../../utils/projectClient';
-import { Modal } from '../../Modal/Modal';
-import modalClasses from '../../Modal/Modal.module.css';
-import { useTask } from '../useTask';
 import { ProjectPicture } from './ProjectPicture';
 import classes from './VersionsDialog.module.css';
 

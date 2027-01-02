@@ -1,9 +1,10 @@
 import { type FunctionComponent } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 
+import { type Task } from '@/platform/hooks/useTask';
+
 import { getCurrentProject, moveProject } from '../../../store/projectActions';
 import { type Project } from '../../../types/Project';
-import { type Task } from '../useTask';
 import { ProjectCard } from './ProjectCard';
 import classes from './ProjectsDialog.module.css';
 

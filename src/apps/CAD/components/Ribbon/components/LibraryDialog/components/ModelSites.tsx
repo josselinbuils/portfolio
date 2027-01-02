@@ -4,6 +4,7 @@ import { useState } from 'preact/hooks';
 
 import { pickFiles } from '@/apps/shared/utils/pickFiles';
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
+import modalClasses from '@/platform/components/Modal/Modal.module.css';
 
 import { IMPORT_EXTENSIONS, isImportable } from '../../../../../store/actions';
 import { addModel } from '../../../../../store/partActions';
@@ -12,7 +13,6 @@ import {
   MODEL_SITES,
 } from '../../../../../utils/partsLibrary/modelSites';
 import { createModelCredit } from '../../../../../utils/partsLibrary/partCredit';
-import modalClasses from '../../../../Modal/Modal.module.css';
 import classes from '../LibraryDialog.module.css';
 import { SearchField } from './SearchField';
 

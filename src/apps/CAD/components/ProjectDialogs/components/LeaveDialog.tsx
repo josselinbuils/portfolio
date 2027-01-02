@@ -1,8 +1,9 @@
 import { type FunctionComponent } from 'preact';
 
+import { Modal } from '@/platform/components/Modal/Modal';
+import modalClasses from '@/platform/components/Modal/Modal.module.css';
+
 import { getCurrentProject, saveProject } from '../../../store/projectActions';
-import { Modal } from '../../Modal/Modal';
-import modalClasses from '../../Modal/Modal.module.css';
 
 export type LeaveDialogProps = { next: () => unknown; onClose: () => void };
 

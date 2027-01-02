@@ -1,6 +1,7 @@
 import { type FunctionComponent } from 'preact';
 
-import modalClasses from '../../../../Modal/Modal.module.css';
+import modalClasses from '@/platform/components/Modal/Modal.module.css';
+
 import classes from '../LibraryDialog.module.css';
 
 export type SearchFieldProps = {

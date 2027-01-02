@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { formatSize } from '@/apps/shared/utils/formatSize';
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
+import modalClasses from '@/platform/components/Modal/Modal.module.css';
 
 import { usePartVariants } from '../../../../../hooks/usePartVariants';
 import { addPart } from '../../../../../store/partActions';
@@ -18,7 +19,6 @@ import {
   getProductName,
   getProductNote,
 } from '../../../../../utils/partsLibrary/partNames';
-import modalClasses from '../../../../Modal/Modal.module.css';
 import { PartSizeFields } from '../../../../PartSizeFields/PartSizeFields';
 import { ProjectPicture } from '../../../../ProjectDialogs/components/ProjectPicture';
 import { useLaidPart } from '../hooks/useLaidPart';

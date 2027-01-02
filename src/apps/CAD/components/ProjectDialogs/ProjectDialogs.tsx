@@ -1,17 +1,19 @@
 import { type FunctionComponent } from 'preact';
 
+import { SignInDialog } from '@/platform/components/SignInDialog/SignInDialog';
+
 import {
   changeProject,
   copyCurrentProject,
   createCurrentProject,
   getCurrentProject,
+  signIn,
 } from '../../store/projectActions';
 import { useProjectStore } from '../../store/useProjectStore';
 import { ConflictDialog } from './components/ConflictDialog';
 import { LeaveDialog } from './components/LeaveDialog';
 import { NameDialog } from './components/NameDialog';
 import { ProjectsDialog } from './components/ProjectsDialog';
-import { SignInDialog } from './components/SignInDialog';
 import { VersionsDialog } from './components/VersionsDialog';
 
 /** Everything about the projects saved online. */
@@ -76,7 +78,13 @@ export const ProjectDialogs: FunctionComponent = () => {
       ) : null;
     }
     case 'signIn':
-      return <SignInDialog onClose={close} />;
+      return (
+        <SignInDialog
+          note="To save your projects online. Your work stays open."
+          onClose={close}
+          signIn={signIn}
+        />
+      );
     case undefined:
       return null;
     case 'versions': {

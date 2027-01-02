@@ -1,12 +1,12 @@
 import { type FunctionComponent } from 'preact';
 import { useState } from 'preact/hooks';
 
+import { Modal } from '@/platform/components/Modal/Modal';
 import { useFileDrop } from '@/platform/hooks/useFileDrop';
 
 import { useCADStore } from '../../../../store/useCADStore';
 import { PART_KINDS } from '../../../../utils/partsLibrary/libraryClient';
 import { getCredits } from '../../../../utils/partsLibrary/partCredit';
-import { Modal } from '../../../Modal/Modal';
 import { CreditList } from './components/CreditList';
 import { ModelSites } from './components/ModelSites';
 import { StandardParts } from './components/StandardParts';

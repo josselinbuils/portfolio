@@ -1,3 +1,46 @@
+/* Buttons and fields of the dialogs, and of the app that they look like. Low
+   specificity, so that the components can override it. */
+:where(.controls) :is(a, button) {
+  font: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  transition: background 0.12s ease;
+  text-decoration: none;
+  color: inherit;
+  border: 0.1rem solid transparent;
+  border-radius: var(--radius-4);
+  outline: none;
+  background: transparent;
+
+  &:disabled {
+    cursor: default;
+  }
+
+  &:hover:not(:disabled) {
+    background: var(--cad-hover);
+  }
+
+  &:focus-visible {
+    outline: 0.2rem solid var(--cad-accent);
+    outline-offset: -0.2rem;
+  }
+
+  &[aria-pressed='true'] {
+    border-color: var(--cad-accent);
+    background: hsl(from var(--cad-accent) h s l / 18%);
+  }
+}
+
+/* Safari zooms on the fields that have a smaller text */
+@media (pointer: coarse) {
+  .controls.controls :is(input, select) {
+    font-size: 1.6rem;
+  }
+}
+
 .content {
   display: flex;
   overflow-y: auto;
@@ -28,6 +71,7 @@
 }
 
 .dialog {
+  font-family: var(--cad-font-ui), sans-serif;
   font-size: 1.3rem;
   line-height: 1.5;
   max-width: calc(100% - 4rem);

@@ -1,13 +1,14 @@
 import { type FunctionComponent } from 'preact';
 import { useState } from 'preact/hooks';
 
+import modalClasses from '@/platform/components/Modal/Modal.module.css';
+
 import { type PartCredit } from '../../../../../types/Feature';
 import {
   describeCredit,
   formatCredits,
   getCreditUrls,
 } from '../../../../../utils/partsLibrary/partCredit';
-import modalClasses from '../../../../Modal/Modal.module.css';
 import classes from '../LibraryDialog.module.css';
 
 export type CreditListProps = { credits: PartCredit[] };

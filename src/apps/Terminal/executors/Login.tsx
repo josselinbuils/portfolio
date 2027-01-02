@@ -12,7 +12,7 @@ export const Login: AsyncExecutor = ({ onQueryUser, onRelease }) => {
     const answer = async (password: string) => {
       try {
         await signIn(password, true);
-        setMessage('Signed in for 30 days, type logout to leave');
+        setMessage('Signed in, type logout to leave');
       } catch (error) {
         setMessage((error as Error).message);
       }

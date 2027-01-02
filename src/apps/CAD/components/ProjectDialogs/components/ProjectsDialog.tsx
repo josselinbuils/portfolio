@@ -5,6 +5,9 @@ import { type FunctionComponent } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
+import { Modal } from '@/platform/components/Modal/Modal';
+import modalClasses from '@/platform/components/Modal/Modal.module.css';
+import { useTask } from '@/platform/hooks/useTask';
 import { signOut } from '@/platform/services/session';
 import { download } from '@/platform/utils/download';
 
@@ -24,10 +27,7 @@ import {
   saveProjectSort,
   sortProjects,
 } from '../../../utils/projectSort';
-import { Modal } from '../../Modal/Modal';
-import modalClasses from '../../Modal/Modal.module.css';
 import { SelectField } from '../../SelectField';
-import { useTask } from '../useTask';
 import { ProjectCard } from './ProjectCard';
 import { ProjectPicture } from './ProjectPicture';
 import classes from './ProjectsDialog.module.css';

@@ -6,12 +6,12 @@ import { type FunctionComponent } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
+import { Modal } from '@/platform/components/Modal/Modal';
+import modalClasses from '@/platform/components/Modal/Modal.module.css';
 import { useMediaQuery } from '@/platform/hooks/useMediaQuery';
 import { download } from '@/platform/utils/download';
 
 import { getCurrentProject } from '../../store/projectActions';
-import { Modal } from '../Modal/Modal';
-import modalClasses from '../Modal/Modal.module.css';
 import { type Scene3D } from '../Viewport/helpers/Scene3D';
 import { type Render } from './helpers/Render';
 import { type StudioId } from './helpers/studios';

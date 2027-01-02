@@ -2,12 +2,13 @@ import cn from 'classnames';
 import { type FunctionComponent } from 'preact';
 import { useState } from 'preact/hooks';
 
+import modalClasses from '@/platform/components/Modal/Modal.module.css';
+
 import { type Product } from '../../../../../utils/partsLibrary/groupParts';
 import {
   PART_KINDS,
   type PartKind,
 } from '../../../../../utils/partsLibrary/libraryClient';
-import modalClasses from '../../../../Modal/Modal.module.css';
 import { ProjectPicture } from '../../../../ProjectDialogs/components/ProjectPicture';
 import { usePartSearch } from '../hooks/usePartSearch';
 import classes from '../LibraryDialog.module.css';

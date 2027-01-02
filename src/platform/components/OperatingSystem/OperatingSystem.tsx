@@ -1,16 +1,20 @@
 import { type FunctionComponent } from 'preact';
+import { Suspense } from 'preact/compat';
 import { useEffect, useState } from 'preact/hooks';
 
 import '../../global.css';
+import { APP_DESCRIPTORS } from '../../appDescriptors';
 import { type AppDescriptor } from '../../interfaces/AppDescriptor';
 import {
   isOwnerBrowser,
   loadSession,
+  signIn,
   useSessionStore,
 } from '../../services/session';
 import { windowManager } from '../../services/windowManager/windowManager';
 import { getAppDescriptor } from '../../utils/getAppDescriptors';
 import { getAppPath } from '../../utils/getAppPath';
+import { lazy } from '../../utils/lazy';
 import { Desktop } from '../Desktop/Desktop';
 import { NotFound } from '../NotFound/NotFound';
 import { type WindowComponent } from '../Window/WindowComponent';
@@ -30,6 +34,10 @@ export type OperatingSystemProps = {
   lazyApp?: string;
 };
 
+const SignInDialog = lazy(
+  async () => (await import('../SignInDialog/SignInDialog')).SignInDialog,
+);
+
 let initialised = false;
 
 export const OperatingSystem: FunctionComponent<OperatingSystemProps> = ({
@@ -40,9 +48,10 @@ export const OperatingSystem: FunctionComponent<OperatingSystemProps> = ({
     typeof window === 'undefined' ? [] : loadWindows(),
   );
   const [areWindowsOpen, setAreWindowsOpen] = useState(false);
-  const [isNotFound, setIsNotFound] = useState(
-    () =>
-      lazyApp !== undefined && !getAppDescriptor(lazyApp) && !isOwnerBrowser(),
+  const [page, setPage] = useState<'desktop' | 'notFound' | 'signIn'>(() =>
+    lazyApp !== undefined && !getAppDescriptor(lazyApp) && !isOwnerBrowser()
+      ? 'notFound'
+      : 'desktop',
   );
   const { isSignedIn } = useSessionStore();
   const hasDefaultApp = defaultApp !== undefined;
@@ -60,13 +69,20 @@ export const OperatingSystem: FunctionComponent<OperatingSystemProps> = ({
   }
 
   useEffect(() => {
+    if (page !== 'desktop') {
+      return;
+    }
     const openWindows = async () => {
       // The private apps depend on it
       await loadSession();
       const lazyAppDescriptor = lazyApp && getAppDescriptor(lazyApp);
 
       if (lazyApp && !lazyAppDescriptor) {
-        setIsNotFound(true);
+        setPage(
+          isOwnerBrowser() && getAppDescriptor(lazyApp, APP_DESCRIPTORS)
+            ? 'signIn'
+            : 'notFound',
+        );
         return;
       }
       if (savedWindows.length > 0) {
@@ -82,7 +98,7 @@ export const OperatingSystem: FunctionComponent<OperatingSystemProps> = ({
       setAreWindowsOpen(true);
     };
     void openWindows();
-  }, [hasDefaultApp, lazyApp, savedWindows]);
+  }, [hasDefaultApp, lazyApp, page, savedWindows]);
 
   useEffect(() => {
     if (areWindowsOpen) {
@@ -103,5 +119,26 @@ export const OperatingSystem: FunctionComponent<OperatingSystemProps> = ({
     }
   }, [isSignedIn]);
 
-  return isNotFound ? <NotFound /> : <Desktop />;
+  if (page === 'notFound') {
+    return <NotFound />;
+  }
+  return (
+    <>
+      <Desktop />
+      {page === 'signIn' && (
+        <Suspense fallback={null}>
+          <SignInDialog
+            note="This app is private."
+            onClose={() => {
+              location.href = '/';
+            }}
+            signIn={async (password, isRemembered) => {
+              await signIn(password, isRemembered);
+              setPage('desktop');
+            }}
+          />
+        </Suspense>
+      )}
+    </>
+  );
 };
