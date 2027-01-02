@@ -1,6 +1,8 @@
 import { DoubleSide, Ray, Triangle, Vector3 } from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
+import { createRandom } from '@/apps/shared/utils/createRandom';
+
 import { createTree } from './bakeLight';
 import { type Part } from './createParts';
 
@@ -13,6 +15,7 @@ export function removeHiddenTriangles(parts: Part[], eyes: Vector3[]): void {
   const ray = new Ray();
   const triangle = new Triangle();
   const point = new Vector3();
+  const random = createRandom(1);
 
   // The ceiling keeps the sun out
   for (const part of parts.filter(({ material }) => material !== 'headliner')) {
@@ -26,8 +29,8 @@ export function removeHiddenTriangles(parts: Part[], eyes: Vector3[]): void {
       return eyes.some((eye) => {
         // From anywhere on it
         point
-          .lerpVectors(triangle.b, triangle.c, Math.random())
-          .lerp(triangle.a, 1 - Math.sqrt(Math.random()));
+          .lerpVectors(triangle.b, triangle.c, random())
+          .lerp(triangle.a, 1 - Math.sqrt(random()));
         ray.direction.subVectors(eye, point).normalize();
         ray.origin.copy(point).addScaledVector(ray.direction, MARGIN);
 
