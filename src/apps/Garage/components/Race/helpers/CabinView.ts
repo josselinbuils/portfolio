@@ -27,7 +27,6 @@ import { type Contender } from '../engine/Game';
 import { type Dashboard, type Racer } from '../racers';
 import { SUN_COLOR, SUN_DIRECTION, SUN_INTENSITY } from './createSky';
 import { drawSpeed, SPEED_SCREEN } from './drawSpeed';
-import { getEngineSpeed } from './getEngineSpeed';
 import { getSteering } from './RacerModel';
 
 /** What the dials show from one end to the other. */
@@ -191,7 +190,7 @@ export class CabinView {
   }
 
   /** Puts everything where the chassis is. */
-  update({ figures, motion }: Contender, chassis: Object3D): void {
+  update({ figures, motion, motor }: Contender, chassis: Object3D): void {
     const { cabin, eye, rearCamera, sun } = this;
     const { dialTilt, steeringTilt } = this.dashboard;
     const speed = Math.abs(motion.speed);
@@ -219,7 +218,7 @@ export class CabinView {
     this.turn(
       'engine_needle',
       dialTilt,
-      (-DIALS.angle * getEngineSpeed(speed)) / DIALS.engineSpeed,
+      (-DIALS.angle * motor.speed) / DIALS.engineSpeed,
     );
     if (this.hasSpeedScreen) {
       drawSpeed(this.screen, speed * 3.6, figures.topSpeed * 3.6);

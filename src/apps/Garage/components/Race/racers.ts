@@ -3,6 +3,12 @@ import hondaModelUrl from './assets/honda-race.glb?url';
 import mazdaModelUrl from './assets/mazda-race.glb?url';
 import triumphModelUrl from './assets/triumph-race.glb?url';
 import yamahaModelUrl from './assets/yamaha-race.glb?url';
+import {
+  HONDA_E_DRIVETRAIN,
+  MAZDA_MX5_DRIVETRAIN,
+  TRIUMPH_STREET_TRIPLE_DRIVETRAIN,
+  YAMAHA_XT500_DRIVETRAIN,
+} from './engine/drivetrains';
 import { type Figures } from './engine/figures';
 
 /** How much the top of these leans towards the front, in degrees. */
@@ -21,6 +27,7 @@ const RACERS: Record<string, Omit<Racer, 'vehicle'>> = {
     dashboard: { dialTilt: 6, steeringTilt: 24 },
     figures: {
       drag: 0.41,
+      drivetrain: HONDA_E_DRIVETRAIN,
       grip: 0.86,
       launch: 5.3,
       length: 3.89,
@@ -35,6 +42,7 @@ const RACERS: Record<string, Omit<Racer, 'vehicle'>> = {
     dashboard: { dialTilt: 15, steeringTilt: 25.2 },
     figures: {
       drag: 0.38,
+      drivetrain: MAZDA_MX5_DRIVETRAIN,
       grip: 0.95,
       launch: 3.8,
       length: 3.92,
@@ -48,6 +56,7 @@ const RACERS: Record<string, Omit<Racer, 'vehicle'>> = {
   'triumph-street-triple': {
     figures: {
       drag: 0.3,
+      drivetrain: TRIUMPH_STREET_TRIPLE_DRIVETRAIN,
       grip: 1,
       launch: 8.5,
       length: 2.05,
@@ -61,6 +70,7 @@ const RACERS: Record<string, Omit<Racer, 'vehicle'>> = {
   'yamaha-xt500': {
     figures: {
       drag: 0.36,
+      drivetrain: YAMAHA_XT500_DRIVETRAIN,
       grip: 0.82,
       launch: 5,
       length: 2.15,

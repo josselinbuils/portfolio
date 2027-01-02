@@ -1,7 +1,10 @@
+import { type Drivetrain } from './drivetrains';
+
 /** What makes a vehicle faster than another one, in metres, kilograms and seconds. */
 export type Figures = {
   /** Of the air, in newtons for a speed of one. */
   drag: number;
+  drivetrain: Drivetrain;
   /** Compared to its weight. */
   grip: number;
   /** In m/s², before its power limits it. */

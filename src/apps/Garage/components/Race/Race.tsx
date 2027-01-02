@@ -66,6 +66,8 @@ export const Race: FunctionComponent<RaceProps> = ({
   );
   const record = Number(storedLap) || Infinity;
   const [storedView, setStoredView] = useStoredState('garage-race-view');
+  const [storedSound, setStoredSound] = useStoredState('garage-race-sound');
+  const isMuted = storedSound === 'off';
   const isInside = vehicle.cabin !== undefined && storedView === 'inside';
   const isDriving = phase === 'racing' || phase === 'vr';
   const bestLap = view?.bestLap;
@@ -92,6 +94,8 @@ export const Race: FunctionComponent<RaceProps> = ({
   const hasViewButton = phase === 'parked' || phase === 'racing';
 
   const changeView = () => setStoredView(isInside ? 'behind' : 'inside');
+
+  const changeSound = () => setStoredSound(isMuted ? 'on' : 'off');
 
   const start = () => {
     releaseKeys();
@@ -130,6 +134,7 @@ export const Race: FunctionComponent<RaceProps> = ({
           setPhase(phase === 'paused' ? 'racing' : 'paused');
         }
       },
+      M: changeSound,
     },
     active,
   );
@@ -159,6 +164,8 @@ export const Race: FunctionComponent<RaceProps> = ({
   }, [active, phase, session]);
 
   useEffect(() => session?.setInside(isInside), [isInside, session]);
+
+  useEffect(() => session?.setMuted(isMuted), [isMuted, session]);
 
   useEffect(() => {
     if (bestLap !== undefined && bestLap < record) {
@@ -229,14 +236,25 @@ export const Race: FunctionComponent<RaceProps> = ({
           />
         </>
       )}
-      {session && vehicle.cabin && hasViewButton && !isFinished && (
-        <button
-          className={cn(garageClasses.enamel, classes.view)}
-          onClick={changeView}
-          type="button"
-        >
-          {isInside ? 'From behind' : 'From inside'} <kbd>C</kbd>
-        </button>
+      {session && phase !== 'vr' && (
+        <div className={classes.options}>
+          <button
+            className={garageClasses.enamel}
+            onClick={changeSound}
+            type="button"
+          >
+            {isMuted ? 'Sound on' : 'Sound off'} <kbd>M</kbd>
+          </button>
+          {vehicle.cabin && hasViewButton && !isFinished && (
+            <button
+              className={garageClasses.enamel}
+              onClick={changeView}
+              type="button"
+            >
+              {isInside ? 'From behind' : 'From inside'} <kbd>C</kbd>
+            </button>
+          )}
+        </div>
       )}
       {phase === 'paused' && (
         <Card title="Paused">

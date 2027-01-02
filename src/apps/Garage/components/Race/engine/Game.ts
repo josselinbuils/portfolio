@@ -1,6 +1,8 @@
 import { BARRIER_OFFSET, CIRCUIT, ROAD_HALF_WIDTH } from './circuit';
-import { type Controls, drive, type Motion } from './drive';
-import { type Figures, getPush, GRAVITY } from './figures';
+import { Contact } from './Contact';
+import { type Controls, drive, getForce, type Motion } from './drive';
+import { createMotorState, driveMotor, type MotorState } from './driveMotor';
+import { type Figures, getDrag, getPush } from './figures';
 import { normaliseAngle } from './normaliseAngle';
 import { type LapPlan, planLap, planOffsets } from './planLap';
 import { type Spot } from './Track';
@@ -9,19 +11,32 @@ import { type Spot } from './Track';
 export type Contender = Spot & {
   /** In seconds, once it has done a whole lap. */
   bestLap?: number;
+  /** From 0 to 1, as the gas. */
+  brake: number;
+  /** The one of the visitor with the barrier, or of another one with the visitor. */
+  contact: Contact;
   figures: Figures;
   /** In seconds. */
   finishTime?: number;
+  gas: number;
   /** How many of them are done, negative before the line. */
   laps: number;
   /** When it crossed the line for the last time. */
   lapStart?: number;
   motion: Motion;
+  motor: MotorState;
   /** Compared to the best it can do. */
   pace: number;
   plan: LapPlan;
   /** From the path of its plan, to leave room for the others. */
   shift: number;
+};
+
+/** Between the vehicle of the visitor and something else. */
+export type Shock = {
+  /** Of one against the other, in m/s. */
+  speed: number;
+  with: 'barrier' | 'vehicle';
 };
 
 export const LAP_COUNT = 3;
@@ -63,14 +78,22 @@ export class Game {
 
   private unspentTime = 0;
 
-  constructor(allFigures: Figures[], playerIndex: number) {
+  constructor(
+    allFigures: Figures[],
+    playerIndex: number,
+    private readonly onShock?: (shock: Shock) => void,
+  ) {
     const offsets = planOffsets(CIRCUIT, ROAD_HALF_WIDTH - 1.2);
 
     this.contenders = allFigures.map((figures, index) => ({
+      brake: 0,
+      contact: new Contact(),
       distance: 0,
       figures,
+      gas: 0,
       laps: 0,
       motion: { heading: 0, speed: 0, steer: 0, turnRate: 0, x: 0, z: 0 },
+      motor: createMotorState(figures.drivetrain),
       offset: 0,
       pace:
         index === playerIndex
@@ -85,7 +108,13 @@ export class Game {
 
   /** Goes on for a time in seconds. */
   play(time: number, controls: Controls): void {
+    const { player } = this;
     this.unspentTime += time;
+
+    if (player.finishTime === undefined) {
+      player.brake = controls.brake;
+      player.gas = controls.gas;
+    }
 
     while (this.unspentTime >= STEP) {
       this.unspentTime -= STEP;
@@ -94,6 +123,7 @@ export class Game {
       if (this.time >= 0) {
         this.step(controls);
       }
+      this.runMotors();
     }
   }
 
@@ -138,6 +168,7 @@ export class Game {
     const excess = Math.abs(player.offset) + reach - BARRIER_OFFSET;
 
     if (excess > 0) {
+      this.touch(player, 'barrier', getDrift(player));
       this.push(player, {
         distance: 0,
         offset: -excess * Math.sign(player.offset),
@@ -182,14 +213,19 @@ export class Game {
     const wantedSpeed =
       plan.speed * (contender.finishTime === undefined ? contender.pace : 0.6);
 
-    motion.speed = approach(
+    const push = getPush(figures, motion.speed);
+    const force = getForce(figures, false);
+    const speed = approach(
       motion.speed,
       wantedSpeed,
-      STEP *
-        (motion.speed < wantedSpeed
-          ? getPush(figures, motion.speed)
-          : figures.grip * GRAVITY),
+      STEP * (motion.speed < wantedSpeed ? push : force),
     );
+    const effort =
+      (speed - motion.speed) / STEP + getDrag(figures, motion.speed);
+
+    contender.brake = Math.min(Math.max(-effort / force, 0), 1);
+    contender.gas = Math.min(Math.max(effort / push, 0), 1);
+    motion.speed = speed;
     const stride = motion.speed * STEP * plan.strideRatio;
     const drift = stride > 0 ? (offset - contender.offset) / stride : 0;
 
@@ -255,6 +291,19 @@ export class Game {
     motion.z += after.z - before.z;
   }
 
+  private runMotors(): void {
+    for (const contender of this.contenders) {
+      const { figures, gas, motion, motor } = contender;
+
+      contender.motor = driveMotor(
+        motor,
+        figures.drivetrain,
+        { gas, isWaiting: this.time < 0, pace: motion.speed },
+        STEP,
+      );
+    }
+  }
+
   /** Two vehicles cannot be at the same place. */
   private separate(): void {
     for (const back of this.contenders) {
@@ -272,7 +321,18 @@ export class Game {
         if (overlap <= 0 || sideOverlap <= 0) {
           continue;
         }
-        if (sideOverlap < overlap) {
+        const isAside = sideOverlap < overlap;
+
+        if (back === this.player || front === this.player) {
+          this.touch(
+            back === this.player ? front : back,
+            'vehicle',
+            isAside
+              ? getDrift(back) - getDrift(front)
+              : back.motion.speed - front.motion.speed,
+          );
+        }
+        if (isAside) {
           const offset = (Math.sign(side) || 1) * (sideOverlap / 2);
           this.push(back, { distance: 0, offset: -offset });
           this.push(front, { distance: 0, offset });
@@ -302,6 +362,18 @@ export class Game {
     }
     this.separate();
   }
+
+  private touch(
+    { contact }: Contender,
+    what: Shock['with'],
+    gap: number,
+  ): void {
+    const speed = Math.abs(gap);
+
+    if (contact.touch(this.time, speed)) {
+      this.onShock?.({ speed, with: what });
+    }
+  }
 }
 
 function approach(value: number, wanted: number, step: number): number {
@@ -310,6 +382,12 @@ function approach(value: number, wanted: number, step: number): number {
 
 function clamp(value: number, max: number): number {
   return Math.min(Math.max(value, -max), max);
+}
+
+/** How fast it goes towards a side of the road, in m/s. */
+function getDrift(contender: Contender): number {
+  const { heading, speed } = contender.motion;
+  return speed * Math.sin(heading - CIRCUIT.getPlace(contender).heading);
 }
 
 /** How far in front of another one a contender is on the road, whatever their laps are. */

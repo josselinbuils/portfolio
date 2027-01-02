@@ -4,6 +4,8 @@ import { type Vehicle } from '../../../vehicles';
 import { type Controls } from '../engine/drive';
 import { Game } from '../engine/Game';
 import { ALL_RACERS } from '../racers';
+import { RaceSound } from '../sound/RaceSound';
+import { renderSounds } from '../sound/road/renderSounds';
 import { getVrControls } from './getVrControls';
 import { RaceScene, type Viewpoint } from './RaceScene';
 
@@ -45,9 +47,13 @@ export class RaceSession {
   private controls: Controls = { brake: 0, gas: 0, steer: 0 };
   private game: Game;
   private isInside = false;
+  private isMuted = false;
   private isStarted = false;
   private lastFrameTime?: number;
   private lastViewTime = 0;
+  /** From the first race. */
+  private sound?: RaceSound;
+  private readonly sounds = renderSounds();
   /** As long as the visitor has the headset on. */
   private vrSession?: XRSession;
 
@@ -85,6 +91,7 @@ export class RaceSession {
     this.leaveVr();
     this.pause();
     this.scene.dispose();
+    this.sound?.dispose();
   }
 
   leaveVr(): void {
@@ -93,11 +100,13 @@ export class RaceSession {
 
   pause(): void {
     this.scene.setDrawFrame(null);
+    this.sound?.setPlaying(false);
     this.lastFrameTime = undefined;
   }
 
   /** In a headset, until the visitor leaves: it is then ready for another race. */
   async playInVr(onLeave: () => void): Promise<void> {
+    this.openSound();
     const session = await navigator.xr!.requestSession('immersive-vr');
 
     session.addEventListener('end', () => {
@@ -135,6 +144,10 @@ export class RaceSession {
     }
   }
 
+  setMuted(isMuted: boolean): void {
+    this.isMuted = isMuted;
+  }
+
   setSize(size: Size): void {
     this.scene.setSize(size);
     this.scene.draw(this.game, 0, this.viewpoint);
@@ -148,6 +161,7 @@ export class RaceSession {
     this.angle = START_ANGLE;
     this.lastViewTime = 0;
     this.scene.centerVr();
+    this.openSound();
     this.resume();
   }
 
@@ -155,6 +169,7 @@ export class RaceSession {
     return new Game(
       ALL_RACERS.map(({ figures }) => figures),
       ALL_RACERS.findIndex(({ vehicle }) => vehicle === this.vehicle),
+      (shock) => this.sound?.playShock(shock),
     );
   }
 
@@ -175,6 +190,7 @@ export class RaceSession {
       this.angle += TURN_SPEED * time;
     }
     this.scene.draw(this.game, time, this.viewpoint);
+    this.updateSound(!isStopped);
 
     if (now - this.lastViewTime > VIEW_INTERVAL * 1000) {
       const view = this.getView();
@@ -206,6 +222,11 @@ export class RaceSession {
     };
   }
 
+  /** In the click that starts a race. */
+  private openSound(): void {
+    this.sound ??= new RaceSound(this.vehicle, this.sounds);
+  }
+
   /** With the controllers, or still with the keyboard. */
   private playVrFrame(session: XRSession, time: number): void {
     const { isAgainPressed, ...controls } = getVrControls(session.inputSources);
@@ -223,5 +244,17 @@ export class RaceSession {
     if (this.isStarted) {
       this.game.play(time, allControls);
     }
+  }
+
+  private updateSound(isPlaying: boolean): void {
+    const { game, isMuted, isStarted, scene, sound, viewpoint } = this;
+    const isInCar = this.vehicle.cabin !== undefined;
+
+    sound?.setPlaying(isPlaying && isStarted && !isMuted);
+    sound?.update(
+      game,
+      viewpoint === 'inside' ? (isInCar ? 'cabin' : 'helmet') : 'outside',
+      (point) => scene.locate(point),
+    );
   }
 }

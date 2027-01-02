@@ -16,6 +16,7 @@ import { type Size } from '@/platform/interfaces/Size';
 import { type Vehicle } from '../../../vehicles';
 import { type Contender, type Game } from '../engine/Game';
 import { normaliseAngle } from '../engine/normaliseAngle';
+import { type Point } from '../engine/Track';
 import { type Racer } from '../racers';
 import { CabinView } from './CabinView';
 import { createBarriers } from './createBarriers';
@@ -196,6 +197,13 @@ export class RaceScene {
         this.scene.environment!,
       );
     }
+  }
+
+  /** Where a point of the ground is seen: to the right, upwards and backwards, in metres. */
+  locate({ x, z }: Point): Vector3 {
+    return new Vector3(x, getHeight(x, z), z).applyMatrix4(
+      this.camera.matrixWorldInverse,
+    );
   }
 
   /** Calls it for each picture, of the screen or of the headset. */

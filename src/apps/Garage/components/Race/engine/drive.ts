@@ -33,7 +33,7 @@ export function drive(
   time: number,
 ): void {
   const { brake, gas } = controls;
-  const force = figures.grip * GRAVITY * (isOnGrass ? GRASS.grip : 1);
+  const force = getForce(figures, isOnGrass);
   const pace = Math.abs(motion.speed);
   const gap = controls.steer - motion.steer;
   const isGoingBack = gap * motion.steer < 0;
@@ -71,4 +71,9 @@ export function drive(
   motion.heading -= motion.turnRate * time;
   motion.x += Math.sin(motion.heading) * motion.speed * time;
   motion.z += Math.cos(motion.heading) * motion.speed * time;
+}
+
+/** What the tyres give at most, in m/s². */
+export function getForce({ grip }: Figures, isOnGrass: boolean): number {
+  return grip * GRAVITY * (isOnGrass ? GRASS.grip : 1);
 }

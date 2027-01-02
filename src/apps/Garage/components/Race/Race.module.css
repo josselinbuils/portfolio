@@ -219,13 +219,20 @@
   }
 }
 
-.view {
-  font: inherit;
+.options {
   position: absolute;
   top: 11.4rem;
   right: 2.4rem;
-  padding: 0.6rem 1.1rem;
-  cursor: pointer;
+  display: flex;
+  align-items: flex-end;
+  flex-direction: column;
+  gap: 0.8rem;
+
+  button {
+    font: inherit;
+    padding: 0.6rem 1.1rem;
+    cursor: pointer;
+  }
 
   kbd {
     font: inherit;
@@ -332,7 +339,7 @@
 @media (pointer: coarse) {
   .forKeys,
   .keys,
-  .view kbd {
+  .options kbd {
     display: none;
   }
 
@@ -412,7 +419,7 @@
     }
   }
 
-  .view {
+  .options {
     top: 15.4rem;
     right: 1.4rem;
   }

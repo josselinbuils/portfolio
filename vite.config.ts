@@ -54,7 +54,8 @@ export default defineConfig(({ isSsrBuild }) => ({
   plugins: [
     vitePluginPage(),
     vitePluginBrotli(),
-    preact(),
+    // What it adds to refresh the components does not run in an audio worklet
+    preact({ exclude: [/node_modules/, /\/Race\/sound\//] }),
     process.env.ANALYSE === 'true' && visualizer({ open: true }),
   ].filter(Boolean),
   publicDir: false,
