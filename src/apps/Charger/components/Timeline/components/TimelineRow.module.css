@@ -40,21 +40,6 @@
 .message {
   padding: 0.4rem 1.4rem 1.2rem;
   color: var(--charger-text-muted);
-
-  pre {
-    font-family: var(--charger-font-data), monospace;
-    font-size: 1.3rem;
-    line-height: 1.5;
-    overflow: auto;
-    max-height: 40rem;
-    margin: 0.4rem 0 0;
-    padding: 1rem 1.2rem;
-    user-select: text;
-    color: var(--charger-text);
-    border-radius: 0.8rem;
-    background: var(--charger-bg);
-    scrollbar-width: thin;
-  }
 }
 
 .sender {

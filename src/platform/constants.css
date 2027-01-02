@@ -76,6 +76,9 @@
   --charger-font: 'Overpass', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --charger-font-data: 'Overpass Mono', ui-monospace, SFMono-Regular, Menlo;
   --charger-hover: #e3e9f3;
+  --charger-json-keyword: #7b2fa6;
+  --charger-json-number: #a33d00;
+  --charger-json-string: #1d6b41;
   --charger-line: #257de0;
   --charger-sign: #0b4aa0;
   --charger-surface: #ffffff;

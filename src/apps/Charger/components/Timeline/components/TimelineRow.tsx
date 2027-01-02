@@ -4,6 +4,7 @@ import { useState } from 'preact/hooks';
 import { type Entry } from '../../../interfaces';
 import { SENDERS } from '../../../utils/descriptions';
 import { formatTime } from '../../../utils/format';
+import { JsonCode } from '../../JsonCode/JsonCode';
 import { LevelIcon } from '../../LevelIcon/LevelIcon';
 import classes from './TimelineRow.module.css';
 
@@ -35,7 +36,7 @@ export const TimelineRow: FunctionComponent<{ entry: Entry }> = ({
               <div className={classes.message} key={record.from}>
                 {SENDERS[record.from]}
                 {record.time > time && `, ${record.time - time} ms later`}
-                <pre>{JSON.stringify(record.message, undefined, 2)}</pre>
+                <JsonCode value={record.message} />
               </div>
             ))}
         </details>

@@ -1,0 +1,37 @@
+.code {
+  font-family: var(--charger-font-data), monospace;
+  font-size: 1.3rem;
+  font-variant-ligatures: none;
+  line-height: 1.5;
+  overflow: auto;
+  max-height: 40rem;
+  margin: 0.4rem 0 0;
+  padding: 1rem 1.2rem;
+  user-select: text;
+  color: var(--charger-text);
+  border-radius: 0.8rem;
+  background: var(--charger-bg);
+  scrollbar-width: thin;
+}
+
+.boolean,
+.null {
+  color: var(--charger-json-keyword);
+}
+
+.number {
+  color: var(--charger-json-number);
+}
+
+.operator,
+.punctuation {
+  color: var(--charger-text-muted);
+}
+
+.property {
+  color: var(--charger-sign);
+}
+
+.string {
+  color: var(--charger-json-string);
+}
