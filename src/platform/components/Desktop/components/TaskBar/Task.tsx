@@ -8,7 +8,6 @@ import {
   useMenu,
 } from '@/platform/components/Menu/useMenu';
 import { WithTooltip } from '@/platform/components/Tooltip/WithTooltip';
-import { MOBILE_BREAKPOINT_PX } from '@/platform/constants';
 import { useKeyMap } from '@/platform/hooks/useKeyMap';
 import { windowManager } from '@/platform/services/windowManager/windowManager';
 import { noop } from '@/platform/utils/noop';
@@ -67,15 +66,24 @@ export const Task = ({
   const style = { '--tasks-count': tasksCount };
 
   useEffect(() => {
-    if (taskRef.current !== null && windowInstance !== undefined) {
-      const taskClientRect = taskRef.current.getBoundingClientRect();
-      const y = Math.round(taskClientRect.top + taskClientRect.height / 3);
-      windowManager.setMinimizedTopPosition(windowInstance.id, y);
+    const task = taskRef.current;
+
+    if (task !== null && windowInstance !== undefined) {
+      const list = task.parentElement;
+      const update = () => {
+        const { height, top } = task.getBoundingClientRect();
+        const y = Math.round(top + height / 3);
+        windowManager.setMinimizedTopPosition(windowInstance.id, y);
+      };
+      update();
+      list?.addEventListener('scrollend', update);
+
+      return () => list?.removeEventListener('scrollend', update);
     }
   }, [taskRef, windowInstance]);
 
   useEffect(() => {
-    if (windowInstanceActive && window.innerWidth <= MOBILE_BREAKPOINT_PX) {
+    if (windowInstanceActive) {
       taskRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
   }, [orientation, taskRef, windowInstanceActive]);

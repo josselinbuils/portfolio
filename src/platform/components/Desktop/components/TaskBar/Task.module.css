@@ -1,11 +1,6 @@
-/* Tasks are square and shrink so that they all fit in the screen height */
 .task,
 .tooltip {
-  --task-size: clamp(
-    3.6rem,
-    calc((100vh - 2 * var(--spacing-4)) / var(--tasks-count)),
-    7rem
-  );
+  --task-size: 7rem;
 
   /* At least 46 px to touch: when they do not all fit, the last one is cut in two to tell it */
   @media (max-width: 1024px) {
@@ -73,24 +68,8 @@
   border: 0.1rem solid transparent;
   border-right: 0;
   background: var(--background-color);
-
-  @media (min-width: 1024.1px) {
-    &:first-child {
-      border-top-left-radius: 8px;
-
-      &:not(:hover) {
-        border-top-right-radius: 8px;
-      }
-    }
-
-    &:last-child {
-      border-bottom-left-radius: 8px;
-
-      &:not(:hover) {
-        border-bottom-right-radius: 8px;
-      }
-    }
-  }
+  /* Shows a part of the next one too */
+  scroll-margin: calc(var(--task-size) / 2);
 
   &:hover {
     border-color: hsl(from var(--dark-grey) h s calc(l - 5));
@@ -125,17 +104,7 @@
   @media (max-width: 1024px) {
     border: none;
     background: none;
-    /* Shows a part of the next one too */
-    scroll-margin: calc(var(--task-size) / 2);
     touch-action: manipulation;
-
-    &:first-child {
-      margin: auto 0 0 auto;
-    }
-
-    &:last-child {
-      margin: 0 auto auto 0;
-    }
   }
 
   /* The hover stays on the last touched one */

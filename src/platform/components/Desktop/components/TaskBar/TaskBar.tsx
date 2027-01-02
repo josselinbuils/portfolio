@@ -11,6 +11,8 @@ import { useAppTaskDescriptors } from './hooks/useAppTaskDescriptors';
 import { useTaskBarOrientation } from './hooks/useTaskBarOrientation';
 import { Task } from './Task';
 import classes from './TaskBar.module.css';
+import { type TaskDescriptor } from './TaskDescriptor';
+import { TaskList } from './TaskList';
 import { getTaskId } from './utils/getTaskId';
 
 const PINNED_ACTION_TASK_DESCRIPTORS = [
@@ -44,31 +46,33 @@ export const TaskBar: FunctionComponent<TaskBarProps> = ({ className }) => {
   const hasFullscreen =
     typeof document === 'undefined' ||
     'requestFullscreen' in document.documentElement;
-  const tasks = [
-    ...taskDescriptors,
-    ...(hasFullscreen ? PINNED_ACTION_TASK_DESCRIPTORS : []),
-  ];
+  const pinnedTaskDescriptors = hasFullscreen
+    ? PINNED_ACTION_TASK_DESCRIPTORS
+    : [];
+
+  const renderTask = (taskDescriptor: TaskDescriptor, index: number) => {
+    const id = getTaskId(taskDescriptor, index);
+
+    return (
+      <Task
+        id={id}
+        key={id}
+        orientation={orientation}
+        taskButtonActive={isToolActive(id)}
+        taskDescriptor={taskDescriptor}
+        tasksCount={taskDescriptors.length + pinnedTaskDescriptors.length}
+        {...getToolProps(id)}
+      />
+    );
+  };
 
   return (
     <div
       className={cn(classes.taskBar, className, toolbarClassName)}
       {...otherToolbarProps}
     >
-      {tasks.map((taskDescriptor, index) => {
-        const id = getTaskId(taskDescriptor, index);
-
-        return (
-          <Task
-            id={id}
-            key={id}
-            orientation={orientation}
-            taskButtonActive={isToolActive(id)}
-            taskDescriptor={taskDescriptor}
-            tasksCount={tasks.length}
-            {...getToolProps(id)}
-          />
-        );
-      })}
+      <TaskList>{taskDescriptors.map(renderTask)}</TaskList>
+      {pinnedTaskDescriptors.map(renderTask)}
     </div>
   );
 };

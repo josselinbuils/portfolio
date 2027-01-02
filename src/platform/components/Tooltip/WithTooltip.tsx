@@ -5,6 +5,7 @@ import {
   type VNode,
 } from 'preact';
 import { Children, type PropsWithChildren } from 'preact/compat';
+import { useEffect } from 'preact/hooks';
 
 import { type TooltipProps } from '@/platform/components/Tooltip/Tooltip';
 
@@ -29,6 +30,22 @@ export const WithTooltip: FunctionComponent<WithTooltipProps> = ({
   // Decorates its single child so that no wrapper element alters the layout
   // oxlint-disable-next-line @eslint-react/no-children-only
   const child = Children.only(children) as VNode<ChildProps>;
+  const isShown = tooltipElement !== null;
+
+  useEffect(() => {
+    if (!isShown) {
+      return;
+    }
+    // It would not follow what it describes
+    const hideOnScroll = ({ target }: Event) => {
+      if (target instanceof Element && target.matches(':hover')) {
+        hideTooltip();
+      }
+    };
+    document.addEventListener('scroll', hideOnScroll, true);
+
+    return () => document.removeEventListener('scroll', hideOnScroll, true);
+  }, [hideTooltip, isShown]);
 
   if (tooltipElement && child.props.disabled) {
     hideTooltip();

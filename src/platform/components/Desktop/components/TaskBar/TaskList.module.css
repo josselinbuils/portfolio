@@ -1,0 +1,74 @@
+/* On the small screens, the tasks scroll with the whole bar */
+.area,
+.list {
+  display: contents;
+}
+
+.arrow {
+  display: none;
+}
+
+@media (min-width: 1024.1px) {
+  .area {
+    position: relative;
+    display: flex;
+    min-height: 0;
+  }
+
+  .list {
+    --arrow-size: 2.4rem;
+
+    display: flex;
+    overflow: hidden auto;
+    flex-direction: column;
+    clip-path: inset(var(--top, 0) 0 var(--bottom, 0) 0);
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+
+    &.hasPrevious {
+      --top: var(--arrow-size);
+    }
+
+    &.hasNext {
+      --bottom: var(--arrow-size);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      scroll-behavior: smooth;
+    }
+  }
+
+  .arrow {
+    font-size: 1.3rem;
+    position: absolute;
+    right: 0;
+    left: 0;
+    display: block;
+    height: 2.4rem;
+    padding: 0;
+    color: inherit;
+    border: none;
+    background: var(--background-color);
+
+    &:hover {
+      background: var(--dark-grey);
+    }
+
+    &:disabled {
+      opacity: 0;
+
+      /* A second click does not run the task that is under it now */
+      &:not(:hover) {
+        pointer-events: none;
+      }
+    }
+  }
+
+  .previous {
+    top: 0;
+  }
+
+  .next {
+    bottom: 0;
+  }
+}
