@@ -11,17 +11,21 @@ export function useHistory({
   applyState,
   code,
   fileName,
+  historyKey,
   selection,
 }: {
   active: boolean;
   applyState: (state: EditableState) => any;
   code: string;
   fileName: string;
+  historyKey: number;
   selection: Selection;
 }): {
-  pushState: (state: EditableState) => void;
+  /** `previousState` is the displayed one unless another is given. */
+  pushState: (state: EditableState, previousState?: EditableState) => void;
 } {
-  const historyByFile = useMemo(() => new Map<string, History>(), []);
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
+  const historyByFile = useMemo(() => new Map<string, History>(), [historyKey]);
   const applyStateRef = useDynamicRef(applyState);
   const currentStateRef = useDynamicRef({ code, selection });
 
@@ -52,8 +56,11 @@ export function useHistory({
   );
 
   const pushState = useCallback(
-    (newState: EditableState): void => {
-      fileHistory?.pushState(currentStateRef.current, newState);
+    (
+      newState: EditableState,
+      previousState: EditableState = currentStateRef.current,
+    ): void => {
+      fileHistory?.pushState(previousState, newState);
     },
     [currentStateRef, fileHistory],
   );

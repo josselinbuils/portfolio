@@ -146,6 +146,18 @@ ul.newFileMenu {
   grid-column: 2;
 }
 
+/* Beginning of a file, as several ones can have the same name */
+.preview {
+  display: inline-block;
+  overflow: hidden;
+  max-width: 16rem;
+  margin-left: var(--spacing-8);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  opacity: 0.6;
+}
+
 .resizeBar {
   z-index: 1;
   box-sizing: border-box;

@@ -6,7 +6,7 @@ import { faTableColumns } from '@fortawesome/free-solid-svg-icons/faTableColumns
 import { faTimes } from '@fortawesome/free-solid-svg-icons/faTimes';
 import { faUsers } from '@fortawesome/free-solid-svg-icons/faUsers';
 import cn from 'classnames';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 
 import { FontAwesomeIcon } from '@/platform/components/FontAwesomeIcon/FontAwesomeIcon';
 import { useMenu } from '@/platform/components/Menu/useMenu';
@@ -37,13 +37,15 @@ import { MatchSummary } from './games/shared/components/MatchSummary';
 import { MatchTools } from './games/shared/components/MatchTools';
 import { MoveList } from './games/shared/components/MoveList';
 import { ShownBoard } from './games/shared/components/ShownBoard';
+import { useFileSync } from './hooks/useFileSync/useFileSync';
 import { useMatch } from './hooks/useMatch';
 import { type ClientState } from './interfaces/ClientState';
 import { type CodePosition } from './interfaces/CodePosition';
 import { type EditorFile } from './interfaces/EditorFile';
 import { type SupportedLanguage } from './interfaces/SupportedLanguage';
-import { fileSaver } from './utils/fileSaver';
+import { fileSaver, type StoredFile } from './utils/fileSaver';
 import { getExtensionFromLanguage } from './utils/getExtensionFromLanguage';
+import { getFreeName } from './utils/getFreeName';
 import { getLanguageService } from './utils/getLanguageService';
 import { highlightCode } from './utils/highlightCode/highlightCode';
 import { Sandbox } from './utils/sandbox/Sandbox';
@@ -81,9 +83,9 @@ const Code: WindowComponent = ({
   const consoleElementRef = useRef<HTMLDivElement>(null);
   const resizeStartHandler = createDragAndDropHandler(onResizeStart);
 
-  const activeFile = files.find(
-    ({ name }) => name === activeFilename,
-  ) as EditorFile;
+  // It may have been closed on another device
+  const activeFile =
+    files.find(({ name }) => name === activeFilename) ?? files[0];
   const [code, setCode] = useState(activeFile.content);
   const visitors = clientState?.cursors ?? [];
 
@@ -97,11 +99,29 @@ const Code: WindowComponent = ({
     title: label,
   }));
 
-  useEffect(() => {
-    // oxlint-disable-next-line react-hooks/immutability
-    activeFile.content = code;
-    fileSaver.saveFiles(files);
-  }, [activeFile, code, files, activeFile.shared]);
+  const openTitle = (
+    <>
+      Open&nbsp;
+      <Shortcut keys={['CtrlCmd', 'O']} />
+    </>
+  );
+
+  const changeCode = useCallback(
+    (newCode: string) => {
+      // oxlint-disable-next-line react-hooks/immutability
+      activeFile.content = newCode;
+      setCode(newCode);
+    },
+    [activeFile],
+  );
+
+  useEffect(() => fileSaver.saveFiles(files), [code, files]);
+
+  const { closedFiles, forgetCount, hasFailed, keepClosedFile } = useFileSync(
+    files,
+    code,
+    fileManager.set,
+  );
 
   useEffect(
     () => localStorage.setItem(ACTIVE_FILENAME_KEY, activeFilename),
@@ -126,6 +146,7 @@ const Code: WindowComponent = ({
 
   function closeFile(name: string): void {
     const fileToClose = files.find((file) => file.name === name) as EditorFile;
+    keepClosedFile(fileToClose);
 
     if (activeFile.name === name) {
       const isPreviouslyActiveFileStillOpen = files.some(
@@ -244,6 +265,15 @@ const Code: WindowComponent = ({
     });
   }
 
+  function reopenFile(file: StoredFile): void {
+    const name = getFreeName(
+      file.name,
+      files.map((openFile) => openFile.name),
+    );
+    fileManager.push({ ...file, name });
+    setActiveFilename(name);
+  }
+
   function showPosition(position: CodePosition): void {
     // The file may have been closed since its execution
     if (files.some(({ name }) => name === position.fileName)) {
@@ -284,16 +314,34 @@ const Code: WindowComponent = ({
                 </>
               }
             />
-            <ToolButton
-              icon={faFolderOpen}
-              onClick={() => open()}
-              title={
-                <>
-                  Open&nbsp;
-                  <Shortcut keys={['CtrlCmd', 'O']} />
-                </>
-              }
-            />
+            {closedFiles.length > 0 ? (
+              <PopoverToolButton
+                icon={faFolderOpen}
+                menu={{
+                  items: [
+                    { onClick: () => void open(), title: 'Choose a file…' },
+                    ...closedFiles.map((file) => ({
+                      onClick: () => reopenFile(file),
+                      title: (
+                        <>
+                          {file.name}{' '}
+                          <span className={classes.preview}>
+                            {file.content.trim().slice(0, 40)}
+                          </span>
+                        </>
+                      ),
+                    })),
+                  ],
+                }}
+                title={openTitle}
+              />
+            ) : (
+              <ToolButton
+                icon={faFolderOpen}
+                onClick={() => open()}
+                title={openTitle}
+              />
+            )}
             <PopoverToolButton
               disabled={code.length === 0}
               icon={faCamera}
@@ -362,7 +410,8 @@ const Code: WindowComponent = ({
             activeFile={activeFile}
             className={classes.editor}
             code={code}
-            onChange={setCode}
+            historyKey={forgetCount}
+            onChange={changeCode}
             onClientStateUpdate={setClientState}
             onCursorPositionUpdate={setCursorPosition}
             positionToShow={positionToShow}
@@ -414,7 +463,9 @@ const Code: WindowComponent = ({
           message={
             activeFile.shared && !clientState?.isConnected
               ? `Connecting, ${SHARED_FILENAME} is read-only`
-              : undefined
+              : hasFailed
+                ? 'Your files could not be saved on the site'
+                : undefined
           }
         />
       </div>

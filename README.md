@@ -93,7 +93,8 @@ create the file on the host (`echo '{}' > persistentState.json`) and bind-mount 
 
 The CAD app saves the projects of its owner online, with their versions, in `/portfolio/data`. Bind-mount that
 folder too (`-v "$PWD/data:/portfolio/data"`), then choose the password of the owner. It is the one of the whole site:
-`login` asks for it in the Terminal, then `logout` signs out.
+`login` asks for it in the Terminal, then `logout` signs out. The links kept in Sheet and the files of Code are saved
+there too while the owner is signed in.
 
 ```sh
 docker exec -it <container> node --import tsx src/platform/api/auth/setPassword.ts

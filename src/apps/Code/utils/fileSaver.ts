@@ -139,9 +139,36 @@ export const fileSaver = {
   saveFiles,
 };
 
+/** As it is kept, here or on the site. */
+export type StoredFile = Omit<EditorFile, 'loadGame'>;
+
 type SaveState = {
-  files: Omit<EditorFile, 'loadGame'>[];
+  files: StoredFile[];
 };
+
+/** Untouched files are not stored, so that they follow the default ones. */
+export function getFilesToStore(files: EditorFile[]): StoredFile[] {
+  return files
+    .filter((file) => !file.shared && !isUntouched(file))
+    .map(({ loadGame, ...file }) => file);
+}
+
+/** With the default files. They are all copies, as their content is changed. */
+export function restoreFiles(storedFiles: StoredFile[]): EditorFile[] {
+  storedFiles = storedFiles.filter(
+    ({ content }) => !OUTDATED_CONTENT_HASHES.includes(computeHash(content)),
+  );
+
+  return [
+    ...defaultFiles.map((file) => ({
+      ...file,
+      ...storedFiles.find(({ name }) => name === file.name),
+    })),
+    ...storedFiles
+      .filter(({ name }) => !defaultFiles.some((file) => file.name === name))
+      .map((file) => ({ ...file })),
+  ];
+}
 
 function isUntouched({ content, name }: EditorFile): boolean {
   return defaultFiles.some(
@@ -153,31 +180,14 @@ function loadFiles(): EditorFile[] {
   const stored = JSON.parse(
     localStorage.getItem(STORAGE_KEY) ?? 'null',
   ) as Partial<SaveState> | null;
-  const storedFiles = (stored?.files ?? []).filter(
-    ({ content }) => !OUTDATED_CONTENT_HASHES.includes(computeHash(content)),
-  );
 
-  return [
-    // Copies in the order of the default files, as their content is changed
-    ...defaultFiles.map((file) => ({
-      ...file,
-      ...storedFiles.find(({ name }) => name === file.name),
-    })),
-    ...storedFiles.filter(
-      ({ name }) => !defaultFiles.some((file) => file.name === name),
-    ),
-  ];
+  return restoreFiles(stored?.files ?? []);
 }
 
-/** Untouched files are not stored, so that they follow the default ones. */
 function saveFiles(files: EditorFile[]): void {
-  files = files.filter((file) => !file.shared && !isUntouched(file));
+  const saveState: SaveState = { files: getFilesToStore(files) };
 
-  const saveState: SaveState = {
-    files: files.map(({ loadGame, ...file }) => file),
-  };
-
-  if (files.length > 0) {
+  if (saveState.files.length > 0) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(saveState));
   } else {
     localStorage.removeItem(STORAGE_KEY);

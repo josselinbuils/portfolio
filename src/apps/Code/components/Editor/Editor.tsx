@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'preact/hooks';
@@ -23,6 +24,7 @@ import { type EditorFile } from '../../interfaces/EditorFile';
 import { type LintIssue } from '../../interfaces/LanguageService';
 import { type Selection } from '../../interfaces/Selection';
 import { createSelection } from '../../utils/createSelection';
+import { getDiffs, moveSelection } from '../../utils/diffs';
 import { getLanguageService } from '../../utils/getLanguageService';
 import { highlightCode } from '../../utils/highlightCode/highlightCode';
 import { spliceString } from '../../utils/spliceString';
@@ -55,6 +57,8 @@ export type EditorProps = {
   activeFile: EditorFile;
   className?: string;
   code: string;
+  /** The changes that can be undone are forgotten when it changes. */
+  historyKey: number;
   onChange: (code: string) => void;
   onClientStateUpdate: (clientState: ClientState) => void;
   onCursorPositionUpdate: (cursorPosition: CursorPosition) => void;
@@ -62,15 +66,13 @@ export type EditorProps = {
   positionToShow?: CodePosition;
 };
 
-type FileView = {
-  scrollTop: number;
-  selection: Selection;
-};
+type FileView = EditableState & { scrollTop: number };
 
 export const Editor: FunctionComponent<EditorProps> = ({
   activeFile,
   className,
   code,
+  historyKey,
   onChange,
   onClientStateUpdate,
   onCursorPositionUpdate,
@@ -87,7 +89,9 @@ export const Editor: FunctionComponent<EditorProps> = ({
   const codeElementRef = useRef<HTMLDivElement>(null);
   const [textAreaElement, setTextAreaElement] =
     useState<HTMLTextAreaElement | null>(null);
-  const [views] = useState(() => new WeakMap<EditorFile, FileView>());
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
+  const views = useMemo(() => new Map<string, FileView>(), [historyKey]);
+  const shownNameRef = useRef<string>(undefined);
   const codeRef = useDynamicRef(code);
   const cursorOffset = selection[0];
   // Renders the line numbers again when the lines are wrapped elsewhere
@@ -118,6 +122,7 @@ export const Editor: FunctionComponent<EditorProps> = ({
     applyState,
     code,
     fileName: activeFile.name,
+    historyKey,
     selection,
   });
   const { clientState, updateClientState, updateSelection } = useSharedFile({
@@ -166,18 +171,30 @@ export const Editor: FunctionComponent<EditorProps> = ({
   }, [clientState, onClientStateUpdate]);
 
   useLayoutEffect(() => {
-    const view = views.get(activeFile);
+    const { content, name, shared } = activeFile;
+    const view = views.get(name);
 
-    if (!activeFile.shared) {
-      applyState({
-        code: activeFile.content,
-        selection: view?.selection ?? createSelection(0),
-      });
+    if (!shared) {
+      const state = {
+        code: content,
+        selection: view
+          ? moveSelection(view.selection, getDiffs(view.code, content))
+          : createSelection(0),
+      };
+
+      // Changed on another device, or opened again with another content
+      if (view && view.code !== content) {
+        pushState(state, view);
+      }
+      applyState(state);
     }
     if (textAreaElement === null) {
       return;
     }
-    textAreaElement.focus();
+    if (shownNameRef.current !== name) {
+      textAreaElement.focus();
+      shownNameRef.current = name;
+    }
 
     // The code of the file is displayed first
     const frameId = requestAnimationFrame(() => {
@@ -186,7 +203,8 @@ export const Editor: FunctionComponent<EditorProps> = ({
 
     return () => {
       cancelAnimationFrame(frameId);
-      views.set(activeFile, {
+      views.set(name, {
+        code: textAreaElement.value,
         scrollTop: textAreaElement.scrollTop,
         selection: createSelection(
           textAreaElement.selectionStart,
@@ -194,7 +212,7 @@ export const Editor: FunctionComponent<EditorProps> = ({
         ),
       });
     };
-  }, [activeFile, applyState, textAreaElement, views]);
+  }, [activeFile, applyState, pushState, textAreaElement, views]);
 
   useLayoutEffect(() => {
     setHighlightedCode(

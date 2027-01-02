@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { fileSaver } from './fileSaver';
+import { fileSaver, restoreFiles } from './fileSaver';
 
 describe('fileSaver', () => {
   const storage = new Map<string, string>();
@@ -29,5 +29,19 @@ describe('fileSaver', () => {
 
     expect(fileSaver.loadFiles()).toEqual([...files, added]);
     expect(fileSaver.defaultFiles[1].content).not.toBe('');
+  });
+
+  it('restores copies, so that editing them keeps the given ones', () => {
+    const stored = ['a.ts', 'local.ts'].map((name) => ({
+      content: 'synced',
+      language: 'typescript' as const,
+      name,
+      shared: false,
+    }));
+
+    for (const file of restoreFiles(stored)) {
+      file.content = 'typed';
+    }
+    expect(stored.map(({ content }) => content)).toEqual(['synced', 'synced']);
   });
 });
