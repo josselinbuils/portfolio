@@ -1,0 +1,103 @@
+.filters {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+
+  button,
+  input[type='search'] {
+    box-sizing: border-box;
+    height: 3.6rem;
+    /* The letters of the font are a little high */
+    padding: 0.2rem 1.2rem 0;
+    border: 0.1rem solid var(--charger-border);
+    border-radius: 0.8rem;
+    background: var(--charger-surface);
+  }
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    gap: 0.8rem;
+
+    &:hover:not(:disabled) {
+      background: var(--charger-hover);
+    }
+
+    span {
+      font-variant-numeric: tabular-nums;
+      color: var(--charger-text-muted);
+    }
+
+    svg {
+      width: 1.4rem;
+      height: 1.4rem;
+    }
+  }
+
+  button[aria-pressed] {
+    height: 3.2rem;
+    border-radius: 1.6rem;
+  }
+
+  button[aria-pressed='true'] {
+    color: white;
+    border-color: var(--charger-sign);
+    background: var(--charger-sign);
+
+    &:hover {
+      background: color-mix(in srgb, var(--charger-sign) 88%, white);
+    }
+
+    span {
+      color: inherit;
+    }
+  }
+
+  input[type='search'] {
+    font: inherit;
+    flex: 1 1 18rem;
+    min-width: 0;
+    margin: 0;
+    color: inherit;
+
+    &::placeholder {
+      opacity: 1;
+      color: var(--charger-text-muted);
+    }
+  }
+
+  label {
+    display: inline-flex;
+    align-items: center;
+    height: 3.2rem;
+    padding: 0 0.4rem;
+    cursor: pointer;
+    white-space: nowrap;
+    gap: 0.8rem;
+  }
+
+  input[type='checkbox'] {
+    width: 1.8rem;
+    height: 1.8rem;
+    margin: 0;
+    cursor: inherit;
+    accent-color: var(--charger-sign);
+  }
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+}
+
+.select {
+  --select-accent: var(--charger-sign);
+  --select-bg: var(--charger-surface);
+  --select-height: 3.6rem;
+  --select-hover: var(--charger-hover);
+  --select-list-color: var(--charger-text);
+  --select-list-hover: var(--charger-hover);
+  --select-shadow: inset 0 0 0 0.1rem var(--charger-border);
+}

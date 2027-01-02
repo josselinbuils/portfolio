@@ -1,0 +1,113 @@
+@font-face {
+  font-family: 'Overpass';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('https://cdn.jsdelivr.net/fontsource/fonts/overpass:vf@latest/latin-wght-normal.woff2')
+    format('woff2');
+}
+
+@font-face {
+  font-family: 'Overpass Mono';
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('https://cdn.jsdelivr.net/fontsource/fonts/overpass-mono:vf@latest/latin-wght-normal.woff2')
+    format('woff2');
+}
+
+.window {
+  color: var(--charger-text);
+  border-color: var(--charger-border);
+  background: var(--charger-bg);
+}
+
+.titleBar {
+  border-bottom: 0.1rem solid var(--charger-border);
+  background: var(--charger-surface);
+}
+
+.charger {
+  font-family: var(--charger-font);
+  font-size: 1.5rem;
+  line-height: 1.4;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  container: charger / inline-size;
+
+  :is(button, input):focus-visible {
+    outline: 0.2rem solid var(--charger-sign);
+    outline-offset: 0.1rem;
+  }
+}
+
+/* Each part changes it with a class */
+:where(.charger) button {
+  font: inherit;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+  color: inherit;
+  border: none;
+  background: none;
+  touch-action: manipulation;
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+}
+
+.columns {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: 30rem minmax(0, 1fr);
+}
+
+.empty {
+  margin: 2.4rem 0;
+  text-align: center;
+  color: var(--charger-text-muted);
+}
+
+.error {
+  margin: 0;
+  padding: 1rem 1.6rem;
+  border-bottom: 0.1rem solid var(--charger-border);
+  background: var(--charger-surface);
+}
+
+.main {
+  display: flex;
+  overflow: auto;
+  flex-direction: column;
+  padding: 1.6rem 1.6rem 2.4rem;
+  gap: 1.6rem;
+  scrollbar-width: thin;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 1.6rem;
+  border-right: 0.1rem solid var(--charger-border);
+  gap: 2rem;
+}
+
+@container charger (max-width: 800px) {
+  .columns {
+    display: block;
+    overflow: auto;
+  }
+
+  .main {
+    overflow: visible;
+    padding: 0 1.2rem 2.4rem;
+  }
+
+  .side {
+    padding: 1.2rem;
+    border: none;
+  }
+}

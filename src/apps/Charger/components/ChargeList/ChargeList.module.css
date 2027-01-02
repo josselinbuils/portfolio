@@ -1,0 +1,70 @@
+.charges {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 0.8rem;
+
+  h3 {
+    font-size: 1.6rem;
+    font-weight: 700;
+    margin: 0;
+  }
+
+  p {
+    margin: 0;
+    color: var(--charger-text-muted);
+  }
+
+  ul {
+    display: flex;
+    overflow: auto;
+    flex-direction: column;
+    margin: 0 -0.4rem;
+    padding: 0.4rem;
+    list-style: none;
+    gap: 0.8rem;
+    scrollbar-width: thin;
+  }
+
+  li {
+    flex: none;
+  }
+
+  button {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: 1rem 1.2rem;
+    text-align: left;
+    border: 0.1rem solid var(--charger-border);
+    border-radius: 1rem;
+    background: var(--charger-surface);
+    gap: 0.2rem;
+
+    &:hover {
+      background: var(--charger-hover);
+    }
+
+    &[aria-pressed='true'] {
+      border-color: var(--charger-sign);
+      box-shadow: inset 0 0 0 0.1rem var(--charger-sign);
+    }
+  }
+}
+
+.end {
+  color: var(--charger-text-muted);
+}
+
+@container charger (max-width: 800px) {
+  .charges ul {
+    flex-direction: row;
+    /* Up to the edges of the screen */
+    margin: 0 -1.2rem;
+    padding: 0.4rem 1.2rem;
+  }
+
+  .charges li {
+    width: 22rem;
+  }
+}

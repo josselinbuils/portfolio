@@ -1,0 +1,33 @@
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 1.6rem;
+
+  h3 {
+    font-size: 1.6rem;
+    font-weight: 700;
+    margin: 0 0 0.6rem;
+  }
+
+  ol {
+    overflow: hidden;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 0.1rem solid var(--charger-border);
+    border-radius: 1rem;
+    background: var(--charger-surface);
+  }
+
+  > button {
+    align-self: center;
+    padding: 0.8rem 1.6rem;
+    border: 0.1rem solid var(--charger-border);
+    border-radius: 0.8rem;
+    background: var(--charger-surface);
+
+    &:hover {
+      background: var(--charger-hover);
+    }
+  }
+}

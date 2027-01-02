@@ -1,4 +1,5 @@
 import { CADDescriptor } from '@/apps/CAD/CADDescriptor';
+import { ChargerDescriptor } from '@/apps/Charger/ChargerDescriptor';
 import { CodeDescriptor } from '@/apps/Code/CodeDescriptor';
 import { DICOMDescriptor } from '@/apps/DICOM/DICOMDescriptor';
 import { GarageDescriptor } from '@/apps/Garage/GarageDescriptor';
@@ -24,6 +25,7 @@ export const APP_DESCRIPTORS: AppDescriptor[] = [
   PaintDescriptor,
   VideoDescriptor,
   GarageDescriptor,
+  ChargerDescriptor,
   TeraviaDescriptor,
   MinitelDescriptor,
 ];

@@ -1,0 +1,57 @@
+.chart {
+  min-width: 0;
+  margin: 0;
+
+  figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    font-weight: 700;
+    gap: 0 1.2rem;
+  }
+
+  figcaption span {
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    color: var(--charger-text-muted);
+  }
+
+  figcaption strong {
+    color: var(--charger-text);
+  }
+
+  svg {
+    display: block;
+    cursor: crosshair;
+    touch-action: pan-y;
+  }
+
+  text {
+    font-size: 1.2rem;
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+    fill: var(--charger-text-muted);
+  }
+}
+
+.crosshair {
+  stroke: var(--charger-text-muted);
+}
+
+.dot {
+  fill: var(--charger-line);
+  stroke: var(--charger-surface);
+  stroke-width: 2;
+}
+
+.grid {
+  stroke: var(--charger-border);
+}
+
+.line {
+  fill: none;
+  stroke: var(--charger-line);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
