@@ -8,9 +8,7 @@ describe('tokenizeJson', () => {
 
     expect(
       tokens
-        .filter(
-          ({ type }) => type && !['operator', 'punctuation'].includes(type),
-        )
+        .filter(({ type }) => type && type !== 'punctuation')
         .map(({ text, type }) => [type, text]),
     ).toEqual([
       ['number', '2'],
@@ -19,14 +17,19 @@ describe('tokenizeJson', () => {
       ['property', '"b"'],
       ['number', '-2.5'],
       ['property', '"c"'],
-      ['boolean', 'true'],
+      ['keyword', 'true'],
       ['property', '"d"'],
-      ['null', 'null'],
+      ['keyword', 'null'],
     ]);
   });
 
   it('keeps all of the text', () => {
-    const value = { 'a "b"': '<b>{"c": [1]} // \\ é\n', list: [], text: '' };
+    const value = {
+      'a "b"': '<b>{"c": [1]} // \\ é\n\u2028',
+      list: [],
+      numbers: [1e21, -1.5e-7, 0],
+      text: '',
+    };
     const tokens = tokenizeJson(value);
 
     expect(tokens.map(({ text }) => text).join('')).toBe(

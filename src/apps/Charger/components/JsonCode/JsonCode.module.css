@@ -14,8 +14,7 @@
   scrollbar-width: thin;
 }
 
-.boolean,
-.null {
+.keyword {
   color: var(--charger-json-keyword);
 }
 
@@ -23,7 +22,6 @@
   color: var(--charger-json-number);
 }
 
-.operator,
 .punctuation {
   color: var(--charger-text-muted);
 }
