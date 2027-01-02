@@ -299,11 +299,17 @@
   flex: 1;
 }
 
+.links {
+  display: grid;
+  width: 42rem;
+  max-width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--spacing-8);
+}
+
 .linkForm {
   display: flex;
   gap: var(--spacing-4);
-  width: 42rem;
-  max-width: 100%;
 
   input {
     font: inherit;
@@ -319,5 +325,47 @@
     &:focus {
       outline: 0.2rem solid var(--sheet-accent);
     }
+  }
+}
+
+.keepButton,
+.keptLink {
+  overflow: hidden;
+  height: 4.4rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.keepButton {
+  background: var(--sheet-peach);
+}
+
+.keptLinks {
+  overflow: auto;
+  max-height: 40dvh;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    border-radius: 1.5rem;
+
+    &:hover {
+      background: var(--sheet-surface);
+    }
+  }
+
+  .keptLink {
+    flex: 1;
+    min-width: 0;
+    text-align: start;
+    background: none;
+  }
+
+  .tool {
+    width: 4.4rem;
+    height: 4.4rem;
   }
 }

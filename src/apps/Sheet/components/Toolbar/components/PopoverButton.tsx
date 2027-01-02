@@ -8,6 +8,7 @@ export type PopoverButtonProps = Pick<ToolButtonProps, 'icon' | 'label'> & {
   children: ComponentChildren;
   /** Under the icon. */
   mark?: ComponentChildren;
+  onOpen?: (popover: HTMLElement) => void;
 };
 
 export const PopoverButton: FunctionComponent<PopoverButtonProps> = ({
@@ -15,6 +16,7 @@ export const PopoverButton: FunctionComponent<PopoverButtonProps> = ({
   icon,
   label,
   mark,
+  onOpen,
 }) => {
   const id = useId();
 
@@ -27,12 +29,9 @@ export const PopoverButton: FunctionComponent<PopoverButtonProps> = ({
         aria-label={label}
         className={classes.popover}
         id={id}
-        // Its field can be filled at once
         onToggle={({ currentTarget, newState }) => {
           if (newState === 'open') {
-            currentTarget
-              .querySelector<HTMLElement>('input[type="url"]')
-              ?.focus();
+            onOpen?.(currentTarget);
           }
         }}
         popover="auto"
