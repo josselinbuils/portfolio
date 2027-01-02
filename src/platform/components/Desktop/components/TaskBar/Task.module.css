@@ -67,7 +67,7 @@
   text-align: center;
   border: 0.1rem solid transparent;
   border-right: 0;
-  background: var(--background-color);
+  background: none;
   /* Shows a part of the next one too */
   scroll-margin: calc(var(--task-size) / 2);
 
@@ -103,7 +103,6 @@
 
   @media (max-width: 1024px) {
     border: none;
-    background: none;
     touch-action: manipulation;
   }
 

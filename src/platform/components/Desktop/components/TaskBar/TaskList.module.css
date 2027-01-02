@@ -22,7 +22,8 @@
     overflow: hidden auto;
     flex-direction: column;
     clip-path: inset(var(--top, 0) 0 var(--bottom, 0) 0);
-    overscroll-behavior: contain;
+    /* No bounce at the ends */
+    overscroll-behavior: none;
     scrollbar-width: none;
 
     &.hasPrevious {
@@ -48,7 +49,7 @@
     padding: 0;
     color: inherit;
     border: none;
-    background: var(--background-color);
+    background: none;
 
     &:hover {
       background: var(--dark-grey);

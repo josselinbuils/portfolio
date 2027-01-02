@@ -9,6 +9,7 @@
   max-height: calc(100vh - 2 * var(--spacing-4));
   color: var(--text-color);
   border-radius: var(--radius-8);
+  background: var(--background-color);
 
   scrollbar-width: none;
 
@@ -30,7 +31,6 @@
     max-height: none;
     user-select: none;
     border-radius: 0;
-    background: var(--background-color);
     overscroll-behavior: contain;
 
     /* Keep the tasks in the middle */
