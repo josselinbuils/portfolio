@@ -28,6 +28,8 @@
   }
 
   > :first-child {
+    /* The clipped title would be above */
+    z-index: 1;
     left: 0.8rem;
   }
 
