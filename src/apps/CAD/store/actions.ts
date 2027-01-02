@@ -114,6 +114,7 @@ import { getVisibleBodies } from './getVisibleBodies';
 import { inferConstraints } from './inferConstraints';
 import { EMPTY_MODEL, isImporting, isLoading } from './isLoading';
 import { isUsingTool } from './isUsingTool';
+import { firstSampleModel } from './loadFirstSample';
 import { pickPart } from './pickPart';
 import { type Section, type SketchTool, useCADStore } from './useCADStore';
 import { followDownload, useProgressStore } from './useProgressStore';
@@ -204,6 +205,10 @@ useProgressStore.subscribe(({ preview }, previousState) => {
     setState({ model: preview });
   }
 });
+
+if (firstSampleModel) {
+  void showModel(firstSampleModel);
+}
 
 /** Applies a constraint to what is selected in the edited sketch, or waits for the rest of it. */
 export function addConstraint(type: ConstraintType): void {

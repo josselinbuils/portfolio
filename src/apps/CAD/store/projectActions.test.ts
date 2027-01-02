@@ -344,7 +344,7 @@ describe('projectActions', () => {
       expect(Object.keys(server.models)).toEqual(['2']);
     });
 
-    it('are sent for the versions that are still without them', async () => {
+    it('are sent for the versions that are still without them, and shown when the app starts with them', async () => {
       const server = await startProject();
       server.versions.push(
         serialiseDocument({ features: [feature], toggledIds: [] }),
@@ -355,6 +355,20 @@ describe('projectActions', () => {
       await vi.waitUntil(() => '2' in server.models);
 
       expect(Object.keys(server.models)).toEqual(['2']);
+
+      // The page is loaded again
+      vi.resetModules();
+      rebuild.mockReturnValue(new Promise(() => {}));
+      const actions = await import('./actions');
+      await import('./projectActions');
+      const store = (await import('./useCADStore')).useCADStore;
+      void actions.rebuild();
+      await vi.waitUntil(() => store.getState().model);
+
+      expect(store.getState().isBusy).toBe(true);
+      expect(store.getState().model!.bodies.map(({ id }) => id)).toEqual([
+        'file',
+      ]);
       rebuild.mockResolvedValue({ bodies: [] });
     });
   });

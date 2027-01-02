@@ -211,21 +211,14 @@ export async function openProject(
   { id, latestVersion, name }: Project,
   version = latestVersion,
 ): Promise<void> {
-  const download = getModel(id, version);
+  const model = getModel(id, version);
   openJSON(await followDownload(name, getDocument(id, version)), id);
-  void showModel(download);
   keepVersion(id, {
     baseVersion: latestVersion,
     json: serialiseCurrentDocument(),
     version,
   });
-
-  void download.then((model) => {
-    if (!model) {
-      modellessVersions.set(id, version);
-      void sendModel();
-    }
-  });
+  void showProjectModel(id, version, model);
 }
 
 /** Another computer may have changed them. */
@@ -460,6 +453,10 @@ function loadLink(): void {
         json: isSaved ? serialiseCurrentDocument() : undefined,
         version,
       });
+
+      if (isSaved && isOwnerBrowser()) {
+        void showProjectModel(projectId, version);
+      }
     }
   } catch {
     // The storage is not available
@@ -573,6 +570,20 @@ async function sendVersions(): Promise<void> {
     setState({ saving: undefined });
   }
   isSending = false;
+}
+
+/** The server gets its bodies once they are built, when it does not have them. */
+async function showProjectModel(
+  id: string,
+  version: number,
+  model = getModel(id, version),
+): Promise<void> {
+  void showModel(model);
+
+  if (!(await model)) {
+    modellessVersions.set(id, version);
+    await sendModel();
+  }
 }
 
 /** Before the server does it. */
